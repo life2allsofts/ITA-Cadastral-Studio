@@ -1,0 +1,282 @@
+import React, { useState } from 'react';
+import { X, Info, Settings, BookOpen, ExternalLink, Copy, Check, Moon, Sun, Shield, Award, HelpCircle, Layers } from 'lucide-react';
+import { AppSettings, AppTheme, BasemapStyle, CoordinateDisplayMode } from '../types';
+import { RESEARCH_METADATA } from '../utils/ghanaGrid';
+
+interface RightMenuDrawerProps {
+  isOpen: boolean;
+  onClose: () => void;
+  settings: AppSettings;
+  onUpdateSettings: (newSettings: Partial<AppSettings>) => void;
+  onOpenUserGuide: () => void;
+}
+
+export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
+  isOpen,
+  onClose,
+  settings,
+  onUpdateSettings,
+  onOpenUserGuide,
+}) => {
+  const [copiedBib, setCopiedBib] = useState(false);
+
+  if (!isOpen) return null;
+
+  const bibtexText = `@software{tetteh_apotey_mapforge_2026,
+  author = {${RESEARCH_METADATA.author}},
+  title = {${RESEARCH_METADATA.title}},
+  year = {${RESEARCH_METADATA.year}},
+  publisher = {${RESEARCH_METADATA.publisher}},
+  doi = {${RESEARCH_METADATA.doi}},
+  url = {${RESEARCH_METADATA.zenodoUrl}}
+}`;
+
+  const handleCopyBib = () => {
+    navigator.clipboard.writeText(bibtexText);
+    setCopiedBib(true);
+    setTimeout(() => setCopiedBib(false), 2500);
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex justify-end">
+      {/* Backdrop */}
+      <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm transition-opacity" onClick={onClose} />
+
+      {/* Drawer content panel */}
+      <div className="relative w-96 max-w-[90vw] bg-slate-900 border-l border-slate-800 h-full flex flex-col z-10 shadow-2xl animate-in slide-in-from-right duration-200">
+        {/* Drawer Header */}
+        <div className="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
+          <div className="flex items-center gap-2">
+            <Info className="w-5 h-5 text-cyan-400" />
+            <h2 className="font-bold text-base text-white tracking-tight">Version, Settings & Support</h2>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Scrollable Body */}
+        <div className="flex-1 overflow-y-auto p-4 space-y-6">
+          {/* Section 1: Version & Author Info */}
+          <div className="p-4 rounded-2xl bg-gradient-to-br from-slate-800/80 via-slate-800/40 to-slate-900 border border-slate-700/80 shadow-inner space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                <Award className="w-4 h-4" /> Application Specs
+              </span>
+              <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+                v1.0.0 Research Edition
+              </span>
+            </div>
+
+            <div>
+              <h3 className="text-base font-extrabold text-white">MapForge GIS Platform</h3>
+              <p className="text-xs text-slate-300 mt-0.5">
+                Developed by <span className="text-amber-300 font-semibold">{RESEARCH_METADATA.author}</span>
+              </p>
+              <p className="text-[11px] text-slate-400">{RESEARCH_METADATA.role}</p>
+            </div>
+
+            <div className="pt-2 border-t border-slate-700/60 space-y-1.5 text-xs">
+              <div className="flex items-center justify-between text-slate-300">
+                <span className="text-slate-400">Projection standard:</span>
+                <span className="font-mono font-semibold text-emerald-400">{RESEARCH_METADATA.epsgCode}</span>
+              </div>
+              <div className="flex items-center justify-between text-slate-300">
+                <span className="text-slate-400">Survey Foot Conversion:</span>
+                <span className="font-mono text-slate-200">1 ft = {RESEARCH_METADATA.surveyFootConversion} m</span>
+              </div>
+              <div className="flex items-center justify-between text-slate-300">
+                <span className="text-slate-400">Research DOI:</span>
+                <a
+                  href={RESEARCH_METADATA.zenodoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-mono text-amber-400 hover:underline flex items-center gap-1"
+                >
+                  {RESEARCH_METADATA.doi} <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 2: Settings */}
+          <div className="space-y-4">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5 border-b border-slate-800 pb-2">
+              <Settings className="w-4 h-4 text-amber-400" /> Platform Settings
+            </p>
+
+            {/* Theme Selector */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-300">Color Theme Palette</label>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { id: 'slate', name: 'Default Slate', color: 'bg-slate-700' },
+                  { id: 'emerald', name: 'Ghana Emerald 🇬🇭', color: 'bg-emerald-600' },
+                  { id: 'amber', name: 'Survey Gold 📐', color: 'bg-amber-600' },
+                  { id: 'dark', name: 'Cyber GIS ⚡', color: 'bg-cyan-700' },
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    onClick={() => onUpdateSettings({ theme: t.id as AppTheme })}
+                    className={`p-2.5 rounded-xl border text-xs font-medium flex items-center gap-2 transition-all ${
+                      settings.theme === t.id
+                        ? 'bg-slate-800 border-amber-500 text-white shadow-md'
+                        : 'bg-slate-800/40 border-slate-800 text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    <span className={`w-3 h-3 rounded-full ${t.color}`} />
+                    <span className="truncate">{t.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Dark Mode Toggle */}
+            <div className="p-3 rounded-xl bg-slate-800/50 border border-slate-800 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-semibold text-slate-200">Dark Mode Theme</p>
+                <p className="text-[11px] text-slate-400">High contrast dark canvas for low-light GIS research</p>
+              </div>
+              <button
+                onClick={() => onUpdateSettings({ darkMode: !settings.darkMode })}
+                className={`p-2 rounded-lg border transition-colors ${
+                  settings.darkMode
+                    ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
+                    : 'bg-slate-700 border-slate-600 text-slate-300'
+                }`}
+              >
+                {settings.darkMode ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+              </button>
+            </div>
+
+            {/* Default Basemap */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-300">Default Map Basemap Layer</label>
+              <select
+                value={settings.defaultBasemap}
+                onChange={(e) => onUpdateSettings({ defaultBasemap: e.target.value as BasemapStyle })}
+                className="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-slate-200 focus:ring-2 focus:ring-amber-500/50 outline-none"
+              >
+                <option value="carto-dark">CARTO Dark Matter (Night GIS)</option>
+                <option value="carto-light">CARTO Positron (High Contrast Light)</option>
+                <option value="osm">OpenStreetMap Standard</option>
+                <option value="satellite">Esri World Imagery (Satellite)</option>
+                <option value="topo">OpenTopoMap (Topographic)</option>
+              </select>
+            </div>
+
+            {/* Coordinate Display Mode */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-300">Coordinate Inspector Display Format</label>
+              <select
+                value={settings.coordDisplayMode}
+                onChange={(e) => onUpdateSettings({ coordDisplayMode: e.target.value as CoordinateDisplayMode })}
+                className="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-slate-200 focus:ring-2 focus:ring-amber-500/50 outline-none"
+              >
+                <option value="both">Both WGS84 Lat/Lon & Ghana Grid (Recommended)</option>
+                <option value="ghana_grid_ft">Ghana Grid Survey Feet (EPSG:2136)</option>
+                <option value="ghana_grid_m">Ghana Grid Meters</option>
+                <option value="wgs84">WGS84 Degrees (EPSG:4326)</option>
+              </select>
+            </div>
+
+            {/* Toggles */}
+            <div className="space-y-2 pt-1">
+              <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
+                <span>Connect Transect Pathways automatically</span>
+                <input
+                  type="checkbox"
+                  checked={settings.autoConnectTransect}
+                  onChange={(e) => onUpdateSettings({ autoConnectTransect: e.target.checked })}
+                  className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500/50 w-4 h-4"
+                />
+              </label>
+
+              <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
+                <span>Show Grid Overlays on map</span>
+                <input
+                  type="checkbox"
+                  checked={settings.showGridOverlay}
+                  onChange={(e) => onUpdateSettings({ showGridOverlay: e.target.checked })}
+                  className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500/50 w-4 h-4"
+                />
+              </label>
+
+              <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
+                <span>Display Permanent Point Labels</span>
+                <input
+                  type="checkbox"
+                  checked={settings.showPointLabels}
+                  onChange={(e) => onUpdateSettings({ showPointLabels: e.target.checked })}
+                  className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500/50 w-4 h-4"
+                />
+              </label>
+            </div>
+          </div>
+
+          {/* Section 3: Research & Support Links */}
+          <div className="space-y-3 pt-2 border-t border-slate-800">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+              <BookOpen className="w-4 h-4 text-emerald-400" /> Research & Support Links
+            </p>
+
+            <div className="space-y-2 text-xs">
+              <a
+                href={RESEARCH_METADATA.zenodoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full p-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/80 text-slate-200 flex items-center justify-between group transition-colors"
+              >
+                <span className="font-medium group-hover:text-amber-400">Zenodo Research Publication</span>
+                <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-400" />
+              </a>
+
+              <a
+                href={RESEARCH_METADATA.githubUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full p-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/80 text-slate-200 flex items-center justify-between group transition-colors"
+              >
+                <span className="font-medium group-hover:text-amber-400">GitHub Repository & Source</span>
+                <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-400" />
+              </a>
+
+              <button
+                onClick={() => {
+                  onOpenUserGuide();
+                  onClose();
+                }}
+                className="w-full p-2.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 font-medium flex items-center justify-between transition-colors"
+              >
+                <span className="flex items-center gap-1.5">
+                  <HelpCircle className="w-3.5 h-3.5" /> Interactive User Guide
+                </span>
+                <span className="text-[10px] font-bold bg-cyan-500/20 px-1.5 py-0.5 rounded">Launch</span>
+              </button>
+            </div>
+
+            {/* BibTeX copy box */}
+            <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-semibold text-slate-400">Manuscript BibTeX Citation</span>
+                <button
+                  onClick={handleCopyBib}
+                  className="text-[10px] font-medium text-amber-400 hover:underline flex items-center gap-1"
+                >
+                  {copiedBib ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                  <span>{copiedBib ? 'Copied!' : 'Copy'}</span>
+                </button>
+              </div>
+              <pre className="text-[10px] font-mono text-slate-400 overflow-x-auto p-2 bg-slate-900 rounded border border-slate-800/80 leading-relaxed">
+                {bibtexText}
+              </pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,218 @@
+import React, { useState, useEffect } from 'react';
+import { Header } from './components/Header';
+import { LeftMenuDrawer } from './components/LeftMenuDrawer';
+import { RightMenuDrawer } from './components/RightMenuDrawer';
+import { InteractiveMap } from './components/InteractiveMap';
+import { CodeToMapEditor } from './components/CodeToMapEditor';
+import { CSVUploader } from './components/CSVUploader';
+import { KMLUploader } from './components/KMLUploader';
+import { GeoJSONUploader } from './components/GeoJSONUploader';
+import { GhanaGridConverter } from './components/GhanaGridConverter';
+import { DataPreviewTable } from './components/DataPreviewTable';
+import { UserGuideModal } from './components/UserGuideModal';
+import { ExportModal } from './components/ExportModal';
+
+import { MapDataset, AppSettings, SourceFormat, MapPoint } from './types';
+import { parsePythonCode } from './utils/parsers';
+import { SAMPLE_PYTHON_CODE } from './data/sampleDatasets';
+import { X, ChevronLeft, ChevronRight, Layers, Table, Compass, Code, FileSpreadsheet, MapPin, Globe } from 'lucide-react';
+
+export default function App() {
+  // Application State
+  const [dataset, setDataset] = useState<MapDataset>(() => parsePythonCode(SAMPLE_PYTHON_CODE));
+  const [selectedPoint, setSelectedPoint] = useState<MapPoint | null>(null);
+
+  // Active workspace tab
+  const [activeTab, setActiveTab] = useState<SourceFormat | 'inspector' | 'converter' | 'styling'>('code');
+  const [isSidePanelOpen, setIsSidePanelOpen] = useState(true);
+
+  // Drawer toggles
+  const [isLeftMenuOpen, setIsLeftMenuOpen] = useState(false);
+  const [isRightMenuOpen, setIsRightMenuOpen] = useState(false);
+
+  // Modal toggles
+  const [isUserGuideOpen, setIsUserGuideOpen] = useState(false);
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+
+  // Settings
+  const [settings, setSettings] = useState<AppSettings>({
+    theme: 'slate',
+    darkMode: true,
+    defaultBasemap: 'carto-dark',
+    coordDisplayMode: 'both',
+    autoConnectTransect: true,
+    showGridOverlay: true,
+    showPointLabels: true,
+    exportDpi: 300,
+  });
+
+  const handleUpdateSettings = (newSettings: Partial<AppSettings>) => {
+    setSettings((prev) => ({ ...prev, ...newSettings }));
+  };
+
+  const handleDatasetParsed = (newDataset: MapDataset) => {
+    setDataset(newDataset);
+    if (newDataset.points.length > 0) {
+      setSelectedPoint(newDataset.points[0]);
+    }
+  };
+
+  const handleAddConvertedPoint = (pt: MapPoint) => {
+    setDataset((prev) => ({
+      ...prev,
+      points: [...prev.points, pt],
+    }));
+    setSelectedPoint(pt);
+  };
+
+  // Theme accent colors
+  const themeAccentClass =
+    settings.theme === 'emerald'
+      ? 'from-emerald-500 to-emerald-600'
+      : settings.theme === 'amber'
+      ? 'from-amber-500 to-amber-600'
+      : settings.theme === 'dark'
+      ? 'from-cyan-500 to-cyan-600'
+      : 'from-slate-800 to-slate-900';
+
+  return (
+    <div className={`min-h-screen flex flex-col font-sans ${settings.darkMode ? 'bg-slate-950 text-slate-100' : 'bg-slate-100 text-slate-900'}`}>
+      {/* Top Header Navigation */}
+      <Header
+        dataset={dataset}
+        settings={settings}
+        onUpdateSettings={handleUpdateSettings}
+        onToggleLeftMenu={() => setIsLeftMenuOpen(!isLeftMenuOpen)}
+        onToggleRightMenu={() => setIsRightMenuOpen(!isRightMenuOpen)}
+        onOpenUserGuide={() => setIsUserGuideOpen(true)}
+        onOpenExportModal={() => setIsExportModalOpen(true)}
+        onForgeMap={() => setActiveTab('code')}
+      />
+
+      {/* Top-Left Hamburger Drawer (Workspace & Data Tools) */}
+      <LeftMenuDrawer
+        isOpen={isLeftMenuOpen}
+        onClose={() => setIsLeftMenuOpen(false)}
+        activeTab={activeTab}
+        onSelectTab={(tab) => {
+          setActiveTab(tab);
+          setIsSidePanelOpen(true);
+        }}
+        onOpenUserGuide={() => setIsUserGuideOpen(true)}
+        onOpenExportModal={() => setIsExportModalOpen(true)}
+        settings={settings}
+        onUpdateSettings={handleUpdateSettings}
+      />
+
+      {/* Top-Right Hamburger Drawer (Version, Developed By, Settings & Support) */}
+      <RightMenuDrawer
+        isOpen={isRightMenuOpen}
+        onClose={() => setIsRightMenuOpen(false)}
+        settings={settings}
+        onUpdateSettings={handleUpdateSettings}
+        onOpenUserGuide={() => setIsUserGuideOpen(true)}
+      />
+
+      {/* Main App Body Workspace */}
+      <main className="flex-1 flex relative overflow-hidden h-[calc(100vh-4rem)]">
+        {/* Left Input & Processing Side Panel */}
+        {isSidePanelOpen && (
+          <div className="w-80 md:w-96 h-full border-r border-slate-800 bg-slate-900 flex flex-col z-20 shrink-0 shadow-xl transition-all">
+            {/* Tab Bar Controls */}
+            <div className="bg-slate-950/80 p-2 border-b border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
+                {[
+                  { id: 'code', label: 'Code', icon: <Code className="w-3.5 h-3.5 text-amber-400" /> },
+                  { id: 'csv', label: 'CSV', icon: <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" /> },
+                  { id: 'ghana_grid', label: 'Grid', icon: <Compass className="w-3.5 h-3.5 text-yellow-400" /> },
+                  { id: 'kml', label: 'KML', icon: <MapPin className="w-3.5 h-3.5 text-purple-400" /> },
+                  { id: 'geojson', label: 'GeoJSON', icon: <Globe className="w-3.5 h-3.5 text-cyan-400" /> },
+                  { id: 'inspector', label: 'Table', icon: <Table className="w-3.5 h-3.5 text-blue-400" /> },
+                ].map((t) => (
+                  <button
+                    key={t.id}
+                    onClick={() => setActiveTab(t.id as any)}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors whitespace-nowrap ${
+                      activeTab === t.id
+                        ? 'bg-slate-800 text-white border border-slate-700 shadow'
+                        : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {t.icon}
+                    <span>{t.label}</span>
+                  </button>
+                ))}
+              </div>
+
+              <button
+                onClick={() => setIsSidePanelOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 shrink-0"
+                title="Collapse Panel"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Active Panel Content */}
+            <div className="flex-1 overflow-y-auto">
+              {activeTab === 'code' && <CodeToMapEditor onDatasetParsed={handleDatasetParsed} />}
+              {activeTab === 'csv' && <CSVUploader onDatasetParsed={handleDatasetParsed} />}
+              {activeTab === 'kml' && <KMLUploader onDatasetParsed={handleDatasetParsed} />}
+              {activeTab === 'geojson' && <GeoJSONUploader onDatasetParsed={handleDatasetParsed} />}
+              {activeTab === 'ghana_grid' && <GhanaGridConverter onAddPointToMap={handleAddConvertedPoint} />}
+              {activeTab === 'inspector' && (
+                <DataPreviewTable
+                  dataset={dataset}
+                  onUpdateDataset={setDataset}
+                  onSelectPoint={setSelectedPoint}
+                  selectedPointId={selectedPoint?.id}
+                />
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Floating Toggle Panel Button if Panel Collapsed */}
+        {!isSidePanelOpen && (
+          <button
+            onClick={() => setIsSidePanelOpen(true)}
+            className="absolute top-4 left-4 z-20 p-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-amber-400 shadow-xl flex items-center gap-2 text-xs font-bold transition-all hover:scale-105"
+            title="Expand Data Panel"
+          >
+            <ChevronRight className="w-4 h-4" />
+            <span>Expand Panel</span>
+          </button>
+        )}
+
+        {/* Central Map Canvas */}
+        <div id="interactive-map-container" className="flex-1 h-full relative">
+          <InteractiveMap
+            dataset={dataset}
+            settings={settings}
+            onSelectPoint={setSelectedPoint}
+            selectedPointId={selectedPoint?.id}
+            onOpenExportModal={() => setIsExportModalOpen(true)}
+            className="w-full h-full"
+          />
+        </div>
+      </main>
+
+      {/* Interactive User Guide Modal */}
+      <UserGuideModal
+        isOpen={isUserGuideOpen}
+        onClose={() => setIsUserGuideOpen(false)}
+        onTrySampleCode={() => {
+          setActiveTab('code');
+          setIsSidePanelOpen(true);
+        }}
+      />
+
+      {/* Export Modal */}
+      <ExportModal
+        isOpen={isExportModalOpen}
+        onClose={() => setIsExportModalOpen(false)}
+        dataset={dataset}
+      />
+    </div>
+  );
+}

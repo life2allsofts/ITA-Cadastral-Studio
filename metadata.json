@@ -1,0 +1,6 @@
+{
+  "name": "MapForge",
+  "description": "Forge interactive, professional maps from Python code, CSV, KML, and GeoJSON with full Ghana Grid (EPSG:2136) transformation support and publication-ready exports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
