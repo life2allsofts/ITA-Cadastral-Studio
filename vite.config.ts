@@ -11,6 +11,9 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
+    rollupOptions: {
+      input: 'index.html',
+    },
   },
   server: {
     hmr: process.env.DISABLE_HMR !== 'true',
