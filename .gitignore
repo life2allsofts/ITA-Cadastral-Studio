@@ -133,7 +133,7 @@ exports/
 *.jpeg
 *.svg
 *.pdf
-*.html
+exports/*.html
 *.geojson
 *.kml
 
