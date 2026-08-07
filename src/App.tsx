@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Header } from './components/Header';
 import { LeftMenuDrawer } from './components/LeftMenuDrawer';
 import { RightMenuDrawer } from './components/RightMenuDrawer';
@@ -25,6 +25,10 @@ export default function App() {
   // Active workspace tab
   const [activeTab, setActiveTab] = useState<SourceFormat | 'inspector' | 'converter' | 'styling'>('code');
   const [isSidePanelOpen, setIsSidePanelOpen] = useState(true);
+
+  // Workspace Fullscreen State
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const workspaceRef = useRef<HTMLDivElement>(null);
 
   // Drawer toggles
   const [isLeftMenuOpen, setIsLeftMenuOpen] = useState(false);
@@ -65,18 +69,50 @@ export default function App() {
     setSelectedPoint(pt);
   };
 
-  // Theme accent colors
-  const themeAccentClass =
-    settings.theme === 'emerald'
-      ? 'from-emerald-500 to-emerald-600'
-      : settings.theme === 'amber'
-      ? 'from-amber-500 to-amber-600'
-      : settings.theme === 'dark'
-      ? 'from-cyan-500 to-cyan-600'
-      : 'from-slate-800 to-slate-900';
+  // Full Screen Workspace Toggle Handler
+  const toggleFullscreen = () => {
+    const nextState = !isFullscreen;
+    setIsFullscreen(nextState);
+
+    if (workspaceRef.current) {
+      if (nextState) {
+        if (workspaceRef.current.requestFullscreen) {
+          workspaceRef.current.requestFullscreen().catch(() => {});
+        }
+      } else {
+        if (document.fullscreenElement) {
+          document.exitFullscreen().catch(() => {});
+        }
+      }
+    }
+  };
+
+  // Sync state with native fullscreen changes & ESC key
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsFullscreen(!!document.fullscreenElement);
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isFullscreen) {
+        if (document.fullscreenElement) {
+          document.exitFullscreen().catch(() => {});
+        }
+        setIsFullscreen(false);
+      }
+    };
+
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isFullscreen]);
 
   return (
-    <div className={`min-h-screen flex flex-col font-sans ${settings.darkMode ? 'bg-slate-950 text-slate-100' : 'bg-slate-100 text-slate-900'}`}>
+    <div className={`h-screen w-screen flex flex-col overflow-hidden font-sans ${settings.darkMode ? 'bg-slate-950 text-slate-100' : 'bg-slate-100 text-slate-900'}`}>
       {/* Top Header Navigation */}
       <Header
         dataset={dataset}
@@ -114,7 +150,28 @@ export default function App() {
       />
 
       {/* Main App Body Workspace */}
-      <main className="flex-1 flex relative overflow-hidden h-[calc(100vh-4rem)]">
+      <main
+        ref={workspaceRef}
+        className={
+          isFullscreen
+            ? 'fixed inset-0 z-[9999] w-screen h-screen bg-slate-950 flex overflow-hidden p-0 m-0'
+            : 'flex-1 h-0 min-h-0 w-full flex relative overflow-hidden'
+        }
+      >
+        {/* Full Screen Mode Notice Banner */}
+        {isFullscreen && (
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 bg-slate-900/95 backdrop-blur border border-amber-500/40 px-3.5 py-1.5 rounded-full shadow-2xl text-amber-400 text-xs font-bold flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+            <span>Full Screen Interactive Workspace</span>
+            <button
+              onClick={toggleFullscreen}
+              className="ml-2 px-2.5 py-0.5 rounded-md bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 text-[10px] font-mono transition-colors cursor-pointer border border-amber-500/30"
+            >
+              ESC to Exit
+            </button>
+          </div>
+        )}
+
         {/* Left Input & Processing Side Panel */}
         {isSidePanelOpen && (
           <div className="w-80 md:w-96 h-full border-r border-slate-800 bg-slate-900 flex flex-col z-20 shrink-0 shadow-xl transition-all">
@@ -185,7 +242,7 @@ export default function App() {
         )}
 
         {/* Central Map Canvas */}
-        <div id="interactive-map-container" className="flex-1 h-full relative">
+        <div id="interactive-map-container" className="flex-1 h-full w-full min-h-0 relative overflow-hidden">
           <InteractiveMap
             dataset={dataset}
             settings={settings}
@@ -216,3 +273,4 @@ export default function App() {
     </div>
   );
 }
+

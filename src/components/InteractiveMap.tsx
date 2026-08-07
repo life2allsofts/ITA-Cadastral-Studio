@@ -10,6 +10,8 @@ interface InteractiveMapProps {
   onSelectPoint?: (point: MapPoint) => void;
   selectedPointId?: string;
   onOpenExportModal?: () => void;
+  isFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
   className?: string;
 }
 
@@ -46,6 +48,8 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   onSelectPoint,
   selectedPointId,
   onOpenExportModal,
+  isFullscreen: propIsFullscreen,
+  onToggleFullscreen,
   className = '',
 }) => {
   const mapWrapperRef = useRef<HTMLDivElement>(null);
@@ -55,8 +59,9 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   const markersGroupRef = useRef<L.LayerGroup | null>(null);
   const linesGroupRef = useRef<L.LayerGroup | null>(null);
 
-  // Full screen mode state
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  // Fallback local full screen mode state
+  const [localIsFullscreen, setLocalIsFullscreen] = useState(false);
+  const isFullscreen = propIsFullscreen ?? localIsFullscreen;
 
   // Live HUD Cursor state
   const [cursorPos, setCursorPos] = useState<{
@@ -99,19 +104,21 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
   // Full Screen Toggle Handler
   const toggleFullscreen = () => {
-    const nextState = !isFullscreen;
-    setIsFullscreen(nextState);
+    if (onToggleFullscreen) {
+      onToggleFullscreen();
+    } else {
+      const nextState = !localIsFullscreen;
+      setLocalIsFullscreen(nextState);
 
-    if (mapWrapperRef.current) {
-      if (nextState) {
-        if (mapWrapperRef.current.requestFullscreen) {
-          mapWrapperRef.current.requestFullscreen().catch(() => {
-            // Fallback to CSS full-screen mode if API call fails or is restricted in iframe
-          });
-        }
-      } else {
-        if (document.fullscreenElement) {
-          document.exitFullscreen().catch(() => {});
+      if (mapWrapperRef.current) {
+        if (nextState) {
+          if (mapWrapperRef.current.requestFullscreen) {
+            mapWrapperRef.current.requestFullscreen().catch(() => {});
+          }
+        } else {
+          if (document.fullscreenElement) {
+            document.exitFullscreen().catch(() => {});
+          }
         }
       }
     }
@@ -122,7 +129,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   useEffect(() => {
     const handleFullscreenChange = () => {
       const isDocFullscreen = !!document.fullscreenElement;
-      setIsFullscreen(isDocFullscreen);
+      setLocalIsFullscreen(isDocFullscreen);
       scheduleInvalidateSize();
     };
 
@@ -131,7 +138,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         if (document.fullscreenElement) {
           document.exitFullscreen().catch(() => {});
         }
-        setIsFullscreen(false);
+        setLocalIsFullscreen(false);
         scheduleInvalidateSize();
       }
     };
@@ -281,6 +288,9 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       if (!dataset.points || dataset.points.length === 0) return;
 
       const bounds = L.latLngBounds([]);
+      // Store the marker in an object so TypeScript preserves the assignment
+      // made inside the forEach callback.
+      const selectedMarkerToOpen = { current: null as L.Marker | null };
 
       // 1. Render Points
       dataset.points.forEach((pt, index) => {
@@ -363,12 +373,11 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
           if (onSelectPoint) onSelectPoint(pt);
         });
 
-        markersGroupRef.current?.addLayer(marker);
-
-        // Open the popup after the marker has been added to the map layer.
         if (isSelected) {
-          marker.openPopup();
+          selectedMarkerToOpen.current = marker;
         }
+
+        markersGroupRef.current?.addLayer(marker);
       });
 
       // 2. Render Lines (Transects / Paths)
@@ -400,6 +409,8 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         mapInstanceRef.current.fitBounds(bounds, { padding: [60, 60], maxZoom: 15 });
       }
 
+      // Open popup for selected point if applicable
+      selectedMarkerToOpen.current?.openPopup();
     } catch (err: any) {
       console.error('Dataset render error on map:', err);
     }
@@ -462,21 +473,17 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   return (
     <div
       ref={mapWrapperRef}
-      className={`${
-        isFullscreen
-          ? 'fixed inset-0 z-[9999] w-screen h-screen bg-slate-950 p-0 m-0'
-          : 'relative w-full h-full min-h-[400px] min-w-[300px] overflow-hidden bg-slate-950'
-      } ${className}`}
+      className={`relative w-full h-full min-h-0 min-w-0 overflow-hidden bg-slate-950 ${className}`}
     >
-      {/* Map DOM Element with explicit inline min height to prevent size calculation failures */}
+      {/* Map DOM Element */}
       <div
         ref={mapContainerRef}
-        className="w-full h-full min-h-[400px] min-w-[300px] z-0 bg-slate-950"
-        style={{ minHeight: '400px', width: '100%', height: '100%' }}
+        className="w-full h-full min-h-0 min-w-0 z-0 bg-slate-950"
+        style={{ width: '100%', height: '100%' }}
       />
 
       {/* Full Screen Mode Notice Banner */}
-      {isFullscreen && (
+      {isFullscreen && !onToggleFullscreen && (
         <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 bg-slate-900/95 backdrop-blur border border-amber-500/40 px-3.5 py-1.5 rounded-full shadow-2xl text-amber-400 text-xs font-bold flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
           <span>Full Screen Map Canvas</span>
