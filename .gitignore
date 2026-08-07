@@ -1,0 +1,304 @@
+# ============================
+# MapForge .gitignore
+# ============================
+
+# ---------------------------------
+# Node.js / JavaScript / TypeScript
+# ---------------------------------
+
+# Dependencies
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Build outputs
+dist/
+build/
+out/
+.next/
+.nuxt/
+.vuepress/dist/
+
+# TypeScript cache
+*.tsbuildinfo
+*.tscache/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+.env.development
+.env.production
+.env.test
+
+# -----------------------------
+# IDE / Editor Configurations
+# -----------------------------
+
+# VSCode
+.vscode/
+*.code-workspace
+.vscode-test/
+
+# JetBrains IDEs (WebStorm, IntelliJ)
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+# Sublime Text
+*.sublime-project
+*.sublime-workspace
+
+# Vim
+*.swp
+*.swo
+*~
+.*.swp
+.*.swo
+
+# Emacs
+*~
+\#*\#
+/.emacs.desktop
+/.emacs.desktop.lock
+
+# -----------------------------
+# Operating System Files
+# -----------------------------
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.DocumentRevisions-V100
+.fseventsd
+.Spotlight-V100
+.TemporaryItems
+.Trashes
+.VolumeIcon.icns
+.com.apple.timemachine.donotpresent
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+*.stackdump
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.cab
+*.msi
+*.msix
+*.msm
+*.msp
+*.lnk
+
+# Linux
+*~
+.directory
+*.pid
+*.socket
+*.lock
+
+# -----------------------------
+# MapForge Specific
+# -----------------------------
+
+# Uploaded files
+uploads/
+*.kml
+*.kmz
+*.geojson
+*.csv
+*.xlsx
+*.xls
+*.shp
+*.shx
+*.dbf
+*.prj
+*.sbn
+*.sbx
+*.cpg
+
+# Generated map exports
+exports/
+*.png
+*.jpg
+*.jpeg
+*.svg
+*.pdf
+*.html
+*.geojson
+*.kml
+
+# Log files
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+lerna-debug.log*
+.pnpm-debug.log*
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+*.temp
+*.cache
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+
+# Redis
+dump.rdb
+appendonly.aof
+
+# -----------------------------
+# Testing & Coverage
+# -----------------------------
+
+# Test coverage reports
+coverage/
+.nyc_output/
+vitest-coverage/
+jest-coverage/
+*.lcov
+
+# Test files (if using fixtures)
+__tests__/__fixtures__/
+__tests__/__snapshots__/
+
+# -----------------------------
+# CI/CD & Deployment
+# -----------------------------
+
+# Vercel
+.vercel/
+out/
+.vercel_cache/
+
+# Netlify
+.netlify/
+
+# Cloudflare
+.cloudflare/
+
+# Docker
+docker-compose.override.yml
+*.dockerignore
+
+# Terraform
+*.tfstate
+*.tfstate.*
+.terraform/
+
+# -----------------------------
+# Miscellaneous
+# -----------------------------
+
+# Package manager lock files (optional - uncomment if needed)
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml
+
+# Bundle analyzer
+stats.html
+bundle-stats.json
+
+# Performance monitoring
+*.cpuprofile
+*.heapsnapshot
+
+# Debugging
+*.log
+*.pid
+*.seed
+*.pid.lock
+
+# ESLint / Prettier
+.eslintcache
+.prettiercache
+
+# TypeScript
+*.tsbuildinfo
+
+# Backup files
+*.bak
+*.old
+*.orig
+*.rej
+
+# Documentation build
+docs/_build/
+docs/.doctrees/
+docs/_autosummary/
+
+# Jupyter Notebooks (if using Python backend)
+.ipynb_checkpoints/
+*.ipynb
+
+# Python (if using Python backend)
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+pythonenv*
+.venv
+pip-log.txt
+pip-delete-this-directory.txt
+.pytest_cache/
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pyre/
+.pytype/
+
+# -----------------------------
+# Security Sensitive Files
+# -----------------------------
+
+# SSL certificates
+*.pem
+*.key
+*.crt
+*.csr
+*.p12
+*.pfx
+
+# Secrets
+.secrets
+secrets.*
+*.secret
+*.credentials
+
+# -----------------------------
+# Project-Specific Overrides
+# -----------------------------
+
+# Custom MapForge files
+!sample-data/**/*.csv
+!sample-data/**/*.kml
+!sample-data/**/*.geojson
+!docs/examples/**/*.py
+
+# Keep these folder structures
+!src/**/*.ts
+!src/**/*.tsx
+!src/**/*.css
+!src/**/*.json
