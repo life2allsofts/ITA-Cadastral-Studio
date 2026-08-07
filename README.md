@@ -1,4 +1,4 @@
-# MapForge 🗺️
+# Tetteh-Apotey MapForge 🗺️
 
 **Forge interactive, publication-ready maps from Python code, CSV, KML, and GeoJSON — with seamless Ghana Grid (EPSG:2136) transformation support**
 
