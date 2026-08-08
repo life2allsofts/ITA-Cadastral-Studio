@@ -92,6 +92,24 @@ export default function App() {
     setSelectedPoint(pt);
   };
 
+  const handleUpdatePoint = (updatedPoint: MapPoint) => {
+    setDataset((prev) => ({
+      ...prev,
+      points: prev.points.map((p) => (p.id === updatedPoint.id ? updatedPoint : p)),
+    }));
+    setSelectedPoint(updatedPoint);
+  };
+
+  const handleDeletePoint = (pointId: string) => {
+    setDataset((prev) => ({
+      ...prev,
+      points: prev.points.filter((p) => p.id !== pointId),
+    }));
+    if (selectedPoint?.id === pointId) {
+      setSelectedPoint(null);
+    }
+  };
+
   const handleAddLineFromMap = (line: MapLine, points?: MapPoint[]) => {
     setDataset((prev) => {
       const existingPointIds = new Set(prev.points.map((p) => p.id));
@@ -296,6 +314,8 @@ export default function App() {
             onToggleFullscreen={toggleFullscreen}
             isFullscreen={isFullscreen}
             onAddPoint={handleAddPointFromMap}
+            onUpdatePoint={handleUpdatePoint}
+            onDeletePoint={handleDeletePoint}
             onAddLine={handleAddLineFromMap}
             className="w-full h-full"
           />

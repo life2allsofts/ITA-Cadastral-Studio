@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { MapDataset, AppSettings, BasemapStyle, MapPoint, MapLine } from '../types';
-import { wgs84ToGhanaGrid } from '../utils/ghanaGrid';
+import { wgs84ToGhanaGrid, ghanaGridToWGS84 } from '../utils/ghanaGrid';
 import { Layers, Compass, Crosshair, MapPin, Maximize2, Minimize2, Download, Plus, Minus, RefreshCw, AlertTriangle, ChevronDown, Check, Grid } from 'lucide-react';
 import { CoordinateEntryTool, EntryMode } from './CoordinateEntryTool';
 
@@ -14,7 +14,9 @@ interface InteractiveMapProps {
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
   onAddPoint?: (point: MapPoint) => void;
-  onAddLine?: (line: MapLine) => void;
+  onUpdatePoint?: (point: MapPoint) => void;
+  onDeletePoint?: (pointId: string) => void;
+  onAddLine?: (line: MapLine, points?: MapPoint[]) => void;
   className?: string;
 }
 
@@ -54,6 +56,8 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   isFullscreen: propIsFullscreen,
   onToggleFullscreen,
   onAddPoint,
+  onUpdatePoint,
+  onDeletePoint,
   onAddLine,
   className = '',
 }) => {
@@ -70,6 +74,84 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   const [isCoordToolOpen, setIsCoordToolOpen] = useState(false);
   const [draftPoints, setDraftPoints] = useState<MapPoint[]>([]);
   const [draftMode, setDraftMode] = useState<EntryMode | 'none'>('none');
+
+  // Point Edit Modal state
+  const [editingPoint, setEditingPoint] = useState<MapPoint | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editEasting, setEditEasting] = useState('');
+  const [editNorthing, setEditNorthing] = useState('');
+  const [editLat, setEditLat] = useState('');
+  const [editLon, setEditLon] = useState('');
+  const [editColor, setEditColor] = useState('#10b981');
+
+  useEffect(() => {
+    if (editingPoint) {
+      setEditName(editingPoint.name);
+      setEditLat(editingPoint.lat.toFixed(6));
+      setEditLon(editingPoint.lon.toFixed(6));
+      const ghanaFtEasting = editingPoint.eastingFt || wgs84ToGhanaGrid(editingPoint.lat, editingPoint.lon).eastingFt;
+      const ghanaFtNorthing = editingPoint.northingFt || wgs84ToGhanaGrid(editingPoint.lat, editingPoint.lon).northingFt;
+      setEditEasting(ghanaFtEasting.toFixed(2));
+      setEditNorthing(ghanaFtNorthing.toFixed(2));
+      setEditColor(editingPoint.color || '#10b981');
+    }
+  }, [editingPoint]);
+
+  const handleEditGhanaChange = (newEasting: string, newNorthing: string) => {
+    setEditEasting(newEasting);
+    setEditNorthing(newNorthing);
+    const eNum = parseFloat(newEasting);
+    const nNum = parseFloat(newNorthing);
+    if (!isNaN(eNum) && !isNaN(nNum)) {
+      const wgs = ghanaGridToWGS84(eNum, nNum);
+      if (isFinite(wgs.lat) && isFinite(wgs.lon)) {
+        setEditLat(wgs.lat.toFixed(6));
+        setEditLon(wgs.lon.toFixed(6));
+      }
+    }
+  };
+
+  const handleEditWGSChange = (newLat: string, newLon: string) => {
+    setEditLat(newLat);
+    setEditLon(newLon);
+    const latNum = parseFloat(newLat);
+    const lonNum = parseFloat(newLon);
+    if (!isNaN(latNum) && !isNaN(lonNum)) {
+      const ghana = wgs84ToGhanaGrid(latNum, lonNum);
+      if (isFinite(ghana.eastingFt) && isFinite(ghana.northingFt)) {
+        setEditEasting(ghana.eastingFt.toFixed(2));
+        setEditNorthing(ghana.northingFt.toFixed(2));
+      }
+    }
+  };
+
+  const handleSaveEditPoint = () => {
+    if (!editingPoint) return;
+    const latNum = parseFloat(editLat);
+    const lonNum = parseFloat(editLon);
+    const eastNum = parseFloat(editEasting);
+    const northNum = parseFloat(editNorthing);
+
+    if (isNaN(latNum) || isNaN(lonNum)) {
+      alert('Please enter valid numerical coordinates.');
+      return;
+    }
+
+    const updatedPoint: MapPoint = {
+      ...editingPoint,
+      name: editName.trim() || editingPoint.name,
+      lat: latNum,
+      lon: lonNum,
+      eastingFt: !isNaN(eastNum) ? eastNum : undefined,
+      northingFt: !isNaN(northNum) ? northNum : undefined,
+      color: editColor,
+    };
+
+    if (onUpdatePoint) {
+      onUpdatePoint(updatedPoint);
+    }
+    setEditingPoint(null);
+  };
 
   // Fallback local full screen mode state
   const [localIsFullscreen, setLocalIsFullscreen] = useState(false);
@@ -457,7 +539,10 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       markersGroupRef.current.clearLayers();
       linesGroupRef.current.clearLayers();
 
-      if (!dataset.points || dataset.points.length === 0) return;
+      const hasPoints = dataset.points && dataset.points.length > 0;
+      const hasLines = dataset.lines && dataset.lines.length > 0;
+
+      if (!hasPoints && !hasLines) return;
 
       const bounds = L.latLngBounds([]);
       // Store the marker in an object so TypeScript preserves the assignment
@@ -465,92 +550,127 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       const selectedMarkerToOpen = { current: null as L.Marker | null };
 
       // 1. Render Points
-      dataset.points.forEach((pt, index) => {
-        if (typeof pt.lat !== 'number' || typeof pt.lon !== 'number' || !isFinite(pt.lat) || !isFinite(pt.lon)) {
-          return;
-        }
+      if (hasPoints) {
+        dataset.points.forEach((pt, index) => {
+          if (typeof pt.lat !== 'number' || typeof pt.lon !== 'number' || !isFinite(pt.lat) || !isFinite(pt.lon)) {
+            return;
+          }
 
-        bounds.extend([pt.lat, pt.lon]);
+          bounds.extend([pt.lat, pt.lon]);
 
-        const isSelected = selectedPointId === pt.id;
-        const markerColor = pt.color || '#10b981';
+          const isSelected = selectedPointId === pt.id;
+          const markerColor = pt.color || '#10b981';
 
-        // Create Custom DivIcon marker
-        const markerHtml = `
-          <div class="relative flex items-center justify-center cursor-pointer">
-            <div class="w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs shadow-2xl transition-all ${
-              isSelected
-                ? 'bg-amber-400 text-slate-950 ring-4 ring-amber-400/80 scale-125 z-50 font-black'
-                : 'text-white border-2 border-white/90 shadow-lg'
-            }" style="background-color: ${isSelected ? '#f59e0b' : markerColor}">
-              ${index + 1}
+          // Create Custom DivIcon marker
+          const markerHtml = `
+            <div class="relative flex items-center justify-center cursor-pointer">
+              <div class="w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs shadow-2xl transition-all ${
+                isSelected
+                  ? 'bg-amber-400 text-slate-950 ring-4 ring-amber-400/80 scale-125 z-50 font-black'
+                  : 'text-white border-2 border-white/90 shadow-lg'
+              }" style="background-color: ${isSelected ? '#f59e0b' : markerColor}">
+                ${index + 1}
+              </div>
+              ${
+                settings.showPointLabels
+                  ? `<div class="absolute left-8 whitespace-nowrap bg-slate-950/95 text-white text-[10px] font-bold px-2 py-0.5 rounded-md border border-slate-700 shadow-2xl pointer-events-none">
+                      ${pt.name}
+                    </div>`
+                  : ''
+              }
             </div>
-            ${
-              settings.showPointLabels
-                ? `<div class="absolute left-8 whitespace-nowrap bg-slate-950/95 text-white text-[10px] font-bold px-2 py-0.5 rounded-md border border-slate-700 shadow-2xl pointer-events-none">
-                    ${pt.name}
-                  </div>`
-                : ''
+          `;
+
+          const customIcon = L.divIcon({
+            html: markerHtml,
+            className: 'custom-map-marker',
+            iconSize: [28, 28],
+            iconAnchor: [14, 14],
+          });
+
+          const marker = L.marker([pt.lat, pt.lon], { icon: customIcon });
+
+          // Popup Content
+          const ghanaFtEasting = pt.eastingFt || wgs84ToGhanaGrid(pt.lat, pt.lon).eastingFt;
+          const ghanaFtNorthing = pt.northingFt || wgs84ToGhanaGrid(pt.lat, pt.lon).northingFt;
+
+          const popupContent = `
+            <div class="p-3.5 bg-slate-950 text-slate-100 rounded-2xl max-w-xs font-sans text-xs space-y-2 border border-slate-800 shadow-2xl">
+              <div class="flex items-center justify-between border-b border-slate-800 pb-1.5">
+                <span class="font-bold text-sm text-amber-400">${pt.name}</span>
+                <span class="px-1.5 py-0.5 rounded text-[9px] font-mono bg-slate-800 text-slate-300">Pt #${index + 1}</span>
+              </div>
+
+              <div class="space-y-1 font-mono text-[11px]">
+                <div class="flex justify-between text-slate-300">
+                  <span class="text-slate-400">WGS84 Lat:</span>
+                  <span class="font-semibold text-cyan-400">${pt.lat.toFixed(6)}°</span>
+                </div>
+                <div class="flex justify-between text-slate-300">
+                  <span class="text-slate-400">WGS84 Lon:</span>
+                  <span class="font-semibold text-cyan-400">${pt.lon.toFixed(6)}°</span>
+                </div>
+                <div class="flex justify-between text-emerald-400 pt-1 border-t border-slate-800">
+                  <span class="text-slate-400">Ghana Easting:</span>
+                  <span class="font-bold">${ghanaFtEasting.toLocaleString()} ft</span>
+                </div>
+                <div class="flex justify-between text-emerald-400">
+                  <span class="text-slate-400">Ghana Northing:</span>
+                  <span class="font-bold">${ghanaFtNorthing.toLocaleString()} ft</span>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 pt-2 border-t border-slate-800">
+                <button type="button" class="btn-edit-pt flex-1 px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-extrabold text-[10px] flex items-center justify-center gap-1 border border-amber-500/30 cursor-pointer">
+                  <span>✏️ Edit</span>
+                </button>
+                <button type="button" class="btn-delete-pt px-2.5 py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-400 font-extrabold text-[10px] flex items-center justify-center gap-1 border border-red-500/30 cursor-pointer">
+                  <span>🗑️ Delete</span>
+                </button>
+              </div>
+            </div>
+          `;
+
+          marker.bindPopup(popupContent, {
+            className: 'dark-leaflet-popup',
+            closeButton: true,
+          });
+
+          marker.on('popupopen', () => {
+            const popupElement = marker.getPopup()?.getElement();
+            if (!popupElement) return;
+
+            const editBtn = popupElement.querySelector('.btn-edit-pt');
+            const deleteBtn = popupElement.querySelector('.btn-delete-pt');
+
+            if (editBtn) {
+              editBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                setEditingPoint(pt);
+              });
             }
-          </div>
-        `;
 
-        const customIcon = L.divIcon({
-          html: markerHtml,
-          className: 'custom-map-marker',
-          iconSize: [28, 28],
-          iconAnchor: [14, 14],
+            if (deleteBtn) {
+              deleteBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (onDeletePoint) {
+                  onDeletePoint(pt.id);
+                }
+              });
+            }
+          });
+
+          marker.on('click', () => {
+            if (onSelectPoint) onSelectPoint(pt);
+          });
+
+          if (isSelected) {
+            selectedMarkerToOpen.current = marker;
+          }
+
+          markersGroupRef.current?.addLayer(marker);
         });
-
-        const marker = L.marker([pt.lat, pt.lon], { icon: customIcon });
-
-        // Popup Content
-        const ghanaFtEasting = pt.eastingFt || wgs84ToGhanaGrid(pt.lat, pt.lon).eastingFt;
-        const ghanaFtNorthing = pt.northingFt || wgs84ToGhanaGrid(pt.lat, pt.lon).northingFt;
-
-        const popupContent = `
-          <div class="p-3.5 bg-slate-950 text-slate-100 rounded-2xl max-w-xs font-sans text-xs space-y-2 border border-slate-800 shadow-2xl">
-            <div class="flex items-center justify-between border-b border-slate-800 pb-1.5">
-              <span class="font-bold text-sm text-amber-400">${pt.name}</span>
-              <span class="px-1.5 py-0.5 rounded text-[9px] font-mono bg-slate-800 text-slate-300">Pt #${index + 1}</span>
-            </div>
-
-            <div class="space-y-1 font-mono text-[11px]">
-              <div class="flex justify-between text-slate-300">
-                <span class="text-slate-400">WGS84 Lat:</span>
-                <span class="font-semibold text-cyan-400">${pt.lat.toFixed(6)}° N</span>
-              </div>
-              <div class="flex justify-between text-slate-300">
-                <span class="text-slate-400">WGS84 Lon:</span>
-                <span class="font-semibold text-cyan-400">${pt.lon.toFixed(6)}° W</span>
-              </div>
-              <div class="flex justify-between text-emerald-400 pt-1 border-t border-slate-800">
-                <span class="text-slate-400">Ghana Easting:</span>
-                <span class="font-bold">${ghanaFtEasting.toLocaleString()} ft</span>
-              </div>
-              <div class="flex justify-between text-emerald-400">
-                <span class="text-slate-400">Ghana Northing:</span>
-                <span class="font-bold">${ghanaFtNorthing.toLocaleString()} ft</span>
-              </div>
-            </div>
-          </div>
-        `;
-
-        marker.bindPopup(popupContent, {
-          className: 'dark-leaflet-popup',
-          closeButton: true,
-        });
-
-        marker.on('click', () => {
-          if (onSelectPoint) onSelectPoint(pt);
-        });
-
-        if (isSelected) {
-          selectedMarkerToOpen.current = marker;
-        }
-
-        markersGroupRef.current?.addLayer(marker);
-      });
+      }
 
       // 2. Render Lines & Polygons
       if (dataset.lines && dataset.lines.length > 0) {
@@ -1122,8 +1242,8 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         onAddPoint={(pt) => {
           if (onAddPoint) onAddPoint(pt);
         }}
-        onAddLine={(line) => {
-          if (onAddLine) onAddLine(line);
+        onAddLine={(line, points) => {
+          if (onAddLine) onAddLine(line, points);
         }}
         onZoomTo={handleZoomTo}
         onUpdateDraftGeometry={(pts, mode) => {
@@ -1131,6 +1251,139 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
           setDraftMode(mode);
         }}
       />
+
+      {/* Point Edit Modal Overlay */}
+      {editingPoint && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 w-full max-w-md shadow-2xl space-y-5">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div className="flex items-center gap-2 text-amber-400 font-bold text-base">
+                <MapPin className="w-5 h-5" />
+                <span>Edit Survey Point</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingPoint(null)}
+                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-4 text-xs font-sans">
+              <div>
+                <label className="block text-slate-400 font-medium mb-1">Point Label / Name</label>
+                <input
+                  type="text"
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-amber-400 font-bold focus:outline-none focus:border-amber-500"
+                />
+              </div>
+
+              <div className="bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800/80 space-y-3">
+                <div className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">Ghana Grid (EPSG:2136)</div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-slate-400 text-[10px] mb-1">Easting (E) ft</label>
+                    <input
+                      type="number"
+                      value={editEasting}
+                      onChange={(e) => handleEditGhanaChange(e.target.value, editNorthing)}
+                      className="w-full bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1.5 text-slate-200 font-mono font-semibold focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-400 text-[10px] mb-1">Northing (N) ft</label>
+                    <input
+                      type="number"
+                      value={editNorthing}
+                      onChange={(e) => handleEditGhanaChange(editEasting, e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1.5 text-slate-200 font-mono font-semibold focus:outline-none focus:border-emerald-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800/80 space-y-3">
+                <div className="text-[11px] font-bold text-cyan-400 uppercase tracking-wider">WGS84 Lat / Lon (EPSG:4326)</div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-slate-400 text-[10px] mb-1">Latitude (°)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      value={editLat}
+                      onChange={(e) => handleEditWGSChange(e.target.value, editLon)}
+                      className="w-full bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1.5 text-slate-200 font-mono font-semibold focus:outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-slate-400 text-[10px] mb-1">Longitude (°)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      value={editLon}
+                      onChange={(e) => handleEditWGSChange(editLat, e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1.5 text-slate-200 font-mono font-semibold focus:outline-none focus:border-cyan-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-400 font-medium mb-1.5">Marker Color</label>
+                <div className="flex items-center gap-2">
+                  {['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4'].map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setEditColor(c)}
+                      className={`w-7 h-7 rounded-full border-2 transition-transform cursor-pointer ${
+                        editColor === c ? 'scale-125 border-white ring-2 ring-amber-400' : 'border-transparent opacity-80 hover:opacity-100'
+                      }`}
+                      style={{ backgroundColor: c }}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 pt-3 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => {
+                  if (onDeletePoint && editingPoint) {
+                    onDeletePoint(editingPoint.id);
+                  }
+                  setEditingPoint(null);
+                }}
+                className="px-3 py-2 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-400 border border-red-500/30 text-xs font-bold cursor-pointer flex items-center gap-1"
+              >
+                🗑️ Delete
+              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingPoint(null)}
+                  className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveEditPoint}
+                  className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow-lg cursor-pointer flex items-center gap-1.5"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>Update Point</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

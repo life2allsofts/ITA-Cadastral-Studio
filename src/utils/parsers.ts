@@ -180,43 +180,87 @@ export function parsePythonCode(code: string): MapDataset {
  * Parse CSV file or raw string into MapDataset
  */
 export function parseCSV(csvText: string, titleName: string = 'Imported CSV Map Data'): MapDataset {
-  const linesRaw = csvText.trim().split(/\r?\n/);
-  if (linesRaw.length < 2) {
-    throw new Error('CSV must contain at least a header row and one data row.');
+  const linesRaw = csvText.trim().split(/\r?\n/).filter((line) => line.trim() !== '');
+  if (linesRaw.length === 0) {
+    throw new Error('CSV file is empty.');
   }
 
-  const header = linesRaw[0].split(',').map((h) => h.trim().toLowerCase().replace(/['"]/g, ''));
+  const firstRowCells = linesRaw[0].split(',').map((cell) => cell.trim().replace(/['"]/g, ''));
+  
+  // Count how many cells in the first row are valid numbers
+  const numericCellsCount = firstRowCells.filter((cell) => cell !== '' && !isNaN(Number(cell))).length;
+  
+  // Check if first row is a header row or data row
+  const hasHeaderKeywords = firstRowCells.some((cell) => {
+    const lower = cell.toLowerCase();
+    return ['lat', 'latitude', 'lon', 'lng', 'longitude', 'easting', 'northing', 'label', 'name', 'site', 'station', 'point', 'x_gc', 'y_gc', 'n', 'e'].includes(lower);
+  });
+
+  // If 2 or more cells in first row are numbers and no header keywords, it's a data row!
+  const hasHeader = hasHeaderKeywords || (numericCellsCount < 2 && isNaN(Number(firstRowCells[0])));
+
+  let header: string[] = [];
+  let startIndex = 0;
+
+  if (hasHeader) {
+    header = firstRowCells.map((h) => h.toLowerCase());
+    startIndex = 1;
+  } else {
+    // Generate synthetic header
+    header = firstRowCells.map((_, idx) => `col_${idx + 1}`);
+    startIndex = 0;
+  }
 
   // Detect column indices
-  let latIdx = header.findIndex((h) => ['lat', 'latitude', 'y', 'lat_wgs84'].includes(h));
-  let lonIdx = header.findIndex((h) => ['lng', 'lon', 'longitude', 'x', 'lon_wgs84', 'long'].includes(h));
-  let northingIdx = header.findIndex((h) => ['northing', 'northing_ft', 'northing_m', 'n', 'y_gc'].includes(h));
-  let eastingIdx = header.findIndex((h) => ['easting', 'easting_ft', 'easting_m', 'e', 'x_gc'].includes(h));
-  let labelIdx = header.findIndex((h) => ['label', 'name', 'id', 'site', 'cluster', 'station', 'point'].includes(h));
+  let labelIdx = header.findIndex((h) => ['label', 'name', 'id', 'site', 'cluster', 'station', 'point', 'pnt', 'pt'].includes(h));
+  let eastingIdx = header.findIndex((h) => ['easting', 'easting_ft', 'easting_m', 'e', 'x_gc', 'east', 'easting_feet'].includes(h));
+  let northingIdx = header.findIndex((h) => ['northing', 'northing_ft', 'northing_m', 'n', 'y_gc', 'north', 'northing_feet'].includes(h));
+  let latIdx = header.findIndex((h) => ['lat', 'latitude', 'lat_wgs84', 'y_wgs84'].includes(h));
+  let lonIdx = header.findIndex((h) => ['lng', 'lon', 'longitude', 'lon_wgs84', 'x_wgs84', 'long'].includes(h));
+
+  // Handle generic 'x' and 'y' column names based on numeric range in first data row
+  const genericXIdx = header.findIndex((h) => h === 'x');
+  const genericYIdx = header.findIndex((h) => h === 'y');
+  if (genericXIdx !== -1 && genericYIdx !== -1 && linesRaw.length > startIndex) {
+    const sampleRow = linesRaw[startIndex].split(',').map((c) => c.trim().replace(/['"]/g, ''));
+    const xVal = parseFloat(sampleRow[genericXIdx]);
+    const yVal = parseFloat(sampleRow[genericYIdx]);
+    if (!isNaN(xVal) && !isNaN(yVal)) {
+      if (Math.abs(xVal) > 10000 || Math.abs(yVal) > 10000) {
+        if (eastingIdx === -1) eastingIdx = genericXIdx;
+        if (northingIdx === -1) northingIdx = genericYIdx;
+      } else {
+        if (lonIdx === -1) lonIdx = genericXIdx;
+        if (latIdx === -1) latIdx = genericYIdx;
+      }
+    }
+  }
 
   const points: MapPoint[] = [];
   let detectedFormat: 'wgs84' | 'ghana_grid' = 'wgs84';
 
-  for (let i = 1; i < linesRaw.length; i++) {
+  for (let i = startIndex; i < linesRaw.length; i++) {
     const row = linesRaw[i].split(',').map((cell) => cell.trim().replace(/['"]/g, ''));
     if (row.length < 2 || !row.some((cell) => cell !== '')) continue;
 
-    const label = labelIdx !== -1 && row[labelIdx] ? row[labelIdx] : `Point ${i}`;
+    let label = '';
+    if (labelIdx !== -1 && row[labelIdx]) {
+      label = row[labelIdx];
+    } else {
+      // Check if first column is non-numeric label
+      if (isNaN(parseFloat(row[0])) && row[0] !== '') {
+        label = row[0];
+      } else {
+        label = `Point ${points.length + 1}`;
+      }
+    }
 
     let lat = 0;
     let lon = 0;
     let eastingFt: number | undefined;
     let northingFt: number | undefined;
 
-    if (latIdx !== -1 && lonIdx !== -1 && row[latIdx] && row[lonIdx]) {
-      lat = parseFloat(row[latIdx]);
-      lon = parseFloat(row[lonIdx]);
-      if (!isNaN(lat) && !isNaN(lon)) {
-        const ghanaRes = wgs84ToGhanaGrid(lat, lon);
-        eastingFt = ghanaRes.eastingFt;
-        northingFt = ghanaRes.northingFt;
-      }
-    } else if (northingIdx !== -1 && eastingIdx !== -1 && row[northingIdx] && row[eastingIdx]) {
+    if (northingIdx !== -1 && eastingIdx !== -1 && row[northingIdx] && row[eastingIdx]) {
       northingFt = parseFloat(row[northingIdx]);
       eastingFt = parseFloat(row[eastingIdx]);
       detectedFormat = 'ghana_grid';
@@ -225,13 +269,20 @@ export function parseCSV(csvText: string, titleName: string = 'Imported CSV Map 
         lat = wgsRes.lat;
         lon = wgsRes.lon;
       }
+    } else if (latIdx !== -1 && lonIdx !== -1 && row[latIdx] && row[lonIdx]) {
+      lat = parseFloat(row[latIdx]);
+      lon = parseFloat(row[lonIdx]);
+      if (!isNaN(lat) && !isNaN(lon)) {
+        const ghanaRes = wgs84ToGhanaGrid(lat, lon);
+        eastingFt = ghanaRes.eastingFt;
+        northingFt = ghanaRes.northingFt;
+      }
     } else {
       // Fallback: search numeric columns
       const numbers = row.map((val) => parseFloat(val)).filter((val) => !isNaN(val));
       if (numbers.length >= 2) {
         const coordType = detectCoordinateType(numbers[0], numbers[1]);
         if (coordType === 'wgs84') {
-          // Assume numbers[0] = lat/lon
           if (Math.abs(numbers[0]) <= 15 && Math.abs(numbers[1]) <= 15) {
             lat = numbers[0];
             lon = numbers[1];
@@ -243,8 +294,18 @@ export function parseCSV(csvText: string, titleName: string = 'Imported CSV Map 
           eastingFt = ghanaRes.eastingFt;
           northingFt = ghanaRes.northingFt;
         } else {
-          northingFt = numbers[0];
-          eastingFt = numbers[1];
+          // Check which is easting and which is northing based on typical range
+          // Eastings in Ghana are larger (~600k-1.2M ft), Northings are (~50k-1.5M ft)
+          if (numbers[0] > 500000 && numbers[1] < numbers[0]) {
+            eastingFt = numbers[0];
+            northingFt = numbers[1];
+          } else if (numbers[1] > 500000 && numbers[0] < numbers[1]) {
+            eastingFt = numbers[1];
+            northingFt = numbers[0];
+          } else {
+            eastingFt = numbers[0];
+            northingFt = numbers[1];
+          }
           const wgsRes = ghanaGridToWGS84(eastingFt, northingFt);
           lat = wgsRes.lat;
           lon = wgsRes.lon;
@@ -253,7 +314,7 @@ export function parseCSV(csvText: string, titleName: string = 'Imported CSV Map 
       }
     }
 
-    if (lat !== 0 || lon !== 0) {
+    if (lat !== 0 || lon !== 0 || (eastingFt !== undefined && northingFt !== undefined)) {
       const details: Record<string, string | number> = {};
       header.forEach((colName, colIdx) => {
         if (row[colIdx] !== undefined) {
@@ -262,7 +323,7 @@ export function parseCSV(csvText: string, titleName: string = 'Imported CSV Map 
       });
 
       points.push({
-        id: `csv_pt_${i}`,
+        id: `csv_pt_${i + 1}_${Date.now()}`,
         name: label,
         lat,
         lon,
@@ -283,7 +344,7 @@ export function parseCSV(csvText: string, titleName: string = 'Imported CSV Map 
     points,
     lines: [],
     metadata: {
-      figureTitle: titleName,
+      figureTitle: '',
       crsUsed: detectedFormat === 'ghana_grid' ? 'Ghana Grid EPSG:2136' : 'WGS84 (EPSG:4326)',
     },
     createdAt: new Date().toISOString(),
