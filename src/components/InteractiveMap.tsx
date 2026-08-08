@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { MapDataset, AppSettings, BasemapStyle, MapPoint } from '../types';
+import { MapDataset, AppSettings, BasemapStyle, MapPoint, MapLine } from '../types';
 import { wgs84ToGhanaGrid } from '../utils/ghanaGrid';
 import { Layers, Compass, Crosshair, MapPin, Maximize2, Minimize2, Download, Plus, Minus, RefreshCw, AlertTriangle, ChevronDown, Check, Grid } from 'lucide-react';
+import { CoordinateEntryTool, EntryMode } from './CoordinateEntryTool';
 
 interface InteractiveMapProps {
   dataset: MapDataset;
@@ -12,6 +13,8 @@ interface InteractiveMapProps {
   onOpenExportModal?: () => void;
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
+  onAddPoint?: (point: MapPoint) => void;
+  onAddLine?: (line: MapLine) => void;
   className?: string;
 }
 
@@ -50,6 +53,8 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   onOpenExportModal,
   isFullscreen: propIsFullscreen,
   onToggleFullscreen,
+  onAddPoint,
+  onAddLine,
   className = '',
 }) => {
   const mapWrapperRef = useRef<HTMLDivElement>(null);
@@ -59,6 +64,12 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   const markersGroupRef = useRef<L.LayerGroup | null>(null);
   const linesGroupRef = useRef<L.LayerGroup | null>(null);
   const gridGroupRef = useRef<L.LayerGroup | null>(null);
+  const draftGroupRef = useRef<L.LayerGroup | null>(null);
+
+  // Coordinate Entry Tool state & Draft preview state
+  const [isCoordToolOpen, setIsCoordToolOpen] = useState(false);
+  const [draftPoints, setDraftPoints] = useState<MapPoint[]>([]);
+  const [draftMode, setDraftMode] = useState<EntryMode | 'none'>('none');
 
   // Fallback local full screen mode state
   const [localIsFullscreen, setLocalIsFullscreen] = useState(false);
@@ -209,6 +220,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         markersGroupRef.current = L.layerGroup().addTo(map);
         linesGroupRef.current = L.layerGroup().addTo(map);
         gridGroupRef.current = L.layerGroup().addTo(map);
+        draftGroupRef.current = L.layerGroup().addTo(map);
 
         // Map movement listener for coordinate grid recalculation
         map.on('moveend zoomend', () => {
@@ -540,17 +552,27 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         markersGroupRef.current?.addLayer(marker);
       });
 
-      // 2. Render Lines (Transects / Paths)
+      // 2. Render Lines & Polygons
       if (dataset.lines && dataset.lines.length > 0) {
         dataset.lines.forEach((line) => {
-          const polyline = L.polyline(line.coordinates, {
-            color: line.strokeColor || '#3b82f6',
-            weight: line.strokeWidth || 3,
-            dashArray: line.dashed ? '6, 6' : undefined,
-            opacity: 0.85,
-          });
-
-          linesGroupRef.current?.addLayer(polyline);
+          if (line.isPolygon) {
+            const polygon = L.polygon(line.coordinates, {
+              color: line.strokeColor || '#8b5cf6',
+              fillColor: line.fillColor || line.strokeColor || '#8b5cf6',
+              fillOpacity: 0.25,
+              weight: line.strokeWidth || 3,
+              dashArray: line.dashed ? '6, 6' : undefined,
+            });
+            linesGroupRef.current?.addLayer(polygon);
+          } else {
+            const polyline = L.polyline(line.coordinates, {
+              color: line.strokeColor || '#3b82f6',
+              weight: line.strokeWidth || 3,
+              dashArray: line.dashed ? '6, 6' : undefined,
+              opacity: 0.85,
+            });
+            linesGroupRef.current?.addLayer(polyline);
+          }
         });
       } else if (settings.autoConnectTransect && dataset.points.length >= 2) {
         // Connect sequential points with transect line
@@ -575,6 +597,73 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       console.error('Dataset render error on map:', err);
     }
   }, [dataset, settings, selectedPointId]);
+
+  // Smoothly zoom/fly to coordinate
+  const handleZoomTo = useCallback((lat: number, lon: number) => {
+    if (mapInstanceRef.current) {
+      mapInstanceRef.current.flyTo([lat, lon], 16, { animate: true, duration: 1.2 });
+    }
+  }, []);
+
+  // Live Draft Geometry Rendering Effect (For interactive Coordinate Entry Tool)
+  useEffect(() => {
+    if (!mapInstanceRef.current || !draftGroupRef.current) return;
+
+    draftGroupRef.current.clearLayers();
+
+    if (!draftPoints || draftPoints.length === 0) return;
+
+    // Render draft markers
+    draftPoints.forEach((pt, index) => {
+      const isLast = index === draftPoints.length - 1;
+      const markerHtml = `
+        <div class="relative flex items-center justify-center">
+          <div class="w-6 h-6 rounded-full flex items-center justify-center font-black text-[10px] text-slate-950 bg-amber-400 ring-4 ring-amber-400/60 shadow-2xl ${
+            isLast ? 'animate-bounce' : ''
+          }">
+            ${index + 1}
+          </div>
+          <div class="absolute left-7 whitespace-nowrap bg-slate-950/95 text-amber-300 text-[10px] font-mono font-bold px-2 py-0.5 rounded-md border border-amber-500/40 shadow-2xl">
+            ${pt.name}
+          </div>
+        </div>
+      `;
+
+      const customIcon = L.divIcon({
+        html: markerHtml,
+        className: 'draft-map-marker',
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
+      });
+
+      const marker = L.marker([pt.lat, pt.lon], { icon: customIcon });
+      draftGroupRef.current?.addLayer(marker);
+    });
+
+    // Render draft polylines or polygon preview
+    if (draftPoints.length >= 2) {
+      const coords: [number, number][] = draftPoints.map((p) => [p.lat, p.lon]);
+
+      if (draftMode === 'polygon' && draftPoints.length >= 3) {
+        const closedCoords = [...coords, coords[0]];
+        const poly = L.polygon(closedCoords, {
+          color: '#f59e0b',
+          fillColor: '#f59e0b',
+          fillOpacity: 0.25,
+          weight: 3,
+          dashArray: '6, 6',
+        });
+        draftGroupRef.current.addLayer(poly);
+      } else {
+        const line = L.polyline(coords, {
+          color: '#f59e0b',
+          weight: 3,
+          dashArray: '5, 5',
+        });
+        draftGroupRef.current.addLayer(line);
+      }
+    }
+  }, [draftPoints, draftMode]);
 
   // Recenter / Fit All Points
   const handleRecenter = () => {
@@ -717,6 +806,21 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
               </div>
             )}
           </div>
+
+          {/* Enter Coordinates Button */}
+          <button
+            onClick={() => setIsCoordToolOpen((prev) => !prev)}
+            id="btn-toggle-coord-tool"
+            className={`px-3 py-2 rounded-xl border font-extrabold text-xs shadow-2xl transition-all hover:scale-105 active:scale-95 flex items-center gap-1.5 cursor-pointer ${
+              isCoordToolOpen
+                ? 'bg-amber-500/20 text-amber-300 border-amber-500/60 shadow-amber-500/20 ring-2 ring-amber-500/40 font-black'
+                : 'bg-slate-900/95 text-slate-200 border-slate-800 hover:text-white hover:bg-slate-800'
+            }`}
+            title="Enter Point / Line / Polygon by Coordinates (Ghana Grid or WGS84)"
+          >
+            <Crosshair className="w-4 h-4 text-amber-400 stroke-[2.5]" />
+            <span className="hidden sm:inline">Enter Coordinates</span>
+          </button>
 
           {/* Grid Overlay Toggle Button */}
           <button
@@ -885,6 +989,23 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
           <span className="text-slate-500 text-[11px]">Move cursor over map to inspect coordinates...</span>
         )}
       </div>
+
+      {/* Interactive Floating Coordinate Entry Tool */}
+      <CoordinateEntryTool
+        isOpen={isCoordToolOpen}
+        onClose={() => setIsCoordToolOpen(false)}
+        onAddPoint={(pt) => {
+          if (onAddPoint) onAddPoint(pt);
+        }}
+        onAddLine={(line) => {
+          if (onAddLine) onAddLine(line);
+        }}
+        onZoomTo={handleZoomTo}
+        onUpdateDraftGeometry={(pts, mode) => {
+          setDraftPoints(pts);
+          setDraftMode(mode);
+        }}
+      />
     </div>
   );
 };

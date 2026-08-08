@@ -12,7 +12,7 @@ import { DataPreviewTable } from './components/DataPreviewTable';
 import { UserGuideModal } from './components/UserGuideModal';
 import { ExportModal } from './components/ExportModal';
 
-import { MapDataset, AppSettings, SourceFormat, MapPoint } from './types';
+import { MapDataset, AppSettings, SourceFormat, MapPoint, MapLine } from './types';
 import { parsePythonCode } from './utils/parsers';
 import { SAMPLE_PYTHON_CODE } from './data/sampleDatasets';
 import { X, ChevronLeft, ChevronRight, Layers, Table, Compass, Code, FileSpreadsheet, MapPin, Globe } from 'lucide-react';
@@ -67,6 +67,21 @@ export default function App() {
       points: [...prev.points, pt],
     }));
     setSelectedPoint(pt);
+  };
+
+  const handleAddPointFromMap = (pt: MapPoint) => {
+    setDataset((prev) => ({
+      ...prev,
+      points: [...prev.points, pt],
+    }));
+    setSelectedPoint(pt);
+  };
+
+  const handleAddLineFromMap = (line: MapLine) => {
+    setDataset((prev) => ({
+      ...prev,
+      lines: [...(prev.lines || []), line],
+    }));
   };
 
   // Full Screen Workspace Toggle Handler
@@ -253,6 +268,8 @@ export default function App() {
             onOpenExportModal={() => setIsExportModalOpen(true)}
             onToggleFullscreen={toggleFullscreen}
             isFullscreen={isFullscreen}
+            onAddPoint={handleAddPointFromMap}
+            onAddLine={handleAddLineFromMap}
             className="w-full h-full"
           />
         </div>

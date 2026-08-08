@@ -22,6 +22,8 @@ export interface MapLine {
   strokeColor?: string;
   strokeWidth?: number;
   dashed?: boolean;
+  isPolygon?: boolean;
+  fillColor?: string;
 }
 
 export interface DatasetMetadata {
