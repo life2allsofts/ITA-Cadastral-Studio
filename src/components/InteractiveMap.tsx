@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { MapDataset, AppSettings, BasemapStyle, MapPoint, MapLine } from '../types';
 import { wgs84ToGhanaGrid, ghanaGridToWGS84 } from '../utils/ghanaGrid';
-import { Layers, Compass, Crosshair, MapPin, Maximize2, Minimize2, Download, Plus, Minus, RefreshCw, AlertTriangle, ChevronDown, Check, Grid } from 'lucide-react';
+import { Layers, Compass, Crosshair, MapPin, Maximize2, Minimize2, Download, Plus, Minus, RefreshCw, AlertTriangle, ChevronDown, Check, Grid, Pencil, Spline, Hexagon, CheckCircle2 } from 'lucide-react';
 import { CoordinateEntryTool, EntryMode } from './CoordinateEntryTool';
 
 interface InteractiveMapProps {
@@ -83,6 +83,25 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   const [editLat, setEditLat] = useState('');
   const [editLon, setEditLon] = useState('');
   const [editColor, setEditColor] = useState('#10b981');
+
+  // Freehand Drawing Tool state
+  const [isFreehandMode, setIsFreehandMode] = useState(false);
+  const [freehandType, setFreehandType] = useState<'line' | 'polygon'>('polygon');
+  const [freehandColor, setFreehandColor] = useState('#a855f7');
+  const [freehandWidth, setFreehandWidth] = useState(3);
+  const [freehandName, setFreehandName] = useState('');
+  const [lastDrawnNotice, setLastDrawnNotice] = useState<string | null>(null);
+
+  const freehandLayerRef = useRef<L.LayerGroup | null>(null);
+  const isDrawingFreehandRef = useRef<boolean>(false);
+  const freehandStrokeRef = useRef<[number, number][]>([]);
+
+  useEffect(() => {
+    if (lastDrawnNotice) {
+      const timer = setTimeout(() => setLastDrawnNotice(null), 3500);
+      return () => clearTimeout(timer);
+    }
+  }, [lastDrawnNotice]);
 
   useEffect(() => {
     if (editingPoint) {
@@ -865,6 +884,171 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     }
   }, [draftPoints, draftMode, calculateDraftDistance]);
 
+  // Freehand Drawing Interaction Effect
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+
+    if (!freehandLayerRef.current) {
+      freehandLayerRef.current = L.layerGroup().addTo(map);
+    }
+
+    if (!isFreehandMode) {
+      map.getContainer().style.cursor = '';
+      try {
+        map.dragging.enable();
+      } catch (e) {}
+      freehandLayerRef.current.clearLayers();
+      return;
+    }
+
+    // Apply crosshair cursor when freehand mode active
+    map.getContainer().style.cursor = 'crosshair';
+
+    const updatePreview = () => {
+      if (!freehandLayerRef.current) return;
+      freehandLayerRef.current.clearLayers();
+      const pts = freehandStrokeRef.current;
+      if (pts.length < 2) return;
+
+      if (freehandType === 'polygon') {
+        if (pts.length >= 3) {
+          const poly = L.polygon(pts, {
+            color: freehandColor,
+            fillColor: freehandColor,
+            fillOpacity: 0.35,
+            weight: freehandWidth,
+          });
+          freehandLayerRef.current.addLayer(poly);
+        } else {
+          const line = L.polyline(pts, {
+            color: freehandColor,
+            weight: freehandWidth,
+            dashArray: '4, 4',
+          });
+          freehandLayerRef.current.addLayer(line);
+        }
+      } else {
+        const line = L.polyline(pts, {
+          color: freehandColor,
+          weight: freehandWidth,
+        });
+        freehandLayerRef.current.addLayer(line);
+      }
+    };
+
+    const handleStart = (e: L.LeafletMouseEvent | L.LeafletEvent) => {
+      const origEvent = 'originalEvent' in e ? (e.originalEvent as MouseEvent | TouchEvent) : null;
+      if (origEvent) {
+        const target = origEvent.target as HTMLElement | null;
+        if (target && target.closest('[data-export-hide="true"], .leaflet-control, input, button, select, [role="button"]')) {
+          return;
+        }
+        if ('button' in origEvent && origEvent.button !== undefined && origEvent.button !== 0) {
+          return;
+        }
+      }
+
+      isDrawingFreehandRef.current = true;
+      try {
+        map.dragging.disable();
+      } catch (err) {}
+
+      const latlng = 'latlng' in e ? (e as L.LeafletMouseEvent).latlng : null;
+      if (!latlng) return;
+
+      freehandStrokeRef.current = [[latlng.lat, latlng.lng]];
+      updatePreview();
+    };
+
+    const handleMove = (e: L.LeafletMouseEvent | L.LeafletEvent) => {
+      if (!isDrawingFreehandRef.current) return;
+      const latlng = 'latlng' in e ? (e as L.LeafletMouseEvent).latlng : null;
+      if (!latlng) return;
+
+      const stroke = freehandStrokeRef.current;
+      if (stroke.length > 0) {
+        const last = stroke[stroke.length - 1];
+        const dist = L.latLng(last[0], last[1]).distanceTo(latlng);
+        if (dist < 1.0) return;
+      }
+
+      stroke.push([latlng.lat, latlng.lng]);
+      updatePreview();
+    };
+
+    const handleEnd = () => {
+      if (!isDrawingFreehandRef.current) return;
+      isDrawingFreehandRef.current = false;
+      try {
+        map.dragging.enable();
+      } catch (err) {}
+
+      const pts = freehandStrokeRef.current;
+      if (pts.length >= 2) {
+        const isPoly = freehandType === 'polygon';
+        const finalCoords = [...pts];
+
+        if (isPoly && finalCoords.length >= 3) {
+          const first = finalCoords[0];
+          const last = finalCoords[finalCoords.length - 1];
+          if (first[0] !== last[0] || first[1] !== last[1]) {
+            finalCoords.push([first[0], first[1]]);
+          }
+        }
+
+        const autoCount = (dataset.lines?.length || 0) + 1;
+        const nameToUse = freehandName.trim() || `Drawn ${isPoly ? 'Polygon' : 'Line'} #${autoCount}`;
+
+        const newFeature: MapLine = {
+          id: `freehand_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+          name: nameToUse,
+          coordinates: finalCoords,
+          strokeColor: freehandColor,
+          strokeWidth: freehandWidth,
+          isPolygon: isPoly,
+          fillColor: isPoly ? freehandColor : undefined,
+        };
+
+        if (onAddLine) {
+          onAddLine(newFeature);
+          setLastDrawnNotice(`Added "${nameToUse}" to map dataset`);
+        }
+      }
+
+      freehandStrokeRef.current = [];
+      if (freehandLayerRef.current) {
+        freehandLayerRef.current.clearLayers();
+      }
+    };
+
+    map.on('mousedown', handleStart);
+    map.on('mousemove', handleMove);
+    map.on('mouseup', handleEnd);
+
+    map.on('touchstart', handleStart);
+    map.on('touchmove', handleMove);
+    map.on('touchend', handleEnd);
+
+    return () => {
+      map.off('mousedown', handleStart);
+      map.off('mousemove', handleMove);
+      map.off('mouseup', handleEnd);
+
+      map.off('touchstart', handleStart);
+      map.off('touchmove', handleMove);
+      map.off('touchend', handleEnd);
+
+      map.getContainer().style.cursor = '';
+      try {
+        map.dragging.enable();
+      } catch (err) {}
+      if (freehandLayerRef.current) {
+        freehandLayerRef.current.clearLayers();
+      }
+    };
+  }, [isFreehandMode, freehandType, freehandColor, freehandWidth, freehandName, onAddLine, dataset.lines]);
+
   // Recenter / Fit All Points
   const handleRecenter = () => {
     if (!mapInstanceRef.current || !dataset.points || dataset.points.length === 0) return;
@@ -1007,10 +1191,132 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         </div>
       )}
 
+      {/* Freehand Drawing Control Overlay Bar (Top Center) */}
+      {isFreehandMode && (
+        <div data-export-hide="true" className="absolute top-4 left-1/2 -translate-x-1/2 z-20 bg-slate-900/95 border border-purple-500/50 backdrop-blur-md rounded-2xl p-3 shadow-2xl flex flex-wrap items-center gap-3 text-xs text-slate-200 animate-in fade-in slide-in-from-top-4 duration-200 max-w-2xl w-auto select-none">
+          <div className="flex items-center gap-2 font-black text-purple-300 border-r border-slate-800 pr-3">
+            <Pencil className="w-4 h-4 text-purple-400 animate-pulse" />
+            <span className="hidden sm:inline">Freehand Drawing</span>
+          </div>
+
+          {/* Mode Switcher */}
+          <div className="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800 gap-1">
+            <button
+              type="button"
+              onClick={() => setFreehandType('polygon')}
+              className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer flex items-center gap-1.5 ${
+                freehandType === 'polygon'
+                  ? 'bg-purple-500 text-white shadow-md font-extrabold'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Hexagon className="w-3.5 h-3.5" />
+              <span>Polygon</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setFreehandType('line')}
+              className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer flex items-center gap-1.5 ${
+                freehandType === 'line'
+                  ? 'bg-purple-500 text-white shadow-md font-extrabold'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Spline className="w-3.5 h-3.5" />
+              <span>Line</span>
+            </button>
+          </div>
+
+          {/* Feature Label Input */}
+          <div className="hidden md:flex items-center gap-1.5 bg-slate-950 px-2 py-1 rounded-xl border border-slate-800">
+            <span className="text-[10px] font-bold text-slate-400 uppercase">Label:</span>
+            <input
+              type="text"
+              placeholder={`Drawn ${freehandType === 'polygon' ? 'Polygon' : 'Line'}`}
+              value={freehandName}
+              onChange={(e) => setFreehandName(e.target.value)}
+              className="bg-transparent border-none text-purple-300 text-xs font-semibold focus:outline-none w-28 placeholder:text-slate-600"
+            />
+          </div>
+
+          {/* Color Selector */}
+          <div className="flex items-center gap-1.5 border-r border-slate-800 pr-3">
+            {['#a855f7', '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#06b6d4'].map((color) => (
+              <button
+                key={color}
+                type="button"
+                onClick={() => setFreehandColor(color)}
+                className={`w-5 h-5 rounded-full transition-transform cursor-pointer border ${
+                  freehandColor === color ? 'scale-125 ring-2 ring-white border-transparent' : 'border-white/20 opacity-70 hover:opacity-100'
+                }`}
+                style={{ backgroundColor: color }}
+              />
+            ))}
+          </div>
+
+          {/* Stroke Width */}
+          <div className="hidden lg:flex items-center gap-1.5 border-r border-slate-800 pr-3">
+            <span className="text-[10px] text-slate-400 font-medium">Width:</span>
+            {[2, 3, 5, 8].map((w) => (
+              <button
+                key={w}
+                type="button"
+                onClick={() => setFreehandWidth(w)}
+                className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold transition-colors cursor-pointer ${
+                  freehandWidth === w
+                    ? 'bg-purple-500/40 text-purple-200 border border-purple-400/60 font-black'
+                    : 'bg-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {w}px
+              </button>
+            ))}
+          </div>
+
+          {/* Helper Badge */}
+          <div className="text-[10px] text-purple-200 font-medium bg-purple-950/70 border border-purple-500/40 px-2.5 py-1 rounded-lg flex items-center gap-1.5 shrink-0">
+            <span className="w-2 h-2 rounded-full bg-purple-400 animate-ping" />
+            <span>Click & drag on map</span>
+          </div>
+
+          {/* Close Freehand Mode */}
+          <button
+            type="button"
+            onClick={() => setIsFreehandMode(false)}
+            className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer ml-auto"
+            title="Exit Freehand Drawing Mode"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* Floating Toast Notice for newly created feature */}
+      {lastDrawnNotice && (
+        <div data-export-hide="true" className="absolute top-20 left-1/2 -translate-x-1/2 z-30 bg-emerald-950/90 border border-emerald-500/60 backdrop-blur-md rounded-xl px-4 py-2 shadow-2xl flex items-center gap-2 text-xs font-bold text-emerald-300 animate-in fade-in zoom-in duration-200">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+          <span>{lastDrawnNotice}</span>
+        </div>
+      )}
+
       {/* Floating Toolbar (Top Right) */}
       <div data-export-hide="true" className="absolute top-4 right-4 z-10 flex flex-col gap-2 items-end">
         {/* Action Header Buttons & Compact Basemap Dropdown */}
         <div className="flex items-center gap-2">
+          {/* Freehand Drawing Toggle Button */}
+          <button
+            onClick={() => setIsFreehandMode((prev) => !prev)}
+            id="btn-toggle-freehand"
+            className={`px-3 py-2 rounded-xl border font-extrabold text-xs shadow-2xl transition-all hover:scale-105 active:scale-95 flex items-center gap-1.5 cursor-pointer ${
+              isFreehandMode
+                ? 'bg-purple-500/20 text-purple-300 border-purple-500/60 shadow-purple-500/20 ring-2 ring-purple-500/40 font-black'
+                : 'bg-slate-900/95 text-slate-200 border-slate-800 hover:text-white hover:bg-slate-800'
+            }`}
+            title="Draw custom freehand lines and polygons directly on the map"
+          >
+            <Pencil className="w-4 h-4 text-purple-400 stroke-[2.5]" />
+            <span className="hidden sm:inline">Freehand Draw</span>
+          </button>
           {/* Compact Rectangular Basemap Selector Button */}
           <div className="relative">
             <button
