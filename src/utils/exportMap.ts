@@ -250,13 +250,70 @@ async function renderContainerToCanvasDataUrl(node: HTMLElement): Promise<string
   return canvas.toDataURL('image/png', 0.95);
 }
 
+export interface ExportPngOptions {
+  includeTitle?: boolean;
+  includeLegend?: boolean;
+  includeHud?: boolean;
+  hideUiControls?: boolean;
+}
+
 /**
  * Capture high-resolution DOM node as PNG image safely without cross-origin font errors or empty files
  */
-export async function captureMapNodeToPNG(node: HTMLElement, filename: string = 'MapForge_Figure.png'): Promise<string> {
+export async function captureMapNodeToPNG(
+  node: HTMLElement,
+  filename: string = 'MapForge_Figure.png',
+  options?: ExportPngOptions
+): Promise<string> {
+  const {
+    includeTitle = true,
+    includeLegend = true,
+    includeHud = true,
+    hideUiControls = true,
+  } = options || {};
+
+  // Track elements temporarily hidden during snapshot creation
+  const hiddenElements: { el: HTMLElement; origDisplay: string }[] = [];
+
+  const hideElement = (el: HTMLElement) => {
+    hiddenElements.push({ el, origDisplay: el.style.display });
+    el.style.display = 'none';
+  };
+
   let dataUrl: string | null = null;
 
   try {
+    // 1. Hide UI controls (zoom buttons, basemap switcher, fullscreen buttons)
+    if (hideUiControls) {
+      node.querySelectorAll('[data-export-hide="true"]').forEach((el) => {
+        hideElement(el as HTMLElement);
+      });
+      node.querySelectorAll('.leaflet-control-zoom, .leaflet-control-container').forEach((el) => {
+        hideElement(el as HTMLElement);
+      });
+    }
+
+    // 2. Hide Title Badge Overlay if user unchecked it
+    if (!includeTitle) {
+      node.querySelectorAll('[data-export-element="title"]').forEach((el) => {
+        hideElement(el as HTMLElement);
+      });
+    }
+
+    // 3. Hide Legend Overlay if user unchecked it
+    if (!includeLegend) {
+      node.querySelectorAll('[data-export-element="legend"]').forEach((el) => {
+        hideElement(el as HTMLElement);
+      });
+    }
+
+    // 4. Hide Coordinate HUD if user unchecked it
+    if (!includeHud) {
+      node.querySelectorAll('[data-export-element="hud"]').forEach((el) => {
+        hideElement(el as HTMLElement);
+      });
+    }
+
     dataUrl = await toPng(node, {
       quality: 0.95,
       pixelRatio: 2, // High DPI rendering
@@ -264,22 +321,39 @@ export async function captureMapNodeToPNG(node: HTMLElement, filename: string = 
       fontEmbedCSS: '',
       skipFonts: true,
       filter: (domNode) => {
-        if (domNode instanceof HTMLElement && domNode.classList.contains('leaflet-control-zoom')) {
-          return false;
+        if (domNode instanceof HTMLElement) {
+          if (
+            domNode.getAttribute('data-export-hide') === 'true' ||
+            domNode.classList.contains('export-hide') ||
+            domNode.classList.contains('leaflet-control-zoom')
+          ) {
+            return false;
+          }
         }
         return true;
       },
     });
   } catch (err) {
     console.warn('Standard toPng capture failed:', err);
+  } finally {
+    // Note: Do not restore hidden elements yet if fallback is needed, we restore after fallback
   }
 
   const isValid = dataUrl && dataUrl.startsWith('data:image/png') && dataUrl.length > 2000;
 
   if (!isValid) {
     console.warn('html-to-image returned empty URL, using HTML5 Canvas composite fallback');
-    dataUrl = await renderContainerToCanvasDataUrl(node);
+    try {
+      dataUrl = await renderContainerToCanvasDataUrl(node);
+    } catch (err) {
+      console.error('Canvas fallback failed:', err);
+    }
   }
+
+  // Restore all hidden elements back to original display state
+  hiddenElements.forEach(({ el, origDisplay }) => {
+    el.style.display = origDisplay;
+  });
 
   if (dataUrl && dataUrl.length > 200) {
     try {

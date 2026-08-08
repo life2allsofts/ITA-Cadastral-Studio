@@ -25,13 +25,28 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [copiedBib, setCopiedBib] = useState(false);
   const [isCapturingPNG, setIsCapturingPNG] = useState(false);
 
+  // PNG Figure Export Customization States
+  const [hideUiControls, setHideUiControls] = useState(true);
+  const [includeTitle, setIncludeTitle] = useState(true);
+  const [includeLegend, setIncludeLegend] = useState(true);
+  const [includeHud, setIncludeHud] = useState(true);
+
   if (!isOpen) return null;
 
   const handleExportPNG = async () => {
     setIsCapturingPNG(true);
     try {
       const mapEl = document.getElementById('interactive-map-container') || document.body;
-      await captureMapNodeToPNG(mapEl as HTMLElement, `${dataset.title.replace(/\s+/g, '_')}_MapFigure.png`);
+      await captureMapNodeToPNG(
+        mapEl as HTMLElement,
+        `${dataset.title.replace(/\s+/g, '_')}_MapFigure.png`,
+        {
+          hideUiControls,
+          includeTitle,
+          includeLegend,
+          includeHud,
+        }
+      );
     } catch (err) {
       console.error('Failed to capture PNG image:', err);
     } finally {
@@ -88,6 +103,59 @@ export const ExportModal: React.FC<ExportModalProps> = ({
             <p className="text-xs text-slate-400">
               Contains {dataset.points.length} spatial points ({dataset.metadata.crsUsed || 'EPSG:2136 / WGS84'})
             </p>
+          </div>
+
+          {/* PNG Map Customization Panel */}
+          <div className="p-4 rounded-2xl bg-slate-950/90 border border-slate-800 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-amber-400" />
+                PNG Figure Elements
+              </label>
+              <span className="text-[10px] text-slate-400">Choose what to include on exported image</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+              <label className="flex items-center gap-2 p-2 rounded-xl bg-slate-900 border border-slate-800 cursor-pointer hover:bg-slate-800/80 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={hideUiControls}
+                  onChange={(e) => setHideUiControls(e.target.checked)}
+                  className="rounded text-amber-500 focus:ring-amber-400 bg-slate-800 border-slate-700 w-4 h-4"
+                />
+                <span className="text-slate-200 text-[11px] font-medium">Clean Figure (Hide UI Buttons)</span>
+              </label>
+
+              <label className="flex items-center gap-2 p-2 rounded-xl bg-slate-900 border border-slate-800 cursor-pointer hover:bg-slate-800/80 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={includeTitle}
+                  onChange={(e) => setIncludeTitle(e.target.checked)}
+                  className="rounded text-amber-500 focus:ring-amber-400 bg-slate-800 border-slate-700 w-4 h-4"
+                />
+                <span className="text-slate-200 text-[11px] font-medium">Include Title Header</span>
+              </label>
+
+              <label className="flex items-center gap-2 p-2 rounded-xl bg-slate-900 border border-slate-800 cursor-pointer hover:bg-slate-800/80 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={includeLegend}
+                  onChange={(e) => setIncludeLegend(e.target.checked)}
+                  className="rounded text-amber-500 focus:ring-amber-400 bg-slate-800 border-slate-700 w-4 h-4"
+                />
+                <span className="text-slate-200 text-[11px] font-medium">Include Map Legend</span>
+              </label>
+
+              <label className="flex items-center gap-2 p-2 rounded-xl bg-slate-900 border border-slate-800 cursor-pointer hover:bg-slate-800/80 transition-colors">
+                <input
+                  type="checkbox"
+                  checked={includeHud}
+                  onChange={(e) => setIncludeHud(e.target.checked)}
+                  className="rounded text-amber-500 focus:ring-amber-400 bg-slate-800 border-slate-700 w-4 h-4"
+                />
+                <span className="text-slate-200 text-[11px] font-medium">Include Coordinate Inspector</span>
+              </label>
+            </div>
           </div>
 
           {/* Export Format Grid */}

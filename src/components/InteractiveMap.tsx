@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { MapDataset, AppSettings, BasemapStyle, MapPoint } from '../types';
 import { wgs84ToGhanaGrid } from '../utils/ghanaGrid';
-import { Layers, Compass, Crosshair, MapPin, Maximize2, Minimize2, Download, Plus, Minus, RefreshCw, AlertTriangle } from 'lucide-react';
+import { Layers, Compass, Crosshair, MapPin, Maximize2, Minimize2, Download, Plus, Minus, RefreshCw, AlertTriangle, ChevronDown, Check } from 'lucide-react';
 
 interface InteractiveMapProps {
   dataset: MapDataset;
@@ -71,8 +71,9 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     northingFt: number;
   } | null>(null);
 
-  // Active basemap selection
+  // Active basemap selection & dropdown menu toggle state
   const [currentBasemap, setCurrentBasemap] = useState<BasemapStyle>(settings.defaultBasemap);
+  const [isBasemapMenuOpen, setIsBasemapMenuOpen] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
   const [renderError, setRenderError] = useState<string | null>(null);
 
@@ -83,6 +84,8 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     { id: 'osm' as BasemapStyle, label: 'Streets (OSM)', icon: '🗺️' },
     { id: 'topo' as BasemapStyle, label: 'Topographic', icon: '🏔️' },
   ];
+
+  const activeStyleConfig = MAP_STYLES.find((s) => s.id === currentBasemap) || MAP_STYLES[0];
 
   // Multiple staged size invalidations to ensure smooth Leaflet map sizing
   const triggerInvalidateSize = () => {
@@ -484,7 +487,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
       {/* Full Screen Mode Notice Banner */}
       {isFullscreen && !onToggleFullscreen && (
-        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-20 bg-slate-900/95 backdrop-blur border border-amber-500/40 px-3.5 py-1.5 rounded-full shadow-2xl text-amber-400 text-xs font-bold flex items-center gap-2">
+        <div data-export-hide="true" className="absolute top-4 left-1/2 -translate-x-1/2 z-20 bg-slate-900/95 backdrop-blur border border-amber-500/40 px-3.5 py-1.5 rounded-full shadow-2xl text-amber-400 text-xs font-bold flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
           <span>Full Screen Map Canvas</span>
           <button
@@ -498,7 +501,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
       {/* Map Figure Title Badge Overlay */}
       {dataset.metadata.figureTitle && (
-        <div className="absolute top-4 left-4 z-10 max-w-md bg-slate-900/90 backdrop-blur border border-slate-800 p-3 rounded-2xl shadow-xl">
+        <div data-export-element="title" className="absolute top-4 left-4 z-10 max-w-md bg-slate-900/90 backdrop-blur border border-slate-800 p-3 rounded-2xl shadow-xl">
           <h2 className="font-extrabold text-sm text-white leading-snug">{dataset.metadata.figureTitle}</h2>
           <p className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
@@ -508,14 +511,61 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       )}
 
       {/* Floating Toolbar (Top Right) */}
-      <div className="absolute top-4 right-4 z-10 flex flex-col gap-2 items-end">
-        {/* Action Header Buttons */}
+      <div data-export-hide="true" className="absolute top-4 right-4 z-10 flex flex-col gap-2 items-end">
+        {/* Action Header Buttons & Compact Basemap Dropdown */}
         <div className="flex items-center gap-2">
+          {/* Compact Rectangular Basemap Selector Button */}
+          <div className="relative">
+            <button
+              onClick={() => setIsBasemapMenuOpen((prev) => !prev)}
+              id="btn-basemap-selector"
+              className="px-3 py-2 rounded-xl bg-slate-900/95 hover:bg-slate-800 border border-slate-800 backdrop-blur shadow-2xl text-slate-200 text-xs font-bold flex items-center gap-2 transition-all cursor-pointer"
+              title="Select Map Style / Basemap"
+            >
+              <span className="text-sm">{activeStyleConfig.icon}</span>
+              <span className="font-semibold text-white">{activeStyleConfig.label}</span>
+              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isBasemapMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {/* Dropdown Menu opening to the left/down */}
+            {isBasemapMenuOpen && (
+              <div className="absolute right-0 top-full mt-2 z-30 w-48 bg-slate-900/95 border border-slate-800 backdrop-blur rounded-2xl shadow-2xl p-1.5 flex flex-col gap-1 animate-in fade-in zoom-in-95 duration-150">
+                <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-800 mb-0.5">
+                  Select Basemap Style
+                </div>
+                {MAP_STYLES.map((style) => {
+                  const isSelected = currentBasemap === style.id;
+                  return (
+                    <button
+                      key={style.id}
+                      onClick={() => {
+                        setCurrentBasemap(style.id);
+                        setIsBasemapMenuOpen(false);
+                        triggerInvalidateSize();
+                      }}
+                      className={`px-2.5 py-2 rounded-xl flex items-center justify-between text-xs font-semibold transition-all cursor-pointer ${
+                        isSelected
+                          ? 'bg-amber-400 text-slate-950 font-black shadow-md'
+                          : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span>{style.icon}</span>
+                        <span>{style.label}</span>
+                      </div>
+                      {isSelected && <Check className="w-3.5 h-3.5 text-slate-950 stroke-[3]" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           {/* Full Screen Toggle Button */}
           <button
             onClick={toggleFullscreen}
             id="btn-toggle-fullscreen"
-            className={`px-3.5 py-2.5 rounded-xl border font-bold text-xs shadow-2xl transition-all hover:scale-105 active:scale-95 flex items-center gap-2 cursor-pointer ${
+            className={`px-3 py-2 rounded-xl border font-bold text-xs shadow-2xl transition-all hover:scale-105 active:scale-95 flex items-center gap-2 cursor-pointer ${
               isFullscreen
                 ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-amber-400/20 font-black'
                 : 'bg-slate-900/95 text-slate-200 border-slate-800 hover:text-white hover:bg-slate-800/90'
@@ -535,38 +585,13 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
             <button
               onClick={onOpenExportModal}
               id="btn-floating-export-map"
-              className="px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-extrabold text-xs shadow-2xl shadow-emerald-500/30 border border-emerald-400/40 transition-all hover:scale-105 active:scale-95 flex items-center gap-2 group cursor-pointer"
+              className="px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-extrabold text-xs shadow-2xl shadow-emerald-500/30 border border-emerald-400/40 transition-all hover:scale-105 active:scale-95 flex items-center gap-2 group cursor-pointer"
               title="Export Map Figure, GeoJSON, KML or Image"
             >
               <Download className="w-4 h-4 stroke-[2.5] group-hover:translate-y-0.5 transition-transform" />
               <span>Export Map</span>
             </button>
           )}
-        </div>
-
-        {/* Map View Mode Switcher Pills */}
-        <div className="bg-slate-900/95 backdrop-blur border border-slate-800 rounded-2xl p-1.5 shadow-2xl flex items-center gap-1 flex-wrap justify-end">
-          {MAP_STYLES.map((style) => {
-            const isSelected = currentBasemap === style.id;
-            return (
-              <button
-                key={style.id}
-                onClick={() => {
-                  setCurrentBasemap(style.id);
-                  triggerInvalidateSize();
-                }}
-                className={`px-2.5 py-1.5 rounded-xl flex items-center gap-1.5 text-[11px] font-bold transition-all cursor-pointer ${
-                  isSelected
-                    ? 'bg-amber-400 text-slate-950 shadow-md shadow-amber-400/20 scale-105 font-black'
-                    : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
-                }`}
-                title={`Switch to ${style.label}`}
-              >
-                <span className="text-sm">{style.icon}</span>
-                <span className="hidden sm:inline">{style.label}</span>
-              </button>
-            );
-          })}
         </div>
 
         {/* Map View & Zoom Controls */}
@@ -607,7 +632,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       </div>
 
       {/* Collapsible Map Legend Overlay (Bottom Right) */}
-      <div className="absolute bottom-16 right-4 z-10 bg-slate-900/95 backdrop-blur border border-slate-800 rounded-2xl shadow-2xl w-52 sm:w-60 overflow-hidden transition-all duration-300">
+      <div data-export-element="legend" className="absolute bottom-16 right-4 z-10 bg-slate-900/95 backdrop-blur border border-slate-800 rounded-2xl shadow-2xl w-52 sm:w-60 overflow-hidden transition-all duration-300">
         <div
           onClick={() => setLegendOpen(!legendOpen)}
           className="flex items-center justify-between px-3.5 py-2.5 cursor-pointer hover:bg-slate-800/60 transition-colors select-none border-b border-slate-800/80"
@@ -658,7 +683,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       </div>
 
       {/* Bottom Live Cursor Coordinate HUD */}
-      <div className="absolute bottom-4 left-4 z-10 bg-slate-900/95 backdrop-blur border border-slate-800 rounded-2xl px-4 py-2.5 shadow-xl flex items-center gap-4 text-xs font-mono">
+      <div data-export-element="hud" className="absolute bottom-4 left-4 z-10 bg-slate-900/95 backdrop-blur border border-slate-800 rounded-2xl px-4 py-2.5 shadow-xl flex items-center gap-4 text-xs font-mono">
         <div className="flex items-center gap-2 text-amber-400">
           <Crosshair className="w-4 h-4 animate-spin-slow" />
           <span className="font-bold text-[11px] uppercase tracking-wider text-slate-400">Inspector</span>
