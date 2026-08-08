@@ -1,8 +1,8 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { MapDataset, AppSettings, BasemapStyle, MapPoint } from '../types';
 import { wgs84ToGhanaGrid } from '../utils/ghanaGrid';
-import { Layers, Compass, Crosshair, MapPin, Maximize2, Minimize2, Download, Plus, Minus, RefreshCw, AlertTriangle, ChevronDown, Check } from 'lucide-react';
+import { Layers, Compass, Crosshair, MapPin, Maximize2, Minimize2, Download, Plus, Minus, RefreshCw, AlertTriangle, ChevronDown, Check, Grid } from 'lucide-react';
 
 interface InteractiveMapProps {
   dataset: MapDataset;
@@ -58,10 +58,14 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   const tileLayerRef = useRef<L.TileLayer | null>(null);
   const markersGroupRef = useRef<L.LayerGroup | null>(null);
   const linesGroupRef = useRef<L.LayerGroup | null>(null);
+  const gridGroupRef = useRef<L.LayerGroup | null>(null);
 
   // Fallback local full screen mode state
   const [localIsFullscreen, setLocalIsFullscreen] = useState(false);
   const isFullscreen = propIsFullscreen ?? localIsFullscreen;
+
+  // Grid Overlay Toggle state
+  const [showGridOverlay, setShowGridOverlay] = useState<boolean>(settings.showGridOverlay ?? true);
 
   // Live HUD Cursor state
   const [cursorPos, setCursorPos] = useState<{
@@ -204,6 +208,14 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         // Layer groups
         markersGroupRef.current = L.layerGroup().addTo(map);
         linesGroupRef.current = L.layerGroup().addTo(map);
+        gridGroupRef.current = L.layerGroup().addTo(map);
+
+        // Map movement listener for coordinate grid recalculation
+        map.on('moveend zoomend', () => {
+          if (isMounted) {
+            updateGridOverlayRef.current?.();
+          }
+        });
 
         // Cursor hover listener
         map.on('mousemove', (e: L.LeafletMouseEvent) => {
@@ -246,6 +258,151 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       }
     };
   }, []);
+
+  // Ref for Leaflet event callbacks
+  const updateGridOverlayRef = useRef<(() => void) | null>(null);
+
+  // Coordinate Grid Overlay Renderer (Dynamic Lat/Lon graticule lines)
+  const updateGridOverlay = useCallback(() => {
+    if (!mapInstanceRef.current || !gridGroupRef.current) return;
+
+    gridGroupRef.current.clearLayers();
+
+    if (!showGridOverlay) return;
+
+    const map = mapInstanceRef.current;
+    const zoom = map.getZoom();
+    const bounds = map.getBounds();
+
+    if (!bounds || !bounds.isValid()) return;
+
+    const south = bounds.getSouth();
+    const north = bounds.getNorth();
+    const west = bounds.getWest();
+    const east = bounds.getEast();
+
+    // Dynamic grid step selection in degrees based on zoom level
+    let step = 10;
+    if (zoom >= 17) step = 0.001;      // ~110 m
+    else if (zoom >= 15) step = 0.005; // ~550 m
+    else if (zoom >= 13) step = 0.02;  // ~2.2 km
+    else if (zoom >= 11) step = 0.05;  // ~5.5 km
+    else if (zoom >= 9) step = 0.2;    // ~22 km
+    else if (zoom >= 7) step = 0.5;    // ~55 km
+    else if (zoom >= 5) step = 2.0;    // ~220 km
+    else step = 10.0;
+
+    const minLat = Math.floor(south / step) * step;
+    const maxLat = Math.ceil(north / step) * step;
+    const minLon = Math.floor(west / step) * step;
+    const maxLon = Math.ceil(east / step) * step;
+
+    const formatCoord = (val: number, type: 'lat' | 'lon') => {
+      const absVal = Math.abs(val);
+      const decimals = step < 0.01 ? 3 : step < 0.1 ? 2 : step < 1 ? 2 : 1;
+      const formatted = absVal.toFixed(decimals);
+      if (type === 'lat') {
+        return val > 0 ? `${formatted}°N` : val < 0 ? `${formatted}°S` : `0° Eq`;
+      } else {
+        return val > 0 ? `${formatted}°E` : val < 0 ? `${formatted}°W` : `0° Mer`;
+      }
+    };
+
+    const isLightBasemap = currentBasemap === 'carto-light';
+    const gridColor = isLightBasemap ? '#0284c7' : '#38bdf8';
+    const gridOpacity = isLightBasemap ? 0.4 : 0.45;
+
+    // 1. Latitude Lines (Horizontal)
+    for (let lat = minLat; lat <= maxLat + step / 2; lat += step) {
+      const roundedLat = Math.round(lat * 100000) / 100000;
+      if (roundedLat < -90 || roundedLat > 90) continue;
+
+      const line = L.polyline(
+        [
+          [roundedLat, west - 2],
+          [roundedLat, east + 2],
+        ],
+        {
+          color: gridColor,
+          weight: 1,
+          opacity: gridOpacity,
+          dashArray: '3, 4',
+          interactive: false,
+        }
+      );
+      gridGroupRef.current.addLayer(line);
+
+      // Label tag on left edge of viewport
+      const labelLon = west + (east - west) * 0.02;
+      const labelMarker = L.marker([roundedLat, labelLon], {
+        icon: L.divIcon({
+          className: 'coord-grid-badge',
+          html: `<div class="px-1.5 py-0.5 rounded bg-slate-950/85 border border-cyan-500/40 text-[9px] font-mono text-cyan-300 font-bold shadow-md backdrop-blur select-none pointer-events-none">${formatCoord(
+            roundedLat,
+            'lat'
+          )}</div>`,
+          iconSize: [0, 0],
+          iconAnchor: [0, 8],
+        }),
+        interactive: false,
+      });
+      gridGroupRef.current.addLayer(labelMarker);
+    }
+
+    // 2. Longitude Lines (Vertical)
+    for (let lon = minLon; lon <= maxLon + step / 2; lon += step) {
+      const roundedLon = Math.round(lon * 100000) / 100000;
+      if (roundedLon < -180 || roundedLon > 180) continue;
+
+      const line = L.polyline(
+        [
+          [south - 2, roundedLon],
+          [north + 2, roundedLon],
+        ],
+        {
+          color: gridColor,
+          weight: 1,
+          opacity: gridOpacity,
+          dashArray: '3, 4',
+          interactive: false,
+        }
+      );
+      gridGroupRef.current.addLayer(line);
+
+      // Label tag on bottom edge of viewport
+      const labelLat = south + (north - south) * 0.03;
+      const labelMarker = L.marker([labelLat, roundedLon], {
+        icon: L.divIcon({
+          className: 'coord-grid-badge',
+          html: `<div class="px-1.5 py-0.5 rounded bg-slate-950/85 border border-cyan-500/40 text-[9px] font-mono text-cyan-300 font-bold shadow-md backdrop-blur select-none pointer-events-none">${formatCoord(
+            roundedLon,
+            'lon'
+          )}</div>`,
+          iconSize: [0, 0],
+          iconAnchor: [16, 0],
+        }),
+        interactive: false,
+      });
+      gridGroupRef.current.addLayer(labelMarker);
+    }
+  }, [showGridOverlay, currentBasemap]);
+
+  // Keep updateGridOverlayRef pointing to latest updateGridOverlay
+  useEffect(() => {
+    updateGridOverlayRef.current = updateGridOverlay;
+  }, [updateGridOverlay]);
+
+  // Sync state with settings.showGridOverlay
+  useEffect(() => {
+    if (typeof settings.showGridOverlay === 'boolean') {
+      setShowGridOverlay(settings.showGridOverlay);
+    }
+  }, [settings.showGridOverlay]);
+
+  // Re-draw grid whenever showGridOverlay, dataset or currentBasemap changes
+  useEffect(() => {
+    updateGridOverlay();
+  }, [updateGridOverlay, dataset]);
 
   // Sync settings basemap default if provided
   useEffect(() => {
@@ -560,6 +717,22 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
               </div>
             )}
           </div>
+
+          {/* Grid Overlay Toggle Button */}
+          <button
+            onClick={() => setShowGridOverlay((prev) => !prev)}
+            id="btn-toggle-grid-overlay"
+            className={`px-3 py-2 rounded-xl border font-bold text-xs shadow-2xl transition-all hover:scale-105 active:scale-95 flex items-center gap-1.5 cursor-pointer ${
+              showGridOverlay
+                ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/50 shadow-cyan-500/10'
+                : 'bg-slate-900/95 text-slate-400 border-slate-800 hover:text-white hover:bg-slate-800'
+            }`}
+            title={showGridOverlay ? 'Turn Off Lat/Lon Coordinate Grid' : 'Turn On Lat/Lon Coordinate Grid'}
+          >
+            <Grid className="w-4 h-4 text-cyan-400" />
+            <span className="hidden sm:inline">Grid</span>
+            <span className={`w-1.5 h-1.5 rounded-full ${showGridOverlay ? 'bg-cyan-400 animate-pulse' : 'bg-slate-600'}`} />
+          </button>
 
           {/* Full Screen Toggle Button */}
           <button
