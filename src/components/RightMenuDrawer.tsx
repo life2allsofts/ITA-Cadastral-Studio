@@ -38,9 +38,9 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      {/* Backdrop */}
-      <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm transition-opacity" onClick={onClose} />
+    <div className="fixed inset-0 z-[100000] flex justify-end">
+      {/* Backdrop without blur */}
+      <div className="fixed inset-0 bg-slate-950/40 transition-opacity" onClick={onClose} />
 
       {/* Drawer content panel */}
       <div className="relative w-96 max-w-[90vw] bg-slate-900 border-l border-slate-800 h-full flex flex-col z-10 shadow-2xl animate-in slide-in-from-right duration-200">
@@ -67,7 +67,7 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
                 <Award className="w-4 h-4" /> Application Specs
               </span>
               <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                v1.2.1 Research Edition
+                v1.3.0 Research Edition
               </span>
             </div>
 

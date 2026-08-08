@@ -112,7 +112,10 @@ export default function App() {
   }, [isFullscreen]);
 
   return (
-    <div className={`h-screen w-screen flex flex-col overflow-hidden font-sans ${settings.darkMode ? 'bg-slate-950 text-slate-100' : 'bg-slate-100 text-slate-900'}`}>
+    <div
+      ref={workspaceRef}
+      className={`h-screen w-screen flex flex-col overflow-hidden font-sans ${settings.darkMode ? 'bg-slate-950 text-slate-100' : 'bg-slate-100 text-slate-900'}`}
+    >
       {/* Top Header Navigation */}
       <Header
         dataset={dataset}
@@ -151,16 +154,15 @@ export default function App() {
 
       {/* Main App Body Workspace */}
       <main
-        ref={workspaceRef}
         className={
           isFullscreen
-            ? 'fixed inset-0 z-[9999] w-screen h-screen bg-slate-950 flex overflow-hidden p-0 m-0'
+            ? 'flex-1 h-0 min-h-0 w-full flex relative overflow-hidden bg-slate-950'
             : 'flex-1 h-0 min-h-0 w-full flex relative overflow-hidden'
         }
       >
         {/* Full Screen Mode Notice Banner */}
         {isFullscreen && (
-          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 bg-slate-900/95 backdrop-blur border border-amber-500/40 px-3.5 py-1.5 rounded-full shadow-2xl text-amber-400 text-xs font-bold flex items-center gap-2">
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 bg-slate-900/95 border border-amber-500/40 px-3.5 py-1.5 rounded-full shadow-2xl text-amber-400 text-xs font-bold flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
             <span>Full Screen Interactive Workspace</span>
             <button
@@ -249,6 +251,8 @@ export default function App() {
             onSelectPoint={setSelectedPoint}
             selectedPointId={selectedPoint?.id}
             onOpenExportModal={() => setIsExportModalOpen(true)}
+            onToggleFullscreen={toggleFullscreen}
+            isFullscreen={isFullscreen}
             className="w-full h-full"
           />
         </div>

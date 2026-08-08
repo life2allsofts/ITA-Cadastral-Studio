@@ -73,9 +73,9 @@ export const LeftMenuDrawer: React.FC<LeftMenuDrawerProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex">
-      {/* Backdrop */}
-      <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-sm transition-opacity" onClick={onClose} />
+    <div className="fixed inset-0 z-[100000] flex">
+      {/* Backdrop without blur */}
+      <div className="fixed inset-0 bg-slate-950/40 transition-opacity" onClick={onClose} />
 
       {/* Drawer content panel */}
       <div className="relative w-80 max-w-[85vw] bg-slate-900 border-r border-slate-800 h-full flex flex-col z-10 shadow-2xl animate-in slide-in-from-left duration-200">
