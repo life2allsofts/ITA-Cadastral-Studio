@@ -1,7 +1,8 @@
 @import "tailwindcss";
 
 /* Leaflet Custom DivIcon styles */
-.custom-map-marker {
+.custom-map-marker,
+.draft-map-marker {
   background: transparent !important;
   border: none !important;
 }

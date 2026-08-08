@@ -605,6 +605,26 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     }
   }, []);
 
+  // Helper to calculate total length/perimeter of drafting geometry in meters & feet
+  const calculateDraftDistance = useCallback(
+    (points: MapPoint[], isClosed: boolean = false): { meters: number; feet: number } => {
+      if (points.length < 2) return { meters: 0, feet: 0 };
+      let totalMeters = 0;
+      for (let i = 0; i < points.length - 1; i++) {
+        const p1 = L.latLng(points[i].lat, points[i].lon);
+        const p2 = L.latLng(points[i + 1].lat, points[i + 1].lon);
+        totalMeters += p1.distanceTo(p2);
+      }
+      if (isClosed && points.length >= 3) {
+        const pFirst = L.latLng(points[0].lat, points[0].lon);
+        const pLast = L.latLng(points[points.length - 1].lat, points[points.length - 1].lon);
+        totalMeters += pLast.distanceTo(pFirst);
+      }
+      return { meters: totalMeters, feet: totalMeters * 3.28084 };
+    },
+    []
+  );
+
   // Live Draft Geometry Rendering Effect (For interactive Coordinate Entry Tool)
   useEffect(() => {
     if (!mapInstanceRef.current || !draftGroupRef.current) return;
@@ -613,18 +633,38 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
     if (!draftPoints || draftPoints.length === 0) return;
 
-    // Render draft markers
+    const isPoly = draftMode === 'polygon';
+
+    // 1. Render Draft Vertices / Pins with distinct styling
     draftPoints.forEach((pt, index) => {
+      const isFirst = index === 0;
       const isLast = index === draftPoints.length - 1;
+
+      let badgeBg = 'bg-amber-400 text-slate-950 ring-amber-400/60';
+      let badgeLabel = `${index + 1}`;
+      let extraClass = '';
+
+      if (isPoly && isFirst) {
+        // Vertex #1 is the closing target anchor!
+        badgeBg = 'bg-emerald-400 text-slate-950 ring-emerald-400/80 font-black';
+        badgeLabel = 'V1 🎯';
+        extraClass = 'ring-4 animate-pulse';
+      } else if (isLast) {
+        // Active latest vertex
+        badgeBg = 'bg-amber-400 text-slate-950 ring-amber-400/80 font-black';
+        extraClass = 'ring-4 animate-bounce';
+      } else {
+        badgeBg = 'bg-slate-800 text-amber-300 ring-amber-500/40 border border-amber-500/50';
+      }
+
       const markerHtml = `
         <div class="relative flex items-center justify-center">
-          <div class="w-6 h-6 rounded-full flex items-center justify-center font-black text-[10px] text-slate-950 bg-amber-400 ring-4 ring-amber-400/60 shadow-2xl ${
-            isLast ? 'animate-bounce' : ''
-          }">
-            ${index + 1}
+          <div class="w-7 h-7 rounded-full flex items-center justify-center font-black text-[11px] shadow-2xl transition-all ${badgeBg} ${extraClass}">
+            ${badgeLabel}
           </div>
-          <div class="absolute left-7 whitespace-nowrap bg-slate-950/95 text-amber-300 text-[10px] font-mono font-bold px-2 py-0.5 rounded-md border border-amber-500/40 shadow-2xl">
-            ${pt.name}
+          <div class="absolute left-8 whitespace-nowrap bg-slate-950/95 text-amber-300 text-[10px] font-mono font-bold px-2 py-0.5 rounded-md border border-amber-500/50 shadow-2xl flex items-center gap-1.5">
+            <span>${pt.name}</span>
+            <span class="text-slate-400 font-normal">E:${pt.eastingFt?.toFixed(0) ?? '—'} N:${pt.northingFt?.toFixed(0) ?? '—'}</span>
           </div>
         </div>
       `;
@@ -632,38 +672,72 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       const customIcon = L.divIcon({
         html: markerHtml,
         className: 'draft-map-marker',
-        iconSize: [24, 24],
-        iconAnchor: [12, 12],
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
       });
 
       const marker = L.marker([pt.lat, pt.lon], { icon: customIcon });
+
+      // Add detailed popup to draft vertex on click
+      const popupHtml = `
+        <div class="p-3 bg-slate-900 text-slate-100 rounded-xl border border-slate-700 font-sans min-w-[200px]">
+          <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-1.5 mb-2">
+            <span class="font-extrabold text-xs text-amber-400 uppercase tracking-wider">Draft Vertex #${index + 1}</span>
+            ${isPoly && isFirst ? '<span class="text-[10px] font-bold text-emerald-400 bg-emerald-500/20 px-1.5 py-0.5 rounded">Closing Target</span>' : ''}
+          </div>
+          <div class="text-xs font-bold text-white mb-2">${pt.name}</div>
+          <div class="space-y-1 font-mono text-[11px]">
+            <div class="flex justify-between"><span class="text-slate-400">Easting:</span><span class="text-amber-300 font-bold">${pt.eastingFt?.toLocaleString() ?? '—'}${pt.eastingFt == null ? '' : ' ft'}</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Northing:</span><span class="text-amber-300 font-bold">${pt.northingFt?.toLocaleString() ?? '—'}${pt.northingFt == null ? '' : ' ft'}</span></div>
+            <div class="flex justify-between border-t border-slate-800 pt-1 mt-1"><span class="text-slate-400">Lat:</span><span>${pt.lat.toFixed(6)}°</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Lon:</span><span>${pt.lon.toFixed(6)}°</span></div>
+          </div>
+        </div>
+      `;
+      marker.bindPopup(popupHtml, { className: 'dark-leaflet-popup' });
+
       draftGroupRef.current?.addLayer(marker);
     });
 
-    // Render draft polylines or polygon preview
+    // 2. Render Draft Segments & Polygon Fill Preview
     if (draftPoints.length >= 2) {
       const coords: [number, number][] = draftPoints.map((p) => [p.lat, p.lon]);
 
-      if (draftMode === 'polygon' && draftPoints.length >= 3) {
-        const closedCoords = [...coords, coords[0]];
-        const poly = L.polygon(closedCoords, {
-          color: '#f59e0b',
-          fillColor: '#f59e0b',
-          fillOpacity: 0.25,
+      // Drawn Active Segments (1 -> 2 -> ... -> N)
+      const activePolyline = L.polyline(coords, {
+        color: isPoly ? '#a855f7' : '#3b82f6',
+        weight: 4,
+        dashArray: '8, 8',
+        opacity: 0.95,
+      });
+      draftGroupRef.current.addLayer(activePolyline);
+
+      // Distinct Closing Segment Guide for Polygon Mode
+      if (isPoly) {
+        // Draw dashed guide segment from Vertex #N back to Vertex #1
+        const closingSegment = L.polyline([coords[coords.length - 1], coords[0]], {
+          color: '#06b6d4', // Cyan guide line
           weight: 3,
-          dashArray: '6, 6',
+          dashArray: '4, 8',
+          opacity: 0.9,
         });
-        draftGroupRef.current.addLayer(poly);
-      } else {
-        const line = L.polyline(coords, {
-          color: '#f59e0b',
-          weight: 3,
-          dashArray: '5, 5',
-        });
-        draftGroupRef.current.addLayer(line);
+        draftGroupRef.current.addLayer(closingSegment);
+
+        // Render filled polygon area preview if N >= 3
+        if (draftPoints.length >= 3) {
+          const closedCoords = [...coords, coords[0]];
+          const polyPreview = L.polygon(closedCoords, {
+            color: '#a855f7',
+            fillColor: '#a855f7',
+            fillOpacity: 0.2,
+            weight: 2,
+            dashArray: '4, 4',
+          });
+          draftGroupRef.current.addLayer(polyPreview);
+        }
       }
     }
-  }, [draftPoints, draftMode]);
+  }, [draftPoints, draftMode, calculateDraftDistance]);
 
   // Recenter / Fit All Points
   const handleRecenter = () => {
@@ -753,6 +827,57 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
             <span>War Office Transverse Mercator (EPSG:2136)</span>
           </p>
+        </div>
+      )}
+
+      {/* Floating Active Drafting Layer Status Banner */}
+      {draftPoints && draftPoints.length > 0 && (
+        <div data-export-hide="true" className="absolute top-4 left-1/2 -translate-x-1/2 z-20 bg-slate-900/95 border border-amber-500/60 px-4 py-2 rounded-2xl shadow-2xl backdrop-blur flex items-center gap-3 animate-in fade-in slide-in-from-top-4 duration-200 max-w-[90vw] overflow-x-auto">
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500"></span>
+            </span>
+            <span className="text-xs font-black text-amber-300 uppercase tracking-wider">
+              Drafting Layer
+            </span>
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+              {draftMode.toUpperCase()}: {draftPoints.length} {draftPoints.length === 1 ? 'pt' : 'pts'}
+            </span>
+          </div>
+
+          {draftPoints.length >= 2 && (
+            <div className="hidden md:flex items-center gap-2 text-xs font-mono text-slate-300 border-l border-slate-800 pl-3 shrink-0">
+              <span className="text-slate-400">Dist:</span>
+              <span className="font-bold text-amber-300">
+                {calculateDraftDistance(draftPoints, draftMode === 'polygon').feet.toLocaleString(undefined, { maximumFractionDigits: 1 })} ft
+              </span>
+              <span className="text-slate-500 text-[10px]">
+                ({calculateDraftDistance(draftPoints, draftMode === 'polygon').meters.toLocaleString(undefined, { maximumFractionDigits: 1 })} m)
+              </span>
+            </div>
+          )}
+
+          {draftMode === 'polygon' && draftPoints.length >= 3 && (
+            <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 animate-pulse shrink-0">
+              Closing Guide Active 🎯
+            </span>
+          )}
+
+          <button
+            onClick={() => {
+              if (mapInstanceRef.current && draftPoints.length > 0) {
+                const bounds = L.latLngBounds(draftPoints.map((p) => [p.lat, p.lon]));
+                if (bounds.isValid()) {
+                  mapInstanceRef.current.fitBounds(bounds, { padding: [60, 60] });
+                }
+              }
+            }}
+            className="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-[10px] font-bold border border-amber-500/40 transition-colors shrink-0 cursor-pointer ml-1"
+            title="Zoom to fit drafting geometry"
+          >
+            Zoom to Draft
+          </button>
         </div>
       )}
 
