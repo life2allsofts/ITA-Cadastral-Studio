@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Code, FileSpreadsheet, MapPin, Globe, Compass, Table, Palette, HelpCircle, Layers, CheckCircle2, Download } from 'lucide-react';
+import { X, Code, FileSpreadsheet, MapPin, Globe, Compass, Table, Palette, HelpCircle, Layers, CheckCircle2, Download, Trash2, PlusCircle } from 'lucide-react';
 import { SourceFormat, AppSettings } from '../types';
 
 interface LeftMenuDrawerProps {
@@ -9,6 +9,7 @@ interface LeftMenuDrawerProps {
   onSelectTab: (tab: SourceFormat | 'inspector' | 'converter' | 'styling') => void;
   onOpenUserGuide: () => void;
   onOpenExportModal?: () => void;
+  onNewProject?: () => void;
   settings: AppSettings;
   onUpdateSettings: (newSettings: Partial<AppSettings>) => void;
 }
@@ -20,6 +21,7 @@ export const LeftMenuDrawer: React.FC<LeftMenuDrawerProps> = ({
   onSelectTab,
   onOpenUserGuide,
   onOpenExportModal,
+  onNewProject,
   settings,
   onUpdateSettings,
 }) => {
@@ -95,6 +97,22 @@ export const LeftMenuDrawer: React.FC<LeftMenuDrawerProps> = ({
 
         {/* Feature Navigation List */}
         <div className="flex-1 overflow-y-auto p-3 space-y-1.5">
+          {onNewProject && (
+            <div className="mb-3">
+              <button
+                onClick={() => {
+                  onNewProject();
+                  onClose();
+                }}
+                id="btn-new-project-drawer"
+                className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-red-500/20 via-amber-500/20 to-red-500/20 hover:from-red-500/30 hover:to-amber-500/30 border border-amber-500/40 text-amber-300 hover:text-white font-extrabold text-xs flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer"
+              >
+                <PlusCircle className="w-4 h-4 text-amber-400 stroke-[2.5]" />
+                <span>New Project / Clear Canvas</span>
+              </button>
+            </div>
+          )}
+
           <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
             Data Sources & Tools
           </p>

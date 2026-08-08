@@ -24,7 +24,7 @@ interface CoordinateEntryToolProps {
   isOpen: boolean;
   onClose: () => void;
   onAddPoint: (point: MapPoint) => void;
-  onAddLine: (line: MapLine) => void;
+  onAddLine: (line: MapLine, points?: MapPoint[]) => void;
   onZoomTo: (lat: number, lon: number) => void;
   onUpdateDraftGeometry: (points: MapPoint[], mode: EntryMode | 'none') => void;
 }
@@ -241,7 +241,7 @@ export const CoordinateEntryTool: React.FC<CoordinateEntryToolProps> = ({
       dashed: false,
     };
 
-    onAddLine(newLine);
+    onAddLine(newLine, draftPoints);
 
     setFeedback({
       type: 'success',
@@ -314,7 +314,7 @@ export const CoordinateEntryTool: React.FC<CoordinateEntryToolProps> = ({
       fillColor: '#8b5cf6',
     };
 
-    onAddLine(newPoly);
+    onAddLine(newPoly, draftPoints);
 
     setFeedback({
       type: 'success',

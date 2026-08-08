@@ -18,7 +18,7 @@ export function parsePythonCode(code: string): MapDataset {
   if (titleMatch) {
     metadata.figureTitle = titleMatch[1].replace(/\\n/g, ' ');
   } else {
-    metadata.figureTitle = 'Figure 1: Geospatial Distribution of Points';
+    metadata.figureTitle = '';
   }
 
   // 2. Extract savefig filename from plt.savefig("...")

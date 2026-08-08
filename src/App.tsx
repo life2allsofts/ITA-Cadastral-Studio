@@ -17,9 +17,23 @@ import { parsePythonCode } from './utils/parsers';
 import { SAMPLE_PYTHON_CODE } from './data/sampleDatasets';
 import { X, ChevronLeft, ChevronRight, Layers, Table, Compass, Code, FileSpreadsheet, MapPin, Globe } from 'lucide-react';
 
+const EMPTY_DATASET: MapDataset = {
+  id: 'empty_project',
+  title: 'New Survey Canvas',
+  description: 'Blank map canvas ready for coordinate entry or data import',
+  sourceFormat: 'code',
+  points: [],
+  lines: [],
+  metadata: {
+    figureTitle: '',
+    crsUsed: 'Ghana Grid EPSG:2136 & WGS84',
+  },
+  createdAt: new Date().toISOString(),
+};
+
 export default function App() {
   // Application State
-  const [dataset, setDataset] = useState<MapDataset>(() => parsePythonCode(SAMPLE_PYTHON_CODE));
+  const [dataset, setDataset] = useState<MapDataset>(EMPTY_DATASET);
   const [selectedPoint, setSelectedPoint] = useState<MapPoint | null>(null);
 
   // Active workspace tab
@@ -37,6 +51,7 @@ export default function App() {
   // Modal toggles
   const [isUserGuideOpen, setIsUserGuideOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [isConfirmClearOpen, setIsConfirmClearOpen] = useState(false);
 
   // Settings
   const [settings, setSettings] = useState<AppSettings>({
@@ -44,7 +59,7 @@ export default function App() {
     darkMode: true,
     defaultBasemap: 'carto-dark',
     coordDisplayMode: 'both',
-    autoConnectTransect: true,
+    autoConnectTransect: false,
     showGridOverlay: true,
     showPointLabels: true,
     exportDpi: 300,
@@ -77,11 +92,22 @@ export default function App() {
     setSelectedPoint(pt);
   };
 
-  const handleAddLineFromMap = (line: MapLine) => {
-    setDataset((prev) => ({
-      ...prev,
-      lines: [...(prev.lines || []), line],
-    }));
+  const handleAddLineFromMap = (line: MapLine, points?: MapPoint[]) => {
+    setDataset((prev) => {
+      const existingPointIds = new Set(prev.points.map((p) => p.id));
+      const pointsToAdd = (points || []).filter((p) => !existingPointIds.has(p.id));
+      return {
+        ...prev,
+        points: [...prev.points, ...pointsToAdd],
+        lines: [...(prev.lines || []), line],
+      };
+    });
+  };
+
+  const handleConfirmClearCanvas = () => {
+    setDataset(EMPTY_DATASET);
+    setSelectedPoint(null);
+    setIsConfirmClearOpen(false);
   };
 
   // Full Screen Workspace Toggle Handler
@@ -154,6 +180,7 @@ export default function App() {
         }}
         onOpenUserGuide={() => setIsUserGuideOpen(true)}
         onOpenExportModal={() => setIsExportModalOpen(true)}
+        onNewProject={() => setIsConfirmClearOpen(true)}
         settings={settings}
         onUpdateSettings={handleUpdateSettings}
       />
@@ -291,6 +318,39 @@ export default function App() {
         onClose={() => setIsExportModalOpen(false)}
         dataset={dataset}
       />
+
+      {/* Clear Canvas / New Project Confirmation Modal */}
+      {isConfirmClearOpen && (
+        <div className="fixed inset-0 z-[1000000] flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm transition-opacity"
+            onClick={() => setIsConfirmClearOpen(false)}
+          />
+          <div className="relative w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl z-10 animate-in fade-in zoom-in-95 duration-200">
+            <div className="w-12 h-12 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-400 flex items-center justify-center mb-4">
+              <X className="w-6 h-6 stroke-[2.5]" />
+            </div>
+            <h3 className="text-lg font-extrabold text-white tracking-tight">Start New Project / Clear Canvas?</h3>
+            <p className="text-xs text-slate-300 mt-2 leading-relaxed">
+              Are you sure you want to clear the active map view and reset everything? All current points, lines, polygons, and imported layers will be permanently removed.
+            </p>
+            <div className="mt-6 flex items-center justify-end gap-3">
+              <button
+                onClick={() => setIsConfirmClearOpen(false)}
+                className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleConfirmClearCanvas}
+                className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-red-500 to-amber-600 hover:from-red-400 hover:to-amber-500 text-slate-950 text-xs font-extrabold shadow-lg shadow-red-500/20 transition-all cursor-pointer"
+              >
+                Yes, Clear Canvas
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -687,8 +687,8 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
           </div>
           <div class="text-xs font-bold text-white mb-2">${pt.name}</div>
           <div class="space-y-1 font-mono text-[11px]">
-            <div class="flex justify-between"><span class="text-slate-400">Easting:</span><span class="text-amber-300 font-bold">${pt.eastingFt?.toLocaleString() ?? '—'}${pt.eastingFt == null ? '' : ' ft'}</span></div>
-            <div class="flex justify-between"><span class="text-slate-400">Northing:</span><span class="text-amber-300 font-bold">${pt.northingFt?.toLocaleString() ?? '—'}${pt.northingFt == null ? '' : ' ft'}</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Easting:</span><span class="text-amber-300 font-bold">${pt.eastingFt?.toLocaleString() ?? '—'} ft</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">Northing:</span><span class="text-amber-300 font-bold">${pt.northingFt?.toLocaleString() ?? '—'} ft</span></div>
             <div class="flex justify-between border-t border-slate-800 pt-1 mt-1"><span class="text-slate-400">Lat:</span><span>${pt.lat.toFixed(6)}°</span></div>
             <div class="flex justify-between"><span class="text-slate-400">Lon:</span><span>${pt.lon.toFixed(6)}°</span></div>
           </div>
@@ -820,7 +820,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       )}
 
       {/* Map Figure Title Badge Overlay */}
-      {dataset.metadata.figureTitle && (
+      {dataset.metadata.figureTitle && dataset.metadata.figureTitle.trim() !== '' && !dataset.metadata.figureTitle.startsWith('Figure 1:') && (
         <div data-export-element="title" className="absolute top-4 left-4 z-10 max-w-md bg-slate-900/90 backdrop-blur border border-slate-800 p-3 rounded-2xl shadow-xl">
           <h2 className="font-extrabold text-sm text-white leading-snug">{dataset.metadata.figureTitle}</h2>
           <p className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1.5">
