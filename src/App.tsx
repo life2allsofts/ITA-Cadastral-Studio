@@ -122,6 +122,13 @@ export default function App() {
     });
   };
 
+  const handleDeleteLineFromMap = (lineId: string) => {
+    setDataset((prev) => ({
+      ...prev,
+      lines: (prev.lines || []).filter((l) => l.id !== lineId),
+    }));
+  };
+
   const handleConfirmClearCanvas = () => {
     setDataset(EMPTY_DATASET);
     setSelectedPoint(null);
@@ -317,6 +324,7 @@ export default function App() {
             onUpdatePoint={handleUpdatePoint}
             onDeletePoint={handleDeletePoint}
             onAddLine={handleAddLineFromMap}
+            onDeleteLine={handleDeleteLineFromMap}
             className="w-full h-full"
           />
         </div>

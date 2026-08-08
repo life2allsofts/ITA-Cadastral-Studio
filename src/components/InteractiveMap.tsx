@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { MapDataset, AppSettings, BasemapStyle, MapPoint, MapLine } from '../types';
 import { wgs84ToGhanaGrid, ghanaGridToWGS84 } from '../utils/ghanaGrid';
-import { Layers, Compass, Crosshair, MapPin, Maximize2, Minimize2, Download, Plus, Minus, RefreshCw, AlertTriangle, ChevronDown, Check, Grid, Pencil, Spline, Hexagon, CheckCircle2 } from 'lucide-react';
+import { Layers, Compass, Crosshair, MapPin, Maximize2, Minimize2, Download, Plus, Minus, RefreshCw, AlertTriangle, ChevronDown, Check, Grid, Pencil, Spline, Hexagon, CheckCircle2, Undo2, Redo2, CircleDot, Waypoints, Pentagon, RotateCcw, Sparkles } from 'lucide-react';
 import { CoordinateEntryTool, EntryMode } from './CoordinateEntryTool';
 
 interface InteractiveMapProps {
@@ -17,6 +17,7 @@ interface InteractiveMapProps {
   onUpdatePoint?: (point: MapPoint) => void;
   onDeletePoint?: (pointId: string) => void;
   onAddLine?: (line: MapLine, points?: MapPoint[]) => void;
+  onDeleteLine?: (lineId: string) => void;
   className?: string;
 }
 
@@ -59,6 +60,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   onUpdatePoint,
   onDeletePoint,
   onAddLine,
+  onDeleteLine,
   className = '',
 }) => {
   const mapWrapperRef = useRef<HTMLDivElement>(null);
@@ -75,6 +77,27 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   const [draftPoints, setDraftPoints] = useState<MapPoint[]>([]);
   const [draftMode, setDraftMode] = useState<EntryMode | 'none'>('none');
 
+  // Unified Spatial Drawing Suite State
+  const [activeDrawTool, setActiveDrawTool] = useState<'none' | 'point' | 'line' | 'polygon' | 'freehand'>('none');
+  const [drawColor, setDrawColor] = useState('#a855f7');
+  const [drawWidth, setDrawWidth] = useState(3);
+  const [drawLabel, setDrawLabel] = useState('');
+
+  // Active vertices for Point-to-Point drawing (Line / Polygon)
+  const [activeVertices, setActiveVertices] = useState<[number, number][]>([]);
+
+  // History stacks for Undo / Redo
+  const [vertexRedoStack, setVertexRedoStack] = useState<[number, number][][]>([]);
+
+  const [addedPointHistory, setAddedPointHistory] = useState<MapPoint[]>([]);
+  const [undonePointStack, setUndonePointStack] = useState<MapPoint[]>([]);
+
+  const [addedLineHistory, setAddedLineHistory] = useState<MapLine[]>([]);
+  const [undoneLineStack, setUndoneLineStack] = useState<MapLine[]>([]);
+
+  // Modal for Close Polygon prompt
+  const [isClosePolyConfirmOpen, setIsClosePolyConfirmOpen] = useState(false);
+
   // Point Edit Modal state
   const [editingPoint, setEditingPoint] = useState<MapPoint | null>(null);
   const [editName, setEditName] = useState('');
@@ -85,11 +108,8 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   const [editColor, setEditColor] = useState('#10b981');
 
   // Freehand Drawing Tool state
-  const [isFreehandMode, setIsFreehandMode] = useState(false);
-  const [freehandType, setFreehandType] = useState<'line' | 'polygon'>('polygon');
-  const [freehandColor, setFreehandColor] = useState('#a855f7');
-  const [freehandWidth, setFreehandWidth] = useState(3);
-  const [freehandName, setFreehandName] = useState('');
+  const isFreehandMode = activeDrawTool === 'freehand';
+  const freehandType: 'line' | 'polygon' = activeDrawTool === 'freehand' ? 'polygon' : 'polygon';
   const [lastDrawnNotice, setLastDrawnNotice] = useState<string | null>(null);
 
   const freehandLayerRef = useRef<L.LayerGroup | null>(null);
@@ -102,6 +122,185 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       return () => clearTimeout(timer);
     }
   }, [lastDrawnNotice]);
+
+  // Undo & Redo Handlers
+  const handleUndo = useCallback(() => {
+    if (activeDrawTool === 'line' || activeDrawTool === 'polygon') {
+      if (activeVertices.length > 0) {
+        const nextVertices = activeVertices.slice(0, -1);
+        setActiveVertices(nextVertices);
+        setVertexRedoStack((prev) => [...prev, activeVertices]);
+        setLastDrawnNotice(`Undid vertex #${activeVertices.length}`);
+        return;
+      }
+      if (addedLineHistory.length > 0 && onDeleteLine) {
+        const lastLine = addedLineHistory[addedLineHistory.length - 1];
+        onDeleteLine(lastLine.id);
+        setAddedLineHistory((prev) => prev.slice(0, -1));
+        setUndoneLineStack((prev) => [...prev, lastLine]);
+        setLastDrawnNotice(`Undid feature "${lastLine.name}"`);
+      }
+    } else if (activeDrawTool === 'point') {
+      if (addedPointHistory.length > 0 && onDeletePoint) {
+        const lastPt = addedPointHistory[addedPointHistory.length - 1];
+        onDeletePoint(lastPt.id);
+        setAddedPointHistory((prev) => prev.slice(0, -1));
+        setUndonePointStack((prev) => [...prev, lastPt]);
+        setLastDrawnNotice(`Undid point "${lastPt.name}"`);
+      }
+    } else if (activeDrawTool === 'freehand') {
+      if (addedLineHistory.length > 0 && onDeleteLine) {
+        const lastLine = addedLineHistory[addedLineHistory.length - 1];
+        onDeleteLine(lastLine.id);
+        setAddedLineHistory((prev) => prev.slice(0, -1));
+        setUndoneLineStack((prev) => [...prev, lastLine]);
+        setLastDrawnNotice(`Undid freehand feature "${lastLine.name}"`);
+      }
+    }
+  }, [activeDrawTool, activeVertices, addedLineHistory, addedPointHistory, onDeleteLine, onDeletePoint]);
+
+  const handleRedo = useCallback(() => {
+    if (activeDrawTool === 'line' || activeDrawTool === 'polygon') {
+      if (vertexRedoStack.length > 0) {
+        const restored = vertexRedoStack[vertexRedoStack.length - 1];
+        setVertexRedoStack((prev) => prev.slice(0, -1));
+        setActiveVertices(restored);
+        setLastDrawnNotice(`Redid vertex (#${restored.length})`);
+        return;
+      }
+      if (undoneLineStack.length > 0 && onAddLine) {
+        const restoredLine = undoneLineStack[undoneLineStack.length - 1];
+        onAddLine(restoredLine);
+        setUndoneLineStack((prev) => prev.slice(0, -1));
+        setAddedLineHistory((prev) => [...prev, restoredLine]);
+        setLastDrawnNotice(`Redid feature "${restoredLine.name}"`);
+      }
+    } else if (activeDrawTool === 'point') {
+      if (undonePointStack.length > 0 && onAddPoint) {
+        const restoredPt = undonePointStack[undonePointStack.length - 1];
+        onAddPoint(restoredPt);
+        setUndonePointStack((prev) => prev.slice(0, -1));
+        setAddedPointHistory((prev) => [...prev, restoredPt]);
+        setLastDrawnNotice(`Redid point "${restoredPt.name}"`);
+      }
+    } else if (activeDrawTool === 'freehand') {
+      if (undoneLineStack.length > 0 && onAddLine) {
+        const restoredLine = undoneLineStack[undoneLineStack.length - 1];
+        onAddLine(restoredLine);
+        setUndoneLineStack((prev) => prev.slice(0, -1));
+        setAddedLineHistory((prev) => [...prev, restoredLine]);
+        setLastDrawnNotice(`Redid freehand feature "${restoredLine.name}"`);
+      }
+    }
+  }, [activeDrawTool, vertexRedoStack, undoneLineStack, undonePointStack, onAddLine, onAddPoint]);
+
+  const canUndo =
+    (activeDrawTool === 'line' || activeDrawTool === 'polygon')
+      ? activeVertices.length > 0 || addedLineHistory.length > 0
+      : activeDrawTool === 'point'
+      ? addedPointHistory.length > 0
+      : activeDrawTool === 'freehand'
+      ? addedLineHistory.length > 0
+      : false;
+
+  const canRedo =
+    (activeDrawTool === 'line' || activeDrawTool === 'polygon')
+      ? vertexRedoStack.length > 0 || undoneLineStack.length > 0
+      : activeDrawTool === 'point'
+      ? undonePointStack.length > 0
+      : activeDrawTool === 'freehand'
+      ? undoneLineStack.length > 0
+      : false;
+
+  // Keyboard listener
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
+        return;
+      }
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        if (e.shiftKey) {
+          e.preventDefault();
+          handleRedo();
+        } else {
+          e.preventDefault();
+          handleUndo();
+        }
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        handleRedo();
+      } else if (e.key === 'Escape' && activeDrawTool !== 'none') {
+        if (activeVertices.length > 0) {
+          setActiveVertices([]);
+        } else {
+          setActiveDrawTool('none');
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [handleUndo, handleRedo, activeDrawTool, activeVertices]);
+
+  // Finish Line & Close Polygon
+  const handleFinishLine = () => {
+    if (activeVertices.length < 2) return;
+    const count = (dataset.lines?.length || 0) + 1;
+    const nameToUse = drawLabel.trim() || `Line #${count}`;
+
+    const newLine: MapLine = {
+      id: `line_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      name: nameToUse,
+      coordinates: [...activeVertices],
+      strokeColor: drawColor,
+      strokeWidth: drawWidth,
+      isPolygon: false,
+    };
+
+    if (onAddLine) {
+      onAddLine(newLine);
+      setAddedLineHistory((prev) => [...prev, newLine]);
+      setUndoneLineStack([]);
+      setLastDrawnNotice(`Completed Line "${nameToUse}" (${activeVertices.length} vertices)`);
+    }
+    setActiveVertices([]);
+    setVertexRedoStack([]);
+  };
+
+  const handleClosePolygon = () => {
+    if (activeVertices.length < 3) return;
+    const count = (dataset.lines?.length || 0) + 1;
+    const nameToUse = drawLabel.trim() || `Polygon #${count}`;
+
+    const finalCoords = [...activeVertices];
+    const first = finalCoords[0];
+    const last = finalCoords[finalCoords.length - 1];
+    if (first[0] !== last[0] || first[1] !== last[1]) {
+      finalCoords.push([first[0], first[1]]);
+    }
+
+    const newPoly: MapLine = {
+      id: `poly_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      name: nameToUse,
+      coordinates: finalCoords,
+      strokeColor: drawColor,
+      strokeWidth: drawWidth,
+      isPolygon: true,
+      fillColor: drawColor,
+    };
+
+    if (onAddLine) {
+      onAddLine(newPoly);
+      setAddedLineHistory((prev) => [...prev, newPoly]);
+      setUndoneLineStack([]);
+      setLastDrawnNotice(`Closed Polygon "${nameToUse}" (${finalCoords.length - 1} vertices)`);
+    }
+    setActiveVertices([]);
+    setVertexRedoStack([]);
+    setIsClosePolyConfirmOpen(false);
+  };
 
   useEffect(() => {
     if (editingPoint) {
@@ -914,24 +1113,24 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       if (freehandType === 'polygon') {
         if (pts.length >= 3) {
           const poly = L.polygon(pts, {
-            color: freehandColor,
-            fillColor: freehandColor,
+            color: drawColor,
+            fillColor: drawColor,
             fillOpacity: 0.35,
-            weight: freehandWidth,
+            weight: drawWidth,
           });
           freehandLayerRef.current.addLayer(poly);
         } else {
           const line = L.polyline(pts, {
-            color: freehandColor,
-            weight: freehandWidth,
+            color: drawColor,
+            weight: drawWidth,
             dashArray: '4, 4',
           });
           freehandLayerRef.current.addLayer(line);
         }
       } else {
         const line = L.polyline(pts, {
-          color: freehandColor,
-          weight: freehandWidth,
+          color: drawColor,
+          weight: drawWidth,
         });
         freehandLayerRef.current.addLayer(line);
       }
@@ -998,16 +1197,16 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         }
 
         const autoCount = (dataset.lines?.length || 0) + 1;
-        const nameToUse = freehandName.trim() || `Drawn ${isPoly ? 'Polygon' : 'Line'} #${autoCount}`;
+        const nameToUse = drawLabel.trim() || `Drawn ${isPoly ? 'Polygon' : 'Line'} #${autoCount}`;
 
         const newFeature: MapLine = {
           id: `freehand_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
           name: nameToUse,
           coordinates: finalCoords,
-          strokeColor: freehandColor,
-          strokeWidth: freehandWidth,
+          strokeColor: drawColor,
+          strokeWidth: drawWidth,
           isPolygon: isPoly,
-          fillColor: isPoly ? freehandColor : undefined,
+          fillColor: isPoly ? drawColor : undefined,
         };
 
         if (onAddLine) {
@@ -1047,7 +1246,205 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         freehandLayerRef.current.clearLayers();
       }
     };
-  }, [isFreehandMode, freehandType, freehandColor, freehandWidth, freehandName, onAddLine, dataset.lines]);
+  }, [isFreehandMode, freehandType, drawColor, drawWidth, drawLabel, onAddLine, dataset.lines]);
+
+  // Map Click Listener for Point, Line, and Polygon drawing tools
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+
+    if (activeDrawTool === 'none' || activeDrawTool === 'freehand') return;
+
+    map.getContainer().style.cursor = 'crosshair';
+
+    const handleMapClick = (e: L.LeafletMouseEvent) => {
+      const origEvent = e.originalEvent as MouseEvent;
+      if (origEvent) {
+        const target = origEvent.target as HTMLElement | null;
+        if (target && target.closest('[data-export-hide="true"], .leaflet-control, input, button, select, [role="button"]')) {
+          return;
+        }
+      }
+
+      const { lat, lng } = e.latlng;
+
+      if (activeDrawTool === 'point') {
+        const ghanaRes = wgs84ToGhanaGrid(lat, lng);
+        const autoNum = (dataset.points?.length || 0) + 1;
+        const ptName = drawLabel.trim() || `Point #${autoNum}`;
+
+        const newPoint: MapPoint = {
+          id: `pt_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+          name: ptName,
+          lat: Math.round(lat * 1000000) / 1000000,
+          lon: Math.round(lng * 1000000) / 1000000,
+          eastingFt: ghanaRes.eastingFt,
+          northingFt: ghanaRes.northingFt,
+          color: drawColor,
+        };
+
+        if (onAddPoint) {
+          onAddPoint(newPoint);
+          setAddedPointHistory((prev) => [...prev, newPoint]);
+          setUndonePointStack([]);
+          setLastDrawnNotice(`Added Point "${ptName}" (E:${ghanaRes.eastingFt.toLocaleString()} ft, N:${ghanaRes.northingFt.toLocaleString()} ft)`);
+        }
+      } else if (activeDrawTool === 'line') {
+        setActiveVertices((prev) => {
+          const next = [...prev, [lat, lng] as [number, number]];
+          setVertexRedoStack([]);
+          return next;
+        });
+      } else if (activeDrawTool === 'polygon') {
+        if (activeVertices.length >= 3) {
+          const first = activeVertices[0];
+          const firstLatLng = L.latLng(first[0], first[1]);
+          const clickPt = map.latLngToContainerPoint(e.latlng);
+          const firstPt = map.latLngToContainerPoint(firstLatLng);
+          const pixelDist = clickPt.distanceTo(firstPt);
+
+          if (pixelDist < 25) {
+            setIsClosePolyConfirmOpen(true);
+            return;
+          }
+        }
+
+        setActiveVertices((prev) => {
+          const next = [...prev, [lat, lng] as [number, number]];
+          setVertexRedoStack([]);
+          return next;
+        });
+      }
+    };
+
+    map.on('click', handleMapClick);
+
+    return () => {
+      map.off('click', handleMapClick);
+      map.getContainer().style.cursor = '';
+    };
+  }, [activeDrawTool, activeVertices, drawLabel, drawColor, onAddPoint, dataset.points]);
+
+  // Render Active Vertices for Point-to-Point Drawing
+  useEffect(() => {
+    if (!draftGroupRef.current || !mapInstanceRef.current) return;
+
+    if (activeVertices.length === 0 || (activeDrawTool !== 'line' && activeDrawTool !== 'polygon')) {
+      if (draftPoints.length === 0) {
+        draftGroupRef.current.clearLayers();
+      }
+      return;
+    }
+
+    draftGroupRef.current.clearLayers();
+    const map = mapInstanceRef.current;
+    const isPoly = activeDrawTool === 'polygon';
+
+    // 1. Render Vertices Badges
+    activeVertices.forEach((coord, idx) => {
+      const isFirst = idx === 0;
+      const isTarget = isPoly && isFirst && activeVertices.length >= 3;
+
+      const markerHtml = `
+        <div class="relative flex items-center justify-center cursor-pointer">
+          <div class="w-7 h-7 rounded-full flex items-center justify-center font-black text-[11px] shadow-2xl transition-transform ${
+            isTarget
+              ? 'bg-purple-500 text-white ring-4 ring-cyan-400 scale-125 animate-bounce'
+              : 'bg-slate-900 text-amber-300 border-2 border-amber-400'
+          }" style="border-color: ${drawColor}">
+            ${idx + 1}
+          </div>
+          ${
+            isTarget
+              ? `<div class="absolute left-8 whitespace-nowrap bg-purple-950 text-cyan-300 text-[10px] font-bold px-2 py-0.5 rounded-md border border-cyan-400 shadow-2xl animate-pulse">
+                  Click to Close Polygon
+                </div>`
+              : ''
+          }
+        </div>
+      `;
+
+      const customIcon = L.divIcon({
+        html: markerHtml,
+        className: 'active-vertex-marker',
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
+      });
+
+      const marker = L.marker(coord, { icon: customIcon });
+
+      if (isTarget) {
+        marker.on('click', (e) => {
+          L.DomEvent.stopPropagation(e);
+          setIsClosePolyConfirmOpen(true);
+        });
+      }
+
+      draftGroupRef.current?.addLayer(marker);
+    });
+
+    // 2. Render Connecting Lines & Segment Length Labels
+    if (activeVertices.length >= 2) {
+      const polyline = L.polyline(activeVertices, {
+        color: drawColor,
+        weight: drawWidth,
+        dashArray: '6, 6',
+      });
+      draftGroupRef.current.addLayer(polyline);
+
+      for (let i = 0; i < activeVertices.length - 1; i++) {
+        const p1 = L.latLng(activeVertices[i][0], activeVertices[i][1]);
+        const p2 = L.latLng(activeVertices[i + 1][0], activeVertices[i + 1][1]);
+        const distM = map.distance(p1, p2);
+        const distFt = distM * 3.28084;
+
+        const midLat = (p1.lat + p2.lat) / 2;
+        const midLon = (p1.lng + p2.lng) / 2;
+
+        const badgeHtml = `
+          <div class="px-2 py-0.5 rounded-md bg-slate-950/90 border border-slate-700 text-slate-200 text-[9px] font-mono font-bold shadow-lg select-none backdrop-blur">
+            ${Math.round(distM)}m (${Math.round(distFt)}ft)
+          </div>
+        `;
+
+        const distMarker = L.marker([midLat, midLon], {
+          icon: L.divIcon({
+            html: badgeHtml,
+            className: 'segment-dist-badge',
+            iconSize: [0, 0],
+            iconAnchor: [20, 10],
+          }),
+          interactive: false,
+        });
+
+        draftGroupRef.current.addLayer(distMarker);
+      }
+    }
+
+    // 3. Render Polygon Closing Line & Fill Preview
+    if (isPoly && activeVertices.length >= 2) {
+      const pN = activeVertices[activeVertices.length - 1];
+      const p1 = activeVertices[0];
+
+      const closingLine = L.polyline([pN, p1], {
+        color: '#06b6d4',
+        weight: 2,
+        dashArray: '3, 6',
+      });
+      draftGroupRef.current.addLayer(closingLine);
+
+      if (activeVertices.length >= 3) {
+        const polygonPreview = L.polygon(activeVertices, {
+          color: drawColor,
+          fillColor: drawColor,
+          fillOpacity: 0.25,
+          weight: drawWidth,
+          dashArray: '4, 4',
+        });
+        draftGroupRef.current.addLayer(polygonPreview);
+      }
+    }
+  }, [activeVertices, activeDrawTool, drawColor, drawWidth, draftPoints]);
 
   // Recenter / Fit All Points
   const handleRecenter = () => {
@@ -1191,100 +1588,188 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         </div>
       )}
 
-      {/* Freehand Drawing Control Overlay Bar (Top Center) */}
-      {isFreehandMode && (
-        <div data-export-hide="true" className="absolute top-4 left-1/2 -translate-x-1/2 z-20 bg-slate-900/95 border border-purple-500/50 backdrop-blur-md rounded-2xl p-3 shadow-2xl flex flex-wrap items-center gap-3 text-xs text-slate-200 animate-in fade-in slide-in-from-top-4 duration-200 max-w-2xl w-auto select-none">
-          <div className="flex items-center gap-2 font-black text-purple-300 border-r border-slate-800 pr-3">
-            <Pencil className="w-4 h-4 text-purple-400 animate-pulse" />
-            <span className="hidden sm:inline">Freehand Drawing</span>
+      {/* Unified Spatial Drawing Suite Control Bar (Top Center) */}
+      {activeDrawTool !== 'none' && (
+        <div data-export-hide="true" className="absolute top-4 left-1/2 -translate-x-1/2 z-20 bg-slate-900/95 border border-purple-500/50 backdrop-blur-md rounded-2xl p-2.5 shadow-2xl flex flex-wrap items-center gap-2.5 text-xs text-slate-200 animate-in fade-in slide-in-from-top-4 duration-200 max-w-3xl w-auto select-none">
+          <div className="flex items-center gap-2 font-black text-purple-300 border-r border-slate-800 pr-2.5">
+            <Sparkles className="w-4 h-4 text-purple-400 animate-pulse" />
+            <span className="hidden sm:inline">Drawing Suite</span>
           </div>
 
-          {/* Mode Switcher */}
+          {/* Mode Selector Buttons */}
           <div className="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800 gap-1">
             <button
               type="button"
-              onClick={() => setFreehandType('polygon')}
+              onClick={() => {
+                setActiveDrawTool('point');
+                setActiveVertices([]);
+              }}
               className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer flex items-center gap-1.5 ${
-                freehandType === 'polygon'
-                  ? 'bg-purple-500 text-white shadow-md font-extrabold'
+                activeDrawTool === 'point'
+                  ? 'bg-amber-400 text-slate-950 shadow-md font-black'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
+              title="Click on map to place points with labels"
             >
-              <Hexagon className="w-3.5 h-3.5" />
-              <span>Polygon</span>
+              <CircleDot className="w-3.5 h-3.5 text-amber-500" />
+              <span>Point</span>
             </button>
+
             <button
               type="button"
-              onClick={() => setFreehandType('line')}
+              onClick={() => {
+                setActiveDrawTool('line');
+                setActiveVertices([]);
+              }}
               className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer flex items-center gap-1.5 ${
-                freehandType === 'line'
-                  ? 'bg-purple-500 text-white shadow-md font-extrabold'
+                activeDrawTool === 'line'
+                  ? 'bg-blue-500 text-white shadow-md font-black'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
+              title="Click 2 or more points on map to build a line"
             >
-              <Spline className="w-3.5 h-3.5" />
+              <Waypoints className="w-3.5 h-3.5 text-blue-400" />
               <span>Line</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveDrawTool('polygon');
+                setActiveVertices([]);
+              }}
+              className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer flex items-center gap-1.5 ${
+                activeDrawTool === 'polygon'
+                  ? 'bg-purple-500 text-white shadow-md font-black'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+              title="Click points to form polygon; click close to return to first point"
+            >
+              <Pentagon className="w-3.5 h-3.5 text-purple-300" />
+              <span>Polygon</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveDrawTool('freehand');
+                setActiveVertices([]);
+              }}
+              className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer flex items-center gap-1.5 ${
+                activeDrawTool === 'freehand'
+                  ? 'bg-pink-500 text-white shadow-md font-black'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+              title="Click and drag freehand to draw shapes"
+            >
+              <Pencil className="w-3.5 h-3.5 text-pink-300" />
+              <span>Freehand</span>
             </button>
           </div>
 
-          {/* Feature Label Input */}
-          <div className="hidden md:flex items-center gap-1.5 bg-slate-950 px-2 py-1 rounded-xl border border-slate-800">
+          {/* Undo & Redo Buttons */}
+          <div className="flex items-center gap-1 border-l border-r border-slate-800 px-2">
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={!canUndo}
+              className={`p-1.5 rounded-lg border font-bold transition-all flex items-center gap-1 ${
+                canUndo
+                  ? 'bg-slate-800 hover:bg-slate-700 text-amber-300 border-slate-700 cursor-pointer'
+                  : 'bg-slate-950 text-slate-600 border-slate-900 cursor-not-allowed opacity-50'
+              }`}
+              title="Undo last vertex/action (Ctrl+Z)"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+              <span className="text-[10px] hidden md:inline">Undo</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleRedo}
+              disabled={!canRedo}
+              className={`p-1.5 rounded-lg border font-bold transition-all flex items-center gap-1 ${
+                canRedo
+                  ? 'bg-slate-800 hover:bg-slate-700 text-cyan-300 border-slate-700 cursor-pointer'
+                  : 'bg-slate-950 text-slate-600 border-slate-900 cursor-not-allowed opacity-50'
+              }`}
+              title="Redo action (Ctrl+Y)"
+            >
+              <Redo2 className="w-3.5 h-3.5" />
+              <span className="text-[10px] hidden md:inline">Redo</span>
+            </button>
+          </div>
+
+          {/* Finish / Close Actions for active point-to-point drawing */}
+          {activeDrawTool === 'line' && activeVertices.length >= 2 && (
+            <button
+              type="button"
+              onClick={handleFinishLine}
+              className="px-2.5 py-1 rounded-lg bg-blue-500 hover:bg-blue-400 text-white font-extrabold text-[11px] shadow-lg flex items-center gap-1 transition-all cursor-pointer animate-pulse"
+            >
+              <Check className="w-3.5 h-3.5" />
+              <span>Finish Line ({activeVertices.length})</span>
+            </button>
+          )}
+
+          {activeDrawTool === 'polygon' && activeVertices.length >= 3 && (
+            <button
+              type="button"
+              onClick={handleClosePolygon}
+              className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-400 hover:to-indigo-400 text-white font-extrabold text-[11px] shadow-lg flex items-center gap-1 transition-all cursor-pointer animate-bounce"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5 text-cyan-300" />
+              <span>Close Polygon ({activeVertices.length})</span>
+            </button>
+          )}
+
+          {activeVertices.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setActiveVertices([])}
+              className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-red-500/20 text-slate-400 hover:text-red-300 text-[10px] font-bold transition-colors cursor-pointer"
+              title="Clear draft points"
+            >
+              Clear
+            </button>
+          )}
+
+          {/* Label Input */}
+          <div className="hidden lg:flex items-center gap-1 bg-slate-950 px-2 py-1 rounded-xl border border-slate-800">
             <span className="text-[10px] font-bold text-slate-400 uppercase">Label:</span>
             <input
               type="text"
-              placeholder={`Drawn ${freehandType === 'polygon' ? 'Polygon' : 'Line'}`}
-              value={freehandName}
-              onChange={(e) => setFreehandName(e.target.value)}
-              className="bg-transparent border-none text-purple-300 text-xs font-semibold focus:outline-none w-28 placeholder:text-slate-600"
+              placeholder={activeDrawTool === 'point' ? 'Point Label' : 'Feature Label'}
+              value={drawLabel}
+              onChange={(e) => setDrawLabel(e.target.value)}
+              className="bg-transparent border-none text-purple-300 text-xs font-semibold focus:outline-none w-24 placeholder:text-slate-600"
             />
           </div>
 
-          {/* Color Selector */}
-          <div className="flex items-center gap-1.5 border-r border-slate-800 pr-3">
+          {/* Color selector */}
+          <div className="hidden xl:flex items-center gap-1">
             {['#a855f7', '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#ec4899', '#06b6d4'].map((color) => (
               <button
                 key={color}
                 type="button"
-                onClick={() => setFreehandColor(color)}
-                className={`w-5 h-5 rounded-full transition-transform cursor-pointer border ${
-                  freehandColor === color ? 'scale-125 ring-2 ring-white border-transparent' : 'border-white/20 opacity-70 hover:opacity-100'
+                onClick={() => setDrawColor(color)}
+                className={`w-4 h-4 rounded-full transition-transform cursor-pointer border ${
+                  drawColor === color ? 'scale-125 ring-2 ring-white border-transparent' : 'border-white/20 opacity-70 hover:opacity-100'
                 }`}
                 style={{ backgroundColor: color }}
               />
             ))}
           </div>
 
-          {/* Stroke Width */}
-          <div className="hidden lg:flex items-center gap-1.5 border-r border-slate-800 pr-3">
-            <span className="text-[10px] text-slate-400 font-medium">Width:</span>
-            {[2, 3, 5, 8].map((w) => (
-              <button
-                key={w}
-                type="button"
-                onClick={() => setFreehandWidth(w)}
-                className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold transition-colors cursor-pointer ${
-                  freehandWidth === w
-                    ? 'bg-purple-500/40 text-purple-200 border border-purple-400/60 font-black'
-                    : 'bg-slate-800 text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {w}px
-              </button>
-            ))}
-          </div>
-
-          {/* Helper Badge */}
-          <div className="text-[10px] text-purple-200 font-medium bg-purple-950/70 border border-purple-500/40 px-2.5 py-1 rounded-lg flex items-center gap-1.5 shrink-0">
-            <span className="w-2 h-2 rounded-full bg-purple-400 animate-ping" />
-            <span>Click & drag on map</span>
-          </div>
-
-          {/* Close Freehand Mode */}
+          {/* Exit Drawing Mode */}
           <button
             type="button"
-            onClick={() => setIsFreehandMode(false)}
+            onClick={() => {
+              setActiveDrawTool('none');
+              setActiveVertices([]);
+            }}
             className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer ml-auto"
-            title="Exit Freehand Drawing Mode"
+            title="Exit Drawing Mode"
           >
             ✕
           </button>
@@ -1303,19 +1788,19 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       <div data-export-hide="true" className="absolute top-4 right-4 z-10 flex flex-col gap-2 items-end">
         {/* Action Header Buttons & Compact Basemap Dropdown */}
         <div className="flex items-center gap-2">
-          {/* Freehand Drawing Toggle Button */}
+          {/* Spatial Drawing Suite Toggle Button */}
           <button
-            onClick={() => setIsFreehandMode((prev) => !prev)}
-            id="btn-toggle-freehand"
+            onClick={() => setActiveDrawTool((prev) => (prev === 'none' ? 'point' : 'none'))}
+            id="btn-toggle-drawing-suite"
             className={`px-3 py-2 rounded-xl border font-extrabold text-xs shadow-2xl transition-all hover:scale-105 active:scale-95 flex items-center gap-1.5 cursor-pointer ${
-              isFreehandMode
+              activeDrawTool !== 'none'
                 ? 'bg-purple-500/20 text-purple-300 border-purple-500/60 shadow-purple-500/20 ring-2 ring-purple-500/40 font-black'
                 : 'bg-slate-900/95 text-slate-200 border-slate-800 hover:text-white hover:bg-slate-800'
             }`}
-            title="Draw custom freehand lines and polygons directly on the map"
+            title="Open Spatial Drawing Suite (Point, Line, Polygon, Freehand)"
           >
             <Pencil className="w-4 h-4 text-purple-400 stroke-[2.5]" />
-            <span className="hidden sm:inline">Freehand Draw</span>
+            <span className="hidden sm:inline">Drawing Suite</span>
           </button>
           {/* Compact Rectangular Basemap Selector Button */}
           <div className="relative">
@@ -1692,6 +2177,51 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
                   <span>Update Point</span>
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Close Polygon Prompt Modal */}
+      {isClosePolyConfirmOpen && (
+        <div data-export-hide="true" className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-slate-900 border border-purple-500/50 rounded-2xl p-5 max-w-sm w-full shadow-2xl space-y-4 text-slate-100">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-xl bg-purple-500/20 text-purple-400 border border-purple-500/30">
+                <Pentagon className="w-6 h-6 animate-pulse" />
+              </div>
+              <div>
+                <h3 className="font-extrabold text-sm text-white">Close Polygon Feature?</h3>
+                <p className="text-xs text-slate-400">
+                  You have placed <span className="text-purple-300 font-bold">{activeVertices.length}</span> vertices. Close and save to dataset?
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 text-xs font-mono space-y-1">
+              <div className="flex justify-between text-slate-400">
+                <span>Label:</span>
+                <span className="text-purple-300 font-bold">{drawLabel.trim() || `Polygon #${(dataset.lines?.length || 0) + 1}`}</span>
+              </div>
+              <div className="flex justify-between text-slate-400">
+                <span>Vertices:</span>
+                <span className="text-cyan-300 font-bold">{activeVertices.length} points</span>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                onClick={() => setIsClosePolyConfirmOpen(false)}
+                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition-colors cursor-pointer"
+              >
+                Keep Editing
+              </button>
+              <button
+                onClick={handleClosePolygon}
+                className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-400 hover:to-indigo-400 text-white text-xs font-extrabold shadow-lg transition-all cursor-pointer"
+              >
+                Close & Complete
+              </button>
             </div>
           </div>
         </div>

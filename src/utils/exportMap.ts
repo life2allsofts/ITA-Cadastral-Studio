@@ -117,6 +117,172 @@ export function exportToCSV(dataset: MapDataset): string {
 }
 
 /**
+ * Export MapDataset to standalone CodeToMap JavaScript / TypeScript runner script
+ */
+export function exportToCodeToMap(dataset: MapDataset): string {
+  const pointsJson = JSON.stringify(dataset.points, null, 2);
+  const linesJson = JSON.stringify(dataset.lines || [], null, 2);
+
+  return `/**
+ * MapForge CodeToMap Data Script
+ * Dataset: "${dataset.title}"
+ * Coordinate System: EPSG:2136 (Ghana Grid War Office) & WGS84
+ * Generated at: ${new Date().toISOString()}
+ */
+
+import L from 'leaflet';
+
+export const mapPoints = ${pointsJson};
+
+export const mapLines = ${linesJson};
+
+export function renderMapForgeData(mapInstance: L.Map) {
+  const pointsGroup = L.layerGroup().addTo(mapInstance);
+  const linesGroup = L.layerGroup().addTo(mapInstance);
+
+  // Render Points
+  mapPoints.forEach((pt) => {
+    const popupContent = \`
+      <div style="font-family: sans-serif; padding: 4px;">
+        <h4 style="margin: 0 0 4px 0; color: #0f172a;">\${pt.name}</h4>
+        <div style="font-size: 11px; color: #475569;">
+          <div>Lat: \${pt.lat.toFixed(6)}°, Lon: \${pt.lon.toFixed(6)}°</div>
+          <div>Easting: \${pt.eastingFt ? pt.eastingFt.toLocaleString() + ' ft' : 'N/A'}</div>
+          <div>Northing: \${pt.northingFt ? pt.northingFt.toLocaleString() + ' ft' : 'N/A'}</div>
+        </div>
+      </div>
+    \`;
+
+    const marker = L.circleMarker([pt.lat, pt.lon], {
+      radius: 7,
+      fillColor: pt.color || '#10b981',
+      color: '#ffffff',
+      weight: 2,
+      fillOpacity: 0.9,
+    }).bindPopup(popupContent);
+
+    pointsGroup.addLayer(marker);
+  });
+
+  // Render Lines & Polygons
+  mapLines.forEach((line) => {
+    if (line.isPolygon) {
+      const polygon = L.polygon(line.coordinates, {
+        color: line.strokeColor || '#a855f7',
+        fillColor: line.fillColor || line.strokeColor || '#a855f7',
+        fillOpacity: 0.3,
+        weight: line.strokeWidth || 3,
+      }).bindPopup(\`<b>\${line.name}</b>\`);
+      linesGroup.addLayer(polygon);
+    } else {
+      const polyline = L.polyline(line.coordinates, {
+        color: line.strokeColor || '#3b82f6',
+        weight: line.strokeWidth || 3,
+      }).bindPopup(\`<b>\${line.name}</b>\`);
+      linesGroup.addLayer(polyline);
+    }
+  });
+
+  return { pointsGroup, linesGroup };
+}
+`;
+}
+
+/**
+ * Export MapDataset to standalone SVG vector graphic
+ */
+export function exportToSVG(dataset: MapDataset): string {
+  let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+
+  dataset.points.forEach((p) => {
+    if (p.lat < minLat) minLat = p.lat;
+    if (p.lat > maxLat) maxLat = p.lat;
+    if (p.lon < minLon) minLon = p.lon;
+    if (p.lon > maxLon) maxLon = p.lon;
+  });
+
+  (dataset.lines || []).forEach((l) => {
+    l.coordinates.forEach(([lat, lon]) => {
+      if (lat < minLat) minLat = lat;
+      if (lat > maxLat) maxLat = lat;
+      if (lon < minLon) minLon = lon;
+      if (lon > maxLon) maxLon = lon;
+    });
+  });
+
+  if (!isFinite(minLat) || !isFinite(minLon)) {
+    minLat = 5.0; maxLat = 8.0; minLon = -3.0; maxLon = 1.0;
+  }
+
+  const dLat = (maxLat - minLat) || 0.1;
+  const dLon = (maxLon - minLon) || 0.1;
+  const padLat = dLat * 0.15;
+  const padLon = dLon * 0.15;
+
+  const viewMinLat = minLat - padLat;
+  const viewMaxLat = maxLat + padLat;
+  const viewMinLon = minLon - padLon;
+  const viewMaxLon = maxLon + padLon;
+
+  const svgWidth = 1000;
+  const svgHeight = 800;
+
+  const project = (lat: number, lon: number): [number, number] => {
+    const x = ((lon - viewMinLon) / (viewMaxLon - viewMinLon)) * (svgWidth - 120) + 60;
+    const y = svgHeight - (((lat - viewMinLat) / (viewMaxLat - viewMinLat)) * (svgHeight - 160) + 80);
+    return [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
+  };
+
+  // Render Polygons & Lines
+  const linesSvg = (dataset.lines || [])
+    .map((line) => {
+      const ptsStr = line.coordinates
+        .map(([lat, lon]) => {
+          const [x, y] = project(lat, lon);
+          return `${x},${y}`;
+        })
+        .join(' ');
+
+      if (line.isPolygon) {
+        return `<polygon points="${ptsStr}" fill="${line.fillColor || line.strokeColor || '#a855f7'}" fill-opacity="0.3" stroke="${line.strokeColor || '#a855f7'}" stroke-width="${line.strokeWidth || 3}" stroke-linejoin="round"/>`;
+      } else {
+        return `<polyline points="${ptsStr}" fill="none" stroke="${line.strokeColor || '#3b82f6'}" stroke-width="${line.strokeWidth || 3}" stroke-linecap="round" stroke-linejoin="round"/>`;
+      }
+    })
+    .join('\n    ');
+
+  // Render Points
+  const pointsSvg = dataset.points
+    .map((pt, idx) => {
+      const [x, y] = project(pt.lat, pt.lon);
+      const color = pt.color || '#10b981';
+      return `
+    <g class="map-point">
+      <circle cx="${x}" cy="${y}" r="8" fill="${color}" stroke="#ffffff" stroke-width="2.5"/>
+      <text x="${x + 12}" y="${y + 4}" fill="#f8fafc" font-family="sans-serif" font-size="12" font-weight="bold">${escapeXml(pt.name)}</text>
+    </g>`;
+    })
+    .join('');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgWidth} ${svgHeight}" width="${svgWidth}" height="${svgHeight}">
+  <rect width="100%" height="100%" fill="#0f172a"/>
+  <text x="60" y="45" fill="#f59e0b" font-family="sans-serif" font-size="20" font-weight="900">${escapeXml(dataset.title)}</text>
+  <text x="60" y="65" fill="#94a3b8" font-family="sans-serif" font-size="12">MapForge Vector Export (EPSG:2136 / WGS84)</text>
+
+  <!-- Vector Layers -->
+  <g class="lines-group">
+    ${linesSvg}
+  </g>
+
+  <!-- Point Markers -->
+  <g class="points-group">
+    ${pointsSvg}
+  </g>
+</svg>`;
+}
+
+/**
  * Generate BibTeX citation for research publication figures created with MapForge
  */
 export function getBibTeXCitation(dataset: MapDataset): string {

@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { X, Download, FileText, Globe, FileSpreadsheet, Copy, Check, Sparkles, Award, Image, Loader2 } from 'lucide-react';
+import { X, Download, FileText, Globe, FileSpreadsheet, Copy, Check, Sparkles, Award, Image, Loader2, Code2, FileCode } from 'lucide-react';
 import { MapDataset } from '../types';
 import {
   exportToGeoJSON,
   exportToKML,
   exportToCSV,
+  exportToCodeToMap,
+  exportToSVG,
   getBibTeXCitation,
   downloadFile,
   captureMapNodeToPNG,
@@ -67,6 +69,16 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const handleExportCSV = () => {
     const csv = exportToCSV(dataset);
     downloadFile(csv, `${dataset.title.replace(/\s+/g, '_')}_coords.csv`, 'text/csv');
+  };
+
+  const handleExportCodeToMap = () => {
+    const code = exportToCodeToMap(dataset);
+    downloadFile(code, `${dataset.title.replace(/\s+/g, '_')}_CodeToMap.ts`, 'text/typescript');
+  };
+
+  const handleExportSVG = () => {
+    const svg = exportToSVG(dataset);
+    downloadFile(svg, `${dataset.title.replace(/\s+/g, '_')}_MapVector.svg`, 'image/svg+xml');
   };
 
   const handleCopyBib = () => {
@@ -203,6 +215,24 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 <FileSpreadsheet className="w-5 h-5 text-emerald-400 group-hover:scale-110 transition-transform" />
                 <span className="font-bold text-xs text-white">CSV Table</span>
                 <span className="text-[10px] text-slate-400 leading-tight">Dual WGS84 & Ghana Grid ft</span>
+              </button>
+
+              <button
+                onClick={handleExportSVG}
+                className="p-3.5 rounded-2xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 text-left transition-colors flex flex-col gap-1.5 group cursor-pointer"
+              >
+                <Code2 className="w-5 h-5 text-pink-400 group-hover:scale-110 transition-transform" />
+                <span className="font-bold text-xs text-white">SVG Vector Map</span>
+                <span className="text-[10px] text-slate-400 leading-tight">Scalable SVG graphics file</span>
+              </button>
+
+              <button
+                onClick={handleExportCodeToMap}
+                className="p-3.5 rounded-2xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 text-left transition-colors flex flex-col gap-1.5 group cursor-pointer col-span-2 sm:col-span-1"
+              >
+                <FileCode className="w-5 h-5 text-blue-400 group-hover:scale-110 transition-transform" />
+                <span className="font-bold text-xs text-white">CodeToMap Script</span>
+                <span className="text-[10px] text-slate-400 leading-tight">Runnable TS/JS Leaflet code</span>
               </button>
             </div>
           </div>
