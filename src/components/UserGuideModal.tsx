@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, BookOpen, Code, Compass, FileSpreadsheet, MapPin, Download, ChevronRight, ChevronLeft, Sparkles, Minimize2, Maximize2 } from 'lucide-react';
+import { X, BookOpen, Code, Compass, FileSpreadsheet, MapPin, Download, ChevronRight, ChevronLeft, Sparkles, Minimize2, Maximize2, Pencil, Grid, Layers } from 'lucide-react';
 
 interface UserGuideModalProps {
   isOpen: boolean;
@@ -72,55 +72,73 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       ),
     },
     {
-      title: '3. CSV, KML & GeoJSON Uploads',
-      icon: <FileSpreadsheet className="w-5 h-5 text-purple-400" />,
+      title: '3. Spatial Drawing Suite (v1.6.2)',
+      icon: <Pencil className="w-5 h-5 text-purple-400" />,
       content: (
         <div className="space-y-2 text-xs leading-relaxed text-slate-300">
-          <p>Import spatial datasets seamlessly using drag-and-drop or copy-pasting:</p>
+          <p>Use the floating drawing toolbar on the left side of the map:</p>
           <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
             <li>
-              <strong className="text-emerald-400">CSV Files:</strong> Supports WGS84 (<code className="font-mono text-slate-200">lat, lon</code>) & Ghana Grid (<code className="font-mono text-slate-200">northing, easting</code>).
+              <strong className="text-amber-400">Point Tool:</strong> Click map to add customized points with custom labels.
             </li>
             <li>
-              <strong className="text-purple-400">KML/KMZ:</strong> Google Earth Placemarks and LineString transects.
+              <strong className="text-blue-400">Line Tool:</strong> Click two or more vertices to form transects with live distance meters.
             </li>
             <li>
-              <strong className="text-cyan-400">GeoJSON:</strong> Standard FeatureCollection geometries.
+              <strong className="text-purple-400">Polygon Tool:</strong> Click points to draw closed areas. Near the starting point, accept auto-close confirmation!
+            </li>
+            <li>
+              <strong className="text-pink-400">Freehand Sketch:</strong> Hold click and drag mouse freely across canvas.
+            </li>
+            <li>
+              <strong className="text-cyan-400">Undo/Redo:</strong> Instant step history while creating shapes.
             </li>
           </ul>
         </div>
       ),
     },
     {
-      title: '4. Interactive Map & Lat/Lon Grid',
-      icon: <MapPin className="w-5 h-5 text-cyan-400" />,
+      title: '4. Menu Bar & Grid Overlays',
+      icon: <Grid className="w-5 h-5 text-cyan-400" />,
       content: (
         <div className="space-y-2 text-xs leading-relaxed text-slate-300">
-          <p>Explore geospatial features while interacting with the live map behind:</p>
+          <p>Extensible navigation and visual tools:</p>
           <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
             <li>
-              <strong className="text-cyan-400">Grid Overlay:</strong> Toggle dynamic Lat/Lon coordinate lines directly on map.
+              <strong className="text-purple-400">Top Navigation Bar:</strong> Categorized dropdowns for Data, Drawing, Grid, Map Style, and Exports.
             </li>
             <li>
-              <strong className="text-amber-400">Top Left Menu:</strong> Switch between Code, CSV, KML, GeoJSON & Table tools.
+              <strong className="text-cyan-400">Show/Hide Menu Bar:</strong> Click the "Menu Bar" toggle in the header or "Hide Bar" to customize viewport size.
             </li>
             <li>
-              <strong className="text-emerald-400">Live Inspector:</strong> Hover across map to inspect real-time WGS84 & Ghana Grid Easting/Northing.
+              <strong className="text-yellow-400">Grid Overlay:</strong> Toggle dynamic Lat/Lon grid line overlay on any basemap.
+            </li>
+            <li>
+              <strong className="text-emerald-400">Right Menu Drawer:</strong> Access all tools and platform settings from the top-right menu.
             </li>
           </ul>
         </div>
       ),
     },
     {
-      title: '5. High-Res Figure Export',
+      title: '5. Multi-Format Vector & Raster Exports',
       icon: <Download className="w-5 h-5 text-amber-400" />,
       content: (
         <div className="space-y-2 text-xs leading-relaxed text-slate-300">
-          <p>Prepare figures for publications or survey reports:</p>
+          <p>Export spatial datasets and graphics for research publications:</p>
           <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-            <li>Export high-DPI PNG figures with customized title, legend, and inspector elements.</li>
-            <li>Export GeoJSON, KML, and dual-coordinate CSV files.</li>
-            <li>Copy manuscript BibTeX citations (DOI: 10.5281/zenodo.18133088).</li>
+            <li>
+              <strong className="text-emerald-400">Vector Exports:</strong> GeoJSON, KML (Google Earth), CSV, and SVG.
+            </li>
+            <li>
+              <strong className="text-amber-400">High-Res PNG:</strong> Capture live map rendering with legends and title badges.
+            </li>
+            <li>
+              <strong className="text-cyan-400">CodeToMap TS:</strong> Export data back into TypeScript cluster definitions.
+            </li>
+            <li>
+              <strong className="text-purple-400">BibTeX Citation:</strong> Copy publication citation (DOI: 10.5281/zenodo.18133088).
+            </li>
           </ul>
         </div>
       ),
@@ -134,7 +152,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         <div className="flex items-center gap-2 cursor-pointer" onClick={() => setIsMinimized(false)}>
           <BookOpen className="w-4 h-4 text-amber-400 animate-pulse" />
           <span className="text-xs font-bold text-amber-300">
-            Guide ({currentStep + 1}/5): {steps[currentStep].title}
+            Guide ({currentStep + 1}/{steps.length}): {steps[currentStep].title}
           </span>
         </div>
         <div className="flex items-center gap-1">
@@ -188,74 +206,71 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         </div>
       </div>
 
-      {/* Step Progress Dots */}
-      <div className="px-4 py-2 bg-slate-900/80 border-b border-slate-800/80 flex items-center justify-between">
-        <span className="text-[10px] font-bold text-amber-400 tracking-wider uppercase">
-          Step {currentStep + 1}
-        </span>
-        <div className="flex gap-1.5">
-          {steps.map((_, idx) => (
-            <span
-              key={idx}
-              onClick={() => setCurrentStep(idx)}
-              className={`h-1.5 rounded-full cursor-pointer transition-all ${
-                idx === currentStep ? 'w-5 bg-amber-400' : 'w-1.5 bg-slate-700 hover:bg-slate-600'
-              }`}
-            />
-          ))}
-        </div>
+      {/* Step Title Header */}
+      <div className="px-4 py-2.5 bg-slate-900 border-b border-slate-800/80 flex items-center gap-2">
+        {steps[currentStep].icon}
+        <h3 className="font-bold text-xs text-amber-300">{steps[currentStep].title}</h3>
       </div>
 
-      {/* Step Body */}
-      <div className="p-4 flex-1 overflow-y-auto space-y-3 max-h-72 sm:max-h-80">
-        <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-xl bg-slate-950 border border-slate-800 shrink-0">
-            {steps[currentStep].icon}
+      {/* Step Content */}
+      <div className="p-4 overflow-y-auto max-h-[50vh] flex-1">
+        {steps[currentStep].content}
+
+        {currentStep === 0 && (
+          <div className="mt-3 pt-3 border-t border-slate-800 flex justify-end">
+            <button
+              onClick={() => {
+                onTrySampleCode();
+                onClose();
+              }}
+              className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 font-bold text-[11px] flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Load Python Demo Code</span>
+            </button>
           </div>
-          <h3 className="font-extrabold text-xs text-white leading-tight">{steps[currentStep].title}</h3>
-        </div>
-
-        <div>{steps[currentStep].content}</div>
+        )}
       </div>
 
-      {/* Widget Footer Controls */}
-      <div className="p-3 bg-slate-950/90 border-t border-slate-800 flex items-center justify-between gap-2">
+      {/* Step Controls / Footer */}
+      <div className="px-4 py-2.5 bg-slate-950/90 border-t border-slate-800 flex items-center justify-between">
         <button
           onClick={() => setCurrentStep((prev) => Math.max(0, prev - 1))}
           disabled={currentStep === 0}
-          className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-30 text-[11px] font-semibold text-slate-200 flex items-center gap-1 cursor-pointer transition-colors"
+          className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:hover:bg-slate-800 text-slate-300 text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer"
         >
           <ChevronLeft className="w-3.5 h-3.5" /> Prev
         </button>
 
-        {currentStep === 0 && (
-          <button
-            onClick={() => {
-              onTrySampleCode();
-            }}
-            className="px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors"
-          >
-            <Sparkles className="w-3 h-3 text-amber-400" /> Try Code
-          </button>
-        )}
+        {/* Progress dots */}
+        <div className="flex items-center gap-1">
+          {steps.map((_, idx) => (
+            <button
+              key={idx}
+              onClick={() => setCurrentStep(idx)}
+              className={`w-2 h-2 rounded-full transition-all cursor-pointer ${
+                currentStep === idx ? 'bg-amber-400 w-4' : 'bg-slate-700 hover:bg-slate-500'
+              }`}
+            />
+          ))}
+        </div>
 
         {currentStep < steps.length - 1 ? (
           <button
             onClick={() => setCurrentStep((prev) => Math.min(steps.length - 1, prev + 1))}
-            className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-[11px] flex items-center gap-1 cursor-pointer transition-colors"
+            className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
           >
             Next <ChevronRight className="w-3.5 h-3.5" />
           </button>
         ) : (
           <button
             onClick={onClose}
-            className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-[11px] flex items-center gap-1 cursor-pointer transition-colors"
+            className="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
           >
-            Start Mapping
+            Got It!
           </button>
         )}
       </div>
     </div>
   );
 };
-

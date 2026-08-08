@@ -1,6 +1,26 @@
 import React, { useState } from 'react';
-import { X, Info, Settings, BookOpen, ExternalLink, Copy, Check, Moon, Sun, Shield, Award, HelpCircle, Layers } from 'lucide-react';
-import { AppSettings, AppTheme, BasemapStyle, CoordinateDisplayMode } from '../types';
+import {
+  X,
+  Info,
+  Settings,
+  BookOpen,
+  ExternalLink,
+  Copy,
+  Check,
+  Moon,
+  Sun,
+  Award,
+  HelpCircle,
+  Layers,
+  Code,
+  FileSpreadsheet,
+  MapPin,
+  Globe,
+  Compass,
+  Table,
+  Download,
+} from 'lucide-react';
+import { AppSettings, AppTheme, BasemapStyle, CoordinateDisplayMode, SourceFormat } from '../types';
 import { RESEARCH_METADATA } from '../utils/ghanaGrid';
 
 interface RightMenuDrawerProps {
@@ -9,6 +29,8 @@ interface RightMenuDrawerProps {
   settings: AppSettings;
   onUpdateSettings: (newSettings: Partial<AppSettings>) => void;
   onOpenUserGuide: () => void;
+  onSelectTab?: (tab: SourceFormat | 'inspector' | 'converter' | 'styling') => void;
+  onOpenExportModal?: () => void;
 }
 
 export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
@@ -17,6 +39,8 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
   settings,
   onUpdateSettings,
   onOpenUserGuide,
+  onSelectTab,
+  onOpenExportModal,
 }) => {
   const [copiedBib, setCopiedBib] = useState(false);
 
@@ -37,6 +61,13 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
     setTimeout(() => setCopiedBib(false), 2500);
   };
 
+  const handleLaunchTool = (tab: SourceFormat | 'inspector' | 'converter' | 'styling') => {
+    if (onSelectTab) {
+      onSelectTab(tab);
+    }
+    onClose();
+  };
+
   return (
     <div className="fixed inset-0 z-[100000] flex justify-end">
       {/* Backdrop without blur */}
@@ -48,11 +79,11 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
         <div className="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
           <div className="flex items-center gap-2">
             <Info className="w-5 h-5 text-cyan-400" />
-            <h2 className="font-bold text-base text-white tracking-tight">Version, Settings & Support</h2>
+            <h2 className="font-bold text-base text-white tracking-tight">Version, Tools & Settings</h2>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -67,7 +98,7 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
                 <Award className="w-4 h-4" /> Application Specs
               </span>
               <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                v1.6.1 Research Edition
+                v1.6.2 Research Edition
               </span>
             </div>
 
@@ -102,7 +133,91 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
             </div>
           </div>
 
-          {/* Section 2: Settings */}
+          {/* Section 2: Full Tools & Features Directory Launcher */}
+          <div className="space-y-3">
+            <p className="text-xs font-bold uppercase tracking-wider text-purple-400 flex items-center gap-1.5 border-b border-slate-800 pb-2">
+              <Layers className="w-4 h-4 text-purple-400" /> Tools & Features Directory
+            </p>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => handleLaunchTool('code')}
+                className="p-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/80 text-left transition-colors cursor-pointer group"
+              >
+                <div className="flex items-center gap-1.5 text-amber-400 font-bold text-xs">
+                  <Code className="w-4 h-4" /> Code to Map
+                </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">Python script parser</div>
+              </button>
+
+              <button
+                onClick={() => handleLaunchTool('csv')}
+                className="p-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/80 text-left transition-colors cursor-pointer group"
+              >
+                <div className="flex items-center gap-1.5 text-emerald-400 font-bold text-xs">
+                  <FileSpreadsheet className="w-4 h-4" /> CSV Importer
+                </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">Lat/Lon & Ghana Grid</div>
+              </button>
+
+              <button
+                onClick={() => handleLaunchTool('kml')}
+                className="p-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/80 text-left transition-colors cursor-pointer group"
+              >
+                <div className="flex items-center gap-1.5 text-purple-400 font-bold text-xs">
+                  <MapPin className="w-4 h-4" /> KML/KMZ Tool
+                </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">Google Earth layers</div>
+              </button>
+
+              <button
+                onClick={() => handleLaunchTool('geojson')}
+                className="p-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/80 text-left transition-colors cursor-pointer group"
+              >
+                <div className="flex items-center gap-1.5 text-cyan-400 font-bold text-xs">
+                  <Globe className="w-4 h-4" /> GeoJSON Manager
+                </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">Geometries & FeatureCollections</div>
+              </button>
+
+              <button
+                onClick={() => handleLaunchTool('ghana_grid')}
+                className="p-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/80 text-left transition-colors cursor-pointer group"
+              >
+                <div className="flex items-center gap-1.5 text-yellow-400 font-bold text-xs">
+                  <Compass className="w-4 h-4" /> Ghana Grid EPSG:2136
+                </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">War Office calculator</div>
+              </button>
+
+              <button
+                onClick={() => handleLaunchTool('inspector')}
+                className="p-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/80 text-left transition-colors cursor-pointer group"
+              >
+                <div className="flex items-center gap-1.5 text-blue-400 font-bold text-xs">
+                  <Table className="w-4 h-4" /> Data Table Inspector
+                </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">Search & edit dataset</div>
+              </button>
+            </div>
+
+            {onOpenExportModal && (
+              <button
+                onClick={() => {
+                  onOpenExportModal();
+                  onClose();
+                }}
+                className="w-full p-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 font-bold text-xs flex items-center justify-between transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <Download className="w-4 h-4 text-emerald-400" /> Export Map, GeoJSON, CSV & SVG
+                </span>
+                <span className="text-[10px] font-bold bg-emerald-500/20 px-2 py-0.5 rounded">Export</span>
+              </button>
+            )}
+          </div>
+
+          {/* Section 3: Settings */}
           <div className="space-y-4">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5 border-b border-slate-800 pb-2">
               <Settings className="w-4 h-4 text-amber-400" /> Platform Settings
@@ -121,7 +236,7 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
                   <button
                     key={t.id}
                     onClick={() => onUpdateSettings({ theme: t.id as AppTheme })}
-                    className={`p-2.5 rounded-xl border text-xs font-medium flex items-center gap-2 transition-all ${
+                    className={`p-2.5 rounded-xl border text-xs font-medium flex items-center gap-2 transition-all cursor-pointer ${
                       settings.theme === t.id
                         ? 'bg-slate-800 border-amber-500 text-white shadow-md'
                         : 'bg-slate-800/40 border-slate-800 text-slate-400 hover:text-slate-200'
@@ -142,7 +257,7 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
               </div>
               <button
                 onClick={() => onUpdateSettings({ darkMode: !settings.darkMode })}
-                className={`p-2 rounded-lg border transition-colors ${
+                className={`p-2 rounded-lg border transition-colors cursor-pointer ${
                   settings.darkMode
                     ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
                     : 'bg-slate-700 border-slate-600 text-slate-300'
@@ -217,7 +332,7 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
             </div>
           </div>
 
-          {/* Section 3: Research & Support Links */}
+          {/* Section 4: Research & Support Links */}
           <div className="space-y-3 pt-2 border-t border-slate-800">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
               <BookOpen className="w-4 h-4 text-emerald-400" /> Research & Support Links
@@ -249,7 +364,7 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
                   onOpenUserGuide();
                   onClose();
                 }}
-                className="w-full p-2.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 font-medium flex items-center justify-between transition-colors"
+                className="w-full p-2.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 font-medium flex items-center justify-between transition-colors cursor-pointer"
               >
                 <span className="flex items-center gap-1.5">
                   <HelpCircle className="w-3.5 h-3.5" /> Interactive User Guide
@@ -264,7 +379,7 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
                 <span className="text-[11px] font-semibold text-slate-400">Manuscript BibTeX Citation</span>
                 <button
                   onClick={handleCopyBib}
-                  className="text-[10px] font-medium text-amber-400 hover:underline flex items-center gap-1"
+                  className="text-[10px] font-medium text-amber-400 hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   {copiedBib ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
                   <span>{copiedBib ? 'Copied!' : 'Copy'}</span>

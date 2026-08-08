@@ -1,8 +1,9 @@
-# Tetteh-Apotey MapForge 🗺️
+# MapForge 🗺️
 
-**Forge interactive, publication-ready maps from Python code, CSV, KML, and GeoJSON — with seamless Ghana Grid (EPSG:2136) transformation support**
+**Forge interactive, publication-ready maps from Python code, CSV, KML, and GeoJSON — with seamless Ghana Grid (EPSG:2136) transformation support & Spatial Drawing Suite**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Version](https://img.shields.io/badge/Version-1.6.2-amber.svg)](https://github.com/life2allsofts/MapForge)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Leaflet](https://img.shields.io/badge/Leaflet-GIS_Mapping-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com/)
@@ -17,6 +18,8 @@
 
 - [Overview](#-overview)
 - [Features](#-features)
+- [Spatial Drawing Suite (v1.6.2)](#-spatial-drawing-suite-v162)
+- [Extensible Top Navigation Bar](#-extensible-top-navigation-bar)
 - [Research & Standards](#-research--standards)
 - [System Architecture](#-system-architecture)
 - [Project Structure & File Guide](#-project-structure--file-guide)
@@ -29,15 +32,16 @@
 
 ## 🎯 Overview
 
-**MapForge** is a web application that transforms various geospatial data formats into interactive, publication-grade maps. Whether you are a data scientist pasting Python code (`matplotlib`/`folium`), a surveyor working with KML/KMZ files, a researcher analyzing CSV tables, or a geomatics engineer using Ghana Grid coordinates, MapForge provides a workspace to visualize, inspect, convert, and export your geospatial data.
+**MapForge** is a web application that transforms various geospatial data formats into interactive, publication-grade maps. Whether you are a data scientist pasting Python code (`matplotlib`/`folium`), a surveyor working with KML/KMZ files, a researcher analyzing CSV tables, or a geomatics engineer using Ghana Grid coordinates, MapForge provides a workspace to visualize, inspect, convert, draw, and export your geospatial data.
 
 ### Key Highlights
 - 📝 **Python Code to Map**: Paste Matplotlib/Folium code snippets (e.g. `clusters = [{"name": "Accra", "lat": 5.590, "lon": -0.182}, ...]`) and automatically generate maps with title, axes labels, and figure metadata extraction.
+- ✏️ **Spatial Drawing Suite**: Add points with custom labels, draw line transects with live distance meters, create auto-closing polygons with area calculation, sketch freehand curves, and perform step-by-step undo/redo.
 - 🇬🇭 **Ghana Grid Transverse Mercator (EPSG:2136)**: Converts between War Office Gold Coast Survey Feet/Meters and WGS84 Lat/Lon in real-time.
-- 📊 **Multi-Format Processing**: Supports CSV, KML/KMZ, and GeoJSON with automatic coordinate detection.
-- 🎛️ **Dual Hamburger Workspace Architecture**: Left drawer for features and data tools; Right drawer for version specs, author credentials, dark mode, themes, and settings.
-- 📖 **Interactive User Guide**: Built-in 5-step guided walkthrough to teach all capabilities.
-- 📤 **Publication-Ready Exports**: GeoJSON, KML, CSV, and BibTeX citations for research manuscripts.
+- 🗂️ **Extensible Top Menu Bar**: Show/hide horizontal menu bar with categorized dropdowns for Data, Drawing, Grid & Coordinates, Table Inspector, Map Style, Exports, and Interactive Guide.
+- 🎛️ **Dual Hamburger Workspace Architecture**: Left drawer for features and data tools; Right drawer with an All-Tools Directory, version specs, author credentials, dark mode, themes, and settings.
+- 📖 **Interactive User Guide**: Built-in guided walkthrough updated for v1.6.2.
+- 📤 **Publication-Ready Exports**: GeoJSON, KML, CSV, CodeToMap TS, SVG Vector graphics, high-res PNG, and BibTeX citations for research manuscripts.
 
 ---
 
@@ -46,6 +50,9 @@
 | Feature | Description | Status |
 |---------|-------------|--------|
 | 📝 **Code to Map** | Parses Python `matplotlib`/`folium` cluster arrays and figures | ✅ Live |
+| ✏️ **Spatial Drawing Suite** | Interactive Point, Line, Polygon, and Freehand tools with Undo/Redo | ✅ Live (v1.6.2) |
+| 🗂️ **Top Navigation Bar** | Toggleable, extensible categorized header menu | ✅ Live (v1.6.2) |
+| 🌐 **Grid Overlay Toggle** | Toggle dynamic Lat/Lon grid line overlay on any basemap | ✅ Live (v1.6.2) |
 | 📊 **CSV to Map** | Auto-detects `lat, lon` or `northing, easting` columns | ✅ Live |
 | 📍 **KML / KMZ Importer** | Imports Google Earth Placemark points & LineStrings | ✅ Live |
 | 🌐 **GeoJSON Manager** | Load and edit GeoJSON FeatureCollections | ✅ Live |
@@ -54,7 +61,33 @@
 | 🗺️ **Interactive Leaflet Canvas** | CARTO Dark, CARTO Light, OSM, Esri Satellite, OpenTopoMap | ✅ Live |
 | 🎯 **Live Cursor HUD** | Real-time coordinate inspection under mouse cursor | ✅ Live |
 | 🌙 **Themes & Accessibility** | Dark Mode toggle and 4 custom theme palettes | ✅ Live |
-| 📤 **Export & BibTeX** | Export GeoJSON, KML, CSV, and manuscript citation | ✅ Live |
+| 📤 **Multi-Format Exports** | Export GeoJSON, KML, CSV, CodeToMap TS, SVG, PNG, BibTeX | ✅ Live |
+
+---
+
+## ✏️ Spatial Drawing Suite (v1.6.2)
+
+MapForge includes an interactive spatial drawing toolbar anchored on the map canvas:
+
+1. **Point Marker Tool**: Click anywhere on the map canvas to place a labeled marker point and specify custom point labels.
+2. **Line Transect Tool**: Click two or more vertices to construct line strings. Includes real-time geodesic segment distance measurements.
+3. **Polygon Area Tool**: Click multiple points to bound an area. Moving near the origin point prompts an auto-close modal dialog to finalize the polygon with semi-transparent color fill.
+4. **Freehand Pencil Tool**: Hold and drag the mouse cursor freely across the canvas to record smooth sketch lines.
+5. **Undo / Redo History**: Seamlessly step backward (`Ctrl+Z`) or forward (`Ctrl+Y`) through active drawing vertices without losing progress.
+
+---
+
+## 🗂️ Extensible Top Navigation Bar
+
+Version 1.6.2 introduces a collapsible **Top Menu Bar** that organizes all app functionalities into clear dropdown menus:
+- **Data & Imports**: Quick launch for Code to Map, CSV Uploader, KML Importer, and GeoJSON Manager.
+- **Drawing Suite**: Quick activation of Point, Line, Polygon, and Freehand pencil tools.
+- **Grid & Coordinates**: Ghana Grid EPSG:2136 converter & dynamic Lat/Lon map grid line overlay toggle.
+- **Data Table**: Open the interactive Data Inspector Table.
+- **Map Style**: Select basemaps (CARTO Dark, CARTO Light, OSM, Esri, Topo) and toggle Dark UI mode.
+- **Export Options**: Open multi-format export dialog.
+- **Interactive Guide**: Launch guided onboarding modal.
+- **Hide / Show Bar**: Click "Hide Bar" or the "Menu Bar" toggle button in the header to expand maximum map viewport height.
 
 ---
 
@@ -90,21 +123,21 @@ MapForge is built upon geomatics research addressing coordinate transformation i
                                │                                                        │
 ┌───────────────────────────┐  │   ┌───────────────────┐       ┌────────────────────┐   │
 │   Left Menu Drawer        │  │   │     Header        │       │  Right Menu Drawer │   │
-│ (Data Tools & Workspace)  │  │   │  (Quick Actions)  │       │ (Settings & Info)  │   │
+│ (Data Tools & Workspace)  │  │   │ (Menu Bar Toggle) │       │(All-Tools Launcher)│   │
 │ - Code to Map             │──┼──>└─────────┬─────────┘<──────┼─ - Version & Author│   │
 │ - CSV Uploader            │  │             │                 │  - Theme Palettes  │   │
 │ - KML Importer            │  │             ▼                 │  - Dark Mode       │   │
 │ - GeoJSON Manager         │  │   ┌───────────────────┐       │  - Research DOI    │   │
-│ - Ghana Grid Converter    │  │   │   App State &     │       └────────────────────┘   │
-│ - Data Inspector Table    │  │   │   Dataset Store   │                                │
+│ - Ghana Grid Converter    │  │   │    Top Menu Bar   │       └────────────────────┘   │
+│ - Data Inspector Table    │  │   │(Extensible Menu)  │                                │
 └─────────────┬─────────────┘  │   └─────────┬─────────┘                                │
               │                │             │                                          │
               │                │             ▼                                          │
               ▼                │   ┌───────────────────┐                                │
 ┌───────────────────────────┐  │   │  Interactive Map  │                                │
 │    Parsing & Transformation│  │   │  (Leaflet Canvas) │                                │
-│ - proj4 (EPSG:2136)       │──┼──>│ - Custom Markers  │                                │
-│ - Python AST/Regex Parser │  │   │ - Transect Lines  │                                │
+│ - proj4 (EPSG:2136)       │──┼──>│ - Drawing Suite   │                                │
+│ - Python AST/Regex Parser │  │   │ - Grid Overlays   │                                │
 │ - CSV / KML / GeoJSON     │  │   │ - Cursor HUD      │                                │
 └───────────────────────────┘  │   └───────────────────┘                                │
                                │                                                        │
@@ -121,7 +154,7 @@ MapForge/
 ├── .gitignore                  # Git ignore directives
 ├── index.html                  # HTML entry point with Leaflet CSS and Google Fonts
 ├── metadata.json               # Application name, description, and capabilities
-├── package.json                # Dependencies, scripts, and package management
+├── package.json                # Dependencies, scripts, and version (1.6.2)
 ├── tsconfig.json               # TypeScript compiler configuration
 ├── vite.config.ts              # Vite bundler setup and aliases
 └── src/
@@ -136,60 +169,23 @@ MapForge/
     ├── utils/
     │   ├── ghanaGrid.ts        # EPSG:2136 War Office Transverse Mercator proj4 engine
     │   ├── parsers.ts          # Python, CSV, KML, and GeoJSON text parsers
-    │   └── exportMap.ts        # GeoJSON, KML, CSV export and BibTeX generators
+    │   └── exportMap.ts        # GeoJSON, KML, CSV, TS Code, SVG, and BibTeX generators
     │
     └── components/
-        ├── Header.tsx             # Top navigation header with badges & drawer triggers
+        ├── Header.tsx             # Top navigation header with badges & menu bar trigger
+        ├── TopMenuBar.tsx         # Extensible top navigation bar with dropdown menus
         ├── LeftMenuDrawer.tsx     # Left hamburger drawer for workspace tools
-        ├── RightMenuDrawer.tsx    # Right hamburger drawer for version, settings & links
-        ├── InteractiveMap.tsx     # Interactive Leaflet map canvas with Live Cursor HUD
+        ├── RightMenuDrawer.tsx    # Right hamburger drawer with all-tools directory
+        ├── InteractiveMap.tsx     # Leaflet map with Spatial Drawing Suite & Grid Overlay
         ├── CodeToMapEditor.tsx    # Python Matplotlib code editor & parser UI
         ├── CSVUploader.tsx        # CSV dropzone and header mapping UI
         ├── KMLUploader.tsx        # KML/KMZ Google Earth parser UI
         ├── GeoJSONUploader.tsx    # GeoJSON FeatureCollection manager UI
         ├── GhanaGridConverter.tsx # Interactive EPSG:2136 coordinate calculator
         ├── DataPreviewTable.tsx   # Searchable, editable spatial data inspector table
-        ├── UserGuideModal.tsx     # 5-step interactive onboarding modal guide
-        └── ExportModal.tsx        # Multi-format export dialog with citation copy
+        ├── UserGuideModal.tsx     # 5-step interactive onboarding modal guide (v1.6.2)
+        └── ExportModal.tsx        # Multi-format export dialog (GeoJSON, KML, CSV, SVG, PNG)
 ```
-
-### 📖 Detailed File Functionality Guide
-
-#### Root & Configuration Files
-- **`index.html`**: Primary HTML document. Injects Leaflet 1.9.4 CSS stylesheet and Google Fonts (`Fira Code`, `Plus Jakarta Sans`).
-- **`metadata.json`**: Controls platform metadata (`name`: MapForge, capability flags).
-- **`package.json`**: Lists all required runtime packages (`leaflet`, `proj4`, `html-to-image`, `lucide-react`, `motion`) and scripts.
-- **`vite.config.ts`**: Configures Vite server, path aliases (`@/*`), and Tailwind CSS v4.
-
-#### Core Source (`/src`)
-- **`src/main.tsx`**: Mounts React 19 application into `div#root`.
-- **`src/App.tsx`**: Root application component orchestrating overall state (active dataset, selected point, open panels, modals, settings, and theme application).
-- **`src/types.ts`**: Defines TypeScript interfaces (`MapDataset`, `MapPoint`, `MapLine`, `AppSettings`, `GhanaGridConversionResult`, `ResearchMetadata`).
-- **`src/index.css`**: Configures Tailwind CSS `@import "tailwindcss";` and custom Leaflet popups styling.
-
-#### Data & Utilities (`/src/data` & `/src/utils`)
-- **`src/data/sampleDatasets.ts`**: Contains sample datasets: Python matplotlib script with Ghana validation clusters (Accra to Bui), Ghana Grid Survey Feet CSV, WGS84 CSV, and KML placemarks.
-- **`src/utils/ghanaGrid.ts`**: Authoritative coordinate transformation engine using `proj4` registered with `EPSG:2136` parameters. Provides `ghanaGridToWGS84()` and `wgs84ToGhanaGrid()`.
-- **`src/utils/parsers.ts`**: Parses raw text inputs into standard `MapDataset` structures:
-  - `parsePythonCode()`: Uses regex and JSON repair to extract Python dict arrays (`clusters = [...]`), titles (`ax.set_title`), and `savefig` filenames.
-  - `parseCSV()`: Parses CSV text, auto-detecting Lat/Lon vs. Northing/Easting columns.
-  - `parseKML()`: Parses XML Placemarks and LineStrings into coordinates.
-  - `parseGeoJSON()`: Reads GeoJSON Point and LineString features.
-- **`src/utils/exportMap.ts`**: Utilities for file downloads (`exportToGeoJSON`, `exportToKML`, `exportToCSV`) and manuscript BibTeX citation generation.
-
-#### UI Components (`/src/components`)
-- **`Header.tsx`**: Top header displaying active dataset info, quick actions, theme toggle, and triggers for Left & Right hamburger drawers.
-- **`LeftMenuDrawer.tsx`**: Sliding drawer from left containing feature tools navigation (Code to Map, CSV, Ghana Grid, KML, GeoJSON, Data Inspector, Styling).
-- **`RightMenuDrawer.tsx`**: Sliding drawer from right displaying Version specifications, Author credentials (Isaac Tetteh-Apotey), Theme palette switcher, Dark Mode, and Research DOI link.
-- **`InteractiveMap.tsx`**: Core Leaflet map component with custom styled markers, popups, recenter controls, basemap switcher (CARTO Dark, CARTO Light, OSM, Esri, Topo), and bottom Live Cursor HUD displaying exact coordinates.
-- **`CodeToMapEditor.tsx`**: Monospaced Python editor panel with instant map generation and error feedback.
-- **`CSVUploader.tsx`**: CSV drag-and-drop file upload with column detection and live text preview.
-- **`KMLUploader.tsx`**: KML file importer and XML viewer.
-- **`GeoJSONUploader.tsx`**: GeoJSON code editor and file upload handler.
-- **`GhanaGridConverter.tsx`**: Interactive coordinate conversion calculator for EPSG:2136 with preset survey marks.
-- **`DataPreviewTable.tsx`**: Interactive table allowing searching, editing names/coordinates, deleting rows, and adding new points.
-- **`UserGuideModal.tsx`**: Guided 5-step modal explaining how to use every feature with code snippets.
-- **`ExportModal.tsx`**: Modal for downloading map files in GeoJSON, KML, or CSV format, and copying BibTeX citations.
 
 ---
 

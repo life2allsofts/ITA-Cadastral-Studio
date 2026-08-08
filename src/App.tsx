@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Header } from './components/Header';
+import { TopMenuBar } from './components/TopMenuBar';
 import { LeftMenuDrawer } from './components/LeftMenuDrawer';
 import { RightMenuDrawer } from './components/RightMenuDrawer';
 import { InteractiveMap } from './components/InteractiveMap';
@@ -39,6 +40,9 @@ export default function App() {
   // Active workspace tab
   const [activeTab, setActiveTab] = useState<SourceFormat | 'inspector' | 'converter' | 'styling'>('code');
   const [isSidePanelOpen, setIsSidePanelOpen] = useState(true);
+
+  // Menu Bar Visibility State
+  const [isTopMenuBarVisible, setIsTopMenuBarVisible] = useState(true);
 
   // Workspace Fullscreen State
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -192,6 +196,24 @@ export default function App() {
         onOpenUserGuide={() => setIsUserGuideOpen(true)}
         onOpenExportModal={() => setIsExportModalOpen(true)}
         onForgeMap={() => setActiveTab('code')}
+        isTopMenuBarVisible={isTopMenuBarVisible}
+        onToggleTopMenuBar={() => setIsTopMenuBarVisible(!isTopMenuBarVisible)}
+      />
+
+      {/* Extensible Top Menu Bar */}
+      <TopMenuBar
+        isVisible={isTopMenuBarVisible}
+        onToggleVisibility={() => setIsTopMenuBarVisible(false)}
+        activeTab={activeTab}
+        onSelectTab={(tab) => {
+          setActiveTab(tab);
+          setIsSidePanelOpen(true);
+        }}
+        settings={settings}
+        onUpdateSettings={handleUpdateSettings}
+        onOpenUserGuide={() => setIsUserGuideOpen(true)}
+        onOpenExportModal={() => setIsExportModalOpen(true)}
+        onNewProject={() => setIsConfirmClearOpen(true)}
       />
 
       {/* Top-Left Hamburger Drawer (Workspace & Data Tools) */}
@@ -217,6 +239,11 @@ export default function App() {
         settings={settings}
         onUpdateSettings={handleUpdateSettings}
         onOpenUserGuide={() => setIsUserGuideOpen(true)}
+        onSelectTab={(tab) => {
+          setActiveTab(tab);
+          setIsSidePanelOpen(true);
+        }}
+        onOpenExportModal={() => setIsExportModalOpen(true)}
       />
 
       {/* Main App Body Workspace */}

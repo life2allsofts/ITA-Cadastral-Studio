@@ -11,6 +11,8 @@ interface HeaderProps {
   onOpenUserGuide: () => void;
   onOpenExportModal: () => void;
   onForgeMap: () => void;
+  isTopMenuBarVisible?: boolean;
+  onToggleTopMenuBar?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -22,6 +24,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenUserGuide,
   onOpenExportModal,
   onForgeMap,
+  isTopMenuBarVisible = true,
+  onToggleTopMenuBar,
 }) => {
   return (
     <header className="sticky top-0 z-30 h-16 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-4 flex items-center justify-between text-slate-100 shadow-lg">
@@ -50,7 +54,7 @@ export const Header: React.FC<HeaderProps> = ({
                 MapForge
               </h1>
               <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                v1.6.1
+                v1.6.2
               </span>
               <span className="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30 hidden sm:inline-block">
                 EPSG:2136
@@ -75,6 +79,22 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Right section: Quick actions + Dark mode + Hamburger Menu 2 */}
       <div className="flex items-center gap-2">
+        {onToggleTopMenuBar && (
+          <button
+            onClick={onToggleTopMenuBar}
+            id="btn-toggle-top-menu-bar"
+            className={`px-2.5 py-1.5 rounded-lg border text-xs font-bold transition-all flex items-center gap-1.5 ${
+              isTopMenuBarVisible
+                ? 'bg-purple-500/20 text-purple-300 border-purple-500/40 shadow-sm'
+                : 'bg-slate-800 text-slate-400 hover:text-slate-200 border-slate-700'
+            }`}
+            title="Toggle Top Menu Bar Visibility"
+          >
+            <Layers className="w-3.5 h-3.5 text-purple-400" />
+            <span className="hidden sm:inline">Menu Bar</span>
+          </button>
+        )}
+
         <button
           onClick={onForgeMap}
           id="btn-forge-quick"
