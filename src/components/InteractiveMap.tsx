@@ -169,10 +169,16 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   } | null>(null);
 
   // Active basemap selection & dropdown menu toggle state
-  const [currentBasemap, setCurrentBasemap] = useState<BasemapStyle>(settings.defaultBasemap);
+  const [currentBasemap, setCurrentBasemap] = useState<BasemapStyle>(settings.defaultBasemap || 'carto-light');
   const [isBasemapMenuOpen, setIsBasemapMenuOpen] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
   const [renderError, setRenderError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (settings.defaultBasemap) {
+      setCurrentBasemap(settings.defaultBasemap);
+    }
+  }, [settings.defaultBasemap]);
 
   const MAP_STYLES = [
     { id: 'carto-dark' as BasemapStyle, label: 'Dark Mode', icon: '🌙' },
@@ -288,7 +294,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         });
 
         // Add Tile Layer
-        const basemapConfig = BASEMAP_TILES[currentBasemap] || BASEMAP_TILES['carto-dark'];
+        const basemapConfig = BASEMAP_TILES[currentBasemap] || BASEMAP_TILES['carto-light'];
         const tileLayer = L.tileLayer(basemapConfig.url, {
           maxZoom: 19,
           subdomains: basemapConfig.subdomains || ['a', 'b', 'c'],

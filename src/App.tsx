@@ -57,7 +57,7 @@ export default function App() {
   const [settings, setSettings] = useState<AppSettings>({
     theme: 'slate',
     darkMode: true,
-    defaultBasemap: 'carto-dark',
+    defaultBasemap: 'carto-light',
     coordDisplayMode: 'both',
     autoConnectTransect: false,
     showGridOverlay: true,
