@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import { MapDataset, AppSettings, BasemapStyle, MapPoint, MapLine } from '../types';
 import { wgs84ToGhanaGrid, ghanaGridToWGS84 } from '../utils/ghanaGrid';
-import { Layers, Compass, Crosshair, MapPin, Maximize2, Minimize2, Download, Plus, Minus, RefreshCw, AlertTriangle, ChevronDown, Check, Grid, Pencil, Spline, Hexagon, CheckCircle2, Undo2, Redo2, CircleDot, Waypoints, Pentagon, RotateCcw, Sparkles } from 'lucide-react';
+import { Layers, Compass, Crosshair, MapPin, Maximize2, Minimize2, Download, Plus, Minus, RefreshCw, AlertTriangle, ChevronDown, ChevronUp, Check, Grid, Pencil, Spline, Hexagon, CheckCircle2, Undo2, Redo2, CircleDot, Waypoints, Pentagon, RotateCcw, Sparkles } from 'lucide-react';
 import { CoordinateEntryTool, EntryMode } from './CoordinateEntryTool';
 
 interface InteractiveMapProps {
@@ -443,6 +443,115 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   ];
 
   const activeStyleConfig = MAP_STYLES.find((s) => s.id === currentBasemap) || MAP_STYLES[0];
+
+  // Dynamic calculation to ensure the legend reflects the EXACT features currently on the map
+  const legendFeatures = useMemo(() => {
+    const items: Array<{
+      id: string;
+      type: 'point_group' | 'line' | 'polygon' | 'grid' | 'draft';
+      label: string;
+      color: string;
+      strokeColor?: string;
+      fillColor?: string;
+      dashed?: boolean;
+      count?: number;
+      details?: string;
+    }> = [];
+
+    // 1. Points & Point Groups from Dataset
+    if (dataset.points && dataset.points.length > 0) {
+      const groupsMap = new Map<string, { label: string; color: string; count: number }>();
+
+      dataset.points.forEach((pt) => {
+        const color = pt.color || '#10b981';
+        const groupKey = pt.group ? `grp:${pt.group}` : `col:${color}`;
+        const groupLabel = pt.group || (dataset.points.some((p) => (p.color || '#10b981') !== color) ? `Points (${color})` : 'Survey Points');
+
+        if (!groupsMap.has(groupKey)) {
+          groupsMap.set(groupKey, { label: groupLabel, color, count: 1 });
+        } else {
+          groupsMap.get(groupKey)!.count++;
+        }
+      });
+
+      // If distinct groups/colors exist, list each group separately
+      if (groupsMap.size > 1) {
+        groupsMap.forEach((grp, key) => {
+          items.push({
+            id: key,
+            type: 'point_group',
+            label: grp.label,
+            color: grp.color,
+            count: grp.count,
+          });
+        });
+      } else {
+        const single = Array.from(groupsMap.values())[0];
+        items.push({
+          id: 'survey-points-all',
+          type: 'point_group',
+          label: single?.label || 'Survey Points',
+          color: single?.color || '#10b981',
+          count: dataset.points.length,
+        });
+      }
+    }
+
+    // 2. Lines & Polygons from Dataset
+    if (dataset.lines && dataset.lines.length > 0) {
+      dataset.lines.forEach((line, idx) => {
+        if (line.isPolygon) {
+          items.push({
+            id: `poly-${line.id || idx}`,
+            type: 'polygon',
+            label: line.name || `Polygon Area ${idx + 1}`,
+            color: line.strokeColor || '#8b5cf6',
+            strokeColor: line.strokeColor || '#8b5cf6',
+            fillColor: line.fillColor || line.strokeColor || '#8b5cf6',
+            dashed: line.dashed,
+            details: `${line.coordinates?.length || 0} vertices`,
+          });
+        } else {
+          items.push({
+            id: `line-${line.id || idx}`,
+            type: 'line',
+            label: line.name || `Transect Line ${idx + 1}`,
+            color: line.strokeColor || '#3b82f6',
+            strokeColor: line.strokeColor || '#3b82f6',
+            dashed: line.dashed,
+            details: `${line.coordinates?.length || 0} pts`,
+          });
+        }
+      });
+    }
+
+    // 3. Dynamic Coordinate Graticule Grid Overlay
+    if (showGridOverlay) {
+      items.push({
+        id: 'grid-overlay',
+        type: 'grid',
+        label: 'Lat / Lon Coordinate Grid',
+        color: currentBasemap === 'carto-light' ? '#0284c7' : '#38bdf8',
+        dashed: true,
+        details: 'Dynamic CRS',
+      });
+    }
+
+    // 4. In-progress Drawing Draft (if user has placed vertices)
+    if (activeVertices.length > 0) {
+      items.push({
+        id: 'active-drawing-draft',
+        type: 'draft',
+        label: `Active ${activeDrawTool.toUpperCase()} Draft`,
+        color: drawColor,
+        strokeColor: drawColor,
+        dashed: true,
+        details: `${activeVertices.length} vertex pts`,
+      });
+    }
+
+    return items;
+  }, [dataset.points, dataset.lines, showGridOverlay, currentBasemap, activeVertices, activeDrawTool, drawColor]);
 
   // Multiple staged size invalidations to ensure smooth Leaflet map sizing
   const triggerInvalidateSize = () => {
@@ -1856,66 +1965,18 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         </button>
       </div>
 
-      {/* Collapsible Map Legend Overlay (Bottom Right) */}
-      <div data-export-element="legend" className="absolute bottom-16 right-4 z-10 bg-slate-900/95 backdrop-blur border border-slate-800 rounded-2xl shadow-2xl w-52 sm:w-60 overflow-hidden transition-all duration-300">
-        <div
-          onClick={() => setLegendOpen(!legendOpen)}
-          className="flex items-center justify-between px-3.5 py-2.5 cursor-pointer hover:bg-slate-800/60 transition-colors select-none border-b border-slate-800/80"
-        >
-          <div className="flex items-center gap-2">
-            <Compass className="w-4 h-4 text-amber-400" />
-            <span className="text-slate-200 font-extrabold uppercase tracking-wider text-[10px]">Map Legend</span>
-          </div>
-          <span className={`text-slate-400 text-xs transition-transform duration-300 ${legendOpen ? 'rotate-180' : 'rotate-0'}`}>
-            ▼
-          </span>
-        </div>
-
-        {legendOpen && (
-          <div className="p-3 text-[11px] space-y-2.5 animate-in fade-in duration-200">
-            <div className="flex items-center justify-between text-slate-300">
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-3 rounded-full bg-amber-400 ring-2 ring-amber-400/40" />
-                <span className="font-semibold text-white">Survey Points</span>
-              </div>
-              <span className="font-mono text-amber-400 font-bold bg-slate-800 px-1.5 py-0.5 rounded text-[10px]">
-                N={dataset.points?.length || 0}
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between text-slate-300">
-              <div className="flex items-center gap-2">
-                <span className="w-3 h-0.5 bg-emerald-400" />
-                <span className="font-semibold text-white">Transect Lines</span>
-              </div>
-              <span className="text-[10px] text-slate-400">
-                {dataset.points?.length > 1 ? 'Connected' : 'Point mode'}
-              </span>
-            </div>
-
-            <div className="pt-2 border-t border-slate-800 text-[10px] space-y-1 text-slate-400">
-              <div className="flex justify-between">
-                <span>Projection:</span>
-                <span className="text-cyan-400 font-mono font-semibold">EPSG:2136</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Unit:</span>
-                <span className="text-emerald-400 font-mono font-semibold">Gold Coast Ft / m</span>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Bottom Live Cursor Coordinate HUD */}
-      <div data-export-element="hud" className="absolute bottom-4 left-4 z-10 bg-slate-900/95 backdrop-blur border border-slate-800 rounded-2xl px-4 py-2.5 shadow-xl flex items-center gap-4 text-xs font-mono">
-        <div className="flex items-center gap-2 text-amber-400">
+      {/* Bottom Live Cursor Coordinate HUD (Left) */}
+      <div
+        data-export-element="hud"
+        className="absolute bottom-4 left-4 z-10 bg-slate-900/95 backdrop-blur border border-slate-800 rounded-2xl px-3.5 py-2.5 shadow-xl flex items-center gap-3 text-xs font-mono max-w-[calc(100%-180px)] overflow-x-auto scrollbar-none"
+      >
+        <div className="flex items-center gap-2 text-amber-400 shrink-0">
           <Crosshair className="w-4 h-4 animate-spin-slow" />
           <span className="font-bold text-[11px] uppercase tracking-wider text-slate-400">Inspector</span>
         </div>
 
         {cursorPos ? (
-          <div className="flex flex-wrap items-center gap-4 text-slate-200 text-[11px]">
+          <div className="flex items-center gap-3 text-slate-200 text-[11px] whitespace-nowrap">
             <div>
               <span className="text-slate-500">Lat: </span>
               <span className="font-semibold">{cursorPos.lat}°</span>
@@ -1925,17 +1986,130 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
               <span className="font-semibold">{cursorPos.lon}°</span>
             </div>
             <div className="text-emerald-400 font-bold border-l border-slate-800 pl-3">
-              <span className="text-slate-500 font-normal">Easting (E): </span>
+              <span className="text-slate-500 font-normal">E: </span>
               {cursorPos.eastingFt.toLocaleString()} ft
             </div>
             <div className="text-emerald-400 font-bold">
-              <span className="text-slate-500 font-normal">Northing (N): </span>
+              <span className="text-slate-500 font-normal">N: </span>
               {cursorPos.northingFt.toLocaleString()} ft
             </div>
           </div>
         ) : (
-          <span className="text-slate-500 text-[11px]">Move cursor over map to inspect coordinates...</span>
+          <span className="text-slate-500 text-[11px] truncate">Move cursor over map to inspect coordinates...</span>
         )}
+      </div>
+
+      {/* Bottom Map Legend Overlay (Right - In line with Coordinates Inspector) */}
+      <div
+        data-export-element="legend"
+        className="absolute bottom-4 right-4 z-10 flex flex-col items-end"
+      >
+        {legendOpen && (
+          <div className="mb-2 bg-slate-900/95 backdrop-blur border border-slate-800 rounded-2xl shadow-2xl w-60 sm:w-68 overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
+            {/* Header */}
+            <div className="flex items-center justify-between px-3.5 py-2.5 bg-slate-950/80 border-b border-slate-800">
+              <div className="flex items-center gap-2">
+                <Compass className="w-4 h-4 text-amber-400" />
+                <span className="text-slate-200 font-extrabold uppercase tracking-wider text-[10px]">
+                  Map Legend
+                </span>
+              </div>
+              <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                {legendFeatures.length} layer{legendFeatures.length === 1 ? '' : 's'}
+              </span>
+            </div>
+
+            {/* Feature items reflecting exact layers on map */}
+            <div className="p-3 text-[11px] space-y-2 max-h-60 overflow-y-auto scrollbar-thin">
+              {legendFeatures.length === 0 ? (
+                <div className="text-slate-500 text-center py-2 italic text-[10px]">
+                  No active features on map
+                </div>
+              ) : (
+                legendFeatures.map((feat) => (
+                  <div key={feat.id} className="flex items-center justify-between gap-2 text-slate-300">
+                    <div className="flex items-center gap-2 min-w-0">
+                      {feat.type === 'point_group' && (
+                        <span
+                          className="w-3 h-3 rounded-full shrink-0 ring-2 ring-white/20"
+                          style={{ backgroundColor: feat.color }}
+                        />
+                      )}
+                      {feat.type === 'line' && (
+                        <span
+                          className={`w-4 h-0.5 shrink-0 ${feat.dashed ? 'border-b-2 border-dashed' : ''}`}
+                          style={{ borderColor: feat.color, backgroundColor: feat.dashed ? 'transparent' : feat.color }}
+                        />
+                      )}
+                      {feat.type === 'polygon' && (
+                        <span
+                          className="w-3.5 h-3.5 rounded shrink-0 border"
+                          style={{
+                            borderColor: feat.strokeColor || feat.color,
+                            backgroundColor: (feat.fillColor || feat.color) + '40',
+                          }}
+                        />
+                      )}
+                      {feat.type === 'grid' && (
+                        <span className="w-4 h-3.5 shrink-0 border border-dashed border-cyan-400/80 bg-cyan-500/10 rounded-sm" />
+                      )}
+                      {feat.type === 'draft' && (
+                        <span
+                          className="w-3 h-3 rounded-full shrink-0 animate-ping"
+                          style={{ backgroundColor: feat.color }}
+                        />
+                      )}
+                      <span className="font-semibold text-white truncate text-[11px]" title={feat.label}>
+                        {feat.label}
+                      </span>
+                    </div>
+
+                    <div className="shrink-0 font-mono text-[10px]">
+                      {feat.count !== undefined ? (
+                        <span className="text-amber-400 font-bold bg-slate-800 px-1.5 py-0.5 rounded">
+                          N={feat.count}
+                        </span>
+                      ) : feat.details ? (
+                        <span className="text-slate-400">{feat.details}</span>
+                      ) : null}
+                    </div>
+                  </div>
+                ))
+              )}
+
+              {/* CRS & Measurement System Info */}
+              <div className="pt-2 border-t border-slate-800 text-[10px] space-y-1 text-slate-400">
+                <div className="flex justify-between">
+                  <span>Projection:</span>
+                  <span className="text-cyan-400 font-mono font-semibold">EPSG:2136 / WGS84</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Units:</span>
+                  <span className="text-emerald-400 font-mono font-semibold">Gold Coast Ft / m</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Legend Toggle Pill Button (Strictly in line with the Coordinates Inspector HUD at bottom-4) */}
+        <button
+          onClick={() => setLegendOpen(!legendOpen)}
+          id="btn-toggle-map-legend"
+          className={`px-3.5 py-2.5 rounded-2xl backdrop-blur border shadow-xl flex items-center gap-2 text-xs font-semibold transition-all cursor-pointer select-none ${
+            legendOpen
+              ? 'bg-slate-800 text-amber-300 border-amber-500/40 shadow-amber-500/10'
+              : 'bg-slate-900/95 hover:bg-slate-800 text-slate-200 border-slate-800'
+          }`}
+          title={legendOpen ? 'Collapse Map Legend' : 'Expand Map Legend'}
+        >
+          <Compass className="w-4 h-4 text-amber-400" />
+          <span className="font-bold text-[11px] uppercase tracking-wider text-slate-300">Legend</span>
+          <span className="font-mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-slate-800 text-amber-400 border border-slate-700">
+            {legendFeatures.length}
+          </span>
+          <ChevronUp className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-300 ${legendOpen ? 'rotate-180' : ''}`} />
+        </button>
       </div>
 
       {/* Interactive Floating Coordinate Entry Tool */}

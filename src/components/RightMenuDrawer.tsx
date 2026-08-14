@@ -98,7 +98,7 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
                 <Award className="w-4 h-4" /> Application Specs
               </span>
               <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                v1.6.3 Research Edition
+                v1.6.4 Research Edition
               </span>
             </div>
 

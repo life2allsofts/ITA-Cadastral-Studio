@@ -198,6 +198,15 @@ export default function App() {
     };
   }, [isFullscreen]);
 
+  const handleToggleDataTable = () => {
+    if (isSidePanelOpen && activeTab === 'inspector') {
+      setIsSidePanelOpen(false);
+    } else {
+      setActiveTab('inspector');
+      setIsSidePanelOpen(true);
+    }
+  };
+
   return (
     <div
       ref={workspaceRef}
@@ -226,6 +235,8 @@ export default function App() {
           setActiveTab(tab);
           setIsSidePanelOpen(true);
         }}
+        isSidePanelOpen={isSidePanelOpen}
+        onToggleDataTable={handleToggleDataTable}
         settings={settings}
         onUpdateSettings={handleUpdateSettings}
         onOpenUserGuide={() => setIsUserGuideOpen(true)}
@@ -346,18 +357,6 @@ export default function App() {
               )}
             </div>
           </div>
-        )}
-
-        {/* Floating Toggle Panel Button if Panel Collapsed */}
-        {!isSidePanelOpen && (
-          <button
-            onClick={() => setIsSidePanelOpen(true)}
-            className="absolute top-4 left-4 z-20 p-2.5 rounded-2xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 text-amber-400 shadow-xl flex items-center gap-2 text-xs font-bold transition-all hover:scale-105"
-            title="Expand Data Panel"
-          >
-            <ChevronRight className="w-4 h-4" />
-            <span>Expand Panel</span>
-          </button>
         )}
 
         {/* Central Map Canvas */}

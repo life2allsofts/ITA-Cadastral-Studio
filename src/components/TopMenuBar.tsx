@@ -36,6 +36,8 @@ interface TopMenuBarProps {
   onToggleVisibility: () => void;
   activeTab: SourceFormat | 'inspector' | 'converter' | 'styling';
   onSelectTab: (tab: SourceFormat | 'inspector' | 'converter' | 'styling') => void;
+  isSidePanelOpen?: boolean;
+  onToggleDataTable?: () => void;
   settings: AppSettings;
   onUpdateSettings: (newSettings: Partial<AppSettings>) => void;
   onOpenUserGuide: () => void;
@@ -54,6 +56,8 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   onToggleVisibility,
   activeTab,
   onSelectTab,
+  isSidePanelOpen = false,
+  onToggleDataTable,
   settings,
   onUpdateSettings,
   onOpenUserGuide,
@@ -399,12 +403,19 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
 
         {/* 5. Table Inspector Menu */}
         <button
-          onClick={() => onSelectTab('inspector')}
+          onClick={() => {
+            if (onToggleDataTable) {
+              onToggleDataTable();
+            } else {
+              onSelectTab('inspector');
+            }
+          }}
           className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-            activeTab === 'inspector'
-              ? 'bg-slate-800 text-blue-300 border-blue-500/50 shadow-sm'
+            isSidePanelOpen && activeTab === 'inspector'
+              ? 'bg-blue-500/20 text-blue-300 border-blue-500/50 shadow-sm font-bold ring-1 ring-blue-500/30'
               : 'bg-slate-950/80 hover:bg-slate-800 text-slate-200 border-slate-800'
           }`}
+          title={isSidePanelOpen && activeTab === 'inspector' ? 'Close Data Table' : 'Open Data Table'}
         >
           <Table className="w-3.5 h-3.5 text-blue-400" />
           <span>Data Table</span>
