@@ -3,7 +3,7 @@
 **Forge interactive, publication-ready maps from Python code, CSV, KML, and GeoJSON — with seamless Ghana Grid (EPSG:2136) transformation support & Spatial Drawing Suite**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-1.6.2-amber.svg)](https://github.com/life2allsofts/MapForge)
+[![Version](https://img.shields.io/badge/Version-1.6.3-amber.svg)](https://github.com/life2allsofts/MapForge)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Leaflet](https://img.shields.io/badge/Leaflet-GIS_Mapping-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com/)
@@ -18,8 +18,8 @@
 
 - [Overview](#-overview)
 - [Features](#-features)
-- [Spatial Drawing Suite (v1.6.2)](#-spatial-drawing-suite-v162)
-- [Extensible Top Navigation Bar](#-extensible-top-navigation-bar)
+- [Spatial Drawing Suite (v1.6.3)](#-spatial-drawing-suite-v163)
+- [Extensible Top Navigation Bar (v1.6.3)](#-extensible-top-navigation-bar-v163)
 - [Research & Standards](#-research--standards)
 - [System Architecture](#-system-architecture)
 - [Project Structure & File Guide](#-project-structure--file-guide)
@@ -38,9 +38,9 @@
 - 📝 **Python Code to Map**: Paste Matplotlib/Folium code snippets (e.g. `clusters = [{"name": "Accra", "lat": 5.590, "lon": -0.182}, ...]`) and automatically generate maps with title, axes labels, and figure metadata extraction.
 - ✏️ **Spatial Drawing Suite**: Add points with custom labels, draw line transects with live distance meters, create auto-closing polygons with area calculation, sketch freehand curves, and perform step-by-step undo/redo.
 - 🇬🇭 **Ghana Grid Transverse Mercator (EPSG:2136)**: Converts between War Office Gold Coast Survey Feet/Meters and WGS84 Lat/Lon in real-time.
-- 🗂️ **Extensible Top Menu Bar**: Show/hide horizontal menu bar with categorized dropdowns for Data, Drawing, Grid & Coordinates, Table Inspector, Map Style, Exports, and Interactive Guide.
+- 🗂️ **Extensible Top Menu Bar**: Show/hide horizontal menu bar with working dropdowns for Data & Imports, Drawing Suite, Grid & Coordinates, Data Table, Map Style, and Export Options.
 - 🎛️ **Dual Hamburger Workspace Architecture**: Left drawer for features and data tools; Right drawer with an All-Tools Directory, version specs, author credentials, dark mode, themes, and settings.
-- 📖 **Interactive User Guide**: Built-in guided walkthrough updated for v1.6.2.
+- 📖 **Interactive User Guide**: Built-in guided walkthrough accessible directly from the main header navigation.
 - 📤 **Publication-Ready Exports**: GeoJSON, KML, CSV, CodeToMap TS, SVG Vector graphics, high-res PNG, and BibTeX citations for research manuscripts.
 
 ---
@@ -50,9 +50,9 @@
 | Feature | Description | Status |
 |---------|-------------|--------|
 | 📝 **Code to Map** | Parses Python `matplotlib`/`folium` cluster arrays and figures | ✅ Live |
-| ✏️ **Spatial Drawing Suite** | Interactive Point, Line, Polygon, and Freehand tools with Undo/Redo | ✅ Live (v1.6.2) |
-| 🗂️ **Top Navigation Bar** | Toggleable, extensible categorized header menu | ✅ Live (v1.6.2) |
-| 🌐 **Grid Overlay Toggle** | Toggle dynamic Lat/Lon grid line overlay on any basemap | ✅ Live (v1.6.2) |
+| ✏️ **Spatial Drawing Suite** | Interactive Point, Line, Polygon, and Freehand tools with Undo/Redo | ✅ Live (v1.6.3) |
+| 🗂️ **Top Navigation Bar** | Toggleable, extensible categorized header menu with overflow-visible dropdowns | ✅ Live (v1.6.3) |
+| 🌐 **Grid Overlay Toggle** | Toggle dynamic Lat/Lon grid line overlay on any basemap | ✅ Live (v1.6.3) |
 | 📊 **CSV to Map** | Auto-detects `lat, lon` or `northing, easting` columns | ✅ Live |
 | 📍 **KML / KMZ Importer** | Imports Google Earth Placemark points & LineStrings | ✅ Live |
 | 🌐 **GeoJSON Manager** | Load and edit GeoJSON FeatureCollections | ✅ Live |
@@ -65,9 +65,9 @@
 
 ---
 
-## ✏️ Spatial Drawing Suite (v1.6.2)
+## ✏️ Spatial Drawing Suite (v1.6.3)
 
-MapForge includes an interactive spatial drawing toolbar anchored on the map canvas:
+MapForge includes an interactive spatial drawing toolbar anchored on the map canvas and top navigation menu:
 
 1. **Point Marker Tool**: Click anywhere on the map canvas to place a labeled marker point and specify custom point labels.
 2. **Line Transect Tool**: Click two or more vertices to construct line strings. Includes real-time geodesic segment distance measurements.
@@ -77,16 +77,16 @@ MapForge includes an interactive spatial drawing toolbar anchored on the map can
 
 ---
 
-## 🗂️ Extensible Top Navigation Bar
+## 🗂️ Extensible Top Navigation Bar (v1.6.3)
 
-Version 1.6.2 introduces a collapsible **Top Menu Bar** that organizes all app functionalities into clear dropdown menus:
-- **Data & Imports**: Quick launch for Code to Map, CSV Uploader, KML Importer, and GeoJSON Manager.
-- **Drawing Suite**: Quick activation of Point, Line, Polygon, and Freehand pencil tools.
-- **Grid & Coordinates**: Ghana Grid EPSG:2136 converter & dynamic Lat/Lon map grid line overlay toggle.
+Version 1.6.3 fixes dropdown menu rendering and organizes key platform tools into non-clipped, floating dropdown menus:
+- **Data & Imports**: Quick launch for Python Code to Map, CSV Uploader, KML Importer, and GeoJSON Manager. Automatically opens the left workspace panel.
+- **Drawing Suite**: Direct activation of Point Marker Tool, Line Transect Tool, Polygon Area Tool, Freehand Pencil, Coordinate Entry, and Clear Canvas.
+- **Grid & Coordinates**: Ghana Grid EPSG:2136 converter, manual coordinate entry, and real-time dynamic Lat/Lon grid line overlay toggle.
 - **Data Table**: Open the interactive Data Inspector Table.
-- **Map Style**: Select basemaps (CARTO Dark, CARTO Light, OSM, Esri, Topo) and toggle Dark UI mode.
-- **Export Options**: Open multi-format export dialog.
-- **Interactive Guide**: Launch guided onboarding modal.
+- **Map Style**: Instant basemap layer selector (CARTO Dark, CARTO Light, OSM, Esri Satellite, OpenTopoMap) and Dark/Light UI theme toggle.
+- **Export Options**: Launch the multi-format export dialog.
+- *(Note: Interactive User Guide is located in the main top header bar for consistent access).*
 - **Hide / Show Bar**: Click "Hide Bar" or the "Menu Bar" toggle button in the header to expand maximum map viewport height.
 
 ---

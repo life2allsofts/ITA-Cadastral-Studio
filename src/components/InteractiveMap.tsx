@@ -19,6 +19,10 @@ interface InteractiveMapProps {
   onAddLine?: (line: MapLine, points?: MapPoint[]) => void;
   onDeleteLine?: (lineId: string) => void;
   className?: string;
+  activeDrawTool?: 'none' | 'point' | 'line' | 'polygon' | 'freehand';
+  onSelectDrawTool?: (tool: 'none' | 'point' | 'line' | 'polygon' | 'freehand') => void;
+  isCoordToolOpen?: boolean;
+  onToggleCoordTool?: () => void;
 }
 
 const BASEMAP_TILES: Record<BasemapStyle, { url: string; attribution: string; subdomains?: string[] }> = {
@@ -62,6 +66,10 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   onAddLine,
   onDeleteLine,
   className = '',
+  activeDrawTool: propActiveDrawTool,
+  onSelectDrawTool,
+  isCoordToolOpen: propIsCoordToolOpen,
+  onToggleCoordTool,
 }) => {
   const mapWrapperRef = useRef<HTMLDivElement>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -78,7 +86,29 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   const [draftMode, setDraftMode] = useState<EntryMode | 'none'>('none');
 
   // Unified Spatial Drawing Suite State
-  const [activeDrawTool, setActiveDrawTool] = useState<'none' | 'point' | 'line' | 'polygon' | 'freehand'>('none');
+  const [activeDrawTool, setActiveDrawToolState] = useState<'none' | 'point' | 'line' | 'polygon' | 'freehand'>('none');
+
+  const setActiveDrawTool = (tool: 'none' | 'point' | 'line' | 'polygon' | 'freehand' | ((prev: 'none' | 'point' | 'line' | 'polygon' | 'freehand') => 'none' | 'point' | 'line' | 'polygon' | 'freehand')) => {
+    setActiveDrawToolState((prev) => {
+      const next = typeof tool === 'function' ? tool(prev) : tool;
+      if (onSelectDrawTool) {
+        onSelectDrawTool(next);
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (propActiveDrawTool !== undefined) {
+      setActiveDrawToolState(propActiveDrawTool);
+    }
+  }, [propActiveDrawTool]);
+
+  useEffect(() => {
+    if (propIsCoordToolOpen !== undefined) {
+      setIsCoordToolOpen(propIsCoordToolOpen);
+    }
+  }, [propIsCoordToolOpen]);
   const [drawColor, setDrawColor] = useState('#a855f7');
   const [drawWidth, setDrawWidth] = useState(3);
   const [drawLabel, setDrawLabel] = useState('');
@@ -397,6 +427,12 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       setCurrentBasemap(settings.defaultBasemap);
     }
   }, [settings.defaultBasemap]);
+
+  useEffect(() => {
+    if (settings.showGridOverlay !== undefined) {
+      setShowGridOverlay(settings.showGridOverlay);
+    }
+  }, [settings.showGridOverlay]);
 
   const MAP_STYLES = [
     { id: 'carto-dark' as BasemapStyle, label: 'Dark Mode', icon: '🌙' },
@@ -1784,170 +1820,40 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         </div>
       )}
 
-      {/* Floating Toolbar (Top Right) */}
-      <div data-export-hide="true" className="absolute top-4 right-4 z-10 flex flex-col gap-2 items-end">
-        {/* Action Header Buttons & Compact Basemap Dropdown */}
-        <div className="flex items-center gap-2">
-          {/* Spatial Drawing Suite Toggle Button */}
-          <button
-            onClick={() => setActiveDrawTool((prev) => (prev === 'none' ? 'point' : 'none'))}
-            id="btn-toggle-drawing-suite"
-            className={`px-3 py-2 rounded-xl border font-extrabold text-xs shadow-2xl transition-all hover:scale-105 active:scale-95 flex items-center gap-1.5 cursor-pointer ${
-              activeDrawTool !== 'none'
-                ? 'bg-purple-500/20 text-purple-300 border-purple-500/60 shadow-purple-500/20 ring-2 ring-purple-500/40 font-black'
-                : 'bg-slate-900/95 text-slate-200 border-slate-800 hover:text-white hover:bg-slate-800'
-            }`}
-            title="Open Spatial Drawing Suite (Point, Line, Polygon, Freehand)"
-          >
-            <Pencil className="w-4 h-4 text-purple-400 stroke-[2.5]" />
-            <span className="hidden sm:inline">Drawing Suite</span>
-          </button>
-          {/* Compact Rectangular Basemap Selector Button */}
-          <div className="relative">
-            <button
-              onClick={() => setIsBasemapMenuOpen((prev) => !prev)}
-              id="btn-basemap-selector"
-              className="px-3 py-2 rounded-xl bg-slate-900/95 hover:bg-slate-800 border border-slate-800 backdrop-blur shadow-2xl text-slate-200 text-xs font-bold flex items-center gap-2 transition-all cursor-pointer"
-              title="Select Map Style / Basemap"
-            >
-              <span className="text-sm">{activeStyleConfig.icon}</span>
-              <span className="font-semibold text-white">{activeStyleConfig.label}</span>
-              <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isBasemapMenuOpen ? 'rotate-180' : ''}`} />
-            </button>
-
-            {/* Dropdown Menu opening to the left/down */}
-            {isBasemapMenuOpen && (
-              <div className="absolute right-0 top-full mt-2 z-30 w-48 bg-slate-900/95 border border-slate-800 backdrop-blur rounded-2xl shadow-2xl p-1.5 flex flex-col gap-1 animate-in fade-in zoom-in-95 duration-150">
-                <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 border-b border-slate-800 mb-0.5">
-                  Select Basemap Style
-                </div>
-                {MAP_STYLES.map((style) => {
-                  const isSelected = currentBasemap === style.id;
-                  return (
-                    <button
-                      key={style.id}
-                      onClick={() => {
-                        setCurrentBasemap(style.id);
-                        setIsBasemapMenuOpen(false);
-                        triggerInvalidateSize();
-                      }}
-                      className={`px-2.5 py-2 rounded-xl flex items-center justify-between text-xs font-semibold transition-all cursor-pointer ${
-                        isSelected
-                          ? 'bg-amber-400 text-slate-950 font-black shadow-md'
-                          : 'text-slate-300 hover:text-white hover:bg-slate-800/80'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2">
-                        <span>{style.icon}</span>
-                        <span>{style.label}</span>
-                      </div>
-                      {isSelected && <Check className="w-3.5 h-3.5 text-slate-950 stroke-[3]" />}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Enter Coordinates Button */}
-          <button
-            onClick={() => setIsCoordToolOpen((prev) => !prev)}
-            id="btn-toggle-coord-tool"
-            className={`px-3 py-2 rounded-xl border font-extrabold text-xs shadow-2xl transition-all hover:scale-105 active:scale-95 flex items-center gap-1.5 cursor-pointer ${
-              isCoordToolOpen
-                ? 'bg-amber-500/20 text-amber-300 border-amber-500/60 shadow-amber-500/20 ring-2 ring-amber-500/40 font-black'
-                : 'bg-slate-900/95 text-slate-200 border-slate-800 hover:text-white hover:bg-slate-800'
-            }`}
-            title="Enter Point / Line / Polygon by Coordinates (Ghana Grid or WGS84)"
-          >
-            <Crosshair className="w-4 h-4 text-amber-400 stroke-[2.5]" />
-            <span className="hidden sm:inline">Enter Coordinates</span>
-          </button>
-
-          {/* Grid Overlay Toggle Button */}
-          <button
-            onClick={() => setShowGridOverlay((prev) => !prev)}
-            id="btn-toggle-grid-overlay"
-            className={`px-3 py-2 rounded-xl border font-bold text-xs shadow-2xl transition-all hover:scale-105 active:scale-95 flex items-center gap-1.5 cursor-pointer ${
-              showGridOverlay
-                ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/50 shadow-cyan-500/10'
-                : 'bg-slate-900/95 text-slate-400 border-slate-800 hover:text-white hover:bg-slate-800'
-            }`}
-            title={showGridOverlay ? 'Turn Off Lat/Lon Coordinate Grid' : 'Turn On Lat/Lon Coordinate Grid'}
-          >
-            <Grid className="w-4 h-4 text-cyan-400" />
-            <span className="hidden sm:inline">Grid</span>
-            <span className={`w-1.5 h-1.5 rounded-full ${showGridOverlay ? 'bg-cyan-400 animate-pulse' : 'bg-slate-600'}`} />
-          </button>
-
-          {/* Full Screen Toggle Button */}
-          <button
-            onClick={toggleFullscreen}
-            id="btn-toggle-fullscreen"
-            className={`px-3 py-2 rounded-xl border font-bold text-xs shadow-2xl transition-all hover:scale-105 active:scale-95 flex items-center gap-2 cursor-pointer ${
-              isFullscreen
-                ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-amber-400/20 font-black'
-                : 'bg-slate-900/95 text-slate-200 border-slate-800 hover:text-white hover:bg-slate-800/90'
-            }`}
-            title={isFullscreen ? 'Exit Full Screen (Press ESC)' : 'Maximize Map Canvas to Full Screen'}
-          >
-            {isFullscreen ? (
-              <Minimize2 className="w-4 h-4 stroke-[2.5]" />
-            ) : (
-              <Maximize2 className="w-4 h-4 stroke-[2.5]" />
-            )}
-            <span className="hidden sm:inline">{isFullscreen ? 'Exit Fullscreen' : 'Full Screen'}</span>
-          </button>
-
-          {/* Prominent Floating Export Map Button */}
-          {onOpenExportModal && (
-            <button
-              onClick={onOpenExportModal}
-              id="btn-floating-export-map"
-              className="px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-extrabold text-xs shadow-2xl shadow-emerald-500/30 border border-emerald-400/40 transition-all hover:scale-105 active:scale-95 flex items-center gap-2 group cursor-pointer"
-              title="Export Map Figure, GeoJSON, KML or Image"
-            >
-              <Download className="w-4 h-4 stroke-[2.5] group-hover:translate-y-0.5 transition-transform" />
-              <span>Export Map</span>
-            </button>
-          )}
-        </div>
-
-        {/* Map View & Zoom Controls */}
-        <div className="bg-slate-900/95 backdrop-blur border border-slate-800 rounded-xl p-1 shadow-2xl flex flex-col gap-1">
-          <button
-            onClick={handleZoomIn}
-            className="p-2 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white transition-colors flex items-center justify-center cursor-pointer"
-            title="Zoom In"
-          >
-            <Plus className="w-4 h-4" />
-          </button>
-          <button
-            onClick={handleZoomOut}
-            className="p-2 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white transition-colors flex items-center justify-center border-t border-slate-800/80 cursor-pointer"
-            title="Zoom Out"
-          >
-            <Minus className="w-4 h-4" />
-          </button>
-          <button
-            onClick={handleRecenter}
-            className="p-2 rounded-lg hover:bg-slate-800 text-amber-400 hover:text-amber-300 transition-colors flex items-center justify-center border-t border-slate-800/80 cursor-pointer"
-            title="Recenter & Fit All Points"
-          >
-            <Compass className="w-4 h-4" />
-          </button>
-          <button
-            onClick={toggleFullscreen}
-            className={`p-2 rounded-lg transition-colors flex items-center justify-center border-t border-slate-800/80 cursor-pointer ${
-              isFullscreen
-                ? 'bg-amber-400 text-slate-950 font-bold'
-                : 'hover:bg-slate-800 text-slate-300 hover:text-white'
-            }`}
-            title={isFullscreen ? 'Exit Full Screen (ESC)' : 'Maximize Map Canvas to Full Screen'}
-          >
-            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-          </button>
-        </div>
+      {/* Map View & Zoom Controls (Top Right) */}
+      <div data-export-hide="true" className="absolute top-4 right-4 z-10 bg-slate-900/95 backdrop-blur border border-slate-800 rounded-xl p-1 shadow-2xl flex flex-col gap-1">
+        <button
+          onClick={handleZoomIn}
+          className="p-2 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white transition-colors flex items-center justify-center cursor-pointer"
+          title="Zoom In"
+        >
+          <Plus className="w-4 h-4" />
+        </button>
+        <button
+          onClick={handleZoomOut}
+          className="p-2 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white transition-colors flex items-center justify-center border-t border-slate-800/80 cursor-pointer"
+          title="Zoom Out"
+        >
+          <Minus className="w-4 h-4" />
+        </button>
+        <button
+          onClick={handleRecenter}
+          className="p-2 rounded-lg hover:bg-slate-800 text-amber-400 hover:text-amber-300 transition-colors flex items-center justify-center border-t border-slate-800/80 cursor-pointer"
+          title="Recenter & Fit All Points"
+        >
+          <Compass className="w-4 h-4" />
+        </button>
+        <button
+          onClick={toggleFullscreen}
+          className={`p-2 rounded-lg transition-colors flex items-center justify-center border-t border-slate-800/80 cursor-pointer ${
+            isFullscreen
+              ? 'bg-amber-400 text-slate-950 font-bold'
+              : 'hover:bg-slate-800 text-slate-300 hover:text-white'
+          }`}
+          title={isFullscreen ? 'Exit Full Screen (ESC)' : 'Maximize Map Canvas to Full Screen'}
+        >
+          {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+        </button>
       </div>
 
       {/* Collapsible Map Legend Overlay (Bottom Right) */}

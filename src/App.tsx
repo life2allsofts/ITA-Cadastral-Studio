@@ -37,16 +37,33 @@ export default function App() {
   const [dataset, setDataset] = useState<MapDataset>(EMPTY_DATASET);
   const [selectedPoint, setSelectedPoint] = useState<MapPoint | null>(null);
 
-  // Active workspace tab
+  // Active workspace tab & Side Panel toggle (closed by default so map is unobstructed, especially on mobile)
   const [activeTab, setActiveTab] = useState<SourceFormat | 'inspector' | 'converter' | 'styling'>('code');
-  const [isSidePanelOpen, setIsSidePanelOpen] = useState(true);
+  const [isSidePanelOpen, setIsSidePanelOpen] = useState(false);
 
   // Menu Bar Visibility State
   const [isTopMenuBarVisible, setIsTopMenuBarVisible] = useState(true);
 
-  // Workspace Fullscreen State
+  // Drawing & Coordinate Tool states shared between TopMenuBar and InteractiveMap
+  const [activeDrawTool, setActiveDrawTool] = useState<'none' | 'point' | 'line' | 'polygon' | 'freehand'>('none');
+  const [isCoordToolOpen, setIsCoordToolOpen] = useState(false);
+
+  // Workspace Fullscreen State & Transient Notice Banner
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showFullscreenNotice, setShowFullscreenNotice] = useState(false);
   const workspaceRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (isFullscreen) {
+      setShowFullscreenNotice(true);
+      const timer = setTimeout(() => {
+        setShowFullscreenNotice(false);
+      }, 3500);
+      return () => clearTimeout(timer);
+    } else {
+      setShowFullscreenNotice(false);
+    }
+  }, [isFullscreen]);
 
   // Drawer toggles
   const [isLeftMenuOpen, setIsLeftMenuOpen] = useState(false);
@@ -214,6 +231,12 @@ export default function App() {
         onOpenUserGuide={() => setIsUserGuideOpen(true)}
         onOpenExportModal={() => setIsExportModalOpen(true)}
         onNewProject={() => setIsConfirmClearOpen(true)}
+        activeDrawTool={activeDrawTool}
+        onSelectDrawTool={(tool) => setActiveDrawTool(tool)}
+        isCoordToolOpen={isCoordToolOpen}
+        onToggleCoordTool={() => setIsCoordToolOpen((prev) => !prev)}
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={toggleFullscreen}
       />
 
       {/* Top-Left Hamburger Drawer (Workspace & Data Tools) */}
@@ -254,9 +277,9 @@ export default function App() {
             : 'flex-1 h-0 min-h-0 w-full flex relative overflow-hidden'
         }
       >
-        {/* Full Screen Mode Notice Banner */}
-        {isFullscreen && (
-          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 bg-slate-900/95 border border-amber-500/40 px-3.5 py-1.5 rounded-full shadow-2xl text-amber-400 text-xs font-bold flex items-center gap-2">
+        {/* Full Screen Mode Notice Banner (Transient - disappears after 3.5s) */}
+        {isFullscreen && showFullscreenNotice && (
+          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 bg-slate-900/95 border border-amber-500/40 px-3.5 py-1.5 rounded-full shadow-2xl text-amber-400 text-xs font-bold flex items-center gap-2 animate-in fade-in zoom-in duration-200">
             <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
             <span>Full Screen Interactive Workspace</span>
             <button
@@ -352,6 +375,10 @@ export default function App() {
             onDeletePoint={handleDeletePoint}
             onAddLine={handleAddLineFromMap}
             onDeleteLine={handleDeleteLineFromMap}
+            activeDrawTool={activeDrawTool}
+            onSelectDrawTool={(tool) => setActiveDrawTool(tool)}
+            isCoordToolOpen={isCoordToolOpen}
+            onToggleCoordTool={() => setIsCoordToolOpen((prev) => !prev)}
             className="w-full h-full"
           />
         </div>

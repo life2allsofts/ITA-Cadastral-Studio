@@ -25,6 +25,9 @@ import {
   FileCode,
   Code2,
   Trash2,
+  Crosshair,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import { AppSettings, BasemapStyle, SourceFormat } from '../types';
 
@@ -38,7 +41,12 @@ interface TopMenuBarProps {
   onOpenUserGuide: () => void;
   onOpenExportModal: () => void;
   onNewProject: () => void;
+  activeDrawTool?: 'none' | 'point' | 'line' | 'polygon' | 'freehand';
   onSelectDrawTool?: (tool: 'none' | 'point' | 'line' | 'polygon' | 'freehand') => void;
+  isCoordToolOpen?: boolean;
+  onToggleCoordTool?: () => void;
+  isFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
 }
 
 export const TopMenuBar: React.FC<TopMenuBarProps> = ({
@@ -51,7 +59,12 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   onOpenUserGuide,
   onOpenExportModal,
   onNewProject,
+  activeDrawTool = 'none',
   onSelectDrawTool,
+  isCoordToolOpen = false,
+  onToggleCoordTool,
+  isFullscreen = false,
+  onToggleFullscreen,
 }) => {
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -79,17 +92,17 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
     { id: 'carto-dark', name: 'CARTO Dark Matter' },
     { id: 'carto-light', name: 'CARTO Positron Light' },
     { id: 'osm', name: 'OpenStreetMap Standard' },
-    { id: 'esri-sat', name: 'Esri World Imagery' },
-    { id: 'opentopo', name: 'OpenTopoMap Topographic' },
+    { id: 'satellite', name: 'Esri World Imagery' },
+    { id: 'topo', name: 'OpenTopoMap Topographic' },
   ];
 
   return (
     <div
       ref={menuRef}
-      className="bg-slate-900 border-b border-slate-800 px-3 py-1.5 z-20 flex items-center justify-between shadow-md text-xs select-none overflow-x-auto scrollbar-none transition-all"
+      className="bg-slate-900 border-b border-slate-800 px-3 py-1.5 z-30 flex items-center justify-between shadow-md text-xs select-none relative overflow-visible transition-all"
     >
       {/* Horizontal List of Categorized Dropdown Menus */}
-      <div className="flex items-center gap-1.5 shrink-0">
+      <div className="flex items-center gap-1.5 shrink-0 overflow-visible flex-wrap sm:flex-nowrap">
         {/* 1. Data & Import Menu */}
         <div className="relative">
           <button
@@ -179,24 +192,31 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
           <button
             onClick={() => toggleDropdown('drawing')}
             className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-              openDropdown === 'drawing'
+              activeDrawTool !== 'none'
+                ? 'bg-purple-500/20 text-purple-300 border-purple-500/50 shadow-sm font-bold'
+                : openDropdown === 'drawing'
                 ? 'bg-slate-800 text-purple-300 border-purple-500/50 shadow-sm'
                 : 'bg-slate-950/80 hover:bg-slate-800 text-slate-200 border-slate-800'
             }`}
           >
             <Pencil className="w-3.5 h-3.5 text-purple-400" />
             <span>Drawing Suite</span>
+            {activeDrawTool !== 'none' && (
+              <span className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse" />
+            )}
             <ChevronDown className="w-3 h-3 text-slate-400" />
           </button>
 
           {openDropdown === 'drawing' && (
-            <div className="absolute top-full left-0 mt-1 w-60 bg-slate-900 border border-slate-800 rounded-xl shadow-2xl p-1.5 z-50 space-y-0.5 animate-in fade-in zoom-in-95 duration-150">
+            <div className="absolute top-full left-0 mt-1 w-64 bg-slate-900 border border-slate-800 rounded-xl shadow-2xl p-1.5 z-50 space-y-0.5 animate-in fade-in zoom-in-95 duration-150">
               <button
                 onClick={() => {
-                  onSelectDrawTool?.('point');
+                  onSelectDrawTool?.(activeDrawTool === 'point' ? 'none' : 'point');
                   setOpenDropdown(null);
                 }}
-                className="w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 hover:bg-slate-800 text-slate-200 transition-colors cursor-pointer"
+                className={`w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 transition-colors cursor-pointer ${
+                  activeDrawTool === 'point' ? 'bg-amber-500/20 text-amber-300 font-bold' : 'hover:bg-slate-800 text-slate-200'
+                }`}
               >
                 <CircleDot className="w-4 h-4 text-amber-400" />
                 <div>
@@ -207,10 +227,12 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
 
               <button
                 onClick={() => {
-                  onSelectDrawTool?.('line');
+                  onSelectDrawTool?.(activeDrawTool === 'line' ? 'none' : 'line');
                   setOpenDropdown(null);
                 }}
-                className="w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 hover:bg-slate-800 text-slate-200 transition-colors cursor-pointer"
+                className={`w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 transition-colors cursor-pointer ${
+                  activeDrawTool === 'line' ? 'bg-blue-500/20 text-blue-300 font-bold' : 'hover:bg-slate-800 text-slate-200'
+                }`}
               >
                 <Waypoints className="w-4 h-4 text-blue-400" />
                 <div>
@@ -221,10 +243,12 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
 
               <button
                 onClick={() => {
-                  onSelectDrawTool?.('polygon');
+                  onSelectDrawTool?.(activeDrawTool === 'polygon' ? 'none' : 'polygon');
                   setOpenDropdown(null);
                 }}
-                className="w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 hover:bg-slate-800 text-slate-200 transition-colors cursor-pointer"
+                className={`w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 transition-colors cursor-pointer ${
+                  activeDrawTool === 'polygon' ? 'bg-purple-500/20 text-purple-300 font-bold' : 'hover:bg-slate-800 text-slate-200'
+                }`}
               >
                 <Pentagon className="w-4 h-4 text-purple-400" />
                 <div>
@@ -235,15 +259,33 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
 
               <button
                 onClick={() => {
-                  onSelectDrawTool?.('freehand');
+                  onSelectDrawTool?.(activeDrawTool === 'freehand' ? 'none' : 'freehand');
                   setOpenDropdown(null);
                 }}
-                className="w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 hover:bg-slate-800 text-slate-200 transition-colors cursor-pointer"
+                className={`w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 transition-colors cursor-pointer ${
+                  activeDrawTool === 'freehand' ? 'bg-pink-500/20 text-pink-300 font-bold' : 'hover:bg-slate-800 text-slate-200'
+                }`}
               >
                 <Pencil className="w-4 h-4 text-pink-400" />
                 <div>
                   <div className="text-xs font-bold">Freehand Sketch Pencil</div>
                   <div className="text-[10px] text-slate-400">Drag mouse freely to draw shapes</div>
+                </div>
+              </button>
+
+              <button
+                onClick={() => {
+                  onToggleCoordTool?.();
+                  setOpenDropdown(null);
+                }}
+                className={`w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 transition-colors cursor-pointer ${
+                  isCoordToolOpen ? 'bg-amber-500/20 text-amber-300 font-bold' : 'hover:bg-slate-800 text-slate-200'
+                }`}
+              >
+                <Crosshair className="w-4 h-4 text-amber-400" />
+                <div>
+                  <div className="text-xs font-bold">Enter Coordinates</div>
+                  <div className="text-[10px] text-slate-400">Precise WGS84 / Ghana Grid coordinate entry</div>
                 </div>
               </button>
 
@@ -299,6 +341,22 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                 </div>
               </button>
 
+              <button
+                onClick={() => {
+                  onToggleCoordTool?.();
+                  setOpenDropdown(null);
+                }}
+                className={`w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 transition-colors cursor-pointer ${
+                  isCoordToolOpen ? 'bg-amber-500/20 text-amber-300 font-bold' : 'hover:bg-slate-800 text-slate-200'
+                }`}
+              >
+                <Crosshair className="w-4 h-4 text-amber-400" />
+                <div>
+                  <div className="text-xs font-bold">Enter Coordinates</div>
+                  <div className="text-[10px] text-slate-400">Manual point, line & polygon coordinate dialog</div>
+                </div>
+              </button>
+
               {/* Grid Line Overlay Toggle */}
               <button
                 onClick={() => {
@@ -325,7 +383,21 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
           )}
         </div>
 
-        {/* 4. Table Inspector Menu */}
+        {/* 4. Enter Coordinates Standalone Button */}
+        <button
+          onClick={onToggleCoordTool}
+          className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+            isCoordToolOpen
+              ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 shadow-sm font-bold'
+              : 'bg-slate-950/80 hover:bg-slate-800 text-slate-200 border-slate-800'
+          }`}
+          title="Enter Point / Line / Polygon by Coordinates"
+        >
+          <Crosshair className="w-3.5 h-3.5 text-amber-400" />
+          <span>Enter Coordinates</span>
+        </button>
+
+        {/* 5. Table Inspector Menu */}
         <button
           onClick={() => onSelectTab('inspector')}
           className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
@@ -338,7 +410,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
           <span>Data Table</span>
         </button>
 
-        {/* 5. Map Style & Basemaps Menu */}
+        {/* 6. Map Style & Basemaps Menu */}
         <div className="relative">
           <button
             onClick={() => toggleDropdown('style')}
@@ -390,22 +462,29 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
           )}
         </div>
 
-        {/* 6. Export Menu */}
+        {/* 7. Full Screen Toggle Button */}
+        {onToggleFullscreen && (
+          <button
+            onClick={onToggleFullscreen}
+            className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+              isFullscreen
+                ? 'bg-amber-400 text-slate-950 font-bold border-amber-300 shadow-sm'
+                : 'bg-slate-950/80 hover:bg-slate-800 text-slate-200 border-slate-800'
+            }`}
+            title={isFullscreen ? 'Exit Full Screen' : 'Full Screen Map Viewport'}
+          >
+            {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5 text-amber-400" />}
+            <span>{isFullscreen ? 'Exit Full Screen' : 'Full Screen'}</span>
+          </button>
+        )}
+
+        {/* 8. Export Menu */}
         <button
           onClick={onOpenExportModal}
           className="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
         >
           <Download className="w-3.5 h-3.5 text-emerald-400" />
           <span>Export Options</span>
-        </button>
-
-        {/* 7. Help & User Guide Menu */}
-        <button
-          onClick={onOpenUserGuide}
-          className="px-2.5 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-        >
-          <HelpCircle className="w-3.5 h-3.5 text-cyan-400" />
-          <span>Interactive Guide</span>
         </button>
       </div>
 
@@ -421,3 +500,4 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
     </div>
   );
 };
+
