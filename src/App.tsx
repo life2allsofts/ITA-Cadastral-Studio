@@ -86,8 +86,16 @@ export default function App() {
     showGeoGrid: true,
     showGhanaGrid: true,
     showPointLabels: true,
+    showCanvasInspector: false,
+    showCanvasLegend: true,
+    showCanvasControls: false,
+    showNavInspector: true,
     exportDpi: 300,
   });
+
+  // Real-time Cursor Coordinates & Map Action Handlers (Zoom, Recenter, Fullscreen)
+  const [cursorPos, setCursorPos] = useState<{ lat: number; lon: number; eastingFt: number; northingFt: number } | null>(null);
+  const mapActionsRef = useRef<{ zoomIn: () => void; zoomOut: () => void; recenter: () => void; toggleFullscreen: () => void } | null>(null);
 
   const handleUpdateSettings = (newSettings: Partial<AppSettings>) => {
     setSettings((prev) => ({ ...prev, ...newSettings }));
@@ -251,6 +259,10 @@ export default function App() {
         onToggleCoordTool={() => setIsCoordToolOpen((prev) => !prev)}
         isFullscreen={isFullscreen}
         onToggleFullscreen={toggleFullscreen}
+        cursorPos={cursorPos}
+        onZoomIn={() => mapActionsRef.current?.zoomIn()}
+        onZoomOut={() => mapActionsRef.current?.zoomOut()}
+        onRecenter={() => mapActionsRef.current?.recenter()}
       />
 
       {/* Top-Left Hamburger Drawer (Workspace & Data Tools) */}
@@ -382,6 +394,10 @@ export default function App() {
             onSelectDrawTool={(tool) => setActiveDrawTool(tool)}
             isCoordToolOpen={isCoordToolOpen}
             onToggleCoordTool={() => setIsCoordToolOpen((prev) => !prev)}
+            onCursorMove={setCursorPos}
+            onRegisterMapActions={(actions) => {
+              mapActionsRef.current = actions;
+            }}
             className="w-full h-full"
           />
         </div>

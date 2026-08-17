@@ -5,6 +5,13 @@ import { wgs84ToGhanaGrid, ghanaGridToWGS84 } from '../utils/ghanaGrid';
 import { Layers, Compass, Crosshair, MapPin, Maximize2, Minimize2, Download, Plus, Minus, RefreshCw, AlertTriangle, ChevronDown, ChevronUp, Check, Grid, Pencil, Spline, Hexagon, CheckCircle2, Undo2, Redo2, CircleDot, Waypoints, Pentagon, RotateCcw, Sparkles } from 'lucide-react';
 import { CoordinateEntryTool, EntryMode } from './CoordinateEntryTool';
 
+export interface MapActions {
+  zoomIn: () => void;
+  zoomOut: () => void;
+  recenter: () => void;
+  toggleFullscreen: () => void;
+}
+
 interface InteractiveMapProps {
   dataset: MapDataset;
   settings: AppSettings;
@@ -24,6 +31,8 @@ interface InteractiveMapProps {
   onSelectDrawTool?: (tool: 'none' | 'point' | 'line' | 'polygon' | 'freehand') => void;
   isCoordToolOpen?: boolean;
   onToggleCoordTool?: () => void;
+  onCursorMove?: (coords: { lat: number; lon: number; eastingFt: number; northingFt: number } | null) => void;
+  onRegisterMapActions?: (actions: MapActions) => void;
 }
 
 const BASEMAP_TILES: Record<BasemapStyle, { url: string; attribution: string; subdomains?: string[] }> = {
@@ -72,6 +81,8 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   onSelectDrawTool,
   isCoordToolOpen: propIsCoordToolOpen,
   onToggleCoordTool,
+  onCursorMove,
+  onRegisterMapActions,
 }) => {
   const mapWrapperRef = useRef<HTMLDivElement>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -81,6 +92,16 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   const linesGroupRef = useRef<L.LayerGroup | null>(null);
   const gridGroupRef = useRef<L.LayerGroup | null>(null);
   const draftGroupRef = useRef<L.LayerGroup | null>(null);
+
+  const onCursorMoveRef = useRef(onCursorMove);
+  useEffect(() => {
+    onCursorMoveRef.current = onCursorMove;
+  });
+
+  const onRegisterMapActionsRef = useRef(onRegisterMapActions);
+  useEffect(() => {
+    onRegisterMapActionsRef.current = onRegisterMapActions;
+  });
 
   // Coordinate Entry Tool state & Draft preview state
   const [isCoordToolOpen, setIsCoordToolOpen] = useState(false);
@@ -747,12 +768,20 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
           if (!isMounted) return;
           const { lat, lng } = e.latlng;
           const ghanaRes = wgs84ToGhanaGrid(lat, lng);
-          setCursorPos({
+          const coords = {
             lat: Math.round(lat * 100000) / 100000,
             lon: Math.round(lng * 100000) / 100000,
             eastingFt: ghanaRes.eastingFt,
             northingFt: ghanaRes.northingFt,
-          });
+          };
+          setCursorPos(coords);
+          onCursorMoveRef.current?.(coords);
+        });
+
+        map.on('mouseout', () => {
+          if (!isMounted) return;
+          setCursorPos(null);
+          onCursorMoveRef.current?.(null);
         });
 
         mapInstanceRef.current = map;
@@ -836,9 +865,9 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         const decimals = geoStep < 0.005 ? 4 : geoStep < 0.05 ? 3 : geoStep < 0.5 ? 2 : 1;
         const formatted = absVal.toFixed(decimals);
         if (type === 'lat') {
-          return val > 0 ? `${formatted}°N` : val < 0 ? `${formatted}°S` : `0° Eq`;
+          return val > 0 ? `${formatted}° N` : val < 0 ? `${formatted}° S` : `0° Eq`;
         } else {
-          return val > 0 ? `${formatted}°E` : val < 0 ? `${formatted}°W` : `0° Mer`;
+          return val > 0 ? `${formatted}° E` : val < 0 ? `${formatted}° W` : `0° Mer`;
         }
       };
 
@@ -863,16 +892,16 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         gridGroupRef.current.addLayer(line);
 
         // Geo Latitude label: Positioned along the LEFT edge of viewport
-        const labelLon = west + (east - west) * 0.015;
+        const labelLon = west + (east - west) * 0.02;
         const labelMarker = L.marker([roundedLat, labelLon], {
           icon: L.divIcon({
             className: 'geo-grid-lat-badge',
-            html: `<div class="px-1.5 py-0.5 rounded bg-slate-950/90 border border-sky-500/50 text-[9px] font-mono text-sky-300 font-bold shadow-md backdrop-blur select-none pointer-events-none whitespace-nowrap">${formatGeoCoord(
+            html: `<div style="display:inline-flex; align-items:center; white-space:nowrap; transform: translateY(-50%);" class="px-2 py-0.5 rounded-md bg-slate-950/95 border border-sky-400 text-[11px] font-mono font-black text-sky-200 shadow-2xl backdrop-blur select-none pointer-events-none tracking-tight">${formatGeoCoord(
               roundedLat,
               'lat'
             )}</div>`,
-            iconSize: [0, 0],
-            iconAnchor: [0, 8],
+            iconSize: undefined,
+            iconAnchor: [0, 0],
           }),
           interactive: false,
         });
@@ -899,17 +928,17 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         );
         gridGroupRef.current.addLayer(line);
 
-        // Geo Longitude label: Positioned along the TOP edge of viewport
-        const labelLat = north - (north - south) * 0.045;
+        // Geo Longitude label: Positioned along the TOP edge of viewport (inset to clear navigation bar)
+        const labelLat = north - (north - south) * 0.07;
         const labelMarker = L.marker([labelLat, roundedLon], {
           icon: L.divIcon({
             className: 'geo-grid-lon-badge',
-            html: `<div class="px-1.5 py-0.5 rounded bg-slate-950/90 border border-sky-500/50 text-[9px] font-mono text-sky-300 font-bold shadow-md backdrop-blur select-none pointer-events-none whitespace-nowrap">${formatGeoCoord(
+            html: `<div style="display:inline-flex; align-items:center; white-space:nowrap; transform: translateX(-50%);" class="px-2 py-0.5 rounded-md bg-slate-950/95 border border-sky-400 text-[11px] font-mono font-black text-sky-200 shadow-2xl backdrop-blur select-none pointer-events-none tracking-tight">${formatGeoCoord(
               roundedLon,
               'lon'
             )}</div>`,
-            iconSize: [0, 0],
-            iconAnchor: [16, 0],
+            iconSize: undefined,
+            iconAnchor: [0, 0],
           }),
           interactive: false,
         });
@@ -968,7 +997,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         // Sanity limit to avoid overload
         if (countE <= 40 && countN <= 40) {
           // Easting Lines (Lines of constant Easting, vertical in Ghana Grid)
-          // Labels placed along the BOTTOM edge, suffixed with 'E'
+          // Labels placed along the BOTTOM edge, suffixed with 'ft E'
           for (let eVal = startE; eVal <= endE; eVal += ghanaStep) {
             const segCount = 8;
             const latLngs: [number, number][] = [];
@@ -1008,11 +1037,11 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
               const labelMarker = L.marker(bestPt, {
                 icon: L.divIcon({
                   className: 'ghana-grid-easting-badge',
-                  html: `<div class="px-1.5 py-0.5 rounded bg-slate-950/90 border border-amber-500/60 text-[9px] font-mono text-amber-300 font-bold shadow-md backdrop-blur select-none pointer-events-none whitespace-nowrap">${Math.round(
+                  html: `<div style="display:inline-flex; align-items:center; white-space:nowrap; transform: translate(-50%, -100%);" class="px-2 py-0.5 rounded-md bg-slate-950/95 border border-amber-400 text-[11px] font-mono font-black text-amber-300 shadow-2xl backdrop-blur select-none pointer-events-none tracking-tight">${Math.round(
                     eVal
-                  ).toLocaleString()} E</div>`,
-                  iconSize: [0, 0],
-                  iconAnchor: [24, 0],
+                  ).toLocaleString()} ft E</div>`,
+                  iconSize: undefined,
+                  iconAnchor: [0, 0],
                 }),
                 interactive: false,
               });
@@ -1021,7 +1050,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
           }
 
           // Northing Lines (Lines of constant Northing, horizontal in Ghana Grid)
-          // Labels placed along the RIGHT edge, suffixed with 'N'
+          // Labels placed along the RIGHT edge, suffixed with 'ft N'
           for (let nVal = startN; nVal <= endN; nVal += ghanaStep) {
             const segCount = 8;
             const latLngs: [number, number][] = [];
@@ -1047,7 +1076,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
               gridGroupRef.current.addLayer(line);
 
               // Position label near the right edge of the viewport
-              const targetLon = east - (east - west) * 0.015;
+              const targetLon = east - (east - west) * 0.02;
               let bestPt = latLngs[0];
               let minDiff = Infinity;
               for (const pt of latLngs) {
@@ -1061,11 +1090,11 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
               const labelMarker = L.marker(bestPt, {
                 icon: L.divIcon({
                   className: 'ghana-grid-northing-badge',
-                  html: `<div class="px-1.5 py-0.5 rounded bg-slate-950/90 border border-amber-500/60 text-[9px] font-mono text-amber-300 font-bold shadow-md backdrop-blur select-none pointer-events-none whitespace-nowrap">${Math.round(
+                  html: `<div style="display:inline-flex; align-items:center; white-space:nowrap; transform: translate(-100%, -50%);" class="px-2 py-0.5 rounded-md bg-slate-950/95 border border-amber-400 text-[11px] font-mono font-black text-amber-300 shadow-2xl backdrop-blur select-none pointer-events-none tracking-tight">${Math.round(
                     nVal
-                  ).toLocaleString()} N</div>`,
-                  iconSize: [0, 0],
-                  iconAnchor: [55, 8],
+                  ).toLocaleString()} ft N</div>`,
+                  iconSize: undefined,
+                  iconAnchor: [0, 0],
                 }),
                 interactive: false,
               });
@@ -1833,6 +1862,17 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     mapInstanceRef.current?.zoomOut();
   };
 
+  useEffect(() => {
+    if (onRegisterMapActionsRef.current) {
+      onRegisterMapActionsRef.current({
+        zoomIn: handleZoomIn,
+        zoomOut: handleZoomOut,
+        recenter: handleRecenter,
+        toggleFullscreen,
+      });
+    }
+  }, [dataset.points, isFullscreen]);
+
   const handleRetryRender = () => {
     setRenderError(null);
     if (mapInstanceRef.current) {
@@ -2149,300 +2189,332 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         </div>
       )}
 
-      {/* Map View & Zoom Controls (Top Right) */}
-      <div data-export-hide="true" className="absolute top-4 right-4 z-10 bg-slate-900/95 backdrop-blur border border-slate-800 rounded-xl p-1 shadow-2xl flex flex-col gap-1">
-        <button
-          onClick={handleZoomIn}
-          className="p-2 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white transition-colors flex items-center justify-center cursor-pointer"
-          title="Zoom In"
-        >
-          <Plus className="w-4 h-4" />
-        </button>
-        <button
-          onClick={handleZoomOut}
-          className="p-2 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white transition-colors flex items-center justify-center border-t border-slate-800/80 cursor-pointer"
-          title="Zoom Out"
-        >
-          <Minus className="w-4 h-4" />
-        </button>
-        <button
-          onClick={handleRecenter}
-          className="p-2 rounded-lg hover:bg-slate-800 text-amber-400 hover:text-amber-300 transition-colors flex items-center justify-center border-t border-slate-800/80 cursor-pointer"
-          title="Recenter & Fit All Points"
-        >
-          <Compass className="w-4 h-4" />
-        </button>
-
-        {/* Grid Overlays Quick Toggle */}
-        <div className="relative border-t border-slate-800/80">
+      {/* Map View & Zoom Controls (Top Right) - Toggleable from settings / Top Bar */}
+      {settings.showCanvasControls === true && (
+        <div data-export-hide="true" className="absolute top-4 right-4 z-10 bg-slate-900/95 backdrop-blur border border-slate-800 rounded-xl p-1 shadow-2xl flex flex-col gap-1">
           <button
-            onClick={() => setIsGridMenuOpen(!isGridMenuOpen)}
-            className={`p-2 rounded-lg transition-colors flex items-center justify-center cursor-pointer ${
-              showGeoGrid || showGhanaGrid
-                ? 'text-cyan-400 hover:text-cyan-300 bg-cyan-950/40'
-                : 'text-slate-400 hover:text-white hover:bg-slate-800'
-            }`}
-            title="Grid Overlays (Geo Lat/Lon & Ghana National Grid EPSG:2136)"
+            onClick={handleZoomIn}
+            className="p-2 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white transition-colors flex items-center justify-center cursor-pointer"
+            title="Zoom In"
           >
-            <Grid className="w-4 h-4" />
+            <Plus className="w-4 h-4" />
+          </button>
+          <button
+            onClick={handleZoomOut}
+            className="p-2 rounded-lg hover:bg-slate-800 text-slate-300 hover:text-white transition-colors flex items-center justify-center border-t border-slate-800/80 cursor-pointer"
+            title="Zoom Out"
+          >
+            <Minus className="w-4 h-4" />
+          </button>
+          <button
+            onClick={handleRecenter}
+            className="p-2 rounded-lg hover:bg-slate-800 text-amber-400 hover:text-amber-300 transition-colors flex items-center justify-center border-t border-slate-800/80 cursor-pointer"
+            title="Recenter & Fit All Points"
+          >
+            <Compass className="w-4 h-4" />
           </button>
 
-          {isGridMenuOpen && (
-            <div
-              className="absolute right-full top-0 mr-2 z-30 w-64 bg-slate-900/95 backdrop-blur-md border border-slate-800 rounded-2xl p-3 shadow-2xl space-y-2.5 font-sans"
-              onClick={(e) => e.stopPropagation()}
+          {/* Grid Overlays Quick Toggle */}
+          <div className="relative border-t border-slate-800/80">
+            <button
+              onClick={() => setIsGridMenuOpen(!isGridMenuOpen)}
+              className={`p-2 rounded-lg transition-colors flex items-center justify-center cursor-pointer ${
+                showGeoGrid || showGhanaGrid
+                  ? 'text-cyan-400 hover:text-cyan-300 bg-cyan-950/40'
+                  : 'text-slate-400 hover:text-white hover:bg-slate-800'
+              }`}
+              title="Grid Overlays (Geo Lat/Lon & Ghana National Grid EPSG:2136)"
             >
-              <div className="flex items-center justify-between pb-1.5 border-b border-slate-800">
-                <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                  <Grid className="w-3.5 h-3.5 text-cyan-400" />
-                  Map Grid Lines
-                </span>
+              <Grid className="w-4 h-4" />
+            </button>
+
+            {isGridMenuOpen && (
+              <div
+                className="absolute right-full top-0 mr-2 z-30 w-64 bg-slate-900/95 backdrop-blur-md border border-slate-800 rounded-2xl p-3 shadow-2xl space-y-2.5 font-sans"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between pb-1.5 border-b border-slate-800">
+                  <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                    <Grid className="w-3.5 h-3.5 text-cyan-400" />
+                    Map Grid Lines
+                  </span>
+                  <button
+                    onClick={() => setIsGridMenuOpen(false)}
+                    className="text-slate-400 hover:text-white text-xs cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                {/* Geo Grid Option */}
                 <button
-                  onClick={() => setIsGridMenuOpen(false)}
-                  className="text-slate-400 hover:text-white text-xs cursor-pointer"
+                  onClick={handleToggleGeoGrid}
+                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all text-left cursor-pointer border ${
+                    showGeoGrid
+                      ? 'bg-sky-500/15 border-sky-500/40 text-sky-200'
+                      : 'bg-slate-800/50 border-slate-700/50 text-slate-400 hover:bg-slate-800'
+                  }`}
                 >
-                  ✕
+                  <div className="flex flex-col">
+                    <span className="font-semibold text-slate-100">Geo Grid (Lat/Lon)</span>
+                    <span className="text-[10px] text-slate-400 font-mono">WGS84 Degrees Graticule</span>
+                  </div>
+                  <div
+                    className={`w-4 h-4 rounded flex items-center justify-center border transition-colors ${
+                      showGeoGrid
+                        ? 'bg-sky-500 border-sky-400 text-slate-950'
+                        : 'border-slate-600 bg-slate-900'
+                    }`}
+                  >
+                    {showGeoGrid && <Check className="w-3 h-3 stroke-[3]" />}
+                  </div>
                 </button>
+
+                {/* Ghana National Grid Option */}
+                <button
+                  onClick={handleToggleGhanaGrid}
+                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all text-left cursor-pointer border ${
+                    showGhanaGrid
+                      ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
+                      : 'bg-slate-800/50 border-slate-700/50 text-slate-400 hover:bg-slate-800'
+                  }`}
+                >
+                  <div className="flex flex-col">
+                    <span className="font-semibold text-slate-100">Ghana National Grid</span>
+                    <span className="text-[10px] text-slate-400 font-mono">EPSG:2136 (Feet E / N)</span>
+                  </div>
+                  <div
+                    className={`w-4 h-4 rounded flex items-center justify-center border transition-colors ${
+                      showGhanaGrid
+                        ? 'bg-amber-500 border-amber-400 text-slate-950'
+                        : 'border-slate-600 bg-slate-900'
+                    }`}
+                  >
+                    {showGhanaGrid && <Check className="w-3 h-3 stroke-[3]" />}
+                  </div>
+                </button>
+
+                {/* Quick actions */}
+                <div className="flex items-center gap-1.5 pt-1 border-t border-slate-800/80">
+                  <button
+                    onClick={() => handleSetGridMode('both')}
+                    className="flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-300 transition-colors text-center cursor-pointer"
+                  >
+                    Both
+                  </button>
+                  <button
+                    onClick={() => handleSetGridMode('geo')}
+                    className="flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-sky-300 transition-colors text-center cursor-pointer"
+                  >
+                    Geo
+                  </button>
+                  <button
+                    onClick={() => handleSetGridMode('ghana')}
+                    className="flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-amber-300 transition-colors text-center cursor-pointer"
+                  >
+                    Ghana
+                  </button>
+                  <button
+                    onClick={() => handleSetGridMode('none')}
+                    className="flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-400 transition-colors text-center cursor-pointer"
+                  >
+                    Off
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <button
+            onClick={toggleFullscreen}
+            className={`p-2 rounded-lg transition-colors flex items-center justify-center border-t border-slate-800/80 cursor-pointer ${
+              isFullscreen
+                ? 'bg-amber-400 text-slate-950 font-bold'
+                : 'hover:bg-slate-800 text-slate-300 hover:text-white'
+            }`}
+            title={isFullscreen ? 'Exit Full Screen (ESC)' : 'Maximize Map Canvas to Full Screen'}
+          >
+            {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+          </button>
+
+          {/* Quick Dismiss Button */}
+          <button
+            onClick={() => onUpdateSettings?.({ showCanvasControls: false })}
+            className="p-2 rounded-lg hover:bg-red-500/20 text-slate-500 hover:text-red-400 transition-colors flex items-center justify-center border-t border-slate-800/80 cursor-pointer text-xs"
+            title="Hide controls from canvas (available on Top Bar)"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* Bottom Live Cursor Coordinate HUD (Left) - Toggleable from settings / Top Bar */}
+      {settings.showCanvasInspector === true && (
+        <div
+          data-export-element="hud"
+          className="absolute bottom-4 left-4 z-10 bg-slate-900/95 backdrop-blur border border-slate-800 rounded-2xl px-3.5 py-2.5 shadow-xl flex items-center gap-3 text-xs font-mono max-w-[calc(100%-180px)] overflow-x-auto scrollbar-none"
+        >
+          <div className="flex items-center gap-2 text-amber-400 shrink-0">
+            <Crosshair className="w-4 h-4 animate-spin-slow" />
+            <span className="font-bold text-[11px] uppercase tracking-wider text-slate-400">Inspector</span>
+          </div>
+
+          {cursorPos ? (
+            <div className="flex items-center gap-3 text-slate-200 text-[11px] whitespace-nowrap">
+              <div>
+                <span className="text-slate-500">Lat: </span>
+                <span className="font-semibold">{cursorPos.lat}°</span>
+              </div>
+              <div>
+                <span className="text-slate-500">Lon: </span>
+                <span className="font-semibold">{cursorPos.lon}°</span>
+              </div>
+              <div className="text-emerald-400 font-bold border-l border-slate-800 pl-3">
+                <span className="text-slate-500 font-normal">E: </span>
+                {cursorPos.eastingFt.toLocaleString()} ft
+              </div>
+              <div className="text-emerald-400 font-bold">
+                <span className="text-slate-500 font-normal">N: </span>
+                {cursorPos.northingFt.toLocaleString()} ft
+              </div>
+            </div>
+          ) : (
+            <span className="text-slate-500 text-[11px] truncate">Move cursor over map to inspect coordinates...</span>
+          )}
+
+          <button
+            onClick={() => onUpdateSettings?.({ showCanvasInspector: false })}
+            className="p-1 rounded-lg hover:bg-slate-800 text-slate-500 hover:text-white transition-colors cursor-pointer text-xs ml-auto shrink-0"
+            title="Hide inspector from canvas (available in Top Bar)"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* Bottom Map Legend Overlay (Right - In line with Coordinates Inspector) */}
+      {settings.showCanvasLegend !== false && (
+        <div
+          data-export-element="legend"
+          className="absolute bottom-4 right-4 z-10 flex flex-col items-end"
+        >
+          {legendOpen && (
+            <div className="mb-2 bg-slate-900/95 backdrop-blur border border-slate-800 rounded-2xl shadow-2xl w-60 sm:w-68 overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
+              {/* Header */}
+              <div className="flex items-center justify-between px-3.5 py-2.5 bg-slate-950/80 border-b border-slate-800">
+                <div className="flex items-center gap-2">
+                  <Compass className="w-4 h-4 text-amber-400" />
+                  <span className="text-slate-200 font-extrabold uppercase tracking-wider text-[10px]">
+                    Map Legend
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                    {legendFeatures.length} layer{legendFeatures.length === 1 ? '' : 's'}
+                  </span>
+                  <button
+                    onClick={() => onUpdateSettings?.({ showCanvasLegend: false })}
+                    className="text-slate-500 hover:text-slate-200 text-xs px-1 cursor-pointer"
+                    title="Hide legend from canvas (toggle in Top Bar)"
+                  >
+                    ✕
+                  </button>
+                </div>
               </div>
 
-              {/* Geo Grid Option */}
-              <button
-                onClick={handleToggleGeoGrid}
-                className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all text-left cursor-pointer border ${
-                  showGeoGrid
-                    ? 'bg-sky-500/15 border-sky-500/40 text-sky-200'
-                    : 'bg-slate-800/50 border-slate-700/50 text-slate-400 hover:bg-slate-800'
-                }`}
-              >
-                <div className="flex flex-col">
-                  <span className="font-semibold text-slate-100">Geo Grid (Lat/Lon)</span>
-                  <span className="text-[10px] text-slate-400 font-mono">WGS84 Degrees Graticule</span>
-                </div>
-                <div
-                  className={`w-4 h-4 rounded flex items-center justify-center border transition-colors ${
-                    showGeoGrid
-                      ? 'bg-sky-500 border-sky-400 text-slate-950'
-                      : 'border-slate-600 bg-slate-900'
-                  }`}
-                >
-                  {showGeoGrid && <Check className="w-3 h-3 stroke-[3]" />}
-                </div>
-              </button>
+              {/* Feature items reflecting exact layers on map */}
+              <div className="p-3 text-[11px] space-y-2 max-h-60 overflow-y-auto scrollbar-thin">
+                {legendFeatures.length === 0 ? (
+                  <div className="text-slate-500 text-center py-2 italic text-[10px]">
+                    No active features on map
+                  </div>
+                ) : (
+                  legendFeatures.map((feat) => (
+                    <div key={feat.id} className="flex items-center justify-between gap-2 text-slate-300">
+                      <div className="flex items-center gap-2 min-w-0">
+                        {feat.type === 'point_group' && (
+                          <span
+                            className="w-3 h-3 rounded-full shrink-0 ring-2 ring-white/20"
+                            style={{ backgroundColor: feat.color }}
+                          />
+                        )}
+                        {feat.type === 'line' && (
+                          <span
+                            className={`w-4 h-0.5 shrink-0 ${feat.dashed ? 'border-b-2 border-dashed' : ''}`}
+                            style={{ borderColor: feat.color, backgroundColor: feat.dashed ? 'transparent' : feat.color }}
+                          />
+                        )}
+                        {feat.type === 'polygon' && (
+                          <span
+                            className="w-3.5 h-3.5 rounded shrink-0 border"
+                            style={{
+                              borderColor: feat.strokeColor || feat.color,
+                              backgroundColor: (feat.fillColor || feat.color) + '40',
+                            }}
+                          />
+                        )}
+                        {feat.type === 'grid' && (
+                          <span className="w-4 h-3.5 shrink-0 border border-dashed border-cyan-400/80 bg-cyan-500/10 rounded-sm" />
+                        )}
+                        {feat.type === 'draft' && (
+                          <span
+                            className="w-3 h-3 rounded-full shrink-0 animate-ping"
+                            style={{ backgroundColor: feat.color }}
+                          />
+                        )}
+                        <span className="font-semibold text-white truncate text-[11px]" title={feat.label}>
+                          {feat.label}
+                        </span>
+                      </div>
 
-              {/* Ghana National Grid Option */}
-              <button
-                onClick={handleToggleGhanaGrid}
-                className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all text-left cursor-pointer border ${
-                  showGhanaGrid
-                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
-                    : 'bg-slate-800/50 border-slate-700/50 text-slate-400 hover:bg-slate-800'
-                }`}
-              >
-                <div className="flex flex-col">
-                  <span className="font-semibold text-slate-100">Ghana National Grid</span>
-                  <span className="text-[10px] text-slate-400 font-mono">EPSG:2136 (Feet E / N)</span>
-                </div>
-                <div
-                  className={`w-4 h-4 rounded flex items-center justify-center border transition-colors ${
-                    showGhanaGrid
-                      ? 'bg-amber-500 border-amber-400 text-slate-950'
-                      : 'border-slate-600 bg-slate-900'
-                  }`}
-                >
-                  {showGhanaGrid && <Check className="w-3 h-3 stroke-[3]" />}
-                </div>
-              </button>
+                      <div className="shrink-0 font-mono text-[10px]">
+                        {feat.count !== undefined ? (
+                          <span className="text-amber-400 font-bold bg-slate-800 px-1.5 py-0.5 rounded">
+                            N={feat.count}
+                          </span>
+                        ) : feat.details ? (
+                          <span className="text-slate-400">{feat.details}</span>
+                        ) : null}
+                      </div>
+                    </div>
+                  ))
+                )}
 
-              {/* Quick actions */}
-              <div className="flex items-center gap-1.5 pt-1 border-t border-slate-800/80">
-                <button
-                  onClick={() => handleSetGridMode('both')}
-                  className="flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-300 transition-colors text-center cursor-pointer"
-                >
-                  Both
-                </button>
-                <button
-                  onClick={() => handleSetGridMode('geo')}
-                  className="flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-sky-300 transition-colors text-center cursor-pointer"
-                >
-                  Geo
-                </button>
-                <button
-                  onClick={() => handleSetGridMode('ghana')}
-                  className="flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-amber-300 transition-colors text-center cursor-pointer"
-                >
-                  Ghana
-                </button>
-                <button
-                  onClick={() => handleSetGridMode('none')}
-                  className="flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-400 transition-colors text-center cursor-pointer"
-                >
-                  Off
-                </button>
+                {/* CRS & Measurement System Info */}
+                <div className="pt-2 border-t border-slate-800 text-[10px] space-y-1 text-slate-400">
+                  <div className="flex justify-between">
+                    <span>Projection:</span>
+                    <span className="text-cyan-400 font-mono font-semibold">EPSG:2136 / WGS84</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Units:</span>
+                    <span className="text-emerald-400 font-mono font-semibold">Gold Coast Ft / m</span>
+                  </div>
+                </div>
               </div>
             </div>
           )}
+
+          {/* Legend Toggle Pill Button (Strictly in line with the Coordinates Inspector HUD at bottom-4) */}
+          <button
+            onClick={() => setLegendOpen(!legendOpen)}
+            id="btn-toggle-map-legend"
+            className={`px-3.5 py-2.5 rounded-2xl backdrop-blur border shadow-xl flex items-center gap-2 text-xs font-semibold transition-all cursor-pointer select-none ${
+              legendOpen
+                ? 'bg-slate-800 text-amber-300 border-amber-500/40 shadow-amber-500/10'
+                : 'bg-slate-900/95 hover:bg-slate-800 text-slate-200 border-slate-800'
+            }`}
+            title={legendOpen ? 'Collapse Map Legend' : 'Expand Map Legend'}
+          >
+            <Compass className="w-4 h-4 text-amber-400" />
+            <span className="font-bold text-[11px] uppercase tracking-wider text-slate-300">Legend</span>
+            <span className="font-mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-slate-800 text-amber-400 border border-slate-700">
+              {legendFeatures.length}
+            </span>
+            <ChevronUp className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-300 ${legendOpen ? 'rotate-180' : ''}`} />
+          </button>
         </div>
-
-        <button
-          onClick={toggleFullscreen}
-          className={`p-2 rounded-lg transition-colors flex items-center justify-center border-t border-slate-800/80 cursor-pointer ${
-            isFullscreen
-              ? 'bg-amber-400 text-slate-950 font-bold'
-              : 'hover:bg-slate-800 text-slate-300 hover:text-white'
-          }`}
-          title={isFullscreen ? 'Exit Full Screen (ESC)' : 'Maximize Map Canvas to Full Screen'}
-        >
-          {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
-        </button>
-      </div>
-
-      {/* Bottom Live Cursor Coordinate HUD (Left) */}
-      <div
-        data-export-element="hud"
-        className="absolute bottom-4 left-4 z-10 bg-slate-900/95 backdrop-blur border border-slate-800 rounded-2xl px-3.5 py-2.5 shadow-xl flex items-center gap-3 text-xs font-mono max-w-[calc(100%-180px)] overflow-x-auto scrollbar-none"
-      >
-        <div className="flex items-center gap-2 text-amber-400 shrink-0">
-          <Crosshair className="w-4 h-4 animate-spin-slow" />
-          <span className="font-bold text-[11px] uppercase tracking-wider text-slate-400">Inspector</span>
-        </div>
-
-        {cursorPos ? (
-          <div className="flex items-center gap-3 text-slate-200 text-[11px] whitespace-nowrap">
-            <div>
-              <span className="text-slate-500">Lat: </span>
-              <span className="font-semibold">{cursorPos.lat}°</span>
-            </div>
-            <div>
-              <span className="text-slate-500">Lon: </span>
-              <span className="font-semibold">{cursorPos.lon}°</span>
-            </div>
-            <div className="text-emerald-400 font-bold border-l border-slate-800 pl-3">
-              <span className="text-slate-500 font-normal">E: </span>
-              {cursorPos.eastingFt.toLocaleString()} ft
-            </div>
-            <div className="text-emerald-400 font-bold">
-              <span className="text-slate-500 font-normal">N: </span>
-              {cursorPos.northingFt.toLocaleString()} ft
-            </div>
-          </div>
-        ) : (
-          <span className="text-slate-500 text-[11px] truncate">Move cursor over map to inspect coordinates...</span>
-        )}
-      </div>
-
-      {/* Bottom Map Legend Overlay (Right - In line with Coordinates Inspector) */}
-      <div
-        data-export-element="legend"
-        className="absolute bottom-4 right-4 z-10 flex flex-col items-end"
-      >
-        {legendOpen && (
-          <div className="mb-2 bg-slate-900/95 backdrop-blur border border-slate-800 rounded-2xl shadow-2xl w-60 sm:w-68 overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
-            {/* Header */}
-            <div className="flex items-center justify-between px-3.5 py-2.5 bg-slate-950/80 border-b border-slate-800">
-              <div className="flex items-center gap-2">
-                <Compass className="w-4 h-4 text-amber-400" />
-                <span className="text-slate-200 font-extrabold uppercase tracking-wider text-[10px]">
-                  Map Legend
-                </span>
-              </div>
-              <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                {legendFeatures.length} layer{legendFeatures.length === 1 ? '' : 's'}
-              </span>
-            </div>
-
-            {/* Feature items reflecting exact layers on map */}
-            <div className="p-3 text-[11px] space-y-2 max-h-60 overflow-y-auto scrollbar-thin">
-              {legendFeatures.length === 0 ? (
-                <div className="text-slate-500 text-center py-2 italic text-[10px]">
-                  No active features on map
-                </div>
-              ) : (
-                legendFeatures.map((feat) => (
-                  <div key={feat.id} className="flex items-center justify-between gap-2 text-slate-300">
-                    <div className="flex items-center gap-2 min-w-0">
-                      {feat.type === 'point_group' && (
-                        <span
-                          className="w-3 h-3 rounded-full shrink-0 ring-2 ring-white/20"
-                          style={{ backgroundColor: feat.color }}
-                        />
-                      )}
-                      {feat.type === 'line' && (
-                        <span
-                          className={`w-4 h-0.5 shrink-0 ${feat.dashed ? 'border-b-2 border-dashed' : ''}`}
-                          style={{ borderColor: feat.color, backgroundColor: feat.dashed ? 'transparent' : feat.color }}
-                        />
-                      )}
-                      {feat.type === 'polygon' && (
-                        <span
-                          className="w-3.5 h-3.5 rounded shrink-0 border"
-                          style={{
-                            borderColor: feat.strokeColor || feat.color,
-                            backgroundColor: (feat.fillColor || feat.color) + '40',
-                          }}
-                        />
-                      )}
-                      {feat.type === 'grid' && (
-                        <span className="w-4 h-3.5 shrink-0 border border-dashed border-cyan-400/80 bg-cyan-500/10 rounded-sm" />
-                      )}
-                      {feat.type === 'draft' && (
-                        <span
-                          className="w-3 h-3 rounded-full shrink-0 animate-ping"
-                          style={{ backgroundColor: feat.color }}
-                        />
-                      )}
-                      <span className="font-semibold text-white truncate text-[11px]" title={feat.label}>
-                        {feat.label}
-                      </span>
-                    </div>
-
-                    <div className="shrink-0 font-mono text-[10px]">
-                      {feat.count !== undefined ? (
-                        <span className="text-amber-400 font-bold bg-slate-800 px-1.5 py-0.5 rounded">
-                          N={feat.count}
-                        </span>
-                      ) : feat.details ? (
-                        <span className="text-slate-400">{feat.details}</span>
-                      ) : null}
-                    </div>
-                  </div>
-                ))
-              )}
-
-              {/* CRS & Measurement System Info */}
-              <div className="pt-2 border-t border-slate-800 text-[10px] space-y-1 text-slate-400">
-                <div className="flex justify-between">
-                  <span>Projection:</span>
-                  <span className="text-cyan-400 font-mono font-semibold">EPSG:2136 / WGS84</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Units:</span>
-                  <span className="text-emerald-400 font-mono font-semibold">Gold Coast Ft / m</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Legend Toggle Pill Button (Strictly in line with the Coordinates Inspector HUD at bottom-4) */}
-        <button
-          onClick={() => setLegendOpen(!legendOpen)}
-          id="btn-toggle-map-legend"
-          className={`px-3.5 py-2.5 rounded-2xl backdrop-blur border shadow-xl flex items-center gap-2 text-xs font-semibold transition-all cursor-pointer select-none ${
-            legendOpen
-              ? 'bg-slate-800 text-amber-300 border-amber-500/40 shadow-amber-500/10'
-              : 'bg-slate-900/95 hover:bg-slate-800 text-slate-200 border-slate-800'
-          }`}
-          title={legendOpen ? 'Collapse Map Legend' : 'Expand Map Legend'}
-        >
-          <Compass className="w-4 h-4 text-amber-400" />
-          <span className="font-bold text-[11px] uppercase tracking-wider text-slate-300">Legend</span>
-          <span className="font-mono text-[10px] font-bold px-1.5 py-0.2 rounded bg-slate-800 text-amber-400 border border-slate-700">
-            {legendFeatures.length}
-          </span>
-          <ChevronUp className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-300 ${legendOpen ? 'rotate-180' : ''}`} />
-        </button>
-      </div>
+      )}
 
       {/* Interactive Floating Coordinate Entry Tool */}
       <CoordinateEntryTool

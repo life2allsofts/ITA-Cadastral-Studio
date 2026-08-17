@@ -1,10 +1,24 @@
 @import "tailwindcss";
 
-/* Leaflet Custom DivIcon styles */
+/* Leaflet Custom DivIcon styles - ensure no default white background or 12px box interferes */
+.leaflet-div-icon,
 .custom-map-marker,
-.draft-map-marker {
+.draft-map-marker,
+.geo-grid-lat-badge,
+.geo-grid-lon-badge,
+.ghana-grid-easting-badge,
+.ghana-grid-northing-badge,
+.grid-label-badge {
   background: transparent !important;
   border: none !important;
+  box-shadow: none !important;
+  white-space: nowrap !important;
+  width: auto !important;
+  height: auto !important;
+}
+
+.leaflet-div-icon:focus {
+  outline: none !important;
 }
 
 /* Dark Theme Leaflet Popups */

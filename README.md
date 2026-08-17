@@ -3,7 +3,7 @@
 **Forge interactive, publication-ready maps from Python code, CSV, KML, and GeoJSON — with seamless Ghana Grid (EPSG:2136) transformation support & Spatial Drawing Suite**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-1.6.4-amber.svg)](https://github.com/life2allsofts/MapForge)
+[![Version](https://img.shields.io/badge/Version-1.6.5-amber.svg)](https://github.com/life2allsofts/MapForge)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Leaflet](https://img.shields.io/badge/Leaflet-GIS_Mapping-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com/)
@@ -18,9 +18,9 @@
 
 - [Overview](#-overview)
 - [Features](#-features)
-- [Dual Grid Overlays: Geo & Ghana National Grid (v1.6.4)](#-dual-grid-overlays-geo--ghana-national-grid-v164)
+- [Dual Grid Overlays & High-Legibility Badges (v1.6.5)](#-dual-grid-overlays--high-legibility-badges-v165)
 - [Spatial Drawing Suite](#-spatial-drawing-suite)
-- [Extensible Top Navigation Bar (v1.6.4)](#-extensible-top-navigation-bar-v164)
+- [Extensible Top Navigation Bar & Live HUD (v1.6.5)](#-extensible-top-navigation-bar--live-hud-v165)
 - [Research & Standards](#-research--standards)
 - [System Architecture](#-system-architecture)
 - [Project Structure & File Guide](#-project-structure--file-guide)
@@ -39,9 +39,10 @@
 - 📝 **Python Code to Map**: Paste Matplotlib/Folium code snippets (e.g. `clusters = [{"name": "Accra", "lat": 5.590, "lon": -0.182}, ...]`) and automatically generate maps with title, axes labels, and figure metadata extraction.
 - ✏️ **Spatial Drawing Suite**: Add points with custom labels, draw line transects with live distance meters, create auto-closing polygons with area calculation, sketch freehand curves, and perform step-by-step undo/redo.
 - 🇬🇭 **Ghana Grid Transverse Mercator (EPSG:2136)**: Converts between War Office Gold Coast Survey Feet/Meters and WGS84 Lat/Lon in real-time.
-- 🌐 **Dual Independent Grid Overlays (v1.6.4)**: Toggle Geo Grid (WGS84 Lat/Lon) and Ghana National Grid lines with non-overlapping Northing (`N`) and Easting (`E`) boundary badges.
-- 🗂️ **Extensible Top Menu Bar (v1.6.4)**: Full-featured horizontal menu bar with working dropdowns for Data & Imports, Drawing Suite, Grid & Coordinates, Map Style, Data Table toggle, and Export Options.
-- 📊 **Streamlined Data Table & Legend UX (v1.6.4)**: Toggle the Data Table directly from the toolbar without floating obstructive expand buttons, and an aligned map legend that reflects exact map features.
+- 🌐 **Dual Independent Grid Overlays (v1.6.5)**: Toggle Geo Grid (WGS84 Lat/Lon) and Ghana National Grid lines with high-contrast, non-truncated Northing (`ft N`) and Easting (`ft E`) boundary badges.
+- 🗂️ **Extensible Top Menu Bar & Map Controls (v1.6.5)**: Clean horizontal menu bar with working dropdowns for Data & Imports, Drawing Suite, Overlays & HUD, Map Style, Data Table toggle, Map Navigation buttons (Zoom In/Out, Recenter, Fullscreen), and Export Options.
+- 🎯 **Top Bar Live Coordinates Inspector (v1.6.5)**: Integrated real-time coordinate reader directly in the top menu bar showing live Lat/Lon and Ghana Grid Easting/Northing with 1-click clipboard copy.
+- 📊 **Streamlined Data Table & Legend UX**: Toggle the Data Table directly from the toolbar without floating obstructive expand buttons, and an aligned map legend that reflects exact map features.
 - 🎛️ **Dual Hamburger Workspace Architecture**: Left drawer for features and data tools; Right drawer with an All-Tools Directory, version specs, author credentials, dark mode, themes, and settings.
 - 📖 **Interactive User Guide**: Built-in guided walkthrough accessible directly from the main header navigation.
 - 📤 **Publication-Ready Exports**: GeoJSON, KML, CSV, CodeToMap TS, SVG Vector graphics, high-res PNG, and BibTeX citations for research manuscripts.
@@ -54,42 +55,46 @@
 |---------|-------------|--------|
 | 📝 **Code to Map** | Parses Python `matplotlib`/`folium` cluster arrays and figures | ✅ Live |
 | ✏️ **Spatial Drawing Suite** | Interactive Point, Line, Polygon, and Freehand tools with Undo/Redo | ✅ Live |
-| 🌐 **Dual Grid Line Overlays** | Independent toggles for Geo (Lat/Lon) and Ghana National Grid (EPSG:2136) | ✅ Live (v1.6.4) |
-| 🗂️ **Top Navigation Bar** | Working categorized header menu with direct tool triggers | ✅ Live (v1.6.4) |
-| 📊 **Toolbar Data Table Toggle** | Clean toolbar toggle without obstructive floating overlay buttons | ✅ Live (v1.6.4) |
-| 🗺️ **Accurate Dynamic Legend** | Aligned with coordinate inspector; reflects exact points, lines, polygons, and active grids | ✅ Live (v1.6.4) |
+| 🌐 **Dual Grid Line Overlays** | Independent toggles for Geo (Lat/Lon) and Ghana National Grid (EPSG:2136) with full badge legibility | ✅ Live (v1.6.5) |
+| 🗂️ **Top Navigation Bar & HUD** | Categorized header menu, Live Coordinate Inspector, and Map Controls | ✅ Live (v1.6.5) |
+| 🎛️ **Overlays & HUD Visibility Menu** | Granular toggles for top bar inspector, bottom-left HUD, zoom controls, and legend | ✅ Live (v1.6.5) |
+| 📊 **Toolbar Data Table Toggle** | Clean toolbar toggle without obstructive floating overlay buttons | ✅ Live |
+| 🗺️ **Accurate Dynamic Legend** | Aligned with coordinate inspector; reflects exact points, lines, polygons, and active grids | ✅ Live |
 | 📊 **CSV to Map** | Auto-detects `lat, lon` or `northing, easting` columns | ✅ Live |
 | 📍 **KML / KMZ Importer** | Imports Google Earth Placemark points & LineStrings | ✅ Live |
 | 🌐 **GeoJSON Manager** | Load and edit GeoJSON FeatureCollections | ✅ Live |
 | 🇬🇭 **Ghana Grid Converter** | Interactive War Office EPSG:2136 calculator | ✅ Live |
 | 🔍 **Data Inspector Table** | Search, filter, edit, or add spatial rows | ✅ Live |
 | 🗺️ **Interactive Leaflet Canvas** | CARTO Dark, CARTO Light, OSM, Esri Satellite, OpenTopoMap | ✅ Live |
-| 🎯 **Live Cursor HUD** | Real-time coordinate inspection under mouse cursor | ✅ Live |
+| 🎯 **Live Cursor HUD** | Real-time coordinate inspection under mouse cursor with 1-click copy | ✅ Live (v1.6.5) |
 | 🌙 **Themes & Accessibility** | Dark Mode toggle and 4 custom theme palettes | ✅ Live |
 | 📤 **Multi-Format Exports** | Export GeoJSON, KML, CSV, CodeToMap TS, SVG, PNG, BibTeX | ✅ Live |
 
 ---
 
-## 🌐 Dual Grid Overlays: Geo & Ghana National Grid (v1.6.4)
+## 🌐 Dual Grid Overlays & High-Legibility Badges (v1.6.5)
 
-MapForge v1.6.4 introduces independent, simultaneous grid line visualization:
+MapForge v1.6.5 provides independent, high-contrast grid line visualization engineered to prevent digit truncation or overlap:
 
 1. **Geo Grid (WGS84 Lat/Lon)**:
    - Dynamic degree graticule lines rendered in sky cyan.
-   - Latitude labels placed along the **left viewport edge** (e.g., `5.5900°N`).
-   - Longitude labels placed along the **top viewport edge** (e.g., `0.1820°W`).
+   - Latitude labels placed along the **left viewport edge** (e.g., `5.6000° N`).
+   - Longitude labels placed along the **top viewport edge** offset below the menu bar (e.g., `0.2000° W`).
+   - Styled with high-contrast pills (`border-sky-400 font-mono text-sky-200 shadow-2xl`) with non-clipping dynamic width.
 
 2. **Ghana National Grid (EPSG:2136 War Office Foot Grid)**:
    - Metric/Foot projection grid lines rendered in gold/amber.
-   - Northing grid lines with labels along the **right viewport edge** suffixed with **`N`** (e.g., `210,000 N`).
-   - Easting grid lines with labels along the **bottom viewport edge** suffixed with **`E`** (e.g., `1,180,000 E`).
+   - Northing grid lines with labels along the **right viewport edge** suffixed with **`ft N`** (e.g., `334,000 ft N`).
+   - Easting grid lines with labels along the **bottom viewport edge** suffixed with **`ft E`** (e.g., `1,196,000 ft E`).
+   - Styled with high-contrast pills (`border-amber-400 font-mono text-amber-300 shadow-2xl`).
 
-3. **Zero Visual Overlap**: Labels are engineered on distinct view edges (Left/Top for Geo, Right/Bottom for Ghana Grid) to ensure crystal-clear cartographic legibility when both overlays are enabled.
+3. **Zero Visual Overlap & Full Coordinate Legibility**:
+   - Labels are anchored on distinct view edges (Left/Top for Geo, Right/Bottom for Ghana Grid).
+   - Removed fixed 12px Leaflet div-icon constraints, ensuring all digits, thousands separators, and unit suffixes (`ft E`, `ft N`, `° N`, `° W`) render completely and legibly.
 
 4. **Multi-Point Toggling**:
-   - Floating Quick-Grid button on map canvas (top-right controls).
-   - Dedicated menu options under **Grid & Coordinates** in the Top Menu Bar.
-   - Independent toggles in the Right Drawer Settings panel.
+   - **Overlays & HUD** dropdown menu in the Top Menu Bar.
+   - Quick settings toggles in the Right Drawer Settings panel.
 
 ---
 
@@ -105,17 +110,25 @@ MapForge includes an interactive spatial drawing toolbar anchored on the map can
 
 ---
 
-## 🗂️ Extensible Top Navigation Bar (v1.6.4)
+## 🗂️ Extensible Top Navigation Bar & Live HUD (v1.6.5)
 
 The Top Menu Bar organizes key platform tools into non-clipped, floating dropdown menus with direct action handlers:
 - **Data & Imports**: Quick launch for Python Code to Map, CSV Uploader, KML Importer, and GeoJSON Manager. Automatically opens the left workspace panel.
 - **Drawing Suite**: Direct activation of Point Marker Tool, Line Transect Tool, Polygon Area Tool, Freehand Pencil, Coordinate Entry, and Clear Canvas.
-- **Grid & Coordinates**: Ghana Grid EPSG:2136 converter, manual coordinate entry, and dual Geo / Ghana Grid toggles.
+- **Overlays & HUD**: Granular toggles for:
+  - Top Bar Live Inspector
+  - Canvas Inspector HUD (bottom-left)
+  - Canvas Zoom Controls (top-right)
+  - Canvas Map Legend (bottom-right)
+  - Geo Grid Lines (Lat / Lon)
+  - Ghana National Grid Lines (EPSG:2136)
+  - Permanent Point Labels
 - **Data Table**: Direct toggle for the interactive Data Inspector Table.
 - **Map Style**: Instant basemap layer selector (CARTO Dark, CARTO Light, OSM, Esri Satellite, OpenTopoMap) and Dark/Light UI theme toggle.
+- **Map Navigation Controls**: Clean icon buttons for Zoom In (`+`), Zoom Out (`-`), Recenter & Fit Data, and Fullscreen.
+- **Live Coordinates Inspector**: Real-time cursor coordinates in WGS84 and Ghana Grid feet with 1-click clipboard copy.
 - **Export Options**: Launch the multi-format export dialog.
-- *(Note: Interactive User Guide is located in the main top header bar for consistent access).*
-- **Hide / Show Bar**: Click "Hide Bar" or the "Menu Bar" toggle button in the header to expand maximum map viewport height.
+- **Hide / Show Bar**: Click "Hide Bar" or the "Menu Bar" toggle button in the header to maximize map viewport height.
 
 ---
 
@@ -182,7 +195,7 @@ MapForge/
 ├── .gitignore                  # Git ignore directives
 ├── index.html                  # HTML entry point with Leaflet CSS and Google Fonts
 ├── metadata.json               # Application name, description, and capabilities
-├── package.json                # Dependencies, scripts, and version (1.6.2)
+├── package.json                # Dependencies, scripts, and version (1.6.5)
 ├── tsconfig.json               # TypeScript compiler configuration
 ├── vite.config.ts              # Vite bundler setup and aliases
 └── src/
@@ -211,7 +224,7 @@ MapForge/
         ├── GeoJSONUploader.tsx    # GeoJSON FeatureCollection manager UI
         ├── GhanaGridConverter.tsx # Interactive EPSG:2136 coordinate calculator
         ├── DataPreviewTable.tsx   # Searchable, editable spatial data inspector table
-        ├── UserGuideModal.tsx     # 5-step interactive onboarding modal guide (v1.6.2)
+        ├── UserGuideModal.tsx     # 5-step interactive onboarding modal guide (v1.6.5)
         └── ExportModal.tsx        # Multi-format export dialog (GeoJSON, KML, CSV, SVG, PNG)
 ```
 

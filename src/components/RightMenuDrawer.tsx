@@ -98,7 +98,7 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
                 <Award className="w-4 h-4" /> Application Specs
               </span>
               <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                v1.6.4 Research Edition
+                v1.6.5 Research Edition
               </span>
             </div>
 
@@ -361,6 +361,50 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
                   className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500/50 w-4 h-4"
                 />
               </label>
+
+              <div className="pt-2 border-t border-slate-800 space-y-2">
+                <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">HUD & Controls Visibility</p>
+
+                <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
+                  <span>Show Top Bar Live Coordinates Inspector</span>
+                  <input
+                    type="checkbox"
+                    checked={settings.showNavInspector !== false}
+                    onChange={(e) => onUpdateSettings({ showNavInspector: e.target.checked })}
+                    className="rounded border-slate-700 bg-slate-800 text-emerald-500 focus:ring-emerald-500/50 w-4 h-4 cursor-pointer"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
+                  <span>Show Canvas Inspector HUD (Bottom-Left)</span>
+                  <input
+                    type="checkbox"
+                    checked={settings.showCanvasInspector}
+                    onChange={(e) => onUpdateSettings({ showCanvasInspector: e.target.checked })}
+                    className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500/50 w-4 h-4 cursor-pointer"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
+                  <span>Show Canvas Zoom Controls (Top-Right)</span>
+                  <input
+                    type="checkbox"
+                    checked={settings.showCanvasControls}
+                    onChange={(e) => onUpdateSettings({ showCanvasControls: e.target.checked })}
+                    className="rounded border-slate-700 bg-slate-800 text-blue-500 focus:ring-blue-500/50 w-4 h-4 cursor-pointer"
+                  />
+                </label>
+
+                <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
+                  <span>Show Canvas Legend (Bottom-Right)</span>
+                  <input
+                    type="checkbox"
+                    checked={settings.showCanvasLegend !== false}
+                    onChange={(e) => onUpdateSettings({ showCanvasLegend: e.target.checked })}
+                    className="rounded border-slate-700 bg-slate-800 text-emerald-500 focus:ring-emerald-500/50 w-4 h-4 cursor-pointer"
+                  />
+                </label>
+              </div>
             </div>
           </div>
 

@@ -67,6 +67,10 @@ export interface AppSettings {
   showGeoGrid?: boolean;
   showGhanaGrid?: boolean;
   showPointLabels: boolean;
+  showCanvasInspector?: boolean;
+  showCanvasLegend?: boolean;
+  showCanvasControls?: boolean;
+  showNavInspector?: boolean;
   exportDpi: number;
 }
 

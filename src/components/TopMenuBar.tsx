@@ -28,6 +28,11 @@ import {
   Crosshair,
   Maximize2,
   Minimize2,
+  Plus,
+  Minus,
+  Copy,
+  Check,
+  Sliders,
 } from 'lucide-react';
 import { AppSettings, BasemapStyle, SourceFormat } from '../types';
 
@@ -49,6 +54,10 @@ interface TopMenuBarProps {
   onToggleCoordTool?: () => void;
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
+  cursorPos?: { lat: number; lon: number; eastingFt: number; northingFt: number } | null;
+  onZoomIn?: () => void;
+  onZoomOut?: () => void;
+  onRecenter?: () => void;
 }
 
 export const TopMenuBar: React.FC<TopMenuBarProps> = ({
@@ -69,9 +78,22 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   onToggleCoordTool,
   isFullscreen = false,
   onToggleFullscreen,
+  cursorPos,
+  onZoomIn,
+  onZoomOut,
+  onRecenter,
 }) => {
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
+  const [copiedCoords, setCopiedCoords] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  const handleCopyCoordinates = () => {
+    if (!cursorPos) return;
+    const text = `Lat: ${cursorPos.lat}°, Lon: ${cursorPos.lon}°, E: ${cursorPos.eastingFt.toFixed(2)} ft, N: ${cursorPos.northingFt.toFixed(2)} ft (EPSG:2136)`;
+    navigator.clipboard?.writeText(text);
+    setCopiedCoords(true);
+    setTimeout(() => setCopiedCoords(false), 1500);
+  };
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -312,75 +334,139 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
           )}
         </div>
 
-        {/* 3. Ghana Grid & Coordinates Menu */}
+        {/* 3. Overlays & HUD Visibility Dropdown */}
         <div className="relative">
           <button
-            onClick={() => toggleDropdown('grid')}
+            onClick={() => toggleDropdown('overlays')}
             className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-              openDropdown === 'grid'
-                ? 'bg-slate-800 text-yellow-300 border-yellow-500/50 shadow-sm'
+              openDropdown === 'overlays'
+                ? 'bg-slate-800 text-cyan-400 border-cyan-500/50 shadow-sm'
                 : 'bg-slate-950/80 hover:bg-slate-800 text-slate-200 border-slate-800'
             }`}
+            title="Toggle Map Grids, Inspectors, Navigation Buttons and Legend"
           >
-            <Compass className="w-3.5 h-3.5 text-yellow-400" />
-            <span>Grid & Coordinates</span>
+            <Sliders className="w-3.5 h-3.5 text-cyan-400" />
+            <span>Overlays & HUD</span>
             <ChevronDown className="w-3 h-3 text-slate-400" />
           </button>
 
-          {openDropdown === 'grid' && (
-            <div className="absolute top-full left-0 mt-1 w-64 bg-slate-900 border border-slate-800 rounded-xl shadow-2xl p-1.5 z-50 space-y-0.5 animate-in fade-in zoom-in-95 duration-150">
+          {openDropdown === 'overlays' && (
+            <div className="absolute top-full left-0 mt-1 w-72 bg-slate-900 border border-slate-800 rounded-xl shadow-2xl p-2 z-50 space-y-1 animate-in fade-in zoom-in-95 duration-150">
+              <div className="px-2 py-0.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">HUD & Inspector Visibility</div>
+
+              {/* Nav Bar Inspector Toggle */}
               <button
-                onClick={() => {
-                  onSelectTab('ghana_grid');
-                  setOpenDropdown(null);
-                }}
-                className={`w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 transition-colors cursor-pointer ${
-                  activeTab === 'ghana_grid' ? 'bg-yellow-500/20 text-yellow-300 font-bold' : 'hover:bg-slate-800 text-slate-200'
-                }`}
+                onClick={() => onUpdateSettings({ showNavInspector: settings.showNavInspector === false })}
+                className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between hover:bg-slate-800 text-slate-300 transition-colors cursor-pointer"
               >
-                <Compass className="w-4 h-4 text-yellow-400" />
-                <div>
-                  <div className="text-xs font-bold">Ghana Grid Converter</div>
-                  <div className="text-[10px] text-slate-400">War Office EPSG:2136 transformation</div>
+                <div className="flex flex-col">
+                  <span className="font-semibold text-slate-100">Top Bar Live Inspector</span>
+                  <span className="text-[10px] text-slate-400">Live coordinates on navigation bar</span>
                 </div>
+                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                  settings.showNavInspector !== false ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-slate-800 text-slate-500'
+                }`}>
+                  {settings.showNavInspector !== false ? 'ON' : 'OFF'}
+                </span>
               </button>
 
+              {/* Canvas Inspector HUD Toggle */}
               <button
-                onClick={() => {
-                  onToggleCoordTool?.();
-                  setOpenDropdown(null);
-                }}
-                className={`w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 transition-colors cursor-pointer ${
-                  isCoordToolOpen ? 'bg-amber-500/20 text-amber-300 font-bold' : 'hover:bg-slate-800 text-slate-200'
-                }`}
+                onClick={() => onUpdateSettings({ showCanvasInspector: !settings.showCanvasInspector })}
+                className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between hover:bg-slate-800 text-slate-300 transition-colors cursor-pointer"
               >
-                <Crosshair className="w-4 h-4 text-amber-400" />
-                <div>
-                  <div className="text-xs font-bold">Enter Coordinates</div>
-                  <div className="text-[10px] text-slate-400">Manual point, line & polygon coordinate dialog</div>
+                <div className="flex flex-col">
+                  <span className="font-semibold text-slate-100">Canvas Inspector HUD</span>
+                  <span className="text-[10px] text-slate-400">Floating box at bottom-left</span>
                 </div>
+                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                  settings.showCanvasInspector ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-slate-800 text-slate-500'
+                }`}>
+                  {settings.showCanvasInspector ? 'ON' : 'OFF'}
+                </span>
               </button>
 
-              {/* Grid Line Overlay Toggle */}
+              {/* Canvas Controls Toggle */}
               <button
-                onClick={() => {
-                  onUpdateSettings({ showGridOverlay: !settings.showGridOverlay });
-                }}
-                className="w-full text-left px-3 py-2 rounded-lg flex items-center justify-between hover:bg-slate-800 text-slate-200 transition-colors cursor-pointer"
+                onClick={() => onUpdateSettings({ showCanvasControls: !settings.showCanvasControls })}
+                className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between hover:bg-slate-800 text-slate-300 transition-colors cursor-pointer"
               >
-                <div className="flex items-center gap-2.5">
-                  <Grid className="w-4 h-4 text-cyan-400" />
-                  <div>
-                    <div className="text-xs font-bold">Grid Line Overlay</div>
-                    <div className="text-[10px] text-slate-400">Dynamic Lat/Lon map grid lines</div>
-                  </div>
+                <div className="flex flex-col">
+                  <span className="font-semibold text-slate-100">Canvas Zoom Controls</span>
+                  <span className="text-[10px] text-slate-400">Floating +/- buttons at top-right</span>
                 </div>
-                <span
-                  className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                    settings.showGridOverlay ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40' : 'bg-slate-800 text-slate-500'
-                  }`}
-                >
-                  {settings.showGridOverlay ? 'ON' : 'OFF'}
+                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                  settings.showCanvasControls ? 'bg-blue-500/20 text-blue-300 border border-blue-500/40' : 'bg-slate-800 text-slate-500'
+                }`}>
+                  {settings.showCanvasControls ? 'ON' : 'OFF'}
+                </span>
+              </button>
+
+              {/* Canvas Legend Toggle */}
+              <button
+                onClick={() => onUpdateSettings({ showCanvasLegend: settings.showCanvasLegend === false })}
+                className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between hover:bg-slate-800 text-slate-300 transition-colors cursor-pointer"
+              >
+                <div className="flex flex-col">
+                  <span className="font-semibold text-slate-100">Canvas Map Legend</span>
+                  <span className="text-[10px] text-slate-400">Floating legend box at bottom-right</span>
+                </div>
+                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                  settings.showCanvasLegend !== false ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-slate-800 text-slate-500'
+                }`}>
+                  {settings.showCanvasLegend !== false ? 'ON' : 'OFF'}
+                </span>
+              </button>
+
+              <div className="border-t border-slate-800 my-1 pt-1">
+                <div className="px-2 py-0.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Grid Lines</div>
+              </div>
+
+              {/* Geo Grid Lines Toggle */}
+              <button
+                onClick={() => onUpdateSettings({ showGeoGrid: !settings.showGeoGrid })}
+                className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between hover:bg-slate-800 text-slate-300 transition-colors cursor-pointer"
+              >
+                <div className="flex flex-col">
+                  <span className="font-semibold text-slate-100">Geo Grid (Lat / Lon)</span>
+                  <span className="text-[10px] text-slate-400">WGS84 Degrees Graticule</span>
+                </div>
+                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                  settings.showGeoGrid ? 'bg-sky-500/20 text-sky-300 border border-sky-500/40' : 'bg-slate-800 text-slate-500'
+                }`}>
+                  {settings.showGeoGrid ? 'ON' : 'OFF'}
+                </span>
+              </button>
+
+              {/* Ghana National Grid Lines Toggle */}
+              <button
+                onClick={() => onUpdateSettings({ showGhanaGrid: !settings.showGhanaGrid })}
+                className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between hover:bg-slate-800 text-slate-300 transition-colors cursor-pointer"
+              >
+                <div className="flex flex-col">
+                  <span className="font-semibold text-slate-100">Ghana National Grid</span>
+                  <span className="text-[10px] text-slate-400">EPSG:2136 (Feet E / N)</span>
+                </div>
+                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                  settings.showGhanaGrid ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-slate-800 text-slate-500'
+                }`}>
+                  {settings.showGhanaGrid ? 'ON' : 'OFF'}
+                </span>
+              </button>
+
+              {/* Permanent Point Labels Toggle */}
+              <button
+                onClick={() => onUpdateSettings({ showLabelsPermanent: !settings.showLabelsPermanent })}
+                className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between hover:bg-slate-800 text-slate-300 transition-colors cursor-pointer"
+              >
+                <div className="flex flex-col">
+                  <span className="font-semibold text-slate-100">Permanent Point Labels</span>
+                  <span className="text-[10px] text-slate-400">Show names directly beside markers</span>
+                </div>
+                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                  settings.showLabelsPermanent ? 'bg-purple-500/20 text-purple-300 border border-purple-500/40' : 'bg-slate-800 text-slate-500'
+                }`}>
+                  {settings.showLabelsPermanent ? 'ON' : 'OFF'}
                 </span>
               </button>
             </div>
@@ -473,21 +559,43 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
           )}
         </div>
 
-        {/* 7. Full Screen Toggle Button */}
-        {onToggleFullscreen && (
+        {/* 7. Map Navigation Control Buttons (Zoom In, Zoom Out, Recenter, Fullscreen) */}
+        <div className="flex items-center bg-slate-950/80 border border-slate-800 rounded-lg p-0.5 gap-0.5">
           <button
-            onClick={onToggleFullscreen}
-            className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-              isFullscreen
-                ? 'bg-amber-400 text-slate-950 font-bold border-amber-300 shadow-sm'
-                : 'bg-slate-950/80 hover:bg-slate-800 text-slate-200 border-slate-800'
-            }`}
-            title={isFullscreen ? 'Exit Full Screen' : 'Full Screen Map Viewport'}
+            onClick={onZoomIn}
+            className="p-1.5 rounded-md hover:bg-slate-800 text-slate-300 hover:text-white transition-colors cursor-pointer"
+            title="Zoom In (+)"
           >
-            {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5 text-amber-400" />}
-            <span>{isFullscreen ? 'Exit Full Screen' : 'Full Screen'}</span>
+            <Plus className="w-3.5 h-3.5" />
           </button>
-        )}
+          <button
+            onClick={onZoomOut}
+            className="p-1.5 rounded-md hover:bg-slate-800 text-slate-300 hover:text-white transition-colors cursor-pointer"
+            title="Zoom Out (-)"
+          >
+            <Minus className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={onRecenter}
+            className="p-1.5 rounded-md hover:bg-slate-800 text-amber-400 hover:text-amber-300 transition-colors cursor-pointer"
+            title="Recenter & Fit All Data Points"
+          >
+            <Compass className="w-3.5 h-3.5" />
+          </button>
+          {onToggleFullscreen && (
+            <button
+              onClick={onToggleFullscreen}
+              className={`p-1.5 rounded-md transition-colors cursor-pointer ${
+                isFullscreen
+                  ? 'bg-amber-400 text-slate-950 font-bold'
+                  : 'hover:bg-slate-800 text-slate-300 hover:text-white'
+              }`}
+              title={isFullscreen ? 'Exit Full Screen' : 'Maximize Map Canvas to Full Screen'}
+            >
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </button>
+          )}
+        </div>
 
         {/* 8. Export Menu */}
         <button
@@ -495,11 +603,51 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
           className="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
         >
           <Download className="w-3.5 h-3.5 text-emerald-400" />
-          <span>Export Options</span>
+          <span>Export</span>
         </button>
       </div>
 
-      {/* Right Side: Hide Menu Bar Control */}
+      {/* Center/Right: Live Coordinates Inspector on Top Navigation Bar */}
+      {settings.showNavInspector !== false && (
+        <div
+          onClick={handleCopyCoordinates}
+          className="hidden md:flex items-center gap-2 px-3 py-1 rounded-xl bg-slate-950/90 border border-slate-800/90 hover:border-slate-700 text-[11px] font-mono text-slate-300 shadow-inner cursor-pointer transition-all shrink-0 max-w-lg"
+          title="Click to copy live coordinates"
+        >
+          <Crosshair className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+          {cursorPos ? (
+            <div className="flex items-center gap-2.5 whitespace-nowrap">
+              <div>
+                <span className="text-slate-500">Lat: </span>
+                <span className="text-slate-100 font-semibold">{cursorPos.lat}°</span>
+              </div>
+              <div>
+                <span className="text-slate-500">Lon: </span>
+                <span className="text-slate-100 font-semibold">{cursorPos.lon}°</span>
+              </div>
+              <div className="text-emerald-400 font-semibold border-l border-slate-800 pl-2">
+                <span className="text-slate-500 font-normal">E: </span>
+                {cursorPos.eastingFt.toLocaleString()} ft
+              </div>
+              <div className="text-emerald-400 font-semibold">
+                <span className="text-slate-500 font-normal">N: </span>
+                {cursorPos.northingFt.toLocaleString()} ft
+              </div>
+              {copiedCoords ? (
+                <span className="text-[10px] text-emerald-400 font-bold flex items-center gap-0.5 ml-1">
+                  <Check className="w-3 h-3" /> Copied
+                </span>
+              ) : (
+                <Copy className="w-3 h-3 text-slate-500 hover:text-slate-300 ml-1" />
+              )}
+            </div>
+          ) : (
+            <span className="text-slate-500 text-[10px] italic">Hover map for live coordinates</span>
+          )}
+        </div>
+      )}
+
+      {/* Far Right: Hide Menu Bar Control */}
       <button
         onClick={onToggleVisibility}
         className="px-2 py-1 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-slate-200 transition-colors cursor-pointer shrink-0 flex items-center gap-1"
