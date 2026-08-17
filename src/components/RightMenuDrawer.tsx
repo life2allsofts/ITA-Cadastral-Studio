@@ -311,12 +311,44 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
               </label>
 
               <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
-                <span>Show Grid Overlays on map</span>
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-sky-400"></span>
+                  Show Geo Grid Lines (Lat/Lon)
+                </span>
                 <input
                   type="checkbox"
-                  checked={settings.showGridOverlay}
-                  onChange={(e) => onUpdateSettings({ showGridOverlay: e.target.checked })}
-                  className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500/50 w-4 h-4"
+                  checked={settings.showGeoGrid ?? (settings.showGridOverlay ?? true)}
+                  onChange={(e) => {
+                    const nextVal = e.target.checked;
+                    const ghanaVal = settings.showGhanaGrid ?? (settings.showGridOverlay ?? true);
+                    onUpdateSettings({
+                      showGeoGrid: nextVal,
+                      showGridOverlay: nextVal || ghanaVal,
+                      gridOverlayMode: nextVal ? (ghanaVal ? 'both' : 'geo') : (ghanaVal ? 'ghana_grid' : 'none'),
+                    });
+                  }}
+                  className="rounded border-slate-700 bg-slate-800 text-sky-500 focus:ring-sky-500/50 w-4 h-4 cursor-pointer"
+                />
+              </label>
+
+              <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-amber-400"></span>
+                  Show Ghana National Grid Lines (EPSG:2136)
+                </span>
+                <input
+                  type="checkbox"
+                  checked={settings.showGhanaGrid ?? (settings.showGridOverlay ?? true)}
+                  onChange={(e) => {
+                    const nextVal = e.target.checked;
+                    const geoVal = settings.showGeoGrid ?? (settings.showGridOverlay ?? true);
+                    onUpdateSettings({
+                      showGhanaGrid: nextVal,
+                      showGridOverlay: geoVal || nextVal,
+                      gridOverlayMode: geoVal ? (nextVal ? 'both' : 'geo') : (nextVal ? 'ghana_grid' : 'none'),
+                    });
+                  }}
+                  className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500/50 w-4 h-4 cursor-pointer"
                 />
               </label>
 

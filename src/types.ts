@@ -54,6 +54,8 @@ export type BasemapStyle = 'carto-light' | 'carto-dark' | 'osm' | 'satellite' | 
 
 export type CoordinateDisplayMode = 'wgs84' | 'ghana_grid_ft' | 'ghana_grid_m' | 'both';
 
+export type GridOverlayMode = 'none' | 'geo' | 'ghana_grid' | 'both';
+
 export interface AppSettings {
   theme: AppTheme;
   darkMode: boolean;
@@ -61,6 +63,9 @@ export interface AppSettings {
   coordDisplayMode: CoordinateDisplayMode;
   autoConnectTransect: boolean;
   showGridOverlay: boolean;
+  gridOverlayMode?: GridOverlayMode;
+  showGeoGrid?: boolean;
+  showGhanaGrid?: boolean;
   showPointLabels: boolean;
   exportDpi: number;
 }

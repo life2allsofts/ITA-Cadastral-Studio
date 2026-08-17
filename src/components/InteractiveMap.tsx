@@ -8,6 +8,7 @@ import { CoordinateEntryTool, EntryMode } from './CoordinateEntryTool';
 interface InteractiveMapProps {
   dataset: MapDataset;
   settings: AppSettings;
+  onUpdateSettings?: (newSettings: Partial<AppSettings>) => void;
   onSelectPoint?: (point: MapPoint) => void;
   selectedPointId?: string;
   onOpenExportModal?: () => void;
@@ -55,6 +56,7 @@ const BASEMAP_TILES: Record<BasemapStyle, { url: string; attribution: string; su
 export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   dataset,
   settings,
+  onUpdateSettings,
   onSelectPoint,
   selectedPointId,
   onOpenExportModal,
@@ -405,8 +407,14 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   const [localIsFullscreen, setLocalIsFullscreen] = useState(false);
   const isFullscreen = propIsFullscreen ?? localIsFullscreen;
 
-  // Grid Overlay Toggle state
-  const [showGridOverlay, setShowGridOverlay] = useState<boolean>(settings.showGridOverlay ?? true);
+  // Grid Overlay Toggle states (Geo Grid & Ghana National Grid)
+  const [showGeoGrid, setShowGeoGrid] = useState<boolean>(
+    settings.showGeoGrid ?? (settings.showGridOverlay ?? true)
+  );
+  const [showGhanaGrid, setShowGhanaGrid] = useState<boolean>(
+    settings.showGhanaGrid ?? (settings.showGridOverlay ?? true)
+  );
+  const [isGridMenuOpen, setIsGridMenuOpen] = useState(false);
 
   // Live HUD Cursor state
   const [cursorPos, setCursorPos] = useState<{
@@ -429,10 +437,53 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   }, [settings.defaultBasemap]);
 
   useEffect(() => {
-    if (settings.showGridOverlay !== undefined) {
-      setShowGridOverlay(settings.showGridOverlay);
+    if (settings.showGeoGrid !== undefined) {
+      setShowGeoGrid(settings.showGeoGrid);
+    } else if (settings.showGridOverlay !== undefined) {
+      setShowGeoGrid(settings.showGridOverlay);
     }
-  }, [settings.showGridOverlay]);
+  }, [settings.showGeoGrid, settings.showGridOverlay]);
+
+  useEffect(() => {
+    if (settings.showGhanaGrid !== undefined) {
+      setShowGhanaGrid(settings.showGhanaGrid);
+    } else if (settings.showGridOverlay !== undefined) {
+      setShowGhanaGrid(settings.showGridOverlay);
+    }
+  }, [settings.showGhanaGrid, settings.showGridOverlay]);
+
+  const handleToggleGeoGrid = () => {
+    const nextGeo = !showGeoGrid;
+    setShowGeoGrid(nextGeo);
+    onUpdateSettings?.({
+      showGeoGrid: nextGeo,
+      showGridOverlay: nextGeo || showGhanaGrid,
+      gridOverlayMode: nextGeo ? (showGhanaGrid ? 'both' : 'geo') : (showGhanaGrid ? 'ghana_grid' : 'none'),
+    });
+  };
+
+  const handleToggleGhanaGrid = () => {
+    const nextGhana = !showGhanaGrid;
+    setShowGhanaGrid(nextGhana);
+    onUpdateSettings?.({
+      showGhanaGrid: nextGhana,
+      showGridOverlay: showGeoGrid || nextGhana,
+      gridOverlayMode: showGeoGrid ? (nextGhana ? 'both' : 'geo') : (nextGhana ? 'ghana_grid' : 'none'),
+    });
+  };
+
+  const handleSetGridMode = (mode: 'both' | 'geo' | 'ghana' | 'none') => {
+    const nextGeo = mode === 'both' || mode === 'geo';
+    const nextGhana = mode === 'both' || mode === 'ghana';
+    setShowGeoGrid(nextGeo);
+    setShowGhanaGrid(nextGhana);
+    onUpdateSettings?.({
+      showGeoGrid: nextGeo,
+      showGhanaGrid: nextGhana,
+      showGridOverlay: nextGeo || nextGhana,
+      gridOverlayMode: mode === 'both' ? 'both' : mode === 'geo' ? 'geo' : mode === 'ghana' ? 'ghana_grid' : 'none',
+    });
+  };
 
   const MAP_STYLES = [
     { id: 'carto-dark' as BasemapStyle, label: 'Dark Mode', icon: '🌙' },
@@ -525,15 +576,26 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       });
     }
 
-    // 3. Dynamic Coordinate Graticule Grid Overlay
-    if (showGridOverlay) {
+    // 3. Dynamic Coordinate Grids in Legend
+    if (showGeoGrid) {
       items.push({
-        id: 'grid-overlay',
+        id: 'geo-grid-overlay',
         type: 'grid',
-        label: 'Lat / Lon Coordinate Grid',
+        label: 'Geo Grid (Lat / Lon)',
         color: currentBasemap === 'carto-light' ? '#0284c7' : '#38bdf8',
         dashed: true,
-        details: 'Dynamic CRS',
+        details: 'WGS84 Graticule',
+      });
+    }
+
+    if (showGhanaGrid) {
+      items.push({
+        id: 'ghana-grid-overlay',
+        type: 'grid',
+        label: 'Ghana National Grid',
+        color: currentBasemap === 'carto-light' ? '#d97706' : '#f59e0b',
+        dashed: true,
+        details: 'EPSG:2136 (E/N)',
       });
     }
 
@@ -551,7 +613,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     }
 
     return items;
-  }, [dataset.points, dataset.lines, showGridOverlay, currentBasemap, activeVertices, activeDrawTool, drawColor]);
+  }, [dataset.points, dataset.lines, showGeoGrid, showGhanaGrid, currentBasemap, activeVertices, activeDrawTool, drawColor]);
 
   // Multiple staged size invalidations to ensure smooth Leaflet map sizing
   const triggerInvalidateSize = () => {
@@ -725,13 +787,13 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   // Ref for Leaflet event callbacks
   const updateGridOverlayRef = useRef<(() => void) | null>(null);
 
-  // Coordinate Grid Overlay Renderer (Dynamic Lat/Lon graticule lines)
+  // Coordinate Grid Overlay Renderer (Dual Geo Lat/Lon graticule & Ghana National Grid EPSG:2136 lines)
   const updateGridOverlay = useCallback(() => {
     if (!mapInstanceRef.current || !gridGroupRef.current) return;
 
     gridGroupRef.current.clearLayers();
 
-    if (!showGridOverlay) return;
+    if (!showGeoGrid && !showGhanaGrid) return;
 
     const map = mapInstanceRef.current;
     const zoom = map.getZoom();
@@ -744,125 +806,283 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     const west = bounds.getWest();
     const east = bounds.getEast();
 
-    // Dynamic grid step selection in degrees based on zoom level
-    let step = 10;
-    if (zoom >= 17) step = 0.001;      // ~110 m
-    else if (zoom >= 15) step = 0.005; // ~550 m
-    else if (zoom >= 13) step = 0.02;  // ~2.2 km
-    else if (zoom >= 11) step = 0.05;  // ~5.5 km
-    else if (zoom >= 9) step = 0.2;    // ~22 km
-    else if (zoom >= 7) step = 0.5;    // ~55 km
-    else if (zoom >= 5) step = 2.0;    // ~220 km
-    else step = 10.0;
-
-    const minLat = Math.floor(south / step) * step;
-    const maxLat = Math.ceil(north / step) * step;
-    const minLon = Math.floor(west / step) * step;
-    const maxLon = Math.ceil(east / step) * step;
-
-    const formatCoord = (val: number, type: 'lat' | 'lon') => {
-      const absVal = Math.abs(val);
-      const decimals = step < 0.01 ? 3 : step < 0.1 ? 2 : step < 1 ? 2 : 1;
-      const formatted = absVal.toFixed(decimals);
-      if (type === 'lat') {
-        return val > 0 ? `${formatted}°N` : val < 0 ? `${formatted}°S` : `0° Eq`;
-      } else {
-        return val > 0 ? `${formatted}°E` : val < 0 ? `${formatted}°W` : `0° Mer`;
-      }
-    };
-
     const isLightBasemap = currentBasemap === 'carto-light';
-    const gridColor = isLightBasemap ? '#0284c7' : '#38bdf8';
-    const gridOpacity = isLightBasemap ? 0.4 : 0.45;
 
-    // 1. Latitude Lines (Horizontal)
-    for (let lat = minLat; lat <= maxLat + step / 2; lat += step) {
-      const roundedLat = Math.round(lat * 100000) / 100000;
-      if (roundedLat < -90 || roundedLat > 90) continue;
+    // -------------------------------------------------------------
+    // 1. GEO GRID LINES (WGS84 Lat / Lon)
+    // -------------------------------------------------------------
+    if (showGeoGrid) {
+      const geoColor = isLightBasemap ? '#0284c7' : '#38bdf8';
+      const geoOpacity = isLightBasemap ? 0.45 : 0.5;
 
-      const line = L.polyline(
-        [
-          [roundedLat, west - 2],
-          [roundedLat, east + 2],
-        ],
-        {
-          color: gridColor,
-          weight: 1,
-          opacity: gridOpacity,
-          dashArray: '3, 4',
-          interactive: false,
+      let geoStep = 10;
+      if (zoom >= 18) geoStep = 0.0005;   // ~55 m
+      else if (zoom >= 16) geoStep = 0.002; // ~220 m
+      else if (zoom >= 14) geoStep = 0.01;  // ~1.1 km
+      else if (zoom >= 12) geoStep = 0.05;  // ~5.5 km
+      else if (zoom >= 10) geoStep = 0.1;   // ~11 km
+      else if (zoom >= 8) geoStep = 0.5;    // ~55 km
+      else if (zoom >= 6) geoStep = 1.0;    // ~110 km
+      else if (zoom >= 4) geoStep = 2.0;
+      else geoStep = 5.0;
+
+      const minLat = Math.floor(south / geoStep) * geoStep;
+      const maxLat = Math.ceil(north / geoStep) * geoStep;
+      const minLon = Math.floor(west / geoStep) * geoStep;
+      const maxLon = Math.ceil(east / geoStep) * geoStep;
+
+      const formatGeoCoord = (val: number, type: 'lat' | 'lon') => {
+        const absVal = Math.abs(val);
+        const decimals = geoStep < 0.005 ? 4 : geoStep < 0.05 ? 3 : geoStep < 0.5 ? 2 : 1;
+        const formatted = absVal.toFixed(decimals);
+        if (type === 'lat') {
+          return val > 0 ? `${formatted}°N` : val < 0 ? `${formatted}°S` : `0° Eq`;
+        } else {
+          return val > 0 ? `${formatted}°E` : val < 0 ? `${formatted}°W` : `0° Mer`;
         }
-      );
-      gridGroupRef.current.addLayer(line);
+      };
 
-      // Label tag on left edge of viewport
-      const labelLon = west + (east - west) * 0.02;
-      const labelMarker = L.marker([roundedLat, labelLon], {
-        icon: L.divIcon({
-          className: 'coord-grid-badge',
-          html: `<div class="px-1.5 py-0.5 rounded bg-slate-950/85 border border-cyan-500/40 text-[9px] font-mono text-cyan-300 font-bold shadow-md backdrop-blur select-none pointer-events-none">${formatCoord(
-            roundedLat,
-            'lat'
-          )}</div>`,
-          iconSize: [0, 0],
-          iconAnchor: [0, 8],
-        }),
-        interactive: false,
-      });
-      gridGroupRef.current.addLayer(labelMarker);
+      // Latitude lines (Parallels) - Labels on LEFT edge
+      for (let lat = minLat; lat <= maxLat + geoStep / 2; lat += geoStep) {
+        const roundedLat = Math.round(lat * 1000000) / 1000000;
+        if (roundedLat < -85 || roundedLat > 85) continue;
+
+        const line = L.polyline(
+          [
+            [roundedLat, west - 5],
+            [roundedLat, east + 5],
+          ],
+          {
+            color: geoColor,
+            weight: 1,
+            opacity: geoOpacity,
+            dashArray: '3, 4',
+            interactive: false,
+          }
+        );
+        gridGroupRef.current.addLayer(line);
+
+        // Geo Latitude label: Positioned along the LEFT edge of viewport
+        const labelLon = west + (east - west) * 0.015;
+        const labelMarker = L.marker([roundedLat, labelLon], {
+          icon: L.divIcon({
+            className: 'geo-grid-lat-badge',
+            html: `<div class="px-1.5 py-0.5 rounded bg-slate-950/90 border border-sky-500/50 text-[9px] font-mono text-sky-300 font-bold shadow-md backdrop-blur select-none pointer-events-none whitespace-nowrap">${formatGeoCoord(
+              roundedLat,
+              'lat'
+            )}</div>`,
+            iconSize: [0, 0],
+            iconAnchor: [0, 8],
+          }),
+          interactive: false,
+        });
+        gridGroupRef.current.addLayer(labelMarker);
+      }
+
+      // Longitude lines (Meridians) - Labels on TOP edge
+      for (let lon = minLon; lon <= maxLon + geoStep / 2; lon += geoStep) {
+        const roundedLon = Math.round(lon * 1000000) / 1000000;
+        if (roundedLon < -180 || roundedLon > 180) continue;
+
+        const line = L.polyline(
+          [
+            [south - 5, roundedLon],
+            [north + 5, roundedLon],
+          ],
+          {
+            color: geoColor,
+            weight: 1,
+            opacity: geoOpacity,
+            dashArray: '3, 4',
+            interactive: false,
+          }
+        );
+        gridGroupRef.current.addLayer(line);
+
+        // Geo Longitude label: Positioned along the TOP edge of viewport
+        const labelLat = north - (north - south) * 0.045;
+        const labelMarker = L.marker([labelLat, roundedLon], {
+          icon: L.divIcon({
+            className: 'geo-grid-lon-badge',
+            html: `<div class="px-1.5 py-0.5 rounded bg-slate-950/90 border border-sky-500/50 text-[9px] font-mono text-sky-300 font-bold shadow-md backdrop-blur select-none pointer-events-none whitespace-nowrap">${formatGeoCoord(
+              roundedLon,
+              'lon'
+            )}</div>`,
+            iconSize: [0, 0],
+            iconAnchor: [16, 0],
+          }),
+          interactive: false,
+        });
+        gridGroupRef.current.addLayer(labelMarker);
+      }
     }
 
-    // 2. Longitude Lines (Vertical)
-    for (let lon = minLon; lon <= maxLon + step / 2; lon += step) {
-      const roundedLon = Math.round(lon * 100000) / 100000;
-      if (roundedLon < -180 || roundedLon > 180) continue;
+    // -------------------------------------------------------------
+    // 2. GHANA NATIONAL GRID LINES (EPSG:2136 War Office Foot Grid)
+    // -------------------------------------------------------------
+    if (showGhanaGrid) {
+      const ghanaColor = isLightBasemap ? '#d97706' : '#f59e0b';
+      const ghanaOpacity = isLightBasemap ? 0.5 : 0.55;
 
-      const line = L.polyline(
-        [
-          [south - 2, roundedLon],
-          [north + 2, roundedLon],
-        ],
-        {
-          color: gridColor,
-          weight: 1,
-          opacity: gridOpacity,
-          dashArray: '3, 4',
-          interactive: false,
+      // Sample boundary points to calculate EPSG:2136 bounding box
+      const samplePoints = [
+        [south, west],
+        [south, east],
+        [north, west],
+        [north, east],
+        [(south + north) / 2, west],
+        [(south + north) / 2, east],
+        [south, (west + east) / 2],
+        [north, (west + east) / 2],
+      ];
+
+      const projectedPoints = samplePoints
+        .map(([la, lo]) => wgs84ToGhanaGrid(la, lo))
+        .filter((pt) => !isNaN(pt.eastingFt) && isFinite(pt.eastingFt) && !isNaN(pt.northingFt) && isFinite(pt.northingFt));
+
+      if (projectedPoints.length >= 4) {
+        const minE = Math.min(...projectedPoints.map((p) => p.eastingFt));
+        const maxE = Math.max(...projectedPoints.map((p) => p.eastingFt));
+        const minN = Math.min(...projectedPoints.map((p) => p.northingFt));
+        const maxN = Math.max(...projectedPoints.map((p) => p.northingFt));
+
+        // Step size in Gold Coast Feet based on zoom
+        let ghanaStep = 50000;
+        if (zoom >= 18) ghanaStep = 500;       // 500 ft (~150 m)
+        else if (zoom >= 16) ghanaStep = 1000;  // 1,000 ft (~300 m)
+        else if (zoom >= 14) ghanaStep = 5000;  // 5,000 ft (~1.5 km)
+        else if (zoom >= 12) ghanaStep = 10000; // 10,000 ft (~3 km)
+        else if (zoom >= 10) ghanaStep = 25000; // 25,000 ft (~7.6 km)
+        else if (zoom >= 8) ghanaStep = 50000;  // 50,000 ft (~15 km)
+        else if (zoom >= 6) ghanaStep = 100000; // 100,000 ft (~30 km)
+        else ghanaStep = 250000;                // 250,000 ft (~76 km)
+
+        const startE = Math.floor(minE / ghanaStep) * ghanaStep;
+        const endE = Math.ceil(maxE / ghanaStep) * ghanaStep;
+        const startN = Math.floor(minN / ghanaStep) * ghanaStep;
+        const endN = Math.ceil(maxN / ghanaStep) * ghanaStep;
+
+        const countE = Math.round((endE - startE) / ghanaStep);
+        const countN = Math.round((endN - startN) / ghanaStep);
+
+        // Sanity limit to avoid overload
+        if (countE <= 40 && countN <= 40) {
+          // Easting Lines (Lines of constant Easting, vertical in Ghana Grid)
+          // Labels placed along the BOTTOM edge, suffixed with 'E'
+          for (let eVal = startE; eVal <= endE; eVal += ghanaStep) {
+            const segCount = 8;
+            const latLngs: [number, number][] = [];
+            const nSpan = maxN - minN + ghanaStep * 2;
+            const nBase = minN - ghanaStep;
+
+            for (let i = 0; i <= segCount; i++) {
+              const nSample = nBase + (nSpan * i) / segCount;
+              const geo = ghanaGridToWGS84(eVal, nSample, true);
+              if (!isNaN(geo.lat) && !isNaN(geo.lon) && isFinite(geo.lat) && isFinite(geo.lon)) {
+                latLngs.push([geo.lat, geo.lon]);
+              }
+            }
+
+            if (latLngs.length >= 2) {
+              const line = L.polyline(latLngs, {
+                color: ghanaColor,
+                weight: 1.2,
+                opacity: ghanaOpacity,
+                dashArray: '5, 4',
+                interactive: false,
+              });
+              gridGroupRef.current.addLayer(line);
+
+              // Position label near the bottom edge of the viewport
+              const targetLat = south + (north - south) * 0.045;
+              let bestPt = latLngs[0];
+              let minDiff = Infinity;
+              for (const pt of latLngs) {
+                const diff = Math.abs(pt[0] - targetLat);
+                if (diff < minDiff) {
+                  minDiff = diff;
+                  bestPt = pt;
+                }
+              }
+
+              const labelMarker = L.marker(bestPt, {
+                icon: L.divIcon({
+                  className: 'ghana-grid-easting-badge',
+                  html: `<div class="px-1.5 py-0.5 rounded bg-slate-950/90 border border-amber-500/60 text-[9px] font-mono text-amber-300 font-bold shadow-md backdrop-blur select-none pointer-events-none whitespace-nowrap">${Math.round(
+                    eVal
+                  ).toLocaleString()} E</div>`,
+                  iconSize: [0, 0],
+                  iconAnchor: [24, 0],
+                }),
+                interactive: false,
+              });
+              gridGroupRef.current.addLayer(labelMarker);
+            }
+          }
+
+          // Northing Lines (Lines of constant Northing, horizontal in Ghana Grid)
+          // Labels placed along the RIGHT edge, suffixed with 'N'
+          for (let nVal = startN; nVal <= endN; nVal += ghanaStep) {
+            const segCount = 8;
+            const latLngs: [number, number][] = [];
+            const eSpan = maxE - minE + ghanaStep * 2;
+            const eBase = minE - ghanaStep;
+
+            for (let i = 0; i <= segCount; i++) {
+              const eSample = eBase + (eSpan * i) / segCount;
+              const geo = ghanaGridToWGS84(eSample, nVal, true);
+              if (!isNaN(geo.lat) && !isNaN(geo.lon) && isFinite(geo.lat) && isFinite(geo.lon)) {
+                latLngs.push([geo.lat, geo.lon]);
+              }
+            }
+
+            if (latLngs.length >= 2) {
+              const line = L.polyline(latLngs, {
+                color: ghanaColor,
+                weight: 1.2,
+                opacity: ghanaOpacity,
+                dashArray: '5, 4',
+                interactive: false,
+              });
+              gridGroupRef.current.addLayer(line);
+
+              // Position label near the right edge of the viewport
+              const targetLon = east - (east - west) * 0.015;
+              let bestPt = latLngs[0];
+              let minDiff = Infinity;
+              for (const pt of latLngs) {
+                const diff = Math.abs(pt[1] - targetLon);
+                if (diff < minDiff) {
+                  minDiff = diff;
+                  bestPt = pt;
+                }
+              }
+
+              const labelMarker = L.marker(bestPt, {
+                icon: L.divIcon({
+                  className: 'ghana-grid-northing-badge',
+                  html: `<div class="px-1.5 py-0.5 rounded bg-slate-950/90 border border-amber-500/60 text-[9px] font-mono text-amber-300 font-bold shadow-md backdrop-blur select-none pointer-events-none whitespace-nowrap">${Math.round(
+                    nVal
+                  ).toLocaleString()} N</div>`,
+                  iconSize: [0, 0],
+                  iconAnchor: [55, 8],
+                }),
+                interactive: false,
+              });
+              gridGroupRef.current.addLayer(labelMarker);
+            }
+          }
         }
-      );
-      gridGroupRef.current.addLayer(line);
-
-      // Label tag on bottom edge of viewport
-      const labelLat = south + (north - south) * 0.03;
-      const labelMarker = L.marker([labelLat, roundedLon], {
-        icon: L.divIcon({
-          className: 'coord-grid-badge',
-          html: `<div class="px-1.5 py-0.5 rounded bg-slate-950/85 border border-cyan-500/40 text-[9px] font-mono text-cyan-300 font-bold shadow-md backdrop-blur select-none pointer-events-none">${formatCoord(
-            roundedLon,
-            'lon'
-          )}</div>`,
-          iconSize: [0, 0],
-          iconAnchor: [16, 0],
-        }),
-        interactive: false,
-      });
-      gridGroupRef.current.addLayer(labelMarker);
+      }
     }
-  }, [showGridOverlay, currentBasemap]);
+  }, [showGeoGrid, showGhanaGrid, currentBasemap]);
 
   // Keep updateGridOverlayRef pointing to latest updateGridOverlay
   useEffect(() => {
     updateGridOverlayRef.current = updateGridOverlay;
   }, [updateGridOverlay]);
 
-  // Sync state with settings.showGridOverlay
-  useEffect(() => {
-    if (typeof settings.showGridOverlay === 'boolean') {
-      setShowGridOverlay(settings.showGridOverlay);
-    }
-  }, [settings.showGridOverlay]);
-
-  // Re-draw grid whenever showGridOverlay, dataset or currentBasemap changes
+  // Re-draw grid whenever showGeoGrid, showGhanaGrid, dataset or currentBasemap changes
   useEffect(() => {
     updateGridOverlay();
   }, [updateGridOverlay, dataset]);
@@ -1952,6 +2172,118 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         >
           <Compass className="w-4 h-4" />
         </button>
+
+        {/* Grid Overlays Quick Toggle */}
+        <div className="relative border-t border-slate-800/80">
+          <button
+            onClick={() => setIsGridMenuOpen(!isGridMenuOpen)}
+            className={`p-2 rounded-lg transition-colors flex items-center justify-center cursor-pointer ${
+              showGeoGrid || showGhanaGrid
+                ? 'text-cyan-400 hover:text-cyan-300 bg-cyan-950/40'
+                : 'text-slate-400 hover:text-white hover:bg-slate-800'
+            }`}
+            title="Grid Overlays (Geo Lat/Lon & Ghana National Grid EPSG:2136)"
+          >
+            <Grid className="w-4 h-4" />
+          </button>
+
+          {isGridMenuOpen && (
+            <div
+              className="absolute right-full top-0 mr-2 z-30 w-64 bg-slate-900/95 backdrop-blur-md border border-slate-800 rounded-2xl p-3 shadow-2xl space-y-2.5 font-sans"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between pb-1.5 border-b border-slate-800">
+                <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                  <Grid className="w-3.5 h-3.5 text-cyan-400" />
+                  Map Grid Lines
+                </span>
+                <button
+                  onClick={() => setIsGridMenuOpen(false)}
+                  className="text-slate-400 hover:text-white text-xs cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              {/* Geo Grid Option */}
+              <button
+                onClick={handleToggleGeoGrid}
+                className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all text-left cursor-pointer border ${
+                  showGeoGrid
+                    ? 'bg-sky-500/15 border-sky-500/40 text-sky-200'
+                    : 'bg-slate-800/50 border-slate-700/50 text-slate-400 hover:bg-slate-800'
+                }`}
+              >
+                <div className="flex flex-col">
+                  <span className="font-semibold text-slate-100">Geo Grid (Lat/Lon)</span>
+                  <span className="text-[10px] text-slate-400 font-mono">WGS84 Degrees Graticule</span>
+                </div>
+                <div
+                  className={`w-4 h-4 rounded flex items-center justify-center border transition-colors ${
+                    showGeoGrid
+                      ? 'bg-sky-500 border-sky-400 text-slate-950'
+                      : 'border-slate-600 bg-slate-900'
+                  }`}
+                >
+                  {showGeoGrid && <Check className="w-3 h-3 stroke-[3]" />}
+                </div>
+              </button>
+
+              {/* Ghana National Grid Option */}
+              <button
+                onClick={handleToggleGhanaGrid}
+                className={`w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-medium transition-all text-left cursor-pointer border ${
+                  showGhanaGrid
+                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
+                    : 'bg-slate-800/50 border-slate-700/50 text-slate-400 hover:bg-slate-800'
+                }`}
+              >
+                <div className="flex flex-col">
+                  <span className="font-semibold text-slate-100">Ghana National Grid</span>
+                  <span className="text-[10px] text-slate-400 font-mono">EPSG:2136 (Feet E / N)</span>
+                </div>
+                <div
+                  className={`w-4 h-4 rounded flex items-center justify-center border transition-colors ${
+                    showGhanaGrid
+                      ? 'bg-amber-500 border-amber-400 text-slate-950'
+                      : 'border-slate-600 bg-slate-900'
+                  }`}
+                >
+                  {showGhanaGrid && <Check className="w-3 h-3 stroke-[3]" />}
+                </div>
+              </button>
+
+              {/* Quick actions */}
+              <div className="flex items-center gap-1.5 pt-1 border-t border-slate-800/80">
+                <button
+                  onClick={() => handleSetGridMode('both')}
+                  className="flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-300 transition-colors text-center cursor-pointer"
+                >
+                  Both
+                </button>
+                <button
+                  onClick={() => handleSetGridMode('geo')}
+                  className="flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-sky-300 transition-colors text-center cursor-pointer"
+                >
+                  Geo
+                </button>
+                <button
+                  onClick={() => handleSetGridMode('ghana')}
+                  className="flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-amber-300 transition-colors text-center cursor-pointer"
+                >
+                  Ghana
+                </button>
+                <button
+                  onClick={() => handleSetGridMode('none')}
+                  className="flex-1 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-400 transition-colors text-center cursor-pointer"
+                >
+                  Off
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
         <button
           onClick={toggleFullscreen}
           className={`p-2 rounded-lg transition-colors flex items-center justify-center border-t border-slate-800/80 cursor-pointer ${

@@ -82,6 +82,9 @@ export default function App() {
     coordDisplayMode: 'both',
     autoConnectTransect: false,
     showGridOverlay: true,
+    gridOverlayMode: 'both',
+    showGeoGrid: true,
+    showGhanaGrid: true,
     showPointLabels: true,
     exportDpi: 300,
   });
@@ -364,6 +367,7 @@ export default function App() {
           <InteractiveMap
             dataset={dataset}
             settings={settings}
+            onUpdateSettings={handleUpdateSettings}
             onSelectPoint={setSelectedPoint}
             selectedPointId={selectedPoint?.id}
             onOpenExportModal={() => setIsExportModalOpen(true)}
