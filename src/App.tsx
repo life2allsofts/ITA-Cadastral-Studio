@@ -12,8 +12,9 @@ import { GhanaGridConverter } from './components/GhanaGridConverter';
 import { DataPreviewTable } from './components/DataPreviewTable';
 import { UserGuideModal } from './components/UserGuideModal';
 import { ExportModal } from './components/ExportModal';
+import { CadastralPlanModal } from './components/CadastralPlanModal';
 
-import { MapDataset, AppSettings, SourceFormat, MapPoint, MapLine } from './types';
+import { MapDataset, AppSettings, SourceFormat, MapPoint, MapLine, DrawToolType } from './types';
 import { parsePythonCode } from './utils/parsers';
 import { SAMPLE_PYTHON_CODE } from './data/sampleDatasets';
 import { X, ChevronLeft, ChevronRight, Layers, Table, Compass, Code, FileSpreadsheet, MapPin, Globe } from 'lucide-react';
@@ -45,8 +46,24 @@ export default function App() {
   const [isTopMenuBarVisible, setIsTopMenuBarVisible] = useState(true);
 
   // Drawing & Coordinate Tool states shared between TopMenuBar and InteractiveMap
-  const [activeDrawTool, setActiveDrawTool] = useState<'none' | 'point' | 'line' | 'polygon' | 'freehand'>('none');
+  const [activeDrawTool, setActiveDrawTool] = useState<DrawToolType>('none');
   const [isCoordToolOpen, setIsCoordToolOpen] = useState(false);
+
+  // Cadastral Site Plan Modal state & drawn 4-corner box coordinates
+  const [isCadastralPlanOpen, setIsCadastralPlanOpen] = useState(false);
+  const [drawnCadastralBox, setDrawnCadastralBox] = useState<{
+    eastingMin: number;
+    eastingMax: number;
+    northingMin: number;
+    northingMax: number;
+  } | null>(null);
+
+  const handleOpenCadastralPlan = (box?: { eastingMin: number; eastingMax: number; northingMin: number; northingMax: number }) => {
+    if (box) {
+      setDrawnCadastralBox(box);
+    }
+    setIsCadastralPlanOpen(true);
+  };
 
   // Workspace Fullscreen State & Transient Notice Banner
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -252,6 +269,7 @@ export default function App() {
         onUpdateSettings={handleUpdateSettings}
         onOpenUserGuide={() => setIsUserGuideOpen(true)}
         onOpenExportModal={() => setIsExportModalOpen(true)}
+        onOpenCadastralPlan={() => handleOpenCadastralPlan()}
         onNewProject={() => setIsConfirmClearOpen(true)}
         activeDrawTool={activeDrawTool}
         onSelectDrawTool={(tool) => setActiveDrawTool(tool)}
@@ -293,6 +311,7 @@ export default function App() {
           setIsSidePanelOpen(true);
         }}
         onOpenExportModal={() => setIsExportModalOpen(true)}
+        onOpenCadastralPlan={() => handleOpenCadastralPlan()}
       />
 
       {/* Main App Body Workspace */}
@@ -383,6 +402,7 @@ export default function App() {
             onSelectPoint={setSelectedPoint}
             selectedPointId={selectedPoint?.id}
             onOpenExportModal={() => setIsExportModalOpen(true)}
+            onOpenCadastralPlan={handleOpenCadastralPlan}
             onToggleFullscreen={toggleFullscreen}
             isFullscreen={isFullscreen}
             onAddPoint={handleAddPointFromMap}
@@ -418,6 +438,18 @@ export default function App() {
         isOpen={isExportModalOpen}
         onClose={() => setIsExportModalOpen(false)}
         dataset={dataset}
+      />
+
+      {/* Cadastral Site Plan Generator Modal */}
+      <CadastralPlanModal
+        isOpen={isCadastralPlanOpen}
+        onClose={() => {
+          setIsCadastralPlanOpen(false);
+          setDrawnCadastralBox(null);
+        }}
+        datasetPoints={dataset.points}
+        datasetLines={dataset.lines}
+        drawnBox={drawnCadastralBox}
       />
 
       {/* Clear Canvas / New Project Confirmation Modal */}

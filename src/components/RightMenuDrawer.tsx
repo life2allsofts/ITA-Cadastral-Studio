@@ -19,6 +19,7 @@ import {
   Compass,
   Table,
   Download,
+  FileText,
 } from 'lucide-react';
 import { AppSettings, AppTheme, BasemapStyle, CoordinateDisplayMode, SourceFormat } from '../types';
 import { RESEARCH_METADATA } from '../utils/ghanaGrid';
@@ -31,6 +32,7 @@ interface RightMenuDrawerProps {
   onOpenUserGuide: () => void;
   onSelectTab?: (tab: SourceFormat | 'inspector' | 'converter' | 'styling') => void;
   onOpenExportModal?: () => void;
+  onOpenCadastralPlan?: () => void;
 }
 
 export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
@@ -41,6 +43,7 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
   onOpenUserGuide,
   onSelectTab,
   onOpenExportModal,
+  onOpenCadastralPlan,
 }) => {
   const [copiedBib, setCopiedBib] = useState(false);
 
@@ -98,7 +101,7 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
                 <Award className="w-4 h-4" /> Application Specs
               </span>
               <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                v1.6.5 Research Edition
+                v2.0.0 Cadastral Edition
               </span>
             </div>
 
@@ -200,6 +203,21 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
                 <div className="text-[10px] text-slate-400 mt-0.5">Search & edit dataset</div>
               </button>
             </div>
+
+            {onOpenCadastralPlan && (
+              <button
+                onClick={() => {
+                  onOpenCadastralPlan();
+                  onClose();
+                }}
+                className="w-full p-2.5 rounded-xl bg-pink-500/10 hover:bg-pink-500/20 border border-pink-500/30 text-pink-300 font-bold text-xs flex items-center justify-between transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-pink-400" /> Cadastral Site Plan Generator (4-Grid A4)
+                </span>
+                <span className="text-[10px] font-bold bg-pink-500/20 px-2 py-0.5 rounded">Lands Comm.</span>
+              </button>
+            )}
 
             {onOpenExportModal && (
               <button

@@ -1,0 +1,252 @@
+import React from 'react';
+import { wgs84ToGhanaGrid } from './ghanaGrid';
+import { GhanaGridConversionResult } from '../types';
+
+export interface BeaconEntry {
+  id: string;
+  name: string; // e.g. "SGGA.C3335/26/1"
+  lat: number;
+  lon: number;
+  eastingFt: number;
+  northingFt: number;
+}
+
+export interface CadastralBoundaryScheduleRow {
+  beaconFrom: string;
+  northingX: number;
+  eastingY: number;
+  bearingDeg: number;
+  bearingMin: number;
+  bearingSec: number;
+  distanceFt: number;
+  beaconTo: string;
+}
+
+export interface TieLineEntry {
+  beaconFrom: string; // e.g. "SGGA.EX.TD.19/2"
+  northingX: number;
+  eastingY: number;
+  bearingDeg: number;
+  bearingMin: number;
+  distanceFt: number;
+  beaconTo: string; // e.g. "SGGA.C3335/26/1"
+}
+
+export interface CadastralPlanConfig {
+  title: string; // "PLAN OF LAND"
+  clientNames: string; // "WILLIAM APPIAGYEI AND HANNAH ASIEDUAA BOATENG"
+  legendDescription: string; // "Shewn Edged Pink"
+  scaleText: string; // "Scale 1 : 2500"
+  scaleRatio: number; // 2500
+  paperSize: 'A4' | 'A3';
+  orientation: 'portrait' | 'landscape';
+  locality: string; // "NEW NINGO"
+  district: string; // "Ni.P.D.A."
+  region: string; // "GREATER ACCRA"
+  surveyorName: string; // "DANIEL ODOTEI BROWN"
+  surveyorType: string; // "Licensed Surveyor"
+  surveyorLicenseNo: string; // "No. 334"
+  surveyorAddress: string; // "P.O. BOX CT 9416, CANTONMENTS"
+  surveyDate: string; // "24-04-2026"
+  regionalSurveyorOffice: string; // "GREATER ACCRA"
+  directorOfSurveysDate: string;
+  directorOfSurveysName: string; // "KWAME ASAMOAH OWUSU"
+  referenceMeridian: string; // "Meridian 1° West. National Grid."
+  colorEdge: string; // "#ec4899" (Pink)
+
+  // 4 Grid Lines (Easting Min/Max, Northing Min/Max)
+  eastingMin: number; // e.g. 1311000
+  eastingMax: number; // e.g. 1312000
+  northingMin: number; // e.g. 390000
+  northingMax: number; // e.g. 391000
+  gridInterval: number; // 1000 or 500
+
+  beacons: BeaconEntry[];
+  tieLines?: TieLineEntry[];
+}
+
+/**
+ * Calculate Whole Circle Bearing (WCB) in Degrees, Minutes, Seconds from (E1, N1) to (E2, N2)
+ */
+export function calculateBearingAndDistance(
+  e1: number,
+  n1: number,
+  e2: number,
+  n2: number
+): { bearingDeg: number; bearingMin: number; bearingSec: number; distanceFt: number; bearingFormatted: string } {
+  const dE = e2 - e1;
+  const dN = n2 - n1;
+  const distanceFt = Math.sqrt(dE * dE + dN * dN);
+
+  let rad = Math.atan2(dE, dN);
+  let deg = (rad * 180) / Math.PI;
+  if (deg < 0) {
+    deg += 360;
+  }
+
+  const bearingDeg = Math.floor(deg);
+  const remainderMinutes = (deg - bearingDeg) * 60;
+  const bearingMin = Math.floor(remainderMinutes);
+  const bearingSec = Math.round((remainderMinutes - bearingMin) * 60);
+
+  const pad = (n: number) => n.toString().padStart(2, '0');
+  const bearingFormatted = `${pad(bearingDeg)}° ${pad(bearingMin)}' ${pad(bearingSec)}"`;
+
+  return {
+    bearingDeg,
+    bearingMin,
+    bearingSec,
+    distanceFt: Math.round(distanceFt * 10) / 10,
+    bearingFormatted,
+  };
+}
+
+/**
+ * Calculate Polygon Area in Square Feet, Acres, and Hectares using Shoelace formula on Eastings & Northings
+ */
+export function calculateParcelArea(beacons: { eastingFt: number; northingFt: number }[]): {
+  sqFt: number;
+  acres: number;
+  hectares: number;
+  sqMeters: number;
+} {
+  if (beacons.length < 3) {
+    return { sqFt: 0, acres: 0, hectares: 0, sqMeters: 0 };
+  }
+
+  let total = 0;
+  const n = beacons.length;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    total += beacons[i].eastingFt * beacons[j].northingFt;
+    total -= beacons[j].eastingFt * beacons[i].northingFt;
+  }
+
+  const sqFt = Math.abs(total) / 2;
+  const acres = sqFt / 43560; // 1 Acre = 43,560 sq ft
+  const sqMeters = sqFt * 0.09290304;
+  const hectares = acres * 0.404685642;
+
+  return {
+    sqFt: Math.round(sqFt * 100) / 100,
+    acres: Math.round(acres * 100) / 100,
+    hectares: Math.round(hectares * 100) / 100,
+    sqMeters: Math.round(sqMeters * 100) / 100,
+  };
+}
+
+/**
+ * Given a set of parcel points, compute the ideal standard 4-grid intersection box.
+ * Standard intervals: 1000 ft (Primary) or 500 ft (Intermediate).
+ * The plot will be approximately centered inside the square formed by the 4 intersecting grid lines.
+ */
+export function computeAutoGridIntersection(
+  beacons: { eastingFt: number; northingFt: number }[],
+  interval: number = 1000
+): {
+  eastingMin: number;
+  eastingMax: number;
+  northingMin: number;
+  northingMax: number;
+  interval: number;
+} {
+  if (beacons.length === 0) {
+    return {
+      eastingMin: 1311000,
+      eastingMax: 1312000,
+      northingMin: 390000,
+      northingMax: 391000,
+      interval: 1000,
+    };
+  }
+
+  const eastings = beacons.map((b) => b.eastingFt);
+  const northings = beacons.map((b) => b.northingFt);
+
+  const minE = Math.min(...eastings);
+  const maxE = Math.max(...eastings);
+  const minN = Math.min(...northings);
+  const maxN = Math.max(...northings);
+
+  const centerE = (minE + maxE) / 2;
+  const centerN = (minN + maxN) / 2;
+
+  const spanE = maxE - minE;
+  const spanN = maxN - minN;
+
+  // If span is large, choose interval that encloses it with 4 grid lines
+  let usedInterval = interval;
+  if (spanE > 900 || spanN > 900) {
+    if (interval === 500) usedInterval = 1000;
+    else if (interval === 1000 && (spanE > 1800 || spanN > 1800)) usedInterval = 2000;
+  }
+
+  // Anchor to standard grid multiples (e.g., multiples of 1000 or 500)
+  const baseE = Math.floor(centerE / usedInterval) * usedInterval;
+  const baseN = Math.floor(centerN / usedInterval) * usedInterval;
+
+  let eastingMin = baseE;
+  let eastingMax = baseE + usedInterval;
+  let northingMin = baseN;
+  let northingMax = baseN + usedInterval;
+
+  // Verify plot is within this single 4-line cell. If center is biased, adjust
+  if (minE < eastingMin) {
+    eastingMin -= usedInterval;
+    eastingMax -= usedInterval;
+  } else if (maxE > eastingMax) {
+    eastingMin += usedInterval;
+    eastingMax += usedInterval;
+  }
+
+  if (minN < northingMin) {
+    northingMin -= usedInterval;
+    northingMax -= usedInterval;
+  } else if (maxN > northingMax) {
+    northingMin += usedInterval;
+    northingMax += usedInterval;
+  }
+
+  return {
+    eastingMin,
+    eastingMax,
+    northingMin,
+    northingMax,
+    interval: usedInterval,
+  };
+}
+
+/**
+ * Generate boundary schedule data rows from beacons
+ */
+export function generateBoundarySchedule(beacons: BeaconEntry[]): CadastralBoundaryScheduleRow[] {
+  if (beacons.length < 2) return [];
+
+  const rows: CadastralBoundaryScheduleRow[] = [];
+  const count = beacons.length;
+
+  for (let i = 0; i < count; i++) {
+    const current = beacons[i];
+    const next = beacons[(i + 1) % count];
+
+    const { bearingDeg, bearingMin, bearingSec, distanceFt } = calculateBearingAndDistance(
+      current.eastingFt,
+      current.northingFt,
+      next.eastingFt,
+      next.northingFt
+    );
+
+    rows.push({
+      beaconFrom: current.name,
+      northingX: current.northingFt,
+      eastingY: current.eastingFt,
+      bearingDeg,
+      bearingMin,
+      bearingSec,
+      distanceFt,
+      beaconTo: next.name,
+    });
+  }
+
+  return rows;
+}

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, BookOpen, Code, Compass, FileSpreadsheet, MapPin, Download, ChevronRight, ChevronLeft, Sparkles, Minimize2, Maximize2, Pencil, Grid, Layers } from 'lucide-react';
+import { X, BookOpen, Code, Compass, FileSpreadsheet, MapPin, Download, ChevronRight, ChevronLeft, Sparkles, Minimize2, Maximize2, Pencil, Grid, Layers, FileText, BoxSelect } from 'lucide-react';
 
 interface UserGuideModalProps {
   isOpen: boolean;
@@ -72,11 +72,39 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       ),
     },
     {
-      title: '3. Spatial Drawing Suite (v1.6.2)',
+      title: '3. Cadastral Site Plan Generator (v2.0.0)',
+      icon: <FileText className="w-5 h-5 text-pink-400" />,
+      content: (
+        <div className="space-y-2 text-xs leading-relaxed text-slate-300">
+          <p>
+            Generate standardized site plans complying with <strong className="text-pink-300">Ghana Lands Commission (Survey & Mapping Division)</strong> requirements:
+          </p>
+          <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
+            <li>
+              <strong className="text-pink-400">4-Grid Line Geometry:</strong> Standard 1:2,500 scale layout on A4 with 4 intersecting grid lines (1,000 ft or 500 ft intervals) with plot centered.
+            </li>
+            <li>
+              <strong className="text-amber-400">Cadastral Box Tool:</strong> Use the 4-corner box tool on the map to define any parcel bounding envelope and trigger plan layout.
+            </li>
+            <li>
+              <strong className="text-cyan-400">Beacon Schedule:</strong> Automatic Whole Circle Bearings (WCB° ' ''), distances (ft/m), and beacon coordinates (P1, P2...).
+            </li>
+            <li>
+              <strong className="text-emerald-400">Area Computations:</strong> Accurate computation of acreage (Acres), hectares (Ha), and square feet.
+            </li>
+            <li>
+              <strong className="text-purple-400">Official Sign-off:</strong> Surveyor registration number, regional surveyor endorsement block, and 1-click A4 print.
+            </li>
+          </ul>
+        </div>
+      ),
+    },
+    {
+      title: '4. Spatial Drawing Suite',
       icon: <Pencil className="w-5 h-5 text-purple-400" />,
       content: (
         <div className="space-y-2 text-xs leading-relaxed text-slate-300">
-          <p>Use the floating drawing toolbar on the left side of the map:</p>
+          <p>Use the floating drawing toolbar or top navigation menu:</p>
           <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
             <li>
               <strong className="text-amber-400">Point Tool:</strong> Click map to add customized points with custom labels.
@@ -85,10 +113,13 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               <strong className="text-blue-400">Line Tool:</strong> Click two or more vertices to form transects with live distance meters.
             </li>
             <li>
-              <strong className="text-purple-400">Polygon Tool:</strong> Click points to draw closed areas. Near the starting point, accept auto-close confirmation!
+              <strong className="text-purple-400">Polygon Tool:</strong> Click points to draw closed areas with auto-closing polygon detector.
             </li>
             <li>
-              <strong className="text-pink-400">Freehand Sketch:</strong> Hold click and drag mouse freely across canvas.
+              <strong className="text-pink-400">Cadastral Box:</strong> Click 4 corners to fit a cadastral bounding box.
+            </li>
+            <li>
+              <strong className="text-indigo-400">Freehand Sketch:</strong> Hold click and drag mouse freely across canvas.
             </li>
             <li>
               <strong className="text-cyan-400">Undo/Redo:</strong> Instant step history while creating shapes.
@@ -98,35 +129,38 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       ),
     },
     {
-      title: '4. Menu Bar & Grid Overlays',
+      title: '5. Dual Grid Overlays & Top Navigation',
       icon: <Grid className="w-5 h-5 text-cyan-400" />,
       content: (
         <div className="space-y-2 text-xs leading-relaxed text-slate-300">
           <p>Extensible navigation and visual tools:</p>
           <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
             <li>
-              <strong className="text-purple-400">Top Navigation Bar:</strong> Categorized dropdowns for Data, Drawing, Grid, Map Style, and Exports.
+              <strong className="text-purple-400">Top Navigation Bar:</strong> Categorized dropdowns for Data, Drawing, Overlays & HUD, Map Style, and Exports.
             </li>
             <li>
-              <strong className="text-cyan-400">Show/Hide Menu Bar:</strong> Click the "Menu Bar" toggle in the header or "Hide Bar" to customize viewport size.
+              <strong className="text-cyan-400">Dual Grid Lines:</strong> Toggle Geo Grid (WGS84 Lat/Lon) and Ghana National Grid (EPSG:2136) independently with non-overlapping boundary badges.
             </li>
             <li>
-              <strong className="text-yellow-400">Grid Overlay:</strong> Toggle dynamic Lat/Lon grid line overlay on any basemap.
+              <strong className="text-yellow-400">Live Coordinate Inspector:</strong> Real-time cursor coordinates in top menu bar and bottom HUD with 1-click clipboard copy.
             </li>
             <li>
-              <strong className="text-emerald-400">Right Menu Drawer:</strong> Access all tools and platform settings from the top-right menu.
+              <strong className="text-emerald-400">Right Menu Drawer:</strong> Access all tools, cadastral plan generator, and theme settings.
             </li>
           </ul>
         </div>
       ),
     },
     {
-      title: '5. Multi-Format Vector & Raster Exports',
+      title: '6. Multi-Format Vector & Raster Exports',
       icon: <Download className="w-5 h-5 text-amber-400" />,
       content: (
         <div className="space-y-2 text-xs leading-relaxed text-slate-300">
-          <p>Export spatial datasets and graphics for research publications:</p>
+          <p>Export spatial datasets and graphics for research publications and official submissions:</p>
           <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
+            <li>
+              <strong className="text-pink-400">Cadastral A4 Print:</strong> High-resolution print-ready site plans formatted to official Lands Commission standards.
+            </li>
             <li>
               <strong className="text-emerald-400">Vector Exports:</strong> GeoJSON, KML (Google Earth), CSV, and SVG.
             </li>

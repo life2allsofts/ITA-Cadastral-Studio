@@ -1,5 +1,7 @@
 export type SourceFormat = 'code' | 'csv' | 'kml' | 'geojson' | 'ghana_grid';
 
+export type DrawToolType = 'none' | 'point' | 'line' | 'polygon' | 'freehand' | 'cadastral_box';
+
 export interface MapPoint {
   id: string;
   name: string;

@@ -1,9 +1,9 @@
 # MapForge 🗺️
 
-**Forge interactive, publication-ready maps from Python code, CSV, KML, and GeoJSON — with seamless Ghana Grid (EPSG:2136) transformation support & Spatial Drawing Suite**
+**Forge interactive, publication-ready maps from Python code, CSV, KML, and GeoJSON — with seamless Ghana Grid (EPSG:2136) transformation support, Spatial Drawing Suite & Lands Commission Cadastral Site Plan Generator**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-1.6.5-amber.svg)](https://github.com/life2allsofts/MapForge)
+[![Version](https://img.shields.io/badge/Version-2.0.0-amber.svg)](https://github.com/life2allsofts/MapForge)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Leaflet](https://img.shields.io/badge/Leaflet-GIS_Mapping-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com/)
@@ -18,9 +18,10 @@
 
 - [Overview](#-overview)
 - [Features](#-features)
-- [Dual Grid Overlays & High-Legibility Badges (v1.6.5)](#-dual-grid-overlays--high-legibility-badges-v165)
+- [Cadastral Site Plan Generator (Lands Commission Standard - v2.0.0)](#-cadastral-site-plan-generator-lands-commission-standard---v200)
+- [Dual Grid Overlays & High-Legibility Badges](#-dual-grid-overlays--high-legibility-badges)
 - [Spatial Drawing Suite](#-spatial-drawing-suite)
-- [Extensible Top Navigation Bar & Live HUD (v1.6.5)](#-extensible-top-navigation-bar--live-hud-v165)
+- [Extensible Top Navigation Bar & Live HUD](#-extensible-top-navigation-bar--live-hud)
 - [Research & Standards](#-research--standards)
 - [System Architecture](#-system-architecture)
 - [Project Structure & File Guide](#-project-structure--file-guide)
@@ -33,19 +34,21 @@
 
 ## 🎯 Overview
 
-**MapForge** is a web application that transforms various geospatial data formats into interactive, publication-grade maps. Whether you are a data scientist pasting Python code (`matplotlib`/`folium`), a surveyor working with KML/KMZ files, a researcher analyzing CSV tables, or a geomatics engineer using Ghana Grid coordinates, MapForge provides a workspace to visualize, inspect, convert, draw, and export your geospatial data.
+**MapForge** is a web application that transforms various geospatial data formats into interactive, publication-grade maps and standardized Cadastral Site Plans. Whether you are a data scientist pasting Python code (`matplotlib`/`folium`), a surveyor working with KML/KMZ files, a researcher analyzing CSV tables, or a licensed surveyor preparing Lands Commission certified site plans, MapForge provides a workspace to visualize, inspect, convert, draw, and export your geospatial data.
 
 ### Key Highlights
+- 📜 **Standardized Cadastral Site Plan Generator (v2.0.0)**: Generate official Ghana Lands Commission standard site plans on printable A4 sheets. Supports 4 intersecting grid lines centered at 1:2,500 scale (with 1,000 ft or 500 ft grid intervals), beacon boundary schedule with Whole Circle Bearings (WCB), distances, coordinate tables, and automated Acreage/Hectare area computation.
+- 📐 **Interactive 4-Corner Cadastral Box Tool**: Click four corners around any parcel directly on the Leaflet map to auto-calculate the Ghana Grid bounding box, center the plot within the 4-grid intersection square, and launch the Cadastral Plan studio.
 - 📝 **Python Code to Map**: Paste Matplotlib/Folium code snippets (e.g. `clusters = [{"name": "Accra", "lat": 5.590, "lon": -0.182}, ...]`) and automatically generate maps with title, axes labels, and figure metadata extraction.
 - ✏️ **Spatial Drawing Suite**: Add points with custom labels, draw line transects with live distance meters, create auto-closing polygons with area calculation, sketch freehand curves, and perform step-by-step undo/redo.
 - 🇬🇭 **Ghana Grid Transverse Mercator (EPSG:2136)**: Converts between War Office Gold Coast Survey Feet/Meters and WGS84 Lat/Lon in real-time.
-- 🌐 **Dual Independent Grid Overlays (v1.6.5)**: Toggle Geo Grid (WGS84 Lat/Lon) and Ghana National Grid lines with high-contrast, non-truncated Northing (`ft N`) and Easting (`ft E`) boundary badges.
-- 🗂️ **Extensible Top Menu Bar & Map Controls (v1.6.5)**: Clean horizontal menu bar with working dropdowns for Data & Imports, Drawing Suite, Overlays & HUD, Map Style, Data Table toggle, Map Navigation buttons (Zoom In/Out, Recenter, Fullscreen), and Export Options.
-- 🎯 **Top Bar Live Coordinates Inspector (v1.6.5)**: Integrated real-time coordinate reader directly in the top menu bar showing live Lat/Lon and Ghana Grid Easting/Northing with 1-click clipboard copy.
+- 🌐 **Dual Independent Grid Overlays**: Toggle Geo Grid (WGS84 Lat/Lon) and Ghana National Grid lines with high-contrast, non-truncated Northing (`ft N`) and Easting (`ft E`) boundary badges.
+- 🗂️ **Extensible Top Menu Bar & Map Controls**: Clean horizontal menu bar with working dropdowns for Data & Imports, Drawing Suite, Overlays & HUD, Map Style, Data Table toggle, Map Navigation buttons (Zoom In/Out, Recenter, Fullscreen), and Export Options.
+- 🎯 **Top Bar Live Coordinates Inspector**: Integrated real-time coordinate reader directly in the top menu bar showing live Lat/Lon and Ghana Grid Easting/Northing with 1-click clipboard copy.
 - 📊 **Streamlined Data Table & Legend UX**: Toggle the Data Table directly from the toolbar without floating obstructive expand buttons, and an aligned map legend that reflects exact map features.
 - 🎛️ **Dual Hamburger Workspace Architecture**: Left drawer for features and data tools; Right drawer with an All-Tools Directory, version specs, author credentials, dark mode, themes, and settings.
-- 📖 **Interactive User Guide**: Built-in guided walkthrough accessible directly from the main header navigation.
-- 📤 **Publication-Ready Exports**: GeoJSON, KML, CSV, CodeToMap TS, SVG Vector graphics, high-res PNG, and BibTeX citations for research manuscripts.
+- 📖 **Interactive User Guide**: Built-in 6-step guided walkthrough accessible directly from the main header navigation.
+- 📤 **Publication-Ready Exports**: GeoJSON, KML, CSV, CodeToMap TS, SVG Vector graphics, high-res PNG, printable A4 Cadastral Plans, and BibTeX citations for research manuscripts.
 
 ---
 
@@ -53,11 +56,13 @@
 
 | Feature | Description | Status |
 |---------|-------------|--------|
+| 📜 **Cadastral Site Plan Generator** | Lands Commission A4 site plan with 4 intersecting grid lines, beacon schedule, bearings & acreage | ✅ Live (v2.0.0) |
+| 📐 **4-Corner Cadastral Box Tool** | Draw 4 corners around a plot to center it inside 4-grid line intersections | ✅ Live (v2.0.0) |
 | 📝 **Code to Map** | Parses Python `matplotlib`/`folium` cluster arrays and figures | ✅ Live |
-| ✏️ **Spatial Drawing Suite** | Interactive Point, Line, Polygon, and Freehand tools with Undo/Redo | ✅ Live |
-| 🌐 **Dual Grid Line Overlays** | Independent toggles for Geo (Lat/Lon) and Ghana National Grid (EPSG:2136) with full badge legibility | ✅ Live (v1.6.5) |
-| 🗂️ **Top Navigation Bar & HUD** | Categorized header menu, Live Coordinate Inspector, and Map Controls | ✅ Live (v1.6.5) |
-| 🎛️ **Overlays & HUD Visibility Menu** | Granular toggles for top bar inspector, bottom-left HUD, zoom controls, and legend | ✅ Live (v1.6.5) |
+| ✏️ **Spatial Drawing Suite** | Interactive Point, Line, Polygon, Freehand, and Cadastral Box tools with Undo/Redo | ✅ Live |
+| 🌐 **Dual Grid Line Overlays** | Independent toggles for Geo (Lat/Lon) and Ghana National Grid (EPSG:2136) with full badge legibility | ✅ Live |
+| 🗂️ **Top Navigation Bar & HUD** | Categorized header menu, Live Coordinate Inspector, and Map Controls | ✅ Live |
+| 🎛️ **Overlays & HUD Visibility Menu** | Granular toggles for top bar inspector, bottom-left HUD, zoom controls, and legend | ✅ Live |
 | 📊 **Toolbar Data Table Toggle** | Clean toolbar toggle without obstructive floating overlay buttons | ✅ Live |
 | 🗺️ **Accurate Dynamic Legend** | Aligned with coordinate inspector; reflects exact points, lines, polygons, and active grids | ✅ Live |
 | 📊 **CSV to Map** | Auto-detects `lat, lon` or `northing, easting` columns | ✅ Live |
@@ -66,15 +71,50 @@
 | 🇬🇭 **Ghana Grid Converter** | Interactive War Office EPSG:2136 calculator | ✅ Live |
 | 🔍 **Data Inspector Table** | Search, filter, edit, or add spatial rows | ✅ Live |
 | 🗺️ **Interactive Leaflet Canvas** | CARTO Dark, CARTO Light, OSM, Esri Satellite, OpenTopoMap | ✅ Live |
-| 🎯 **Live Cursor HUD** | Real-time coordinate inspection under mouse cursor with 1-click copy | ✅ Live (v1.6.5) |
+| 🎯 **Live Cursor HUD** | Real-time coordinate inspection under mouse cursor with 1-click copy | ✅ Live |
 | 🌙 **Themes & Accessibility** | Dark Mode toggle and 4 custom theme palettes | ✅ Live |
-| 📤 **Multi-Format Exports** | Export GeoJSON, KML, CSV, CodeToMap TS, SVG, PNG, BibTeX | ✅ Live |
+| 📤 **Multi-Format Exports** | Export GeoJSON, KML, CSV, CodeToMap TS, SVG, PNG, Printable Cadastral A4, BibTeX | ✅ Live (v2.0.0) |
 
 ---
 
-## 🌐 Dual Grid Overlays & High-Legibility Badges (v1.6.5)
+## 📜 Cadastral Site Plan Generator (Lands Commission Standard - v2.0.0)
 
-MapForge v1.6.5 provides independent, high-contrast grid line visualization engineered to prevent digit truncation or overlap:
+MapForge implements the standardized Cadastral Site Plan layout matching the official requirements of the **Survey and Mapping Division of the Lands Commission (Ghana)**:
+
+### 1. 4-Grid Line Intersection Geometry
+- Standardized for a **scale of 1:2,500** printed on standard **A4 Sheet** (portrait or landscape).
+- Features **4 intersecting grid lines** forming a central square with grid intervals of **1,000 ft** (e.g. $1,311,000\text{ ft E} \times 390,000\text{ ft N}$, $1,311,000\text{ ft E} \times 391,000\text{ ft N}$, $1,312,000\text{ ft E} \times 390,000\text{ ft N}$, and $1,312,000\text{ ft E} \times 391,000\text{ ft N}$).
+- **Automatic Intermediate Grid Interval Fallback**: For smaller parcels or compact views, it automatically shifts to **500 ft** intermediate grid intervals (e.g., $1,311,500\text{ ft E}, 390,500\text{ ft N}$) ensuring four grid lines always intersect properly on A4.
+- The subject plot is mathematically centered within the square formed by the intersection of the four grid lines.
+
+### 2. Interactive 4-Corner Drawing Workflow
+1. Select **"Cadastral Box"** from the Drawing menu or Top Menu Bar.
+2. Click the 4 corners surrounding your plot of interest on the interactive map.
+3. MapForge captures the corners, computes the optimal Ghana Grid bounding box, centers the plot, and opens the **Cadastral Site Plan Studio**.
+
+### 3. Plan Metadata & Surveyor Input Fields
+- **Plan Title & Purpose**: Plan of Land, Cadastral Site Plan, Title Registration, etc.
+- **Client / Applicant Name**: e.g., Chief Kwesi Mensah & Family
+- **Locality & District**: e.g., Oyarifa / Ga East Municipal
+- **Region**: Greater Accra Region, Ashanti, Western, etc.
+- **Scale**: 1:2,500 (Standard Cadastral), 1:1,250, 1:5,000, 1:10,000
+- **Surveyor Name & License No.**: Official Licensed Surveyor credentials and Lands Commission Plan No.
+- **Survey Date & Sheet No.**
+
+### 4. Boundary Schedule & Coordinate Table
+- Computes Whole Circle Bearings ($\text{WCB}^{\circ \ \prime \ \prime\prime}$) and distance in feet/meters between successive beacon points (e.g., $P_1 \rightarrow P_2 \rightarrow P_3 \rightarrow P_4 \rightarrow P_1$).
+- Calculates accurate parcel acreage ($\text{Acres}$), hectares ($\text{Ha}$), and square feet ($\text{sq ft}$).
+- Generates official Lands Commission certification text and signature blocks for the Licensed Surveyor and Regional Surveyor.
+
+### 5. High-Resolution Output & Printing
+- **Direct A4 Print Mode**: Browser print dialog optimized with `@media print` CSS rules hiding UI controls and fitting the plan to A4 sheet boundaries.
+- **PNG / SVG Export**: High-resolution image export for digital submission and report inclusion.
+
+---
+
+## 🌐 Dual Grid Overlays & High-Legibility Badges
+
+MapForge v2.0.0 provides independent, high-contrast grid line visualization engineered to prevent digit truncation or overlap:
 
 1. **Geo Grid (WGS84 Lat/Lon)**:
    - Dynamic degree graticule lines rendered in sky cyan.
@@ -105,16 +145,17 @@ MapForge includes an interactive spatial drawing toolbar anchored on the map can
 1. **Point Marker Tool**: Click anywhere on the map canvas to place a labeled marker point and specify custom point labels.
 2. **Line Transect Tool**: Click two or more vertices to construct line strings. Includes real-time geodesic segment distance measurements.
 3. **Polygon Area Tool**: Click multiple points to bound an area. Moving near the origin point prompts an auto-close modal dialog to finalize the polygon with semi-transparent color fill.
-4. **Freehand Pencil Tool**: Hold and drag the mouse cursor freely across the canvas to record smooth sketch lines.
-5. **Undo / Redo History**: Seamlessly step backward (`Ctrl+Z`) or forward (`Ctrl+Y`) through active drawing vertices without losing progress.
+4. **Cadastral Box Tool (v2.0.0)**: Click 4 corners around a parcel to automatically center it inside the standard 4-intersecting grid lines and open the Cadastral Plan Studio.
+5. **Freehand Pencil Tool**: Hold and drag the mouse cursor freely across the canvas to record smooth sketch lines.
+6. **Undo / Redo History**: Seamlessly step backward (`Ctrl+Z`) or forward (`Ctrl+Y`) through active drawing vertices without losing progress.
 
 ---
 
-## 🗂️ Extensible Top Navigation Bar & Live HUD (v1.6.5)
+## 🗂️ Extensible Top Navigation Bar & Live HUD
 
 The Top Menu Bar organizes key platform tools into non-clipped, floating dropdown menus with direct action handlers:
 - **Data & Imports**: Quick launch for Python Code to Map, CSV Uploader, KML Importer, and GeoJSON Manager. Automatically opens the left workspace panel.
-- **Drawing Suite**: Direct activation of Point Marker Tool, Line Transect Tool, Polygon Area Tool, Freehand Pencil, Coordinate Entry, and Clear Canvas.
+- **Drawing Suite**: Direct activation of Point Marker Tool, Line Transect Tool, Polygon Area Tool, Cadastral Box, Freehand Pencil, Coordinate Entry, and Clear Canvas.
 - **Overlays & HUD**: Granular toggles for:
   - Top Bar Live Inspector
   - Canvas Inspector HUD (bottom-left)
@@ -124,6 +165,7 @@ The Top Menu Bar organizes key platform tools into non-clipped, floating dropdow
   - Ghana National Grid Lines (EPSG:2136)
   - Permanent Point Labels
 - **Data Table**: Direct toggle for the interactive Data Inspector Table.
+- **Cadastral Plan (v2.0.0)**: Quick access button to launch the Lands Commission Cadastral Site Plan Studio.
 - **Map Style**: Instant basemap layer selector (CARTO Dark, CARTO Light, OSM, Esri Satellite, OpenTopoMap) and Dark/Light UI theme toggle.
 - **Map Navigation Controls**: Clean icon buttons for Zoom In (`+`), Zoom Out (`-`), Recenter & Fit Data, and Fullscreen.
 - **Live Coordinates Inspector**: Real-time cursor coordinates in WGS84 and Ghana Grid feet with 1-click clipboard copy.
@@ -195,7 +237,7 @@ MapForge/
 ├── .gitignore                  # Git ignore directives
 ├── index.html                  # HTML entry point with Leaflet CSS and Google Fonts
 ├── metadata.json               # Application name, description, and capabilities
-├── package.json                # Dependencies, scripts, and version (1.6.5)
+├── package.json                # Dependencies, scripts, and version (2.0.0)
 ├── tsconfig.json               # TypeScript compiler configuration
 ├── vite.config.ts              # Vite bundler setup and aliases
 └── src/
@@ -209,6 +251,7 @@ MapForge/
     │
     ├── utils/
     │   ├── ghanaGrid.ts        # EPSG:2136 War Office Transverse Mercator proj4 engine
+    │   ├── cadastralPlan.ts    # Lands Commission 4-grid line geometry, WCB bearings & acreage calculation
     │   ├── parsers.ts          # Python, CSV, KML, and GeoJSON text parsers
     │   └── exportMap.ts        # GeoJSON, KML, CSV, TS Code, SVG, and BibTeX generators
     │
@@ -217,14 +260,15 @@ MapForge/
         ├── TopMenuBar.tsx         # Extensible top navigation bar with dropdown menus
         ├── LeftMenuDrawer.tsx     # Left hamburger drawer for workspace tools
         ├── RightMenuDrawer.tsx    # Right hamburger drawer with all-tools directory
-        ├── InteractiveMap.tsx     # Leaflet map with Spatial Drawing Suite & Grid Overlay
+        ├── InteractiveMap.tsx     # Leaflet map with Spatial Drawing Suite, Cadastral Box & Grid Overlay
+        ├── CadastralPlanModal.tsx # Lands Commission Standard A4 Site Plan Generator & Print Studio
         ├── CodeToMapEditor.tsx    # Python Matplotlib code editor & parser UI
         ├── CSVUploader.tsx        # CSV dropzone and header mapping UI
         ├── KMLUploader.tsx        # KML/KMZ Google Earth parser UI
         ├── GeoJSONUploader.tsx    # GeoJSON FeatureCollection manager UI
         ├── GhanaGridConverter.tsx # Interactive EPSG:2136 coordinate calculator
         ├── DataPreviewTable.tsx   # Searchable, editable spatial data inspector table
-        ├── UserGuideModal.tsx     # 5-step interactive onboarding modal guide (v1.6.5)
+        ├── UserGuideModal.tsx     # 6-step interactive onboarding modal guide (v2.0.0)
         └── ExportModal.tsx        # Multi-format export dialog (GeoJSON, KML, CSV, SVG, PNG)
 ```
 

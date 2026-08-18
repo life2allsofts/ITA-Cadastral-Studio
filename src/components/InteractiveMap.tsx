@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
-import { MapDataset, AppSettings, BasemapStyle, MapPoint, MapLine } from '../types';
+import { MapDataset, AppSettings, BasemapStyle, MapPoint, MapLine, DrawToolType } from '../types';
 import { wgs84ToGhanaGrid, ghanaGridToWGS84 } from '../utils/ghanaGrid';
-import { Layers, Compass, Crosshair, MapPin, Maximize2, Minimize2, Download, Plus, Minus, RefreshCw, AlertTriangle, ChevronDown, ChevronUp, Check, Grid, Pencil, Spline, Hexagon, CheckCircle2, Undo2, Redo2, CircleDot, Waypoints, Pentagon, RotateCcw, Sparkles } from 'lucide-react';
+import { Layers, Compass, Crosshair, MapPin, Maximize2, Minimize2, Download, Plus, Minus, RefreshCw, AlertTriangle, ChevronDown, ChevronUp, Check, Grid, Pencil, Spline, Hexagon, CheckCircle2, Undo2, Redo2, CircleDot, Waypoints, Pentagon, RotateCcw, Sparkles, BoxSelect, FileCheck } from 'lucide-react';
 import { CoordinateEntryTool, EntryMode } from './CoordinateEntryTool';
 
 export interface MapActions {
@@ -19,6 +19,7 @@ interface InteractiveMapProps {
   onSelectPoint?: (point: MapPoint) => void;
   selectedPointId?: string;
   onOpenExportModal?: () => void;
+  onOpenCadastralPlan?: (box?: { eastingMin: number; eastingMax: number; northingMin: number; northingMax: number }) => void;
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
   onAddPoint?: (point: MapPoint) => void;
@@ -27,8 +28,8 @@ interface InteractiveMapProps {
   onAddLine?: (line: MapLine, points?: MapPoint[]) => void;
   onDeleteLine?: (lineId: string) => void;
   className?: string;
-  activeDrawTool?: 'none' | 'point' | 'line' | 'polygon' | 'freehand';
-  onSelectDrawTool?: (tool: 'none' | 'point' | 'line' | 'polygon' | 'freehand') => void;
+  activeDrawTool?: DrawToolType;
+  onSelectDrawTool?: (tool: DrawToolType) => void;
   isCoordToolOpen?: boolean;
   onToggleCoordTool?: () => void;
   onCursorMove?: (coords: { lat: number; lon: number; eastingFt: number; northingFt: number } | null) => void;
@@ -69,6 +70,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   onSelectPoint,
   selectedPointId,
   onOpenExportModal,
+  onOpenCadastralPlan,
   isFullscreen: propIsFullscreen,
   onToggleFullscreen,
   onAddPoint,
@@ -109,9 +111,9 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   const [draftMode, setDraftMode] = useState<EntryMode | 'none'>('none');
 
   // Unified Spatial Drawing Suite State
-  const [activeDrawTool, setActiveDrawToolState] = useState<'none' | 'point' | 'line' | 'polygon' | 'freehand'>('none');
+  const [activeDrawTool, setActiveDrawToolState] = useState<DrawToolType>('none');
 
-  const setActiveDrawTool = (tool: 'none' | 'point' | 'line' | 'polygon' | 'freehand' | ((prev: 'none' | 'point' | 'line' | 'polygon' | 'freehand') => 'none' | 'point' | 'line' | 'polygon' | 'freehand')) => {
+  const setActiveDrawTool = (tool: DrawToolType | ((prev: DrawToolType) => DrawToolType)) => {
     setActiveDrawToolState((prev) => {
       const next = typeof tool === 'function' ? tool(prev) : tool;
       if (onSelectDrawTool) {
@@ -1683,6 +1685,41 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
           setUndonePointStack([]);
           setLastDrawnNotice(`Added Point "${ptName}" (E:${ghanaRes.eastingFt.toLocaleString()} ft, N:${ghanaRes.northingFt.toLocaleString()} ft)`);
         }
+      } else if (activeDrawTool === 'cadastral_box') {
+        const ghana = wgs84ToGhanaGrid(lat, lng);
+        const nextVerts = [...activeVertices, [lat, lng] as [number, number]];
+        setVertexRedoStack([]);
+        setActiveVertices(nextVerts);
+
+        if (nextVerts.length === 4) {
+          // 4 corners clicked! Calculate Ghana Grid bounding box for 4 intersecting grid lines
+          const eastings = nextVerts.map((v) => wgs84ToGhanaGrid(v[0], v[1]).eastingFt);
+          const northings = nextVerts.map((v) => wgs84ToGhanaGrid(v[0], v[1]).northingFt);
+
+          const minE = Math.min(...eastings);
+          const maxE = Math.max(...eastings);
+          const minN = Math.min(...northings);
+          const maxN = Math.max(...northings);
+
+          const gridInterval = (maxE - minE > 900 || maxN - minN > 900) ? 1000 : 500;
+          const eMin = Math.floor(minE / gridInterval) * gridInterval;
+          const eMax = Math.ceil(maxE / gridInterval) * gridInterval;
+          const nMin = Math.floor(minN / gridInterval) * gridInterval;
+          const nMax = Math.ceil(maxN / gridInterval) * gridInterval;
+
+          setLastDrawnNotice(`4-Corner Cadastral Box created! (E:${eMin}-${eMax}, N:${nMin}-${nMax})`);
+
+          if (onOpenCadastralPlan) {
+            onOpenCadastralPlan({
+              eastingMin: eMin,
+              eastingMax: eMax,
+              northingMin: nMin,
+              northingMax: nMax,
+            });
+          }
+        } else {
+          setLastDrawnNotice(`Corner ${nextVerts.length} / 4 placed (E:${ghana.eastingFt.toLocaleString()} ft, N:${ghana.northingFt.toLocaleString()} ft)`);
+        }
       } else if (activeDrawTool === 'line') {
         setActiveVertices((prev) => {
           const next = [...prev, [lat, lng] as [number, number]];
@@ -1723,7 +1760,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   useEffect(() => {
     if (!draftGroupRef.current || !mapInstanceRef.current) return;
 
-    if (activeVertices.length === 0 || (activeDrawTool !== 'line' && activeDrawTool !== 'polygon')) {
+    if (activeVertices.length === 0 || (activeDrawTool !== 'line' && activeDrawTool !== 'polygon' && activeDrawTool !== 'cadastral_box')) {
       if (draftPoints.length === 0) {
         draftGroupRef.current.clearLayers();
       }
@@ -1733,6 +1770,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     draftGroupRef.current.clearLayers();
     const map = mapInstanceRef.current;
     const isPoly = activeDrawTool === 'polygon';
+    const isCadastralBox = activeDrawTool === 'cadastral_box';
 
     // 1. Render Vertices Badges
     activeVertices.forEach((coord, idx) => {
@@ -1742,16 +1780,22 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       const markerHtml = `
         <div class="relative flex items-center justify-center cursor-pointer">
           <div class="w-7 h-7 rounded-full flex items-center justify-center font-black text-[11px] shadow-2xl transition-transform ${
-            isTarget
+            isCadastralBox
+              ? 'bg-pink-900 text-pink-300 border-2 border-pink-400'
+              : isTarget
               ? 'bg-purple-500 text-white ring-4 ring-cyan-400 scale-125 animate-bounce'
               : 'bg-slate-900 text-amber-300 border-2 border-amber-400'
-          }" style="border-color: ${drawColor}">
-            ${idx + 1}
+          }" style="border-color: ${isCadastralBox ? '#ec4899' : drawColor}">
+            ${isCadastralBox ? `C${idx + 1}` : idx + 1}
           </div>
           ${
             isTarget
               ? `<div class="absolute left-8 whitespace-nowrap bg-purple-950 text-cyan-300 text-[10px] font-bold px-2 py-0.5 rounded-md border border-cyan-400 shadow-2xl animate-pulse">
                   Click to Close Polygon
+                </div>`
+              : isCadastralBox
+              ? `<div class="absolute left-8 whitespace-nowrap bg-slate-950 text-pink-300 text-[10px] font-bold px-2 py-0.5 rounded-md border border-pink-400 shadow-2xl">
+                  Corner ${idx + 1} of 4
                 </div>`
               : ''
           }
@@ -1780,9 +1824,9 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     // 2. Render Connecting Lines & Segment Length Labels
     if (activeVertices.length >= 2) {
       const polyline = L.polyline(activeVertices, {
-        color: drawColor,
+        color: isCadastralBox ? '#ec4899' : drawColor,
         weight: drawWidth,
-        dashArray: '6, 6',
+        dashArray: isCadastralBox ? '4, 4' : '6, 6',
       });
       draftGroupRef.current.addLayer(polyline);
 
@@ -1815,13 +1859,13 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       }
     }
 
-    // 3. Render Polygon Closing Line & Fill Preview
-    if (isPoly && activeVertices.length >= 2) {
+    // 3. Render Polygon or Cadastral Box Closing Line & Fill Preview
+    if ((isPoly || isCadastralBox) && activeVertices.length >= 2) {
       const pN = activeVertices[activeVertices.length - 1];
       const p1 = activeVertices[0];
 
       const closingLine = L.polyline([pN, p1], {
-        color: '#06b6d4',
+        color: isCadastralBox ? '#ec4899' : '#06b6d4',
         weight: 2,
         dashArray: '3, 6',
       });
@@ -1829,9 +1873,9 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
       if (activeVertices.length >= 3) {
         const polygonPreview = L.polygon(activeVertices, {
-          color: drawColor,
-          fillColor: drawColor,
-          fillOpacity: 0.25,
+          color: isCadastralBox ? '#ec4899' : drawColor,
+          fillColor: isCadastralBox ? '#f43f5e' : drawColor,
+          fillOpacity: isCadastralBox ? 0.15 : 0.25,
           weight: drawWidth,
           dashArray: '4, 4',
         });
@@ -2057,17 +2101,34 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
             <button
               type="button"
               onClick={() => {
+                setActiveDrawTool('cadastral_box');
+                setActiveVertices([]);
+              }}
+              className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer flex items-center gap-1.5 ${
+                activeDrawTool === 'cadastral_box'
+                  ? 'bg-pink-500 text-white shadow-md font-black'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+              title="Click 4 corners around plot to generate standard Cadastral Site Plan"
+            >
+              <BoxSelect className="w-3.5 h-3.5 text-pink-300" />
+              <span>Cadastral Box</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
                 setActiveDrawTool('freehand');
                 setActiveVertices([]);
               }}
               className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer flex items-center gap-1.5 ${
                 activeDrawTool === 'freehand'
-                  ? 'bg-pink-500 text-white shadow-md font-black'
+                  ? 'bg-indigo-500 text-white shadow-md font-black'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
               title="Click and drag freehand to draw shapes"
             >
-              <Pencil className="w-3.5 h-3.5 text-pink-300" />
+              <Pencil className="w-3.5 h-3.5 text-indigo-300" />
               <span>Freehand</span>
             </button>
           </div>
@@ -2125,6 +2186,40 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
             >
               <CheckCircle2 className="w-3.5 h-3.5 text-cyan-300" />
               <span>Close Polygon ({activeVertices.length})</span>
+            </button>
+          )}
+
+          {activeDrawTool === 'cadastral_box' && activeVertices.length >= 3 && (
+            <button
+              type="button"
+              onClick={() => {
+                if (activeVertices.length >= 3) {
+                  const eastings = activeVertices.map((v) => wgs84ToGhanaGrid(v[0], v[1]).eastingFt);
+                  const northings = activeVertices.map((v) => wgs84ToGhanaGrid(v[0], v[1]).northingFt);
+                  const minE = Math.min(...eastings);
+                  const maxE = Math.max(...eastings);
+                  const minN = Math.min(...northings);
+                  const maxN = Math.max(...northings);
+                  const gridInterval = (maxE - minE > 900 || maxN - minN > 900) ? 1000 : 500;
+                  const eMin = Math.floor(minE / gridInterval) * gridInterval;
+                  const eMax = Math.ceil(maxE / gridInterval) * gridInterval;
+                  const nMin = Math.floor(minN / gridInterval) * gridInterval;
+                  const nMax = Math.ceil(maxN / gridInterval) * gridInterval;
+
+                  if (onOpenCadastralPlan) {
+                    onOpenCadastralPlan({
+                      eastingMin: eMin,
+                      eastingMax: eMax,
+                      northingMin: nMin,
+                      northingMax: nMax,
+                    });
+                  }
+                }
+              }}
+              className="px-2.5 py-1 rounded-lg bg-gradient-to-r from-pink-500 to-rose-500 hover:from-pink-400 hover:to-rose-400 text-white font-extrabold text-[11px] shadow-lg flex items-center gap-1 transition-all cursor-pointer animate-pulse"
+            >
+              <FileCheck className="w-3.5 h-3.5 text-pink-200" />
+              <span>Generate Plan ({activeVertices.length}/4)</span>
             </button>
           )}
 

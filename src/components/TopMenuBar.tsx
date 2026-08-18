@@ -33,8 +33,10 @@ import {
   Copy,
   Check,
   Sliders,
+  FileCheck,
+  BoxSelect,
 } from 'lucide-react';
-import { AppSettings, BasemapStyle, SourceFormat } from '../types';
+import { AppSettings, BasemapStyle, DrawToolType, SourceFormat } from '../types';
 
 interface TopMenuBarProps {
   isVisible: boolean;
@@ -47,9 +49,10 @@ interface TopMenuBarProps {
   onUpdateSettings: (newSettings: Partial<AppSettings>) => void;
   onOpenUserGuide: () => void;
   onOpenExportModal: () => void;
+  onOpenCadastralPlan?: () => void;
   onNewProject: () => void;
-  activeDrawTool?: 'none' | 'point' | 'line' | 'polygon' | 'freehand';
-  onSelectDrawTool?: (tool: 'none' | 'point' | 'line' | 'polygon' | 'freehand') => void;
+  activeDrawTool?: DrawToolType;
+  onSelectDrawTool?: (tool: DrawToolType) => void;
   isCoordToolOpen?: boolean;
   onToggleCoordTool?: () => void;
   isFullscreen?: boolean;
@@ -71,6 +74,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   onUpdateSettings,
   onOpenUserGuide,
   onOpenExportModal,
+  onOpenCadastralPlan,
   onNewProject,
   activeDrawTool = 'none',
   onSelectDrawTool,
@@ -285,14 +289,30 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
 
               <button
                 onClick={() => {
+                  onSelectDrawTool?.(activeDrawTool === 'cadastral_box' ? 'none' : 'cadastral_box');
+                  setOpenDropdown(null);
+                }}
+                className={`w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 transition-colors cursor-pointer ${
+                  activeDrawTool === 'cadastral_box' ? 'bg-pink-500/20 text-pink-300 font-bold' : 'hover:bg-slate-800 text-slate-200'
+                }`}
+              >
+                <BoxSelect className="w-4 h-4 text-pink-400" />
+                <div>
+                  <div className="text-xs font-bold">Draw 4-Corner Cadastral Box</div>
+                  <div className="text-[10px] text-slate-400">Click 4 corners around plot to generate sheet</div>
+                </div>
+              </button>
+
+              <button
+                onClick={() => {
                   onSelectDrawTool?.(activeDrawTool === 'freehand' ? 'none' : 'freehand');
                   setOpenDropdown(null);
                 }}
                 className={`w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 transition-colors cursor-pointer ${
-                  activeDrawTool === 'freehand' ? 'bg-pink-500/20 text-pink-300 font-bold' : 'hover:bg-slate-800 text-slate-200'
+                  activeDrawTool === 'freehand' ? 'bg-indigo-500/20 text-indigo-300 font-bold' : 'hover:bg-slate-800 text-slate-200'
                 }`}
               >
-                <Pencil className="w-4 h-4 text-pink-400" />
+                <Pencil className="w-4 h-4 text-indigo-400" />
                 <div>
                   <div className="text-xs font-bold">Freehand Sketch Pencil</div>
                   <div className="text-[10px] text-slate-400">Drag mouse freely to draw shapes</div>
@@ -314,6 +334,24 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                   <div className="text-[10px] text-slate-400">Precise WGS84 / Ghana Grid coordinate entry</div>
                 </div>
               </button>
+
+              <div className="border-t border-slate-800 my-1" />
+
+              {onOpenCadastralPlan && (
+                <button
+                  onClick={() => {
+                    onOpenCadastralPlan();
+                    setOpenDropdown(null);
+                  }}
+                  className="w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 hover:bg-pink-500/20 text-pink-300 transition-colors cursor-pointer"
+                >
+                  <FileCheck className="w-4 h-4 text-pink-400" />
+                  <div>
+                    <div className="text-xs font-bold">Generate Cadastral Plan Sheet</div>
+                    <div className="text-[10px] text-slate-400">Standard 4-Grid A4 Lands Commission format</div>
+                  </div>
+                </button>
+              )}
 
               <div className="border-t border-slate-800 my-1" />
 
