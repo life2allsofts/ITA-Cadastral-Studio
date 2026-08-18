@@ -39,3 +39,99 @@
   background: #0f172a !important;
   border: 1px solid #334155 !important;
 }
+
+/* ==========================================================================
+   Cadastral Site Plan Print Isolation
+   Ensures ONLY the official A4 site plan sheet is printed with crisp borders
+   ========================================================================== */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 5mm 5mm 5mm 5mm;
+  }
+
+  html, body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Hide entire application shell, header, map canvas, HUD, popups, and non-print elements */
+  #root > *,
+  header,
+  nav,
+  aside,
+  .no-print,
+  .no-print * {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* Expose the Cadastral Modal container and sheet only */
+  .cadastral-modal-backdrop {
+    position: static !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    display: block !important;
+    visibility: visible !important;
+  }
+
+  .cadastral-modal-container {
+    position: static !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: none !important;
+    overflow: visible !important;
+    display: block !important;
+    visibility: visible !important;
+    border-radius: 0 !important;
+  }
+
+  .cadastral-modal-body {
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+    visibility: visible !important;
+  }
+
+  #cadastral-print-sheet {
+    display: block !important;
+    visibility: visible !important;
+    position: relative !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #ffffff !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  #cadastral-print-sheet * {
+    visibility: visible !important;
+  }
+
+  /* Hide interactive editing highlights and hover outlines during print */
+  .editable-hover-outline {
+    outline: none !important;
+    border-color: transparent !important;
+  }
+}
+

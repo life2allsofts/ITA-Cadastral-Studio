@@ -3,7 +3,7 @@
 **Forge interactive, publication-ready maps from Python code, CSV, KML, and GeoJSON — with seamless Ghana Grid (EPSG:2136) transformation support, Spatial Drawing Suite & Lands Commission Cadastral Site Plan Generator**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-2.0.0-amber.svg)](https://github.com/life2allsofts/MapForge)
+[![Version](https://img.shields.io/badge/Version-2.0.1-amber.svg)](https://github.com/life2allsofts/MapForge)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Leaflet](https://img.shields.io/badge/Leaflet-GIS_Mapping-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com/)
@@ -18,7 +18,7 @@
 
 - [Overview](#-overview)
 - [Features](#-features)
-- [Cadastral Site Plan Generator (Lands Commission Standard - v2.0.0)](#-cadastral-site-plan-generator-lands-commission-standard---v200)
+- [Cadastral Site Plan Generator (Lands Commission Standard - v2.0.1)](#-cadastral-site-plan-generator-lands-commission-standard---v201)
 - [Dual Grid Overlays & High-Legibility Badges](#-dual-grid-overlays--high-legibility-badges)
 - [Spatial Drawing Suite](#-spatial-drawing-suite)
 - [Extensible Top Navigation Bar & Live HUD](#-extensible-top-navigation-bar--live-hud)
@@ -37,7 +37,7 @@
 **MapForge** is a web application that transforms various geospatial data formats into interactive, publication-grade maps and standardized Cadastral Site Plans. Whether you are a data scientist pasting Python code (`matplotlib`/`folium`), a surveyor working with KML/KMZ files, a researcher analyzing CSV tables, or a licensed surveyor preparing Lands Commission certified site plans, MapForge provides a workspace to visualize, inspect, convert, draw, and export your geospatial data.
 
 ### Key Highlights
-- 📜 **Standardized Cadastral Site Plan Generator (v2.0.0)**: Generate official Ghana Lands Commission standard site plans on printable A4 sheets. Supports 4 intersecting grid lines centered at 1:2,500 scale (with 1,000 ft or 500 ft grid intervals), beacon boundary schedule with Whole Circle Bearings (WCB), distances, coordinate tables, and automated Acreage/Hectare area computation.
+- 📜 **Standardized Cadastral Site Plan Generator (v2.0.1)**: Generate official Ghana Lands Commission standard site plans on printable A4 sheets. Supports 4 intersecting grid lines centered at 1:2,500 scale (with 1,000 ft or 500 ft grid intervals), beacon boundary schedule with Whole Circle Bearings (WCB), distances, coordinate tables, dynamic rows/columns, and automated Acreage/Hectare area computation.
 - 📐 **Interactive 4-Corner Cadastral Box Tool**: Click four corners around any parcel directly on the Leaflet map to auto-calculate the Ghana Grid bounding box, center the plot within the 4-grid intersection square, and launch the Cadastral Plan studio.
 - 📝 **Python Code to Map**: Paste Matplotlib/Folium code snippets (e.g. `clusters = [{"name": "Accra", "lat": 5.590, "lon": -0.182}, ...]`) and automatically generate maps with title, axes labels, and figure metadata extraction.
 - ✏️ **Spatial Drawing Suite**: Add points with custom labels, draw line transects with live distance meters, create auto-closing polygons with area calculation, sketch freehand curves, and perform step-by-step undo/redo.
@@ -56,8 +56,8 @@
 
 | Feature | Description | Status |
 |---------|-------------|--------|
-| 📜 **Cadastral Site Plan Generator** | Lands Commission A4 site plan with 4 intersecting grid lines, beacon schedule, bearings & acreage | ✅ Live (v2.0.0) |
-| 📐 **4-Corner Cadastral Box Tool** | Draw 4 corners around a plot to center it inside 4-grid line intersections | ✅ Live (v2.0.0) |
+| 📜 **Cadastral Site Plan Generator** | Lands Commission A4 site plan with 4 intersecting grid lines, beacon schedule, bearings & acreage | ✅ Live (v2.0.1) |
+| 📐 **4-Corner Cadastral Box Tool** | Draw 4 corners around a plot to center it inside 4-grid line intersections | ✅ Live (v2.0.1) |
 | 📝 **Code to Map** | Parses Python `matplotlib`/`folium` cluster arrays and figures | ✅ Live |
 | ✏️ **Spatial Drawing Suite** | Interactive Point, Line, Polygon, Freehand, and Cadastral Box tools with Undo/Redo | ✅ Live |
 | 🌐 **Dual Grid Line Overlays** | Independent toggles for Geo (Lat/Lon) and Ghana National Grid (EPSG:2136) with full badge legibility | ✅ Live |
@@ -73,11 +73,11 @@
 | 🗺️ **Interactive Leaflet Canvas** | CARTO Dark, CARTO Light, OSM, Esri Satellite, OpenTopoMap | ✅ Live |
 | 🎯 **Live Cursor HUD** | Real-time coordinate inspection under mouse cursor with 1-click copy | ✅ Live |
 | 🌙 **Themes & Accessibility** | Dark Mode toggle and 4 custom theme palettes | ✅ Live |
-| 📤 **Multi-Format Exports** | Export GeoJSON, KML, CSV, CodeToMap TS, SVG, PNG, Printable Cadastral A4, BibTeX | ✅ Live (v2.0.0) |
+| 📤 **Multi-Format Exports** | Export GeoJSON, KML, CSV, CodeToMap TS, SVG, PNG, Printable Cadastral A4, BibTeX | ✅ Live (v2.0.1) |
 
 ---
 
-## 📜 Cadastral Site Plan Generator (Lands Commission Standard - v2.0.0)
+## 📜 Cadastral Site Plan Generator (Lands Commission Standard - v2.0.1)
 
 MapForge implements the standardized Cadastral Site Plan layout matching the official requirements of the **Survey and Mapping Division of the Lands Commission (Ghana)**:
 
@@ -93,21 +93,24 @@ MapForge implements the standardized Cadastral Site Plan layout matching the off
 3. MapForge captures the corners, computes the optimal Ghana Grid bounding box, centers the plot, and opens the **Cadastral Site Plan Studio**.
 
 ### 3. Plan Metadata & Surveyor Input Fields
-- **Plan Title & Purpose**: Plan of Land, Cadastral Site Plan, Title Registration, etc.
+- **Plan Title & Purpose**: Plan of Land, Cadastral Site Plan, Title Registration, etc. (Double-click to edit on canvas)
 - **Client / Applicant Name**: e.g., Chief Kwesi Mensah & Family
 - **Locality & District**: e.g., Oyarifa / Ga East Municipal
-- **Region**: Greater Accra Region, Ashanti, Western, etc.
+- **16 Regions of Ghana**: Select from Ghana's 16 administrative regions with automatic Regional Surveyor bracket codes (e.g. `GAR` for Greater Accra, `AR` for Ashanti, `WR` for Western, `CR` for Central, `ER` for Eastern, etc.).
+- **Regional Surveyor Abbreviation Input**: Editable custom code field for `Regional Surveyor, (GAR)`.
 - **Scale**: 1:2,500 (Standard Cadastral), 1:1,250, 1:5,000, 1:10,000
 - **Surveyor Name & License No.**: Official Licensed Surveyor credentials and Lands Commission Plan No.
 - **Survey Date & Sheet No.**
 
-### 4. Boundary Schedule & Coordinate Table
-- Computes Whole Circle Bearings ($\text{WCB}^{\circ \ \prime \ \prime\prime}$) and distance in feet/meters between successive beacon points (e.g., $P_1 \rightarrow P_2 \rightarrow P_3 \rightarrow P_4 \rightarrow P_1$).
-- Calculates accurate parcel acreage ($\text{Acres}$), hectares ($\text{Ha}$), and square feet ($\text{sq ft}$).
-- Generates official Lands Commission certification text and signature blocks for the Licensed Surveyor and Regional Surveyor.
+### 4. Interactive Canvas Editing & Customizable Plan Data Table
+- **Double-Click Canvas Editing**: Double-click on any corner beacon label ($P_1, P_2, P_3, P_4$), plan title, applicant name, area text, or endorsement blocks directly on the preview sheet to edit live.
+- **Dynamic Table Rows & Columns**: Add custom rows (tie-in stations, extra beacons) and custom columns (Remarks, Elevation, Adjoining Owners) to the Plan Data table.
+- **Computes Whole Circle Bearings ($\text{WCB}^{\circ \ \prime \ \prime\prime}$)** and distance in feet/meters between successive beacon points.
+- **Accurate Parcel Acreage ($\text{Acres}$)**, hectares ($\text{Ha}$), and square feet ($\text{sq ft}$).
+- **Crisp Intersecting Borders**: Standard neatline border geometry with 90° corner intersections and 4-line grid crosshairs (+).
 
-### 5. High-Resolution Output & Printing
-- **Direct A4 Print Mode**: Browser print dialog optimized with `@media print` CSS rules hiding UI controls and fitting the plan to A4 sheet boundaries.
+### 5. High-Resolution Output & Isolated A4 Printing
+- **Isolated A4 Print Mode**: Dedicated `@media print` rules isolating strictly the official A4 site plan document with no headers, sidebars, or modal UI artifacts.
 - **PNG / SVG Export**: High-resolution image export for digital submission and report inclusion.
 
 ---
@@ -237,7 +240,7 @@ MapForge/
 ├── .gitignore                  # Git ignore directives
 ├── index.html                  # HTML entry point with Leaflet CSS and Google Fonts
 ├── metadata.json               # Application name, description, and capabilities
-├── package.json                # Dependencies, scripts, and version (2.0.0)
+├── package.json                # Dependencies, scripts, and version (2.0.1)
 ├── tsconfig.json               # TypeScript compiler configuration
 ├── vite.config.ts              # Vite bundler setup and aliases
 └── src/

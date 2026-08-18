@@ -72,7 +72,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       ),
     },
     {
-      title: '3. Cadastral Site Plan Generator (v2.0.0)',
+      title: '3. Cadastral Site Plan Generator (v2.0.1)',
       icon: <FileText className="w-5 h-5 text-pink-400" />,
       content: (
         <div className="space-y-2 text-xs leading-relaxed text-slate-300">
@@ -84,16 +84,19 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               <strong className="text-pink-400">4-Grid Line Geometry:</strong> Standard 1:2,500 scale layout on A4 with 4 intersecting grid lines (1,000 ft or 500 ft intervals) with plot centered.
             </li>
             <li>
-              <strong className="text-amber-400">Cadastral Box Tool:</strong> Use the 4-corner box tool on the map to define any parcel bounding envelope and trigger plan layout.
+              <strong className="text-amber-400">Interactive Canvas Editing:</strong> Double-click any corner label (P1, P2...) or text element directly on the plan to edit in real time.
             </li>
             <li>
-              <strong className="text-cyan-400">Beacon Schedule:</strong> Automatic Whole Circle Bearings (WCB° ' ''), distances (ft/m), and beacon coordinates (P1, P2...).
+              <strong className="text-cyan-400">Custom Plan Data Table:</strong> Add custom rows, add/remove custom columns (e.g. Remarks, Elevation, Owner), and edit any table cell.
+            </li>
+            <li>
+              <strong className="text-yellow-400">16 Regions of Ghana:</strong> Select from Ghana's 16 administrative regions with automatic Regional Surveyor bracket codes (e.g. GAR, AR, WR, CR).
             </li>
             <li>
               <strong className="text-emerald-400">Area Computations:</strong> Accurate computation of acreage (Acres), hectares (Ha), and square feet.
             </li>
             <li>
-              <strong className="text-purple-400">Official Sign-off:</strong> Surveyor registration number, regional surveyor endorsement block, and 1-click A4 print.
+              <strong className="text-purple-400">Clean A4 Print Isolation:</strong> 1-click print isolates the official plan document without web UI headers or canvas artifacts.
             </li>
           </ul>
         </div>

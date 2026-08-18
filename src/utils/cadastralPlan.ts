@@ -11,7 +11,40 @@ export interface BeaconEntry {
   northingFt: number;
 }
 
+export interface GhanaRegionInfo {
+  name: string;
+  code: string; // e.g. "GAR"
+  capital: string;
+}
+
+export const GHANA_REGIONS: GhanaRegionInfo[] = [
+  { name: 'GREATER ACCRA', code: 'GAR', capital: 'Accra' },
+  { name: 'ASHANTI', code: 'AR', capital: 'Kumasi' },
+  { name: 'CENTRAL', code: 'CR', capital: 'Cape Coast' },
+  { name: 'EASTERN', code: 'ER', capital: 'Koforidua' },
+  { name: 'WESTERN', code: 'WR', capital: 'Sekondi-Takoradi' },
+  { name: 'WESTERN NORTH', code: 'WNR', capital: 'Sefwi Wiawso' },
+  { name: 'VOLTA', code: 'VR', capital: 'Ho' },
+  { name: 'OTI', code: 'OR', capital: 'Dambai' },
+  { name: 'NORTHERN', code: 'NR', capital: 'Tamale' },
+  { name: 'NORTH EAST', code: 'NER', capital: 'Nalerigu' },
+  { name: 'SAVANNAH', code: 'SR', capital: 'Damongo' },
+  { name: 'UPPER EAST', code: 'UER', capital: 'Bolgatanga' },
+  { name: 'UPPER WEST', code: 'UWR', capital: 'Wa' },
+  { name: 'BONO', code: 'BR', capital: 'Sunyani' },
+  { name: 'BONO EAST', code: 'BER', capital: 'Techiman' },
+  { name: 'AHAFO', code: 'AHR', capital: 'Goaso' },
+];
+
+export interface CadastralTableColumn {
+  id: string;
+  label: string;
+  align?: 'left' | 'center' | 'right';
+  isCustom?: boolean;
+}
+
 export interface CadastralBoundaryScheduleRow {
+  id?: string;
   beaconFrom: string;
   northingX: number;
   eastingY: number;
@@ -20,9 +53,11 @@ export interface CadastralBoundaryScheduleRow {
   bearingSec: number;
   distanceFt: number;
   beaconTo: string;
+  customValues?: Record<string, string>;
 }
 
 export interface TieLineEntry {
+  id?: string;
   beaconFrom: string; // e.g. "SGGA.EX.TD.19/2"
   northingX: number;
   eastingY: number;
@@ -30,6 +65,20 @@ export interface TieLineEntry {
   bearingMin: number;
   distanceFt: number;
   beaconTo: string; // e.g. "SGGA.C3335/26/1"
+  customValues?: Record<string, string>;
+}
+
+export interface CustomTableRow {
+  id: string;
+  beaconFrom: string;
+  northingX?: string | number;
+  eastingY?: string | number;
+  bearingDeg?: string | number;
+  bearingMin?: string | number;
+  distanceFt?: string | number;
+  beaconTo: string;
+  customValues?: Record<string, string>;
+  isCustomRow?: boolean;
 }
 
 export interface CadastralPlanConfig {
@@ -43,6 +92,7 @@ export interface CadastralPlanConfig {
   locality: string; // "NEW NINGO"
   district: string; // "Ni.P.D.A."
   region: string; // "GREATER ACCRA"
+  regionalSurveyorCode: string; // "GAR" (e.g. GAR, AR, WR, CR, ER, etc.)
   surveyorName: string; // "DANIEL ODOTEI BROWN"
   surveyorType: string; // "Licensed Surveyor"
   surveyorLicenseNo: string; // "No. 334"
@@ -63,6 +113,8 @@ export interface CadastralPlanConfig {
 
   beacons: BeaconEntry[];
   tieLines?: TieLineEntry[];
+  customColumns?: CadastralTableColumn[];
+  customRows?: CustomTableRow[];
 }
 
 /**
