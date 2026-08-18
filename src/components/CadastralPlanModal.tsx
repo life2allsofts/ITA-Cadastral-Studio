@@ -750,9 +750,14 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
 
               {/* Licensed Surveyor & Regional Approvals */}
               <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-                <h3 className="text-sm font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-2 border-b border-slate-800 pb-2">
-                  <ShieldCheck className="w-4 h-4" /> Surveyor Stamp & Approvals
-                </h3>
+                <div className="border-b border-slate-800 pb-2 flex items-center justify-between">
+                  <h3 className="text-sm font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-2">
+                    <ShieldCheck className="w-4 h-4" /> Licensed Surveyor Certification
+                  </h3>
+                  <span className="text-[11px] text-slate-400 font-mono">
+                    Official Lands Commission Standard
+                  </span>
+                </div>
 
                 <div>
                   <label className="block text-slate-400 text-xs font-medium mb-1">Licensed Surveyor Name</label>
@@ -795,25 +800,11 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                   />
                 </div>
 
-                <div className="pt-2 border-t border-slate-800 grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-slate-400 text-xs font-medium mb-1">Regional Approver</label>
-                    <input
-                      type="text"
-                      value={config.directorOfSurveysName}
-                      onChange={(e) => setConfig({ ...config, directorOfSurveysName: e.target.value })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 font-serif focus:outline-none focus:border-emerald-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-slate-400 text-xs font-medium mb-1">Approval Date</label>
-                    <input
-                      type="text"
-                      value={config.directorOfSurveysDate}
-                      onChange={(e) => setConfig({ ...config, directorOfSurveysDate: e.target.value })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 font-mono focus:outline-none focus:border-emerald-500"
-                    />
-                  </div>
+                <div className="p-3 bg-slate-950/80 rounded-xl border border-slate-800 text-xs text-slate-400 flex items-start gap-2">
+                  <span className="text-amber-400 font-bold">•</span>
+                  <span>
+                    The <strong>Approved Seal</strong> and <strong>Approved By</strong> signature sections are left blank on the printed cadastral plan. These are officially endorsed by the Regional Surveyor (Survey & Mapping Division, Lands Commission) upon plan submission and statutory approval.
+                  </span>
                 </div>
               </div>
             </div>
@@ -1681,111 +1672,93 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                         </tbody>
                       </table>
                     </div>
-
-                    {/* Regional Surveyor Red Stamp Watermark */}
-                    <div className="absolute bottom-6 right-6 transform -rotate-12 border-2 border-red-600 px-4 py-2 rounded-lg text-center opacity-85 select-none pointer-events-none">
-                      <div className="text-[10px] font-black uppercase text-red-600 tracking-wider">
-                        APPROVED BY
-                      </div>
-                      <div className="text-xs font-black uppercase text-red-600 tracking-widest">
-                        THE REGIONAL SURVEYOR
-                      </div>
-                      <div className="text-[9px] font-bold text-red-600">
-                        {config.regionalSurveyorOffice} ({config.regionalSurveyorCode || 'GAR'})
-                      </div>
-                    </div>
                   </div>
 
-                  {/* Bottom Footer: Surveyor Certificate & Regional Approvals with Crisp 90-degree Corner Intersections */}
-                  <div className="border-t-[2px] border-black grid grid-cols-3 divide-x-[2px] divide-black text-xs font-serif pt-1.5 pb-1 flex-shrink-0 min-h-[125px]">
-                    {/* Left: Licensed Surveyor Certification */}
-                    <div className="px-2.5 flex flex-col justify-between">
-                      <p className="text-[7.5px] italic leading-tight font-serif text-neutral-800">
-                        I,{' '}
-                        <InlineText
-                          value={config.surveyorName}
-                          onChange={(val) => setConfig({ ...config, surveyorName: val })}
-                          className="font-bold not-italic"
-                          isEditingGlobal={showEditHints}
-                        />
-                        ,{' '}
-                        <InlineText
-                          value={config.surveyorType}
-                          onChange={(val) => setConfig({ ...config, surveyorType: val })}
-                          className="font-medium"
-                          isEditingGlobal={showEditHints}
-                        />
-                        , certify that this plan is faithfully and correctly executed and accurately shows the land within the limits of the description given to me by my client.
-                      </p>
-
-                      <div className="flex items-center justify-between mt-1 pt-1 border-t border-neutral-300">
-                        <div className="text-[7.5px] font-mono">
-                          Date:{' '}
+                  {/* Bottom Footer: Official Survey Certification & Approval Boxes */}
+                  <div className="border-t-[2px] border-black grid grid-cols-[1.2fr_0.9fr_0.9fr] text-xs font-serif flex-shrink-0 min-h-[110px]">
+                    {/* Left Column: Licensed Surveyor Certification */}
+                    <div className="p-2 flex flex-col justify-between border-r-[2px] border-black">
+                      {/* Top Certification Statement */}
+                      <div className="text-[8.5px] italic leading-[1.3] text-black">
+                        <span>I,</span>
+                        <span className="inline-block mx-1 font-bold not-italic tracking-wide">
                           <InlineText
-                            value={config.surveyDate}
-                            onChange={(val) => setConfig({ ...config, surveyDate: val })}
-                            className="font-bold underline"
+                            value={config.surveyorName}
+                            onChange={(val) => setConfig({ ...config, surveyorName: val })}
+                            className="font-bold not-italic font-serif"
                             isEditingGlobal={showEditHints}
                           />
+                        </span>
+                        <span className="tracking-widest text-neutral-400 font-mono text-[7px]">...........................</span>
+                        <span className="not-italic">licensed surveyor,</span>
+                        <div className="mt-0.5">
+                          certify that this plan is faithfully and correctly executed and accurately shows the land within the limits of the description given to me by my client.
                         </div>
-                        <div className="text-[7.5px] font-serif font-bold text-right">
-                          <InlineText
-                            value={`${config.surveyorType} ${config.surveyorLicenseNo}`}
-                            onChange={(val) => setConfig({ ...config, surveyorLicenseNo: val })}
-                            isEditingGlobal={showEditHints}
-                          />
+                      </div>
+
+                      {/* Bottom Surveyor Signature & Date */}
+                      <div className="mt-2 pt-1 flex flex-col gap-1">
+                        {/* Signature Line and License Number */}
+                        <div className="text-right">
+                          <div className="tracking-widest text-neutral-400 font-mono text-[7.5px] leading-none mb-0.5">
+                            .......................................................
+                          </div>
+                          <div className="text-[8px] font-serif font-bold uppercase tracking-wider text-black">
+                            LICENSED SURVEYOR NO.{' '}
+                            <span className="font-mono underline font-bold">
+                              <InlineText
+                                value={config.surveyorLicenseNo.replace(/^No\.?\s*/i, '')}
+                                onChange={(val) => setConfig({ ...config, surveyorLicenseNo: val })}
+                                className="font-mono underline font-bold"
+                                isEditingGlobal={showEditHints}
+                              />
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Date */}
+                        <div className="text-[8.5px] font-serif font-normal text-black flex items-center gap-1">
+                          <span>Date.</span>
+                          <span className="font-serif">
+                            <InlineText
+                              value={config.surveyDate}
+                              onChange={(val) => setConfig({ ...config, surveyDate: val })}
+                              className="font-serif"
+                              isEditingGlobal={showEditHints}
+                            />
+                          </span>
                         </div>
                       </div>
                     </div>
 
-                    {/* Center: Approved Seal Box */}
-                    <div className="px-2 flex flex-col items-center justify-center text-center">
-                      <div className="text-[8.5px] font-bold uppercase tracking-widest text-neutral-600">
-                        APPROVED SEAL
-                      </div>
-                      <div className="w-14 h-14 rounded-full border border-dashed border-neutral-400 mt-1 flex items-center justify-center text-[7.5px] text-neutral-400">
-                        Official Seal
+                    {/* Middle Column: APPROVED SEAL: */}
+                    <div className="p-2 flex flex-col justify-start border-r-[2px] border-black">
+                      <div className="text-[8.5px] font-serif font-normal uppercase text-black">
+                        APPROVED SEAL:
                       </div>
                     </div>
 
-                    {/* Right: Regional Surveyor Sign-Off with Regional Abbreviation */}
-                    <div className="px-2.5 flex flex-col justify-between">
-                      <div className="text-[8.5px] font-bold uppercase tracking-widest text-neutral-800 text-center">
-                        APPROVED BY
-                      </div>
-
-                      <div className="text-center my-0.5">
-                        <div className="font-serif italic font-bold text-xs text-blue-900">
-                          <InlineText
-                            value={config.directorOfSurveysName}
-                            onChange={(val) => setConfig({ ...config, directorOfSurveysName: val })}
-                            className="font-serif italic font-bold text-xs text-blue-900"
-                            isEditingGlobal={showEditHints}
-                          />
+                    {/* Right Column: Regional Surveyor Approval & Signature Line */}
+                    <div className="p-2 flex flex-col justify-end">
+                      <div className="text-center w-full">
+                        {/* Dotted Signature Line */}
+                        <div className="tracking-widest text-neutral-400 font-mono text-[7.5px] leading-none mb-1">
+                          ...................................................
                         </div>
-                        <div className="text-[7.5px] font-mono text-neutral-600">
-                          <InlineText
-                            value={config.directorOfSurveysDate}
-                            onChange={(val) => setConfig({ ...config, directorOfSurveysDate: val })}
-                            className="font-mono text-neutral-600"
-                            isEditingGlobal={showEditHints}
-                          />
+                        {/* Authority Title */}
+                        <div className="text-[8px] font-serif text-black leading-tight">
+                          for: Director of Surveys
                         </div>
-                      </div>
-
-                      <div className="text-center border-t border-neutral-400 pt-0.5 text-[7.5px] font-serif leading-tight">
-                        <div className="font-bold">
-                          Regional Surveyor, (
+                        <div className="text-[8.5px] font-serif font-medium text-black leading-tight mt-0.5">
+                          Regional Surveyor,
                           <InlineText
                             value={config.regionalSurveyorCode || 'GAR'}
                             onChange={(val) => setConfig({ ...config, regionalSurveyorCode: val.toUpperCase() })}
-                            className="font-bold text-neutral-900"
+                            className="font-serif font-medium text-black ml-0.5"
                             title="Double-click to change Region Code (e.g. GAR, AR, WR, CR)"
                             isEditingGlobal={showEditHints}
                           />
-                          )
                         </div>
-                        <div className="italic text-neutral-600">for: Director of Surveys</div>
                       </div>
                     </div>
                   </div>
