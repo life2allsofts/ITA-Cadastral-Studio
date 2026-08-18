@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   X,
   Printer,
@@ -28,6 +28,8 @@ import {
   Columns,
   Table as TableIcon,
   HelpCircle,
+  Move,
+  RotateCcw,
 } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import { MapPoint, MapLine } from '../types';
@@ -172,6 +174,71 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   const [newBeaconName, setNewBeaconName] = useState('');
   const [customAreaText, setCustomAreaText] = useState<string | null>(null);
   const [showEditHints, setShowEditHints] = useState(true);
+
+  // State for dragging beacon labels
+  const [draggingBeaconId, setDraggingBeaconId] = useState<string | null>(null);
+  const [dragStartPos, setDragStartPos] = useState<{ x: number; y: number } | null>(null);
+  const [initialOffset, setInitialOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [hasMovedDuringDrag, setHasMovedDuringDrag] = useState(false);
+  const svgMapRef = useRef<SVGSVGElement>(null);
+
+  // Reset all movable label positions back to default
+  const handleResetLabelOffsets = () => {
+    setConfig((prev) => ({
+      ...prev,
+      beacons: prev.beacons.map((b) => ({ ...b, offsetX: 0, offsetY: 0 })),
+    }));
+  };
+
+  // Dragging event handlers
+  const handleLabelMouseDown = (beaconId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const beacon = config.beacons.find((b) => b.id === beaconId);
+    setDraggingBeaconId(beaconId);
+    setDragStartPos({ x: e.clientX, y: e.clientY });
+    setInitialOffset({ x: beacon?.offsetX || 0, y: beacon?.offsetY || 0 });
+    setHasMovedDuringDrag(false);
+  };
+
+  const handleMouseMove = useCallback((e: MouseEvent) => {
+    if (!draggingBeaconId || !dragStartPos) return;
+    const dx = e.clientX - dragStartPos.x;
+    const dy = e.clientY - dragStartPos.y;
+
+    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
+      setHasMovedDuringDrag(true);
+    }
+
+    const newOffsetX = initialOffset.x + dx;
+    const newOffsetY = initialOffset.y + dy;
+
+    setConfig((prev) => ({
+      ...prev,
+      beacons: prev.beacons.map((b) =>
+        b.id === draggingBeaconId
+          ? { ...b, offsetX: newOffsetX, offsetY: newOffsetY }
+          : b
+      ),
+    }));
+  }, [draggingBeaconId, dragStartPos, initialOffset]);
+
+  const handleMouseUp = useCallback(() => {
+    if (draggingBeaconId) {
+      setDraggingBeaconId(null);
+      setDragStartPos(null);
+    }
+  }, [draggingBeaconId]);
+
+  useEffect(() => {
+    if (draggingBeaconId) {
+      window.addEventListener('mousemove', handleMouseMove);
+      window.addEventListener('mouseup', handleMouseUp);
+      return () => {
+        window.removeEventListener('mousemove', handleMouseMove);
+        window.removeEventListener('mouseup', handleMouseUp);
+      };
+    }
+  }, [draggingBeaconId, handleMouseMove, handleMouseUp]);
 
   // Initialize Cadastral Plan Configuration with standard Survey & Mapping Division (Lands Commission) defaults
   const [config, setConfig] = useState<CadastralPlanConfig>(() => {
@@ -998,39 +1065,46 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
             </div>
           )}
 
-          {activeTab === 'preview' && (
-            <div className="flex flex-col items-center justify-center">
-              {/* Interactive Editing Notice Banner (Hidden during print) */}
-              <div className="no-print mb-3 px-4 py-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs flex items-center justify-between w-full max-w-[794px]">
-                <div className="flex items-center gap-2">
-                  <Edit3 className="w-4 h-4 text-amber-400 flex-shrink-0" />
-                  <span>
-                    <strong>Interactive Cadastral Editor:</strong> Double-click any title, corner label, or table cell on the sheet to edit directly.
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => setShowEditHints(!showEditHints)}
-                    className="text-[11px] underline text-amber-400 hover:text-amber-300 cursor-pointer"
-                  >
-                    {showEditHints ? 'Hide Highlights' : 'Show Highlights'}
-                  </button>
-                </div>
+          {/* Cadastral Sheet Preview & Print Container */}
+          <div className={`flex flex-col items-center justify-center ${activeTab === 'preview' ? 'block' : 'hidden print:block'}`}>
+            {/* Interactive Editing & Movable Labels Notice Banner (Hidden during print) */}
+            <div className="no-print mb-3 px-4 py-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs flex flex-wrap items-center justify-between gap-2 w-full max-w-[794px]">
+              <div className="flex items-center gap-2">
+                <Move className="w-4 h-4 text-amber-400 flex-shrink-0" />
+                <span>
+                  <strong>Interactive Canvas & Movable Labels:</strong> Drag any corner beacon label to reposition it if overlapping. Double-click any label, text, or table cell to edit.
+                </span>
               </div>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={handleResetLabelOffsets}
+                  className="text-[11px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 flex items-center gap-1 cursor-pointer transition-colors"
+                  title="Reset all beacon labels to their default positions"
+                >
+                  <RotateCcw className="w-3 h-3" /> Reset Label Positions
+                </button>
+                <button
+                  onClick={() => setShowEditHints(!showEditHints)}
+                  className="text-[11px] underline text-amber-400 hover:text-amber-300 cursor-pointer"
+                >
+                  {showEditHints ? 'Hide Highlights' : 'Show Highlights'}
+                </button>
+              </div>
+            </div>
 
-              {/* Printable Standard A4 Cadastral Plan Sheet Container */}
-              <div
-                ref={printRef}
-                id="cadastral-print-sheet"
-                style={{ width: '794px', minHeight: '1123px' }}
-                className="bg-white text-black font-serif p-7 shadow-2xl relative select-none border border-neutral-300 box-border"
-              >
+            {/* Printable Standard A4 Cadastral Plan Sheet Container */}
+            <div
+              ref={printRef}
+              id="cadastral-print-sheet"
+              style={{ width: '794px', height: '1120px' }}
+              className="bg-white text-black font-serif p-6 shadow-2xl relative select-none border border-neutral-300 box-border flex flex-col justify-between"
+            >
                 {/* 1. Master Outer Border with Crisp 2.5px Neatline & Clean Intersecting Margins */}
-                <div className="border-[2.5px] border-black w-full h-full flex flex-col justify-between box-border" style={{ minHeight: '1060px' }}>
+                <div className="border-[2.5px] border-black w-full h-full flex flex-col justify-between box-border">
                   
                   {/* Top Block: Title, Clients & Subtitle */}
-                  <div className="text-center border-b-[2px] border-black pt-3 pb-2.5 px-4">
-                    <h1 className="text-2xl font-bold tracking-widest uppercase font-serif mb-1">
+                  <div className="text-center border-b-[2px] border-black pt-2 pb-2 px-4 flex-shrink-0">
+                    <h1 className="text-xl sm:text-2xl font-bold tracking-widest uppercase font-serif mb-0.5">
                       <InlineText
                         value={config.title}
                         onChange={(val) => setConfig({ ...config, title: val })}
@@ -1039,7 +1113,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                       />
                     </h1>
 
-                    <div className="text-sm font-semibold uppercase tracking-wider font-serif">
+                    <div className="text-xs sm:text-sm font-semibold uppercase tracking-wider font-serif">
                       for{' '}
                       <InlineText
                         value={config.clientNames}
@@ -1049,7 +1123,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                       />
                     </div>
 
-                    <div className="text-sm italic font-serif mt-0.5 text-neutral-800">
+                    <div className="text-xs italic font-serif mt-0.5 text-neutral-800">
                       —{' '}
                       <InlineText
                         value={config.legendDescription}
@@ -1061,7 +1135,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                     </div>
 
                     {/* Scale & Computed Area Bar */}
-                    <div className="flex items-center justify-between mt-2 pt-1.5 px-2 text-xs font-serif border-t border-neutral-400">
+                    <div className="flex items-center justify-between mt-1.5 pt-1 px-2 text-xs font-serif border-t border-neutral-400">
                       <div className="font-bold">
                         <InlineText
                           value={config.scaleText}
@@ -1083,10 +1157,10 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                   </div>
 
                   {/* Locality / District / Region Header Grid with Crisp Edge-to-Edge Divider Intersections */}
-                  <div className="grid grid-cols-3 text-center border-b-[2px] border-black text-xs font-serif divide-x-[2px] divide-black">
-                    <div className="py-1.5 px-2">
-                      <div className="font-bold uppercase tracking-wider text-[10px]">LOCALITY</div>
-                      <div className="font-serif font-semibold text-sm uppercase mt-0.5">
+                  <div className="grid grid-cols-3 text-center border-b-[2px] border-black text-xs font-serif divide-x-[2px] divide-black flex-shrink-0">
+                    <div className="py-1 px-2">
+                      <div className="font-bold uppercase tracking-wider text-[9.5px]">LOCALITY</div>
+                      <div className="font-serif font-semibold text-xs sm:text-sm uppercase mt-0.5">
                         <InlineText
                           value={config.locality}
                           onChange={(val) => setConfig({ ...config, locality: val })}
@@ -1095,9 +1169,9 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                         />
                       </div>
                     </div>
-                    <div className="py-1.5 px-2">
-                      <div className="font-bold uppercase tracking-wider text-[10px]">DISTRICT</div>
-                      <div className="font-serif font-semibold text-sm uppercase mt-0.5">
+                    <div className="py-1 px-2">
+                      <div className="font-bold uppercase tracking-wider text-[9.5px]">DISTRICT</div>
+                      <div className="font-serif font-semibold text-xs sm:text-sm uppercase mt-0.5">
                         <InlineText
                           value={config.district}
                           onChange={(val) => setConfig({ ...config, district: val })}
@@ -1106,9 +1180,9 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                         />
                       </div>
                     </div>
-                    <div className="py-1.5 px-2">
-                      <div className="font-bold uppercase tracking-wider text-[10px]">REGION</div>
-                      <div className="font-serif font-semibold text-sm uppercase mt-0.5">
+                    <div className="py-1 px-2">
+                      <div className="font-bold uppercase tracking-wider text-[9.5px]">REGION</div>
+                      <div className="font-serif font-semibold text-xs sm:text-sm uppercase mt-0.5">
                         <InlineText
                           value={config.region}
                           onChange={(val) => setConfig({ ...config, region: val })}
@@ -1120,7 +1194,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                   </div>
 
                   {/* Main Cadastral Map Canvas & 4-Line Grid Intersections */}
-                  <div className="relative flex-1 my-2 flex flex-col items-center justify-center min-h-[580px]">
+                  <div className="relative flex-1 flex flex-col items-center justify-center min-h-[500px] overflow-hidden">
                     {/* SVG Map Rendering with Exact Intersecting Grid Lines & Crosshairs */}
                     <svg
                       width={mapBoxWidth}
@@ -1292,21 +1366,45 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                         </>
                       )}
 
-                      {/* Render Beacons (Circles & Double-Click Editable Corner Labels) */}
+                      {/* Render Beacons (Circles & Movable / Double-Click Editable Corner Labels) */}
                       {config.beacons.map((b, idx) => {
                         const bx = toSvgX(b.eastingFt);
                         const by = toSvgY(b.northingFt);
                         const isEven = idx % 2 === 0;
                         const isCurrentlyEditing = editingBeaconId === b.id;
+                        const isDraggingThis = draggingBeaconId === b.id;
+                        const offX = b.offsetX || 0;
+                        const offY = b.offsetY || 0;
+
+                        // Default un-offset position
+                        const baseX = isEven ? bx - 8 : bx + 8;
+                        const baseY = by - 6;
+
+                        // Rendered text position with drag offsets
+                        const textX = baseX + offX;
+                        const textY = baseY + offY;
 
                         return (
                           <g key={b.id || idx} className="group">
                             <circle cx={bx} cy={by} r="3.5" fill="#000" stroke="#fff" strokeWidth="1" />
 
+                            {/* Connecting leader line when label is dragged away from beacon anchor */}
+                            {(Math.abs(offX) > 10 || Math.abs(offY) > 10) && (
+                              <line
+                                x1={bx}
+                                y1={by}
+                                x2={textX}
+                                y2={textY}
+                                stroke="#94a3b8"
+                                strokeWidth="0.8"
+                                strokeDasharray="2, 2"
+                              />
+                            )}
+
                             {isCurrentlyEditing ? (
                               <foreignObject
-                                x={isEven ? bx - 140 : bx}
-                                y={by - 24}
+                                x={textX - (isEven ? 132 : 8)}
+                                y={textY - 18}
                                 width="140"
                                 height="32"
                                 className="overflow-visible"
@@ -1325,26 +1423,32 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                               </foreignObject>
                             ) : (
                               <g
-                                onDoubleClick={() => {
+                                onMouseDown={(e) => handleLabelMouseDown(b.id, e)}
+                                onDoubleClick={(e) => {
+                                  e.stopPropagation();
                                   setEditingBeaconId(b.id);
                                   setNewBeaconName(b.name);
                                 }}
-                                className="cursor-pointer"
+                                className="cursor-move"
                               >
-                                {/* Invisible larger touch/click target for easy double click */}
+                                {/* Invisible larger touch/click target for smooth dragging and double clicking */}
                                 <rect
-                                  x={isEven ? bx - 110 : bx}
-                                  y={by - 18}
+                                  x={isEven ? textX - 102 : textX - 8}
+                                  y={textY - 14}
                                   width="110"
                                   height="18"
                                   fill="transparent"
+                                  className="cursor-move"
                                 />
                                 <text
-                                  x={isEven ? bx - 8 : bx + 8}
-                                  y={by - 6}
+                                  x={textX}
+                                  y={textY}
                                   textAnchor={isEven ? 'end' : 'start'}
-                                  className="text-[9.5px] font-serif font-bold tracking-tight select-none hover:fill-amber-700"
-                                  fill="#000"
+                                  className={`text-[9.5px] font-serif font-bold tracking-tight select-none transition-colors ${
+                                    isDraggingThis
+                                      ? 'fill-amber-600 font-extrabold'
+                                      : 'fill-black hover:fill-amber-700'
+                                  }`}
                                 >
                                   {b.name}
                                 </text>
@@ -1593,10 +1697,10 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                   </div>
 
                   {/* Bottom Footer: Surveyor Certificate & Regional Approvals with Crisp 90-degree Corner Intersections */}
-                  <div className="border-t-[2px] border-black grid grid-cols-3 divide-x-[2px] divide-black text-xs font-serif pt-2 min-h-[140px]">
+                  <div className="border-t-[2px] border-black grid grid-cols-3 divide-x-[2px] divide-black text-xs font-serif pt-1.5 pb-1 flex-shrink-0 min-h-[125px]">
                     {/* Left: Licensed Surveyor Certification */}
-                    <div className="px-3 flex flex-col justify-between">
-                      <p className="text-[8px] italic leading-tight font-serif text-neutral-800">
+                    <div className="px-2.5 flex flex-col justify-between">
+                      <p className="text-[7.5px] italic leading-tight font-serif text-neutral-800">
                         I,{' '}
                         <InlineText
                           value={config.surveyorName}
@@ -1614,8 +1718,8 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                         , certify that this plan is faithfully and correctly executed and accurately shows the land within the limits of the description given to me by my client.
                       </p>
 
-                      <div className="flex items-center justify-between mt-2 pt-1 border-t border-neutral-300">
-                        <div className="text-[8px] font-mono">
+                      <div className="flex items-center justify-between mt-1 pt-1 border-t border-neutral-300">
+                        <div className="text-[7.5px] font-mono">
                           Date:{' '}
                           <InlineText
                             value={config.surveyDate}
@@ -1624,7 +1728,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                             isEditingGlobal={showEditHints}
                           />
                         </div>
-                        <div className="text-[8px] font-serif font-bold text-right">
+                        <div className="text-[7.5px] font-serif font-bold text-right">
                           <InlineText
                             value={`${config.surveyorType} ${config.surveyorLicenseNo}`}
                             onChange={(val) => setConfig({ ...config, surveyorLicenseNo: val })}
@@ -1635,31 +1739,31 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                     </div>
 
                     {/* Center: Approved Seal Box */}
-                    <div className="px-3 flex flex-col items-center justify-center text-center">
-                      <div className="text-[9px] font-bold uppercase tracking-widest text-neutral-600">
+                    <div className="px-2 flex flex-col items-center justify-center text-center">
+                      <div className="text-[8.5px] font-bold uppercase tracking-widest text-neutral-600">
                         APPROVED SEAL
                       </div>
-                      <div className="w-16 h-16 rounded-full border border-dashed border-neutral-400 mt-2 flex items-center justify-center text-[8px] text-neutral-400">
+                      <div className="w-14 h-14 rounded-full border border-dashed border-neutral-400 mt-1 flex items-center justify-center text-[7.5px] text-neutral-400">
                         Official Seal
                       </div>
                     </div>
 
                     {/* Right: Regional Surveyor Sign-Off with Regional Abbreviation */}
-                    <div className="px-3 flex flex-col justify-between">
-                      <div className="text-[9px] font-bold uppercase tracking-widest text-neutral-800 text-center">
+                    <div className="px-2.5 flex flex-col justify-between">
+                      <div className="text-[8.5px] font-bold uppercase tracking-widest text-neutral-800 text-center">
                         APPROVED BY
                       </div>
 
-                      <div className="text-center my-1">
-                        <div className="font-serif italic font-bold text-sm text-blue-900">
+                      <div className="text-center my-0.5">
+                        <div className="font-serif italic font-bold text-xs text-blue-900">
                           <InlineText
                             value={config.directorOfSurveysName}
                             onChange={(val) => setConfig({ ...config, directorOfSurveysName: val })}
-                            className="font-serif italic font-bold text-sm text-blue-900"
+                            className="font-serif italic font-bold text-xs text-blue-900"
                             isEditingGlobal={showEditHints}
                           />
                         </div>
-                        <div className="text-[8px] font-mono text-neutral-600">
+                        <div className="text-[7.5px] font-mono text-neutral-600">
                           <InlineText
                             value={config.directorOfSurveysDate}
                             onChange={(val) => setConfig({ ...config, directorOfSurveysDate: val })}
@@ -1669,7 +1773,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                         </div>
                       </div>
 
-                      <div className="text-center border-t border-neutral-400 pt-1 text-[8px] font-serif leading-tight">
+                      <div className="text-center border-t border-neutral-400 pt-0.5 text-[7.5px] font-serif leading-tight">
                         <div className="font-bold">
                           Regional Surveyor, (
                           <InlineText
@@ -1688,8 +1792,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                 </div>
               </div>
             </div>
-          )}
-        </div>
+          </div>
 
         {/* Modal Bottom Actions (Hidden during print) */}
         <div className="no-print px-5 py-3.5 bg-slate-950 border-t border-slate-800 flex items-center justify-between flex-shrink-0">

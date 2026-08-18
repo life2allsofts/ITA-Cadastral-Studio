@@ -9,6 +9,8 @@ export interface BeaconEntry {
   lon: number;
   eastingFt: number;
   northingFt: number;
+  offsetX?: number; // Movable label horizontal offset in SVG px
+  offsetY?: number; // Movable label vertical offset in SVG px
 }
 
 export interface GhanaRegionInfo {

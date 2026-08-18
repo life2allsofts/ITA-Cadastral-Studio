@@ -129,7 +129,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   return (
     <div
       ref={menuRef}
-      className="bg-slate-900 border-b border-slate-800 px-3 py-1.5 z-30 flex items-center justify-between shadow-md text-xs select-none relative overflow-visible transition-all"
+      className="no-print bg-slate-900 border-b border-slate-800 px-3 py-1.5 z-30 flex items-center justify-between shadow-md text-xs select-none relative overflow-visible transition-all"
     >
       {/* Horizontal List of Categorized Dropdown Menus */}
       <div className="flex items-center gap-1.5 shrink-0 overflow-visible flex-wrap sm:flex-nowrap">
@@ -494,7 +494,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
 
               {/* Permanent Point Labels Toggle */}
               <button
-                onClick={() => onUpdateSettings({ showLabelsPermanent: !settings.showLabelsPermanent })}
+                onClick={() => onUpdateSettings({ showLabelsPermanent: !settings.showLabelsPermanent } as any)}
                 className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center justify-between hover:bg-slate-800 text-slate-300 transition-colors cursor-pointer"
               >
                 <div className="flex flex-col">
