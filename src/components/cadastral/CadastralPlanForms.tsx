@@ -1,0 +1,340 @@
+import React from 'react';
+import { User, ShieldCheck, Building, Plus, Trash2 } from 'lucide-react';
+import { CadastralPlanConfig, GHANA_REGIONS } from '../../utils/cadastralPlan';
+
+interface CadastralPlanFormsProps {
+  activeTab: 'details' | 'grid' | 'table';
+  config: CadastralPlanConfig;
+  onUpdateConfig: (updated: Partial<CadastralPlanConfig>) => void;
+  onAutoCenterGrid: (interval: number) => void;
+  onAddTableColumn: () => void;
+  onRemoveTableColumn: (colId: string) => void;
+  onAddTableRow: () => void;
+  onRemoveTableRow: (rowId: string) => void;
+}
+
+export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
+  activeTab,
+  config,
+  onUpdateConfig,
+  onAutoCenterGrid,
+  onAddTableColumn,
+  onRemoveTableColumn,
+  onAddTableRow,
+  onRemoveTableRow,
+}) => {
+  if (activeTab === 'details') {
+    return (
+      <div className="no-print grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto animate-in fade-in duration-150">
+        {/* Land & Client Details */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2 border-b border-slate-800 pb-2">
+            <User className="w-4 h-4" /> Title & Client Specification
+          </h3>
+
+          <div>
+            <label className="block text-slate-400 text-xs font-medium mb-1">Plan Title</label>
+            <input
+              type="text"
+              value={config.title}
+              onChange={(e) => onUpdateConfig({ title: e.target.value })}
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-100 font-serif font-bold focus:outline-none focus:border-amber-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-slate-400 text-xs font-medium mb-1">Applicant / Client Names (e.g. for ...)</label>
+            <textarea
+              rows={2}
+              value={config.clientNames}
+              onChange={(e) => onUpdateConfig({ clientNames: e.target.value })}
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 font-serif font-bold focus:outline-none focus:border-amber-500"
+            />
+          </div>
+
+          <div className="grid grid-cols-3 gap-3">
+            <div>
+              <label className="block text-slate-400 text-xs font-medium mb-1">Locality</label>
+              <input
+                type="text"
+                value={config.locality}
+                onChange={(e) => onUpdateConfig({ locality: e.target.value })}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 font-semibold focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-400 text-xs font-medium mb-1">District</label>
+              <input
+                type="text"
+                value={config.district}
+                onChange={(e) => onUpdateConfig({ district: e.target.value })}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 font-semibold focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-400 text-xs font-medium mb-1">Region</label>
+              <select
+                value={config.region}
+                onChange={(e) => {
+                  const reg = GHANA_REGIONS.find((r) => r.name === e.target.value);
+                  onUpdateConfig({
+                    region: e.target.value,
+                    regionalSurveyorCode: reg ? reg.code : 'GAR',
+                  });
+                }}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 font-semibold focus:outline-none focus:border-amber-500"
+              >
+                {GHANA_REGIONS.map((r) => (
+                  <option key={r.code} value={r.name}>
+                    {r.name} ({r.code})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-slate-400 text-xs font-medium mb-1">Legend / Edging Description</label>
+            <input
+              type="text"
+              value={config.legendDescription}
+              onChange={(e) => onUpdateConfig({ legendDescription: e.target.value })}
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 italic focus:outline-none focus:border-amber-500"
+            />
+          </div>
+        </div>
+
+        {/* Surveyors & Approvals Configuration */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2 border-b border-slate-800 pb-2">
+            <ShieldCheck className="w-4 h-4" /> Official Surveyor Certification
+          </h3>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-400 text-xs font-medium mb-1">Licensed Surveyor Name</label>
+              <input
+                type="text"
+                value={config.surveyorName}
+                onChange={(e) => onUpdateConfig({ surveyorName: e.target.value })}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 font-semibold focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-400 text-xs font-medium mb-1">License / Reg. No.</label>
+              <input
+                type="text"
+                value={config.surveyorLicenseNo}
+                onChange={(e) => onUpdateConfig({ surveyorLicenseNo: e.target.value })}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 font-mono font-semibold focus:outline-none focus:border-amber-500"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-400 text-xs font-medium mb-1">Survey Execution Date</label>
+              <input
+                type="text"
+                value={config.surveyDate}
+                onChange={(e) => onUpdateConfig({ surveyDate: e.target.value })}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-amber-500"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-400 text-xs font-medium mb-1">Regional Code (e.g. GAR, AR)</label>
+              <input
+                type="text"
+                value={config.regionalSurveyorCode}
+                onChange={(e) => onUpdateConfig({ regionalSurveyorCode: e.target.value })}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 font-mono font-bold focus:outline-none focus:border-amber-500"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-slate-400 text-xs font-medium mb-1">Scale Display Text</label>
+            <input
+              type="text"
+              value={config.scaleText}
+              onChange={(e) => onUpdateConfig({ scaleText: e.target.value })}
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 font-bold focus:outline-none focus:border-amber-500"
+            />
+          </div>
+
+          <div>
+            <label className="block text-slate-400 text-xs font-medium mb-1">Reference Meridian</label>
+            <input
+              type="text"
+              value={config.referenceMeridian}
+              onChange={(e) => onUpdateConfig({ referenceMeridian: e.target.value })}
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 font-serif italic focus:outline-none focus:border-amber-500"
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (activeTab === 'grid') {
+    return (
+      <div className="no-print max-w-3xl mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6 animate-in fade-in duration-150">
+        <div>
+          <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
+            <Building className="w-4 h-4" /> 4-Grid Lines Intersection Configuration
+          </h3>
+          <p className="text-xs text-slate-400 mt-1">
+            Standard Ghanaian Cadastral Plans require precisely 4 intersecting grid lines (2 Eastings & 2 Northings) enclosing the parcel polygon.
+          </p>
+        </div>
+
+        <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-semibold text-slate-200">Auto-Compute Grid Lines</div>
+            <div className="text-[11px] text-slate-400">Calculate 1000 ft or 500 ft bounding box automatically.</div>
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={() => onAutoCenterGrid(1000)}
+              className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-colors cursor-pointer"
+            >
+              Set 1,000 ft Grid
+            </button>
+            <button
+              onClick={() => onAutoCenterGrid(500)}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold border border-slate-700 transition-colors cursor-pointer"
+            >
+              Set 500 ft Grid
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Easting Min (ft)</label>
+            <input
+              type="number"
+              step={500}
+              value={config.eastingMin}
+              onChange={(e) => onUpdateConfig({ eastingMin: Number(e.target.value) })}
+              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono font-bold"
+            />
+          </div>
+          <div>
+            <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Easting Max (ft)</label>
+            <input
+              type="number"
+              step={500}
+              value={config.eastingMax}
+              onChange={(e) => onUpdateConfig({ eastingMax: Number(e.target.value) })}
+              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono font-bold"
+            />
+          </div>
+          <div>
+            <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Northing Min (ft)</label>
+            <input
+              type="number"
+              step={500}
+              value={config.northingMin}
+              onChange={(e) => onUpdateConfig({ northingMin: Number(e.target.value) })}
+              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 font-mono font-bold"
+            />
+          </div>
+          <div>
+            <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Northing Max (ft)</label>
+            <input
+              type="number"
+              step={500}
+              value={config.northingMax}
+              onChange={(e) => onUpdateConfig({ northingMax: Number(e.target.value) })}
+              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 font-mono font-bold"
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (activeTab === 'table') {
+    return (
+      <div className="no-print max-w-4xl mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6 animate-in fade-in duration-150">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider">
+              Plan Data Table Structure & Custom Columns
+            </h3>
+            <p className="text-xs text-slate-400 mt-1">
+              Add extra columns (e.g. Remarks, Elevation, Height) or custom row entries to the Plan Data table.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={onAddTableColumn}
+              className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Column
+            </button>
+            <button
+              onClick={onAddTableRow}
+              className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Custom Row
+            </button>
+          </div>
+        </div>
+
+        {/* Custom Columns List */}
+        <div className="space-y-2">
+          <div className="text-xs font-bold text-slate-300 uppercase tracking-wider">Custom Columns ({config.customColumns?.length || 0})</div>
+          {(!config.customColumns || config.customColumns.length === 0) ? (
+            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 text-slate-500 text-xs italic text-center">
+              No custom columns added yet. Click &ldquo;Add Column&rdquo; above to include extra metadata.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {config.customColumns.map((col) => (
+                <div key={col.id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                  <span className="text-xs font-semibold text-slate-200">{col.label}</span>
+                  <button
+                    onClick={() => onRemoveTableColumn(col.id)}
+                    className="p-1 rounded text-red-400 hover:text-red-300 hover:bg-red-500/10 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Custom Rows List */}
+        <div className="space-y-2">
+          <div className="text-xs font-bold text-slate-300 uppercase tracking-wider">Custom Table Rows ({config.customRows?.length || 0})</div>
+          {(!config.customRows || config.customRows.length === 0) ? (
+            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 text-slate-500 text-xs italic text-center">
+              No custom rows added. Default boundary schedule rows are generated automatically from beacons.
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              {config.customRows.map((row) => (
+                <div key={row.id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                  <span className="text-xs font-mono text-slate-200">
+                    {row.beaconFrom} &rarr; {row.beaconTo} | Dist: {row.distanceFt} ft
+                  </span>
+                  <button
+                    onClick={() => onRemoveTableRow(row.id)}
+                    className="p-1 rounded text-red-400 hover:text-red-300 hover:bg-red-500/10 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return null;
+};

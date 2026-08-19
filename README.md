@@ -3,7 +3,7 @@
 **Forge interactive, publication-ready maps from Python code, CSV, KML, and GeoJSON — with seamless Ghana Grid (EPSG:2136) transformation support, Spatial Drawing Suite & Lands Commission Cadastral Site Plan Generator**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-2.0.3-amber.svg)](https://github.com/life2allsofts/MapForge)
+[![Version](https://img.shields.io/badge/Version-2.0.4-amber.svg)](https://github.com/life2allsofts/MapForge)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Leaflet](https://img.shields.io/badge/Leaflet-GIS_Mapping-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com/)
@@ -17,9 +17,9 @@
 ## 📋 Table of Contents
 
 - [Overview](#-overview)
-- [What's New in Version 2.0.3](#-whats-new-in-version-203)
+- [What's New in Version 2.0.4](#-whats-new-in-version-204)
 - [Features](#-features)
-- [Cadastral Site Plan Generator (Lands Commission Standard)](#-cadastral-site-plan-generator-lands-commission-standard)
+- [Cadastral Site Plan Generator & Inquiry Suite](#-cadastral-site-plan-generator--inquiry-suite)
 - [Dual Grid Overlays & High-Legibility Badges](#-dual-grid-overlays--high-legibility-badges)
 - [Spatial Drawing Suite](#-spatial-drawing-suite)
 - [Extensible Top Navigation Bar & Live HUD](#-extensible-top-navigation-bar--live-hud)
@@ -38,25 +38,32 @@
 **MapForge** is a comprehensive web application that transforms geospatial data into interactive, publication-grade maps and standardized Cadastral Site Plans. Whether you are a data scientist pasting Python code (`matplotlib`/`folium`), a surveyor working with KML/KMZ files, a researcher analyzing CSV coordinate tables, or a licensed surveyor preparing Lands Commission certified site plans, MapForge provides an end-to-end workspace to visualize, inspect, convert, draw, edit, and export your geospatial data.
 
 ### Key Highlights
-- 📜 **Standardized Cadastral Site Plan Generator (v2.0.3)**: Generate official Ghana Lands Commission standard site plans on printable A4 sheets. Supports 4 intersecting grid lines centered at 1:2,500 scale (with 1,000 ft or 500 ft grid intervals), beacon boundary schedule with Whole Circle Bearings (WCB), distances, coordinate tables, dynamic rows/columns, and automated Acreage/Hectare area computation.
-- 🏛️ **Statutory Submission Standards (v2.0.3)**: Removed pre-filled regional approval stamps and seal graphics from draft plans, leaving clean signature lines and seal areas for official endorsement by the Regional Surveyor (Survey & Mapping Division, Lands Commission) upon plan submission.
-- 📐 **Crisp Full-Height Border & Divider Intersections (v2.0.3)**: Vertical divider lines in the footer certification block connect seamlessly edge-to-edge with the top line and bottom outer border.
+- 🔍 **Interactive Cadastral Inquiry & Inspection Suite (v2.0.4)**: Integrated inspection tools directly inside the Cadastral Plan Studio:
+  - **Distance Measure**: Click two points or corner beacons to measure distance (in feet and meters) and Whole Circle Bearing (WCB) to verify whether grid intervals are exactly 1,000 ft / 500 ft and check boundary line measurements.
+  - **Area Calculator**: Click polygon corners in sequence and close on the initial corner to compute precise acreage, hectares, and square feet.
+  - **Coordinate Generator**: Click on any corner beacon or canvas position to instantly generate Ghana Grid Easting ($Y$) and Northing ($X$) values and verify them against the Plan Data table.
+  - **Volume Analysis**: Compute earthwork cut/fill volume given corner elevation data and user-defined datum height.
+  - **Interactive Terminal Console**: Logs real-time inquiry computations at the bottom of the window with copy-to-clipboard support.
+- 📐 **Optimal Grid Layout & Non-Intersecting Table Clearance (v2.0.4)**: The 4 intersecting grid lines are positioned with dedicated upper margin clearance to ensure the Plan Data table and Meridian indicator never overlap or intersect grid lines.
+- 🧩 **Modular Clean Component Architecture (v2.0.4)**: Refactored `CadastralPlanModal.tsx` into specialized sub-components (`CadastralMapCanvas.tsx`, `CadastralPlanHeader.tsx`, `CadastralPlanFooter.tsx`, `CadastralPlanDataTable.tsx`, `CadastralPlanForms.tsx`, `CadastralInquiryTerminal.tsx`, `InlineText.tsx`, and `inquiryTypes.ts`).
+- 📜 **Standardized Cadastral Site Plan Generator**: Generate official Ghana Lands Commission standard site plans on printable A4 sheets with 4 intersecting grid lines at 1:2,500 scale, beacon boundary schedule with Whole Circle Bearings (WCB), distances, coordinate tables, dynamic rows/columns, and automated Acreage/Hectare area computation.
+- 🏛️ **Statutory Submission Standards**: Removed pre-filled regional approval stamps and seal graphics from draft plans, leaving clean signature lines and seal areas for official endorsement by the Regional Surveyor upon plan submission.
 - 🖐️ **Interactive Movable Corner Beacon Labels**: Smoothly drag-and-drop corner beacon labels ($P_1, P_2, P_3, P_4$) anywhere on the cadastral canvas with dynamic leader connection lines to prevent text overlaps with lines or adjacent labels.
 - 🖨️ **Print & PDF Isolation Engine**: Enhanced `@media print` rules and clean DOM rendering ensure that only the official A4 site plan sheet is printed or exported to PDF/PNG without blank outputs or UI artifacts.
 - ✏️ **In-Place Live Double-Click Editing**: Double-click any label, corner beacon text, plan title, applicant name, area override, surveyor credentials, or regional office code directly on the sheet to edit.
-- 🏛️ **16 Regions of Ghana & Custom Regional Code Support**: Choose across all 16 Ghanaian regions with customizable Regional Surveyor bracket codes (e.g. `Regional Surveyor, (GAR)` for Greater Accra, `AR` for Ashanti, `WR` for Western, `CR` for Central).
-- 📐 **Interactive 4-Corner Cadastral Box Tool**: Click four corners around any parcel directly on the Leaflet map to auto-calculate the Ghana Grid bounding box, center the plot within the 4-grid intersection square, and launch the Cadastral Plan studio.
-- 📝 **Python Code to Map**: Paste Matplotlib/Folium code snippets (e.g. `clusters = [{"name": "Accra", "lat": 5.590, "lon": -0.182}, ...]`) and automatically generate maps with title, axes labels, and figure metadata extraction.
-- ✏️ **Spatial Drawing Suite**: Add points with custom labels, draw line transects with live distance meters, create auto-closing polygons with area calculation, sketch freehand curves, and perform step-by-step undo/redo.
-- 🇬🇭 **Ghana Grid Transverse Mercator (EPSG:2136)**: Converts between War Office Gold Coast Survey Feet/Meters and WGS84 Lat/Lon in real-time.
-- 🌐 **Dual Independent Grid Overlays**: Toggle Geo Grid (WGS84 Lat/Lon) and Ghana National Grid lines with high-contrast, non-truncated Northing (`ft N`) and Easting (`ft E`) boundary badges.
-- 🗂️ **Extensible Top Menu Bar & Live HUD**: Clean horizontal menu bar with working dropdowns for Data & Imports, Drawing Suite, Overlays & HUD, Map Style, Data Table toggle, Map Navigation buttons (Zoom In/Out, Recenter, Fullscreen), and Export Options.
-- 🎯 **Top Bar Live Coordinates Inspector**: Integrated real-time coordinate reader directly in the top menu bar showing live Lat/Lon and Ghana Grid Easting/Northing with 1-click clipboard copy.
-- 📤 **Publication-Ready Exports**: GeoJSON, KML, CSV, CodeToMap TS, SVG Vector graphics, high-res PNG, printable A4 Cadastral Plans, and BibTeX citations for research manuscripts.
 
 ---
 
-## 🚀 What's New in Version 2.0.3
+## 🚀 What's New in Version 2.0.4
+
+- 🔍 **Interactive Cadastral Inquiry Suite**:
+  - **Measure Distance Tool**: Measure point-to-point distances and bearings to verify 1,000 ft grid intervals and boundary lengths.
+  - **Area Calculator**: Click corners sequentially and close on the starting point for instant polygon acreage, hectare, and square-foot calculation.
+  - **Coordinate Generator**: Click plot corners or grid intersections to inspect Eastings/Northings and compare against the Plan Data table.
+  - **Volume Analysis**: Earthwork volume estimation with customizable datum elevations.
+  - **Inquiry Terminal**: Interactive console dock at the bottom of the studio with 1-click clipboard export.
+- 📐 **Enhanced Grid Alignment & Table Clearance**: Shifted 4 intersecting grid lines toward the bottom of the canvas, ensuring ample clearance for the Plan Data table and True North meridian indicator.
+- 🧩 **Modular Refactoring**: Split `CadastralPlanModal.tsx` into clean, maintainable sub-components in `/src/components/cadastral/`.
 
 1. **Statutory Submission Standards (Approval Stamp & Seal Removal)**:
    - Removed the pre-printed "APPROVED BY THE REGIONAL SURVEYOR" red watermark stamp and mock seal graphic from the cadastral canvas.

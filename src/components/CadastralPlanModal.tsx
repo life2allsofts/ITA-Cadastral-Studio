@@ -4,30 +4,7 @@ import {
   Printer,
   Download,
   FileText,
-  Sliders,
-  Settings,
-  Sparkles,
-  MapPin,
-  Compass,
-  Layers,
-  Check,
-  RefreshCw,
   Edit3,
-  Maximize2,
-  Minimize2,
-  ZoomIn,
-  ZoomOut,
-  Info,
-  Calendar,
-  User,
-  ShieldCheck,
-  Building,
-  Plus,
-  Trash2,
-  Type,
-  Columns,
-  Table as TableIcon,
-  HelpCircle,
   Move,
   RotateCcw,
 } from 'lucide-react';
@@ -39,12 +16,19 @@ import {
   calculateParcelArea,
   computeAutoGridIntersection,
   generateBoundarySchedule,
-  TieLineEntry,
   CadastralTableColumn,
   CustomTableRow,
-  GHANA_REGIONS,
+  CadastralBoundaryScheduleRow,
+  calculateBearingAndDistance,
 } from '../utils/cadastralPlan';
 import { wgs84ToGhanaGrid, ghanaGridToWGS84 } from '../utils/ghanaGrid';
+import { CadastralPlanHeader } from './cadastral/CadastralPlanHeader';
+import { CadastralPlanFooter } from './cadastral/CadastralPlanFooter';
+import { CadastralPlanDataTable } from './cadastral/CadastralPlanDataTable';
+import { CadastralMapCanvas } from './cadastral/CadastralMapCanvas';
+import { CadastralPlanForms } from './cadastral/CadastralPlanForms';
+import { CadastralInquiryTerminal } from './cadastral/CadastralInquiryTerminal';
+import { InquiryMode, InquiryPoint, InquiryLog } from './cadastral/inquiryTypes';
 
 interface CadastralPlanModalProps {
   isOpen: boolean;
@@ -59,106 +43,6 @@ interface CadastralPlanModalProps {
   } | null;
 }
 
-// Reusable inline editable text component for HTML sheet elements
-interface InlineTextProps {
-  value: string;
-  onChange: (val: string) => void;
-  className?: string;
-  inputClassName?: string;
-  multiline?: boolean;
-  tag?: 'div' | 'span' | 'h1' | 'h2' | 'p';
-  placeholder?: string;
-  title?: string;
-  isEditingGlobal?: boolean;
-}
-
-const InlineText: React.FC<InlineTextProps> = ({
-  value,
-  onChange,
-  className = '',
-  inputClassName = '',
-  multiline = false,
-  tag: Tag = 'span',
-  placeholder = 'Click to edit...',
-  title = 'Double-click to edit text',
-  isEditingGlobal = true,
-}) => {
-  const [isEditing, setIsEditing] = useState(false);
-  const [tempValue, setTempValue] = useState(value);
-  const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
-
-  useEffect(() => {
-    setTempValue(value);
-  }, [value]);
-
-  useEffect(() => {
-    if (isEditing && inputRef.current) {
-      inputRef.current.focus();
-      inputRef.current.select();
-    }
-  }, [isEditing]);
-
-  const handleSave = () => {
-    setIsEditing(false);
-    if (tempValue !== value) {
-      onChange(tempValue);
-    }
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !multiline) {
-      handleSave();
-    } else if (e.key === 'Escape') {
-      setTempValue(value);
-      setIsEditing(false);
-    }
-  };
-
-  if (isEditing) {
-    if (multiline) {
-      return (
-        <textarea
-          ref={inputRef as React.RefObject<HTMLTextAreaElement>}
-          value={tempValue}
-          onChange={(e) => setTempValue(e.target.value)}
-          onBlur={handleSave}
-          onKeyDown={handleKeyDown}
-          className={`w-full bg-amber-50 text-neutral-900 border border-amber-500 rounded p-1 font-serif text-inherit outline-none shadow-sm ${inputClassName}`}
-          rows={2}
-        />
-      );
-    }
-    return (
-      <input
-        ref={inputRef as React.RefObject<HTMLInputElement>}
-        type="text"
-        value={tempValue}
-        onChange={(e) => setTempValue(e.target.value)}
-        onBlur={handleSave}
-        onKeyDown={handleKeyDown}
-        className={`bg-amber-50 text-neutral-900 border border-amber-500 rounded px-1.5 py-0.5 font-serif text-inherit outline-none shadow-sm min-w-[60px] ${inputClassName}`}
-      />
-    );
-  }
-
-  return (
-    <Tag
-      onDoubleClick={() => setIsEditing(true)}
-      title={title}
-      className={`inline-block group relative transition-colors ${
-        isEditingGlobal ? 'hover:bg-amber-50/80 hover:outline hover:outline-1 hover:outline-amber-400/80 rounded px-0.5 cursor-pointer' : ''
-      } ${className}`}
-    >
-      {value || <span className="italic text-neutral-400">{placeholder}</span>}
-      {isEditingGlobal && (
-        <span className="no-print opacity-0 group-hover:opacity-100 transition-opacity absolute -top-3.5 right-0 bg-amber-600 text-white text-[8px] font-sans px-1 py-0.2 rounded shadow pointer-events-none">
-          Double-click to edit
-        </span>
-      )}
-    </Tag>
-  );
-};
-
 export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   isOpen,
   onClose,
@@ -171,16 +55,21 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   const [isExporting, setIsExporting] = useState(false);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   const [editingBeaconId, setEditingBeaconId] = useState<string | null>(null);
-  const [newBeaconName, setNewBeaconName] = useState('');
   const [customAreaText, setCustomAreaText] = useState<string | null>(null);
   const [showEditHints, setShowEditHints] = useState(true);
+
+  // Inquiry tool state
+  const [inquiryMode, setInquiryMode] = useState<InquiryMode>('none');
+  const [clickedInquiryPoints, setClickedInquiryPoints] = useState<InquiryPoint[]>([]);
+  const [inquiryLogs, setInquiryLogs] = useState<InquiryLog[]>([]);
+  const [isTerminalMinimized, setIsTerminalMinimized] = useState(false);
+  const [datumElevation, setDatumElevation] = useState<number>(0);
 
   // State for dragging beacon labels
   const [draggingBeaconId, setDraggingBeaconId] = useState<string | null>(null);
   const [dragStartPos, setDragStartPos] = useState<{ x: number; y: number } | null>(null);
   const [initialOffset, setInitialOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [hasMovedDuringDrag, setHasMovedDuringDrag] = useState(false);
-  const svgMapRef = useRef<SVGSVGElement>(null);
 
   // Reset all movable label positions back to default
   const handleResetLabelOffsets = () => {
@@ -240,7 +129,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     }
   }, [draggingBeaconId, handleMouseMove, handleMouseUp]);
 
-  // Initialize Cadastral Plan Configuration with standard Survey & Mapping Division (Lands Commission) defaults
+  // Initialize Cadastral Plan Configuration with standard Survey & Mapping Division defaults
   const [config, setConfig] = useState<CadastralPlanConfig>(() => {
     let initialBeacons: BeaconEntry[] = [];
 
@@ -309,7 +198,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       locality: 'NEW NINGO',
       district: 'Ni.P.D.A.',
       region: 'GREATER ACCRA',
-      regionalSurveyorCode: 'GAR', // Default Greater Accra Region code
+      regionalSurveyorCode: 'GAR',
       surveyorName: 'DANIEL ODOTEI BROWN',
       surveyorType: 'Licensed Surveyor',
       surveyorLicenseNo: 'No. 334',
@@ -383,6 +272,10 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   const area = calculateParcelArea(config.beacons);
   const boundarySchedule = generateBoundarySchedule(config.beacons);
 
+  const handleUpdateConfig = (updated: Partial<CadastralPlanConfig>) => {
+    setConfig((prev) => ({ ...prev, ...updated }));
+  };
+
   // Auto-center 4 Grid Lines calculations
   const handleAutoCenterGrid = (interval: number) => {
     const autoGrid = computeAutoGridIntersection(config.beacons, interval);
@@ -395,36 +288,6 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       gridInterval: interval,
     }));
   };
-
-  // SVG Coordinate Conversion for Canvas Rendering inside the 4-grid intersection box
-  const mapBoxWidth = 520;
-  const mapBoxHeight = 560;
-
-  // Margin padding inside the grid box so the 4 intersection lines form a neat square
-  const gridMarginX = 60;
-  const gridMarginY = 60;
-  const gridInnerWidth = mapBoxWidth - gridMarginX * 2; // 400
-  const gridInnerHeight = mapBoxHeight - gridMarginY * 2; // 440
-
-  const toSvgX = (eastingFt: number) => {
-    const eMin = config.eastingMin;
-    const eMax = config.eastingMax;
-    const ratio = (eastingFt - eMin) / (eMax - eMin);
-    return gridMarginX + ratio * gridInnerWidth;
-  };
-
-  const toSvgY = (northingFt: number) => {
-    const nMin = config.northingMin;
-    const nMax = config.northingMax;
-    // Y-axis inverted in SVG (North goes up)
-    const ratio = (northingFt - nMin) / (nMax - nMin);
-    return mapBoxHeight - gridMarginY - ratio * gridInnerHeight;
-  };
-
-  // Polygon Path for parcel boundary
-  const polygonPointsSvg = config.beacons
-    .map((b) => `${toSvgX(b.eastingFt)},${toSvgY(b.northingFt)}`)
-    .join(' ');
 
   // Update a beacon name and automatically update tied lines & schedule
   const handleRenameBeacon = (beaconId: string, newName: string) => {
@@ -453,17 +316,6 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       };
     });
     setEditingBeaconId(null);
-  };
-
-  // Region selection helper
-  const handleSelectRegion = (regionName: string) => {
-    const reg = GHANA_REGIONS.find((r) => r.name.toLowerCase() === regionName.toLowerCase());
-    setConfig((prev) => ({
-      ...prev,
-      region: reg ? reg.name : regionName.toUpperCase(),
-      regionalSurveyorCode: reg ? reg.code : prev.regionalSurveyorCode,
-      regionalSurveyorOffice: reg ? reg.name : prev.regionalSurveyorOffice,
-    }));
   };
 
   // Table Management Handlers
@@ -537,6 +389,261 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         return r;
       }),
     }));
+  };
+
+  const handleUpdateTieLineBeacon = (idx: number, field: 'beaconFrom' | 'beaconTo', value: string) => {
+    setConfig((prev) => ({
+      ...prev,
+      tieLines: prev.tieLines?.map((t, tIdx) => (tIdx === idx ? { ...t, [field]: value } : t)),
+    }));
+  };
+
+  const handleUpdateTieLineCustomValue = (idx: number, colId: string, value: string) => {
+    setConfig((prev) => ({
+      ...prev,
+      tieLines: prev.tieLines?.map((t, tIdx) => {
+        if (tIdx === idx) {
+          return {
+            ...t,
+            customValues: { ...(t.customValues || {}), [colId]: value },
+          };
+        }
+        return t;
+      }),
+    }));
+  };
+
+  const handleUpdateScheduleCustomValue = (row: CadastralBoundaryScheduleRow, colId: string, value: string) => {
+    row.customValues = { ...(row.customValues || {}), [colId]: value };
+  };
+
+  // INQUIRY TOOL HANDLERS
+  const addInquiryLog = (type: InquiryMode, title: string, content: string, details?: string) => {
+    const newLog: InquiryLog = {
+      id: `log_${Date.now()}_${Math.random().toString(36).substring(2, 5)}`,
+      timestamp: new Date().toLocaleTimeString(),
+      type,
+      title,
+      content,
+      details,
+    };
+    setInquiryLogs((prev) => [newLog, ...prev]);
+  };
+
+  // Map canvas coordinate projection helpers for Inquiry tool clicks
+  const mapBoxWidth = 520;
+  const mapBoxHeight = 560;
+  const gridMarginX = 60;
+  const gridMarginTop = 100;
+  const gridMarginBottom = 40;
+  const gridInnerWidth = mapBoxWidth - gridMarginX * 2; // 400
+  const gridInnerHeight = mapBoxHeight - gridMarginTop - gridMarginBottom; // 420
+
+  const toSvgX = (eastingFt: number) => {
+    const eMin = config.eastingMin;
+    const eMax = config.eastingMax;
+    const ratio = (eastingFt - eMin) / (eMax - eMin);
+    return gridMarginX + ratio * gridInnerWidth;
+  };
+
+  const toSvgY = (northingFt: number) => {
+    const nMin = config.northingMin;
+    const nMax = config.northingMax;
+    const ratio = (northingFt - nMin) / (nMax - nMin);
+    return mapBoxHeight - gridMarginBottom - ratio * gridInnerHeight;
+  };
+
+  const fromSvgCoords = (svgX: number, svgY: number): { eastingFt: number; northingFt: number } => {
+    const eMin = config.eastingMin;
+    const eMax = config.eastingMax;
+    const nMin = config.northingMin;
+    const nMax = config.northingMax;
+
+    const ratioX = (svgX - gridMarginX) / gridInnerWidth;
+    const ratioY = (mapBoxHeight - gridMarginBottom - svgY) / gridInnerHeight;
+
+    const eastingFt = eMin + ratioX * (eMax - eMin);
+    const northingFt = nMin + ratioY * (nMax - nMin);
+
+    return {
+      eastingFt: Math.round(eastingFt * 100) / 100,
+      northingFt: Math.round(northingFt * 100) / 100,
+    };
+  };
+
+  const handleInquiryPointSelect = (pt: InquiryPoint) => {
+    if (inquiryMode === 'none') return;
+
+    if (inquiryMode === 'coordinate') {
+      // Single click coordinate inspect & compare with Plan Data table
+      const matchedBeacon = config.beacons.find(
+        (b) => Math.abs(b.eastingFt - pt.eastingFt) < 1 && Math.abs(b.northingFt - pt.northingFt) < 1
+      );
+
+      const tableMatch = matchedBeacon
+        ? `Matched Table Beacon: ${matchedBeacon.name} (E: ${matchedBeacon.eastingFt.toFixed(2)} ft, N: ${matchedBeacon.northingFt.toFixed(2)} ft)`
+        : `Free-clicked Location (Near Grid Interval: ${(config.eastingMax - config.eastingMin).toLocaleString()} ft)`;
+
+      addInquiryLog(
+        'coordinate',
+        `Coordinates at ${pt.label}`,
+        `EASTING (Y): ${pt.eastingFt.toFixed(2)} ft  |  NORTHING (X): ${pt.northingFt.toFixed(2)} ft`,
+        tableMatch
+      );
+      setClickedInquiryPoints([pt]);
+      return;
+    }
+
+    if (inquiryMode === 'distance') {
+      const nextPoints = [...clickedInquiryPoints, pt];
+      if (nextPoints.length === 1) {
+        setClickedInquiryPoints(nextPoints);
+        addInquiryLog(
+          'distance',
+          `Point 1 Selected: ${pt.label}`,
+          `E: ${pt.eastingFt.toFixed(2)} ft, N: ${pt.northingFt.toFixed(2)} ft. Click 2nd point/grid line to measure.`
+        );
+      } else if (nextPoints.length >= 2) {
+        const p1 = nextPoints[0];
+        const p2 = nextPoints[1];
+        const { distanceFt, bearingFormatted } = calculateBearingAndDistance(
+          p1.eastingFt,
+          p1.northingFt,
+          p2.eastingFt,
+          p2.northingFt
+        );
+
+        const isGridInterval =
+          Math.abs(distanceFt - 1000) < 5 ||
+          Math.abs(distanceFt - 500) < 5 ||
+          Math.abs(distanceFt - 2000) < 5;
+
+        addInquiryLog(
+          'distance',
+          `Distance: ${p1.label} → ${p2.label}`,
+          `Distance = ${distanceFt.toFixed(2)} ft (${(distanceFt * 0.3048).toFixed(2)} m) | Bearing = ${bearingFormatted}`,
+          isGridInterval
+            ? ` Grid Check Verified: Distance matches standard ${Math.round(distanceFt)} ft Grid Interval!`
+            : `Plot corner check: Compare with Boundary Schedule table.`
+        );
+        setClickedInquiryPoints(nextPoints.slice(0, 2));
+      }
+      return;
+    }
+
+    if (inquiryMode === 'area') {
+      const nextPoints = [...clickedInquiryPoints, pt];
+      // Check if user clicked back on the first point to close polygon
+      if (
+        nextPoints.length >= 3 &&
+        Math.abs(pt.svgX - nextPoints[0].svgX) < 12 &&
+        Math.abs(pt.svgY - nextPoints[0].svgY) < 12
+      ) {
+        const polyPts = nextPoints.slice(0, -1);
+        const polyArea = calculateParcelArea(polyPts);
+        addInquiryLog(
+          'area',
+          `Polygon Area (${polyPts.length} Corners Closed)`,
+          `Area = ${polyArea.acres.toFixed(3)} Acres | ${polyArea.hectares.toFixed(3)} Hectares | ${polyArea.sqFt.toLocaleString()} Sq. Ft (${polyArea.sqMeters.toLocaleString()} m²)`,
+          `Computed directly from closed polygon perimeter sequence.`
+        );
+        setClickedInquiryPoints([]);
+        return;
+      }
+
+      setClickedInquiryPoints(nextPoints);
+      if (nextPoints.length >= 3) {
+        const tempArea = calculateParcelArea(nextPoints);
+        addInquiryLog(
+          'area',
+          `Area Polygon: ${nextPoints.length} points`,
+          `Current Intermediate Area: ${tempArea.acres.toFixed(3)} Acres (${tempArea.sqFt.toLocaleString()} sq ft). Click first corner to close.`
+        );
+      } else {
+        addInquiryLog(
+          'area',
+          `Point ${nextPoints.length} Selected: ${pt.label}`,
+          `E: ${pt.eastingFt.toFixed(2)} ft, N: ${pt.northingFt.toFixed(2)} ft`
+        );
+      }
+      return;
+    }
+
+    if (inquiryMode === 'volume') {
+      const nextPoints = [...clickedInquiryPoints, pt];
+      setClickedInquiryPoints(nextPoints);
+      if (nextPoints.length >= 3) {
+        const polyArea = calculateParcelArea(nextPoints);
+        const avgElev = 25.0; // Sample elevation if dataset doesn't provide per-point elevation
+        const heightDiff = Math.abs(avgElev - datumElevation);
+        const volumeCuFt = polyArea.sqFt * heightDiff;
+        const volumeCuYd = volumeCuFt / 27; // 1 cu yd = 27 cu ft
+        const volumeCuM = volumeCuFt * 0.0283168;
+
+        addInquiryLog(
+          'volume',
+          `Volume Analysis (${nextPoints.length} Corners, Datum: ${datumElevation} ft)`,
+          `Plan Area = ${polyArea.sqFt.toLocaleString()} sq ft | Height Diff = ${heightDiff.toFixed(2)} ft\nVolume = ${Math.round(volumeCuYd).toLocaleString()} Cu. Yards (${Math.round(volumeCuM).toLocaleString()} m³ / ${Math.round(volumeCuFt).toLocaleString()} ft³)`,
+          `Earthwork Cut/Fill calculation against specified datum.`
+        );
+      }
+    }
+  };
+
+  const handleCanvasClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (inquiryMode === 'none') return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const scaleX = mapBoxWidth / rect.width;
+    const scaleY = mapBoxHeight / rect.height;
+    const svgX = (e.clientX - rect.left) * scaleX;
+    const svgY = (e.clientY - rect.top) * scaleY;
+
+    // Check if clicked near grid intersections (crosshairs) and snap if close
+    const gridPoints = [
+      { name: 'Grid(EMin, NMax)', e: config.eastingMin, n: config.northingMax },
+      { name: 'Grid(EMax, NMax)', e: config.eastingMax, n: config.northingMax },
+      { name: 'Grid(EMin, NMin)', e: config.eastingMin, n: config.northingMin },
+      { name: 'Grid(EMax, NMin)', e: config.eastingMax, n: config.northingMin },
+    ];
+
+    for (const gp of gridPoints) {
+      const gX = toSvgX(gp.e);
+      const gY = toSvgY(gp.n);
+      if (Math.hypot(svgX - gX, svgY - gY) < 14) {
+        handleInquiryPointSelect({
+          id: `grid_${gp.e}_${gp.n}`,
+          label: gp.name,
+          eastingFt: gp.e,
+          northingFt: gp.n,
+          svgX: gX,
+          svgY: gY,
+        });
+        return;
+      }
+    }
+
+    const { eastingFt, northingFt } = fromSvgCoords(svgX, svgY);
+    handleInquiryPointSelect({
+      id: `pt_${Date.now()}`,
+      label: `Pt(${Math.round(eastingFt)}, ${Math.round(northingFt)})`,
+      eastingFt,
+      northingFt,
+      svgX,
+      svgY,
+    });
+  };
+
+  const handleBeaconClick = (beacon: BeaconEntry, e: React.MouseEvent) => {
+    if (inquiryMode === 'none') return;
+    e.stopPropagation();
+    handleInquiryPointSelect({
+      id: beacon.id,
+      label: beacon.name,
+      eastingFt: beacon.eastingFt,
+      northingFt: beacon.northingFt,
+      svgX: toSvgX(beacon.eastingFt),
+      svgY: toSvgY(beacon.northingFt),
+    });
   };
 
   // Export handlers
@@ -639,421 +746,17 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
 
         {/* Modal Body */}
         <div className="cadastral-modal-body flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-950/50">
-          {activeTab === 'details' && (
-            <div className="no-print grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto animate-in fade-in duration-150">
-              {/* Land & Client Details */}
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-                <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2 border-b border-slate-800 pb-2">
-                  <User className="w-4 h-4" /> Title & Client Specification
-                </h3>
-
-                <div>
-                  <label className="block text-slate-400 text-xs font-medium mb-1">Plan Title</label>
-                  <input
-                    type="text"
-                    value={config.title}
-                    onChange={(e) => setConfig({ ...config, title: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-100 font-serif font-bold focus:outline-none focus:border-amber-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-400 text-xs font-medium mb-1">Applicant / Client Names (e.g. for ...)</label>
-                  <textarea
-                    rows={2}
-                    value={config.clientNames}
-                    onChange={(e) => setConfig({ ...config, clientNames: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 font-serif font-bold focus:outline-none focus:border-amber-500"
-                  />
-                </div>
-
-                <div className="grid grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-slate-400 text-xs font-medium mb-1">Locality</label>
-                    <input
-                      type="text"
-                      value={config.locality}
-                      onChange={(e) => setConfig({ ...config, locality: e.target.value })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 font-semibold focus:outline-none focus:border-amber-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-slate-400 text-xs font-medium mb-1">District / Assembly</label>
-                    <input
-                      type="text"
-                      value={config.district}
-                      onChange={(e) => setConfig({ ...config, district: e.target.value })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 font-semibold focus:outline-none focus:border-amber-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-slate-400 text-xs font-medium mb-1">Region (16 Regions)</label>
-                    <select
-                      value={config.region}
-                      onChange={(e) => handleSelectRegion(e.target.value)}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-2 py-1.5 text-xs text-slate-100 font-semibold focus:outline-none focus:border-amber-500"
-                    >
-                      {GHANA_REGIONS.map((r) => (
-                        <option key={r.code} value={r.name}>
-                          {r.name} ({r.code})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                {/* Regional Surveyor Abbreviation */}
-                <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <label className="text-slate-300 text-xs font-bold flex items-center gap-1.5">
-                      <Building className="w-3.5 h-3.5 text-amber-400" /> Regional Surveyor Code in Brackets
-                    </label>
-                    <span className="text-[10px] text-amber-400 font-mono">e.g. Regional Surveyor, ({config.regionalSurveyorCode || 'GAR'})</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <input
-                        type="text"
-                        placeholder="e.g. GAR, AR, CR, WR"
-                        value={config.regionalSurveyorCode}
-                        onChange={(e) => setConfig({ ...config, regionalSurveyorCode: e.target.value.toUpperCase() })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs font-mono font-bold text-amber-300 focus:outline-none focus:border-amber-500"
-                      />
-                    </div>
-                    <div className="text-[11px] text-slate-400 flex items-center">
-                      Represents the administrative region (e.g. GAR = Greater Accra, AR = Ashanti)
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-slate-400 text-xs font-medium mb-1">Legend / Edging</label>
-                    <input
-                      type="text"
-                      value={config.legendDescription}
-                      onChange={(e) => setConfig({ ...config, legendDescription: e.target.value })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 font-serif italic focus:outline-none focus:border-amber-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-slate-400 text-xs font-medium mb-1">Scale Display</label>
-                    <input
-                      type="text"
-                      value={config.scaleText}
-                      onChange={(e) => setConfig({ ...config, scaleText: e.target.value })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 font-serif focus:outline-none focus:border-amber-500"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Licensed Surveyor & Regional Approvals */}
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
-                <div className="border-b border-slate-800 pb-2 flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-2">
-                    <ShieldCheck className="w-4 h-4" /> Licensed Surveyor Certification
-                  </h3>
-                  <span className="text-[11px] text-slate-400 font-mono">
-                    Official Lands Commission Standard
-                  </span>
-                </div>
-
-                <div>
-                  <label className="block text-slate-400 text-xs font-medium mb-1">Licensed Surveyor Name</label>
-                  <input
-                    type="text"
-                    value={config.surveyorName}
-                    onChange={(e) => setConfig({ ...config, surveyorName: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 font-serif font-bold focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-slate-400 text-xs font-medium mb-1">License / Reg No.</label>
-                    <input
-                      type="text"
-                      value={config.surveyorLicenseNo}
-                      onChange={(e) => setConfig({ ...config, surveyorLicenseNo: e.target.value })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 font-mono focus:outline-none focus:border-emerald-500"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-slate-400 text-xs font-medium mb-1">Survey Date</label>
-                    <input
-                      type="text"
-                      value={config.surveyDate}
-                      onChange={(e) => setConfig({ ...config, surveyDate: e.target.value })}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 font-mono focus:outline-none focus:border-emerald-500"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-slate-400 text-xs font-medium mb-1">Surveyor Postal Address</label>
-                  <input
-                    type="text"
-                    value={config.surveyorAddress}
-                    onChange={(e) => setConfig({ ...config, surveyorAddress: e.target.value })}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 font-mono focus:outline-none focus:border-emerald-500"
-                  />
-                </div>
-
-                <div className="p-3 bg-slate-950/80 rounded-xl border border-slate-800 text-xs text-slate-400 flex items-start gap-2">
-                  <span className="text-amber-400 font-bold">•</span>
-                  <span>
-                    The <strong>Approved Seal</strong> and <strong>Approved By</strong> signature sections are left blank on the printed cadastral plan. These are officially endorsed by the Regional Surveyor (Survey & Mapping Division, Lands Commission) upon plan submission and statutory approval.
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'table' && (
-            <div className="no-print max-w-4xl mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6 animate-in fade-in duration-150">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                <div>
-                  <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
-                    <TableIcon className="w-4 h-4" /> Plan Data Table Manager
-                  </h3>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Customize rows and columns displayed in the official site plan data table.
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={handleAddTableColumn}
-                    className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
-                  >
-                    <Columns className="w-3.5 h-3.5" /> + Add Column
-                  </button>
-                  <button
-                    onClick={handleAddTableRow}
-                    className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> + Add Row
-                  </button>
-                </div>
-              </div>
-
-              {/* Custom Columns List */}
-              {(config.customColumns && config.customColumns.length > 0) && (
-                <div className="bg-slate-950 p-3 rounded-xl border border-slate-800">
-                  <div className="text-xs font-bold text-slate-300 mb-2">Custom Added Columns:</div>
-                  <div className="flex flex-wrap gap-2">
-                    {config.customColumns.map((col) => (
-                      <div
-                        key={col.id}
-                        className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs text-amber-300 font-mono font-bold"
-                      >
-                        <span>{col.label}</span>
-                        <button
-                          onClick={() => handleRemoveTableColumn(col.id)}
-                          className="text-red-400 hover:text-red-300"
-                          title="Remove column"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Beacons / Boundary Schedule List with Inline Renaming */}
-              <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3">
-                <div className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center justify-between">
-                  <span>Parcel Beacons ({config.beacons.length} Corners)</span>
-                  <span className="text-[10px] text-slate-400 font-normal">Edit names below or double click directly on the canvas</span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {config.beacons.map((b, idx) => (
-                    <div key={b.id || idx} className="p-2.5 bg-slate-900 rounded-lg border border-slate-800 flex items-center justify-between gap-2">
-                      <div className="text-xs font-mono">
-                        <span className="text-slate-400 text-[10px]">Corner {idx + 1}: </span>
-                        <input
-                          type="text"
-                          value={b.name}
-                          onChange={(e) => handleRenameBeacon(b.id, e.target.value)}
-                          className="bg-slate-950 border border-slate-700 rounded px-2 py-0.5 text-xs text-amber-300 font-bold font-mono focus:outline-none focus:border-amber-500"
-                        />
-                      </div>
-                      <div className="text-[10px] font-mono text-slate-400 text-right">
-                        <div>E: {b.eastingFt.toFixed(1)}</div>
-                        <div>N: {b.northingFt.toFixed(1)}</div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Custom Extra Rows */}
-              {(config.customRows && config.customRows.length > 0) && (
-                <div className="bg-slate-950 p-4 rounded-xl border border-slate-800 space-y-3">
-                  <div className="text-xs font-bold text-slate-300 uppercase tracking-wider">
-                    Custom Extra Rows ({config.customRows.length})
-                  </div>
-                  <div className="space-y-2">
-                    {config.customRows.map((row) => (
-                      <div key={row.id} className="p-3 bg-slate-900 rounded-lg border border-slate-800 grid grid-cols-6 gap-2 items-center text-xs">
-                        <input
-                          type="text"
-                          value={row.beaconFrom}
-                          onChange={(e) => handleUpdateCustomRowCell(row.id, 'beaconFrom', e.target.value)}
-                          placeholder="From"
-                          className="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-200 font-mono text-[11px]"
-                        />
-                        <input
-                          type="text"
-                          value={row.northingX || ''}
-                          onChange={(e) => handleUpdateCustomRowCell(row.id, 'northingX', e.target.value)}
-                          placeholder="Northing"
-                          className="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-200 font-mono text-[11px]"
-                        />
-                        <input
-                          type="text"
-                          value={row.eastingY || ''}
-                          onChange={(e) => handleUpdateCustomRowCell(row.id, 'eastingY', e.target.value)}
-                          placeholder="Easting"
-                          className="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-200 font-mono text-[11px]"
-                        />
-                        <input
-                          type="text"
-                          value={row.distanceFt || ''}
-                          onChange={(e) => handleUpdateCustomRowCell(row.id, 'distanceFt', e.target.value)}
-                          placeholder="Dist (ft)"
-                          className="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-200 font-mono text-[11px]"
-                        />
-                        <input
-                          type="text"
-                          value={row.beaconTo}
-                          onChange={(e) => handleUpdateCustomRowCell(row.id, 'beaconTo', e.target.value)}
-                          placeholder="To"
-                          className="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-200 font-mono text-[11px]"
-                        />
-                        <button
-                          onClick={() => handleRemoveTableRow(row.id)}
-                          className="p-1.5 text-red-400 hover:text-red-300 flex items-center justify-center"
-                          title="Delete row"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {activeTab === 'grid' && (
-            <div className="no-print max-w-3xl mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6 animate-in fade-in duration-150">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                <div>
-                  <h3 className="text-sm font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-2">
-                    <Compass className="w-4 h-4" /> 4-Line Grid Intersections & Centering
-                  </h3>
-                  <p className="text-xs text-slate-400 mt-0.5">
-                    Controls the 4 intersecting Easting/Northing lines forming the square around the plot.
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => handleAutoCenterGrid(1000)}
-                    className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" /> Auto-Center 1,000 ft Grid
-                  </button>
-                  <button
-                    onClick={() => handleAutoCenterGrid(500)}
-                    className="px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" /> Auto-Center 500 ft Grid
-                  </button>
-                </div>
-              </div>
-
-              {/* 4 Intersection Corners Matrix */}
-              <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 space-y-4">
-                <div className="text-xs font-bold text-slate-300 uppercase tracking-wider">
-                  Corner Intersections Matrix (Ghana Grid Survey Feet)
-                </div>
-
-                <div className="grid grid-cols-2 gap-4 text-xs font-mono">
-                  <div className="p-3 bg-slate-900 rounded-xl border border-slate-800">
-                    <div className="text-[11px] font-bold text-amber-400 mb-1">Top-Left Corner</div>
-                    <div>Easting: <span className="text-slate-100 font-bold">{config.eastingMin.toLocaleString()}</span></div>
-                    <div>Northing: <span className="text-slate-100 font-bold">{config.northingMax.toLocaleString()}</span></div>
-                  </div>
-
-                  <div className="p-3 bg-slate-900 rounded-xl border border-slate-800">
-                    <div className="text-[11px] font-bold text-amber-400 mb-1">Top-Right Corner</div>
-                    <div>Easting: <span className="text-slate-100 font-bold">{config.eastingMax.toLocaleString()}</span></div>
-                    <div>Northing: <span className="text-slate-100 font-bold">{config.northingMax.toLocaleString()}</span></div>
-                  </div>
-
-                  <div className="p-3 bg-slate-900 rounded-xl border border-slate-800">
-                    <div className="text-[11px] font-bold text-amber-400 mb-1">Bottom-Left Corner</div>
-                    <div>Easting: <span className="text-slate-100 font-bold">{config.eastingMin.toLocaleString()}</span></div>
-                    <div>Northing: <span className="text-slate-100 font-bold">{config.northingMin.toLocaleString()}</span></div>
-                  </div>
-
-                  <div className="p-3 bg-slate-900 rounded-xl border border-slate-800">
-                    <div className="text-[11px] font-bold text-amber-400 mb-1">Bottom-Right Corner</div>
-                    <div>Easting: <span className="text-slate-100 font-bold">{config.eastingMax.toLocaleString()}</span></div>
-                    <div>Northing: <span className="text-slate-100 font-bold">{config.northingMin.toLocaleString()}</span></div>
-                  </div>
-                </div>
-
-                {/* Direct Coordinate Inputs */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-                  <div>
-                    <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Easting Min (ft)</label>
-                    <input
-                      type="number"
-                      step={500}
-                      value={config.eastingMin}
-                      onChange={(e) => setConfig({ ...config, eastingMin: Number(e.target.value) })}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Easting Max (ft)</label>
-                    <input
-                      type="number"
-                      step={500}
-                      value={config.eastingMax}
-                      onChange={(e) => setConfig({ ...config, eastingMax: Number(e.target.value) })}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Northing Min (ft)</label>
-                    <input
-                      type="number"
-                      step={500}
-                      value={config.northingMin}
-                      onChange={(e) => setConfig({ ...config, northingMin: Number(e.target.value) })}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 font-mono font-bold"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Northing Max (ft)</label>
-                    <input
-                      type="number"
-                      step={500}
-                      value={config.northingMax}
-                      onChange={(e) => setConfig({ ...config, northingMax: Number(e.target.value) })}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 font-mono font-bold"
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
+          {activeTab !== 'preview' && (
+            <CadastralPlanForms
+              activeTab={activeTab}
+              config={config}
+              onUpdateConfig={handleUpdateConfig}
+              onAutoCenterGrid={handleAutoCenterGrid}
+              onAddTableColumn={handleAddTableColumn}
+              onRemoveTableColumn={handleRemoveTableColumn}
+              onAddTableRow={handleAddTableRow}
+              onRemoveTableRow={handleRemoveTableRow}
+            />
           )}
 
           {/* Cadastral Sheet Preview & Print Container */}
@@ -1063,7 +766,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
               <div className="flex items-center gap-2">
                 <Move className="w-4 h-4 text-amber-400 flex-shrink-0" />
                 <span>
-                  <strong>Interactive Canvas & Movable Labels:</strong> Drag any corner beacon label to reposition it if overlapping. Double-click any label, text, or table cell to edit.
+                  <strong>Interactive Canvas & Movable Labels:</strong> Drag any corner beacon label to reposition it. Double-click any label, text, or table cell to edit.
                 </span>
               </div>
               <div className="flex items-center gap-3">
@@ -1090,710 +793,99 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
               style={{ width: '794px', height: '1120px' }}
               className="bg-white text-black font-serif p-6 shadow-2xl relative select-none border border-neutral-300 box-border flex flex-col justify-between"
             >
-                {/* 1. Master Outer Border with Crisp 2.5px Neatline & Clean Intersecting Margins */}
-                <div className="border-[2.5px] border-black w-full h-full flex flex-col justify-between box-border">
-                  
-                  {/* Top Block: Title, Clients & Subtitle */}
-                  <div className="text-center border-b-[2px] border-black pt-2 pb-2 px-4 flex-shrink-0">
-                    <h1 className="text-xl sm:text-2xl font-bold tracking-widest uppercase font-serif mb-0.5">
-                      <InlineText
-                        value={config.title}
-                        onChange={(val) => setConfig({ ...config, title: val })}
-                        className="font-bold tracking-widest"
-                        isEditingGlobal={showEditHints}
-                      />
-                    </h1>
+              {/* 1. Master Outer Border with Crisp 2.5px Neatline & Clean Intersecting Margins */}
+              <div className="border-[2.5px] border-black w-full h-full flex flex-col justify-between box-border relative">
+                {/* Header: Title, Client, Scale, Area, Locality/District/Region */}
+                <CadastralPlanHeader
+                  config={config}
+                  onUpdateConfig={handleUpdateConfig}
+                  showEditHints={showEditHints}
+                  customAreaText={customAreaText}
+                  onUpdateAreaText={setCustomAreaText}
+                  calculatedAreaText={`Area = ${area.acres.toFixed(2)} Acres Or ${area.hectares.toFixed(2)} Hectares`}
+                />
 
-                    <div className="text-xs sm:text-sm font-semibold uppercase tracking-wider font-serif">
-                      for{' '}
-                      <InlineText
-                        value={config.clientNames}
-                        onChange={(val) => setConfig({ ...config, clientNames: val })}
-                        className="font-bold underline decoration-1 underline-offset-2"
-                        isEditingGlobal={showEditHints}
-                      />
-                    </div>
+                {/* Main Cadastral Map Canvas & 4-Line Grid Intersections */}
+                <div className="relative flex-1 flex flex-col items-center justify-center overflow-hidden">
+                  <CadastralMapCanvas
+                    config={config}
+                    showEditHints={showEditHints}
+                    onUpdateConfig={handleUpdateConfig}
+                    onRenameBeacon={handleRenameBeacon}
+                    editingBeaconId={editingBeaconId}
+                    setEditingBeaconId={setEditingBeaconId}
+                    draggingBeaconId={draggingBeaconId}
+                    onLabelMouseDown={handleLabelMouseDown}
+                    inquiryMode={inquiryMode}
+                    clickedInquiryPoints={clickedInquiryPoints}
+                    onCanvasClick={handleCanvasClick}
+                    onBeaconClick={handleBeaconClick}
+                  />
 
-                    <div className="text-xs italic font-serif mt-0.5 text-neutral-800">
-                      —{' '}
-                      <InlineText
-                        value={config.legendDescription}
-                        onChange={(val) => setConfig({ ...config, legendDescription: val })}
-                        className="italic"
-                        isEditingGlobal={showEditHints}
-                      />{' '}
-                      —
-                    </div>
-
-                    {/* Scale & Computed Area Bar */}
-                    <div className="flex items-center justify-between mt-1.5 pt-1 px-2 text-xs font-serif border-t border-neutral-400">
-                      <div className="font-bold">
-                        <InlineText
-                          value={config.scaleText}
-                          onChange={(val) => setConfig({ ...config, scaleText: val })}
-                          className="font-bold"
-                          isEditingGlobal={showEditHints}
-                        />
-                      </div>
-                      <div className="font-bold">
-                        <InlineText
-                          value={customAreaText || `Area = ${area.acres.toFixed(2)} Acres Or ${area.hectares.toFixed(2)} Hectares`}
-                          onChange={(val) => setCustomAreaText(val)}
-                          className="font-bold"
-                          isEditingGlobal={showEditHints}
-                          title="Double-click to edit or override Area text"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Locality / District / Region Header Grid with Crisp Edge-to-Edge Divider Intersections */}
-                  <div className="grid grid-cols-3 text-center border-b-[2px] border-black text-xs font-serif divide-x-[2px] divide-black flex-shrink-0">
-                    <div className="py-1 px-2">
-                      <div className="font-bold uppercase tracking-wider text-[9.5px]">LOCALITY</div>
-                      <div className="font-serif font-semibold text-xs sm:text-sm uppercase mt-0.5">
-                        <InlineText
-                          value={config.locality}
-                          onChange={(val) => setConfig({ ...config, locality: val })}
-                          className="font-semibold"
-                          isEditingGlobal={showEditHints}
-                        />
-                      </div>
-                    </div>
-                    <div className="py-1 px-2">
-                      <div className="font-bold uppercase tracking-wider text-[9.5px]">DISTRICT</div>
-                      <div className="font-serif font-semibold text-xs sm:text-sm uppercase mt-0.5">
-                        <InlineText
-                          value={config.district}
-                          onChange={(val) => setConfig({ ...config, district: val })}
-                          className="font-semibold"
-                          isEditingGlobal={showEditHints}
-                        />
-                      </div>
-                    </div>
-                    <div className="py-1 px-2">
-                      <div className="font-bold uppercase tracking-wider text-[9.5px]">REGION</div>
-                      <div className="font-serif font-semibold text-xs sm:text-sm uppercase mt-0.5">
-                        <InlineText
-                          value={config.region}
-                          onChange={(val) => setConfig({ ...config, region: val })}
-                          className="font-semibold"
-                          isEditingGlobal={showEditHints}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Main Cadastral Map Canvas & 4-Line Grid Intersections */}
-                  <div className="relative flex-1 flex flex-col items-center justify-center min-h-[500px] overflow-hidden">
-                    {/* SVG Map Rendering with Exact Intersecting Grid Lines & Crosshairs */}
-                    <svg
-                      width={mapBoxWidth}
-                      height={mapBoxHeight}
-                      viewBox={`0 0 ${mapBoxWidth} ${mapBoxHeight}`}
-                      className="overflow-visible"
-                    >
-                      {/* Grid Outer Neatlines */}
-                      <rect
-                        x={gridMarginX}
-                        y={gridMarginY}
-                        width={gridInnerWidth}
-                        height={gridInnerHeight}
-                        fill="#ffffff"
-                        stroke="#000000"
-                        strokeWidth="1.5"
-                      />
-
-                      {/* 4 Intersecting Grid Lines with Full Neatline Crossing & Outer Ticks */}
-                      {/* Vertical Left Line (Easting Min) */}
-                      <line
-                        x1={toSvgX(config.eastingMin)}
-                        y1={gridMarginY - 14}
-                        x2={toSvgX(config.eastingMin)}
-                        y2={mapBoxHeight - gridMarginY + 14}
-                        stroke="#000000"
-                        strokeWidth="0.8"
-                      />
-                      {/* Vertical Right Line (Easting Max) */}
-                      <line
-                        x1={toSvgX(config.eastingMax)}
-                        y1={gridMarginY - 14}
-                        x2={toSvgX(config.eastingMax)}
-                        y2={mapBoxHeight - gridMarginY + 14}
-                        stroke="#000000"
-                        strokeWidth="0.8"
-                      />
-
-                      {/* Horizontal Top Line (Northing Max) */}
-                      <line
-                        x1={gridMarginX - 14}
-                        y1={toSvgY(config.northingMax)}
-                        x2={mapBoxWidth - gridMarginX + 14}
-                        y2={toSvgY(config.northingMax)}
-                        stroke="#000000"
-                        strokeWidth="0.8"
-                      />
-                      {/* Horizontal Bottom Line (Northing Min) */}
-                      <line
-                        x1={gridMarginX - 14}
-                        y1={toSvgY(config.northingMin)}
-                        x2={mapBoxWidth - gridMarginX + 14}
-                        y2={toSvgY(config.northingMin)}
-                        stroke="#000000"
-                        strokeWidth="0.8"
-                      />
-
-                      {/* 4 Grid Intersection Crosshairs (+) */}
-                      {[
-                        [toSvgX(config.eastingMin), toSvgY(config.northingMax)],
-                        [toSvgX(config.eastingMax), toSvgY(config.northingMax)],
-                        [toSvgX(config.eastingMin), toSvgY(config.northingMin)],
-                        [toSvgX(config.eastingMax), toSvgY(config.northingMin)],
-                      ].map(([ix, iy], cIdx) => (
-                        <g key={`cross_${cIdx}`}>
-                          <line x1={ix - 6} y1={iy} x2={ix + 6} y2={iy} stroke="#000" strokeWidth="1.2" />
-                          <line x1={ix} y1={iy - 6} x2={ix} y2={iy + 6} stroke="#000" strokeWidth="1.2" />
-                        </g>
-                      ))}
-
-                      {/* Top Grid Labels */}
-                      <text
-                        x={toSvgX(config.eastingMin)}
-                        y={gridMarginY - 18}
-                        textAnchor="middle"
-                        className="text-[11px] font-mono font-bold"
-                        fill="#000"
-                      >
-                        {config.eastingMin}
-                      </text>
-                      <text
-                        x={toSvgX(config.eastingMax)}
-                        y={gridMarginY - 18}
-                        textAnchor="middle"
-                        className="text-[11px] font-mono font-bold"
-                        fill="#000"
-                      >
-                        {config.eastingMax}
-                      </text>
-
-                      {/* Bottom Grid Labels */}
-                      <text
-                        x={toSvgX(config.eastingMin)}
-                        y={mapBoxHeight - gridMarginY + 26}
-                        textAnchor="middle"
-                        className="text-[11px] font-mono font-bold"
-                        fill="#000"
-                      >
-                        {config.eastingMin}
-                      </text>
-                      <text
-                        x={toSvgX(config.eastingMax)}
-                        y={mapBoxHeight - gridMarginY + 26}
-                        textAnchor="middle"
-                        className="text-[11px] font-mono font-bold"
-                        fill="#000"
-                      >
-                        {config.eastingMax}
-                      </text>
-
-                      {/* Left Grid Labels */}
-                      <text
-                        x={gridMarginX - 18}
-                        y={toSvgY(config.northingMax) + 4}
-                        textAnchor="end"
-                        className="text-[11px] font-mono font-bold"
-                        fill="#000"
-                      >
-                        {config.northingMax}
-                      </text>
-                      <text
-                        x={gridMarginX - 18}
-                        y={toSvgY(config.northingMin) + 4}
-                        textAnchor="end"
-                        className="text-[11px] font-mono font-bold"
-                        fill="#000"
-                      >
-                        {config.northingMin}
-                      </text>
-
-                      {/* Right Grid Labels */}
-                      <text
-                        x={mapBoxWidth - gridMarginX + 18}
-                        y={toSvgY(config.northingMax) + 4}
-                        textAnchor="start"
-                        className="text-[11px] font-mono font-bold"
-                        fill="#000"
-                      >
-                        {config.northingMax}
-                      </text>
-                      <text
-                        x={mapBoxWidth - gridMarginX + 18}
-                        y={toSvgY(config.northingMin) + 4}
-                        textAnchor="start"
-                        className="text-[11px] font-mono font-bold"
-                        fill="#000"
-                      >
-                        {config.northingMin}
-                      </text>
-
-                      {/* Draw Parcel Polygon with Standard Edging */}
-                      {config.beacons.length >= 3 && (
-                        <>
-                          <polygon
-                            points={polygonPointsSvg}
-                            fill="#fdf2f8"
-                            fillOpacity="0.5"
-                            stroke="#ec4899"
-                            strokeWidth="4"
-                            strokeLinejoin="round"
-                          />
-                          <polygon
-                            points={polygonPointsSvg}
-                            fill="none"
-                            stroke="#000000"
-                            strokeWidth="1.2"
-                            strokeDasharray="4, 3"
-                          />
-                        </>
-                      )}
-
-                      {/* Render Beacons (Circles & Movable / Double-Click Editable Corner Labels) */}
-                      {config.beacons.map((b, idx) => {
-                        const bx = toSvgX(b.eastingFt);
-                        const by = toSvgY(b.northingFt);
-                        const isEven = idx % 2 === 0;
-                        const isCurrentlyEditing = editingBeaconId === b.id;
-                        const isDraggingThis = draggingBeaconId === b.id;
-                        const offX = b.offsetX || 0;
-                        const offY = b.offsetY || 0;
-
-                        // Default un-offset position
-                        const baseX = isEven ? bx - 8 : bx + 8;
-                        const baseY = by - 6;
-
-                        // Rendered text position with drag offsets
-                        const textX = baseX + offX;
-                        const textY = baseY + offY;
-
-                        return (
-                          <g key={b.id || idx} className="group">
-                            <circle cx={bx} cy={by} r="3.5" fill="#000" stroke="#fff" strokeWidth="1" />
-
-                            {/* Connecting leader line when label is dragged away from beacon anchor */}
-                            {(Math.abs(offX) > 10 || Math.abs(offY) > 10) && (
-                              <line
-                                x1={bx}
-                                y1={by}
-                                x2={textX}
-                                y2={textY}
-                                stroke="#94a3b8"
-                                strokeWidth="0.8"
-                                strokeDasharray="2, 2"
-                              />
-                            )}
-
-                            {isCurrentlyEditing ? (
-                              <foreignObject
-                                x={textX - (isEven ? 132 : 8)}
-                                y={textY - 18}
-                                width="140"
-                                height="32"
-                                className="overflow-visible"
-                              >
-                                <input
-                                  type="text"
-                                  autoFocus
-                                  defaultValue={b.name}
-                                  onBlur={(e) => handleRenameBeacon(b.id, e.target.value)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') handleRenameBeacon(b.id, (e.target as HTMLInputElement).value);
-                                    if (e.key === 'Escape') setEditingBeaconId(null);
-                                  }}
-                                  className="w-full bg-amber-50 text-neutral-900 border-2 border-amber-500 rounded px-1.5 py-0.5 text-[10px] font-serif font-bold shadow-md outline-none"
-                                />
-                              </foreignObject>
-                            ) : (
-                              <g
-                                onMouseDown={(e) => handleLabelMouseDown(b.id, e)}
-                                onDoubleClick={(e) => {
-                                  e.stopPropagation();
-                                  setEditingBeaconId(b.id);
-                                  setNewBeaconName(b.name);
-                                }}
-                                className="cursor-move"
-                              >
-                                {/* Invisible larger touch/click target for smooth dragging and double clicking */}
-                                <rect
-                                  x={isEven ? textX - 102 : textX - 8}
-                                  y={textY - 14}
-                                  width="110"
-                                  height="18"
-                                  fill="transparent"
-                                  className="cursor-move"
-                                />
-                                <text
-                                  x={textX}
-                                  y={textY}
-                                  textAnchor={isEven ? 'end' : 'start'}
-                                  className={`text-[9.5px] font-serif font-bold tracking-tight select-none transition-colors ${
-                                    isDraggingThis
-                                      ? 'fill-amber-600 font-extrabold'
-                                      : 'fill-black hover:fill-amber-700'
-                                  }`}
-                                >
-                                  {b.name}
-                                </text>
-                              </g>
-                            )}
-                          </g>
-                        );
-                      })}
-                    </svg>
-
-                    {/* Standard North Arrow (Left Side) */}
-                    <div className="absolute left-3 top-16 flex flex-col items-center select-none text-center">
-                      <div className="relative flex flex-col items-center">
-                        <svg width="24" height="65" viewBox="0 0 24 65">
-                          <polygon points="12,0 20,40 12,32 4,40" fill="#000" />
-                          <line x1="12" y1="32" x2="12" y2="60" stroke="#000" strokeWidth="1.5" />
-                        </svg>
-                        <span className="font-serif font-black text-sm -mt-1">N</span>
-                      </div>
-                      <div className="text-[7.5px] italic font-serif leading-tight mt-1 text-center whitespace-pre-line text-neutral-800 max-w-[90px]">
-                        <InlineText
-                          value={config.referenceMeridian}
-                          onChange={(val) => setConfig({ ...config, referenceMeridian: val })}
-                          multiline
-                          isEditingGlobal={showEditHints}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Boundary Schedule / Plan Data Table with Add Row/Column and Editable Cells */}
-                    <div className="absolute top-2 right-2 bg-white/95 border border-black p-1 shadow-sm max-w-[370px]">
-                      {/* Table Controls (Hidden in Print) */}
-                      <div className="no-print flex items-center justify-between border-b border-black pb-1 mb-1 px-1">
-                        <span className="text-[8px] font-bold font-serif uppercase tracking-wider">
-                          PLAN DATA
-                        </span>
-                        <div className="flex items-center gap-1.5 text-[8px]">
-                          <button
-                            onClick={handleAddTableColumn}
-                            className="px-1 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold border border-amber-300 cursor-pointer flex items-center gap-0.5"
-                            title="Add a custom column to table"
-                          >
-                            <Plus className="w-2.5 h-2.5" /> Col
-                          </button>
-                          <button
-                            onClick={handleAddTableRow}
-                            className="px-1 py-0.5 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold border border-emerald-300 cursor-pointer flex items-center gap-0.5"
-                            title="Add a custom row to table"
-                          >
-                            <Plus className="w-2.5 h-2.5" /> Row
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Header in Print Mode */}
-                      <div className="hidden print:block text-[8px] font-bold font-serif text-center uppercase tracking-wider border-b border-black pb-0.5 mb-1">
-                        PLAN DATA
-                      </div>
-
-                      <table className="w-full text-[7.5px] font-mono border-collapse">
-                        <thead>
-                          <tr className="border-b border-black text-neutral-800">
-                            <th className="px-1 text-left">BEACON<br/>FROM</th>
-                            <th className="px-1 text-right">NORTHINGS(X)<br/>(FEET)</th>
-                            <th className="px-1 text-right">EASTINGS(Y)<br/>(FEET)</th>
-                            <th className="px-1 text-center">BEARING<br/>DEG. MIN.</th>
-                            <th className="px-1 text-right">DISTANCE<br/>(FEET)</th>
-                            <th className="px-1 text-right">BEACON<br/>TO</th>
-                            {config.customColumns?.map((col) => (
-                              <th key={col.id} className="px-1 text-left font-bold border-l border-neutral-300">
-                                {col.label}
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {boundarySchedule.map((row, idx) => (
-                            <tr key={idx} className="border-b border-neutral-200">
-                              <td className="px-1 py-0.5 text-left font-semibold">
-                                <InlineText
-                                  value={row.beaconFrom}
-                                  onChange={(val) => {
-                                    const b = config.beacons[idx];
-                                    if (b) handleRenameBeacon(b.id, val);
-                                  }}
-                                  isEditingGlobal={showEditHints}
-                                />
-                              </td>
-                              <td className="px-1 py-0.5 text-right">{row.northingX.toFixed(2)}</td>
-                              <td className="px-1 py-0.5 text-right">{row.eastingY.toFixed(2)}</td>
-                              <td className="px-1 py-0.5 text-center">
-                                {row.bearingDeg.toString().padStart(3, '0')} {row.bearingMin.toString().padStart(2, '0')}
-                              </td>
-                              <td className="px-1 py-0.5 text-right">{row.distanceFt.toFixed(1)}</td>
-                              <td className="px-1 py-0.5 text-right font-semibold">
-                                <InlineText
-                                  value={row.beaconTo}
-                                  onChange={(val) => {
-                                    const nextIdx = (idx + 1) % config.beacons.length;
-                                    const nextB = config.beacons[nextIdx];
-                                    if (nextB) handleRenameBeacon(nextB.id, val);
-                                  }}
-                                  isEditingGlobal={showEditHints}
-                                />
-                              </td>
-                              {config.customColumns?.map((col) => (
-                                <td key={col.id} className="px-1 py-0.5 text-left border-l border-neutral-200">
-                                  <InlineText
-                                    value={row.customValues?.[col.id] || ''}
-                                    placeholder="—"
-                                    onChange={(val) => {
-                                      row.customValues = { ...(row.customValues || {}), [col.id]: val };
-                                    }}
-                                    isEditingGlobal={showEditHints}
-                                  />
-                                </td>
-                              ))}
-                            </tr>
-                          ))}
-
-                          {/* Tie Lines */}
-                          {config.tieLines?.map((tie, idx) => (
-                            <tr key={`tie_${idx}`} className="border-t border-black text-neutral-700 bg-neutral-50 font-semibold">
-                              <td className="px-1 py-0.5 text-left">
-                                <InlineText
-                                  value={tie.beaconFrom}
-                                  onChange={(val) => {
-                                    setConfig((prev) => ({
-                                      ...prev,
-                                      tieLines: prev.tieLines?.map((t, tIdx) => tIdx === idx ? { ...t, beaconFrom: val } : t),
-                                    }));
-                                  }}
-                                  isEditingGlobal={showEditHints}
-                                />
-                              </td>
-                              <td className="px-1 py-0.5 text-right">{tie.northingX.toFixed(2)}</td>
-                              <td className="px-1 py-0.5 text-right">{tie.eastingY.toFixed(2)}</td>
-                              <td className="px-1 py-0.5 text-center">
-                                {tie.bearingDeg.toString().padStart(3, '0')} {tie.bearingMin.toString().padStart(2, '0')}
-                              </td>
-                              <td className="px-1 py-0.5 text-right">{tie.distanceFt.toLocaleString()}</td>
-                              <td className="px-1 py-0.5 text-right font-semibold">
-                                <InlineText
-                                  value={tie.beaconTo}
-                                  onChange={(val) => {
-                                    setConfig((prev) => ({
-                                      ...prev,
-                                      tieLines: prev.tieLines?.map((t, tIdx) => tIdx === idx ? { ...t, beaconTo: val } : t),
-                                    }));
-                                  }}
-                                  isEditingGlobal={showEditHints}
-                                />
-                              </td>
-                              {config.customColumns?.map((col) => (
-                                <td key={col.id} className="px-1 py-0.5 text-left border-l border-neutral-200">
-                                  <InlineText
-                                    value={tie.customValues?.[col.id] || ''}
-                                    placeholder="—"
-                                    onChange={(val) => {
-                                      tie.customValues = { ...(tie.customValues || {}), [col.id]: val };
-                                    }}
-                                    isEditingGlobal={showEditHints}
-                                  />
-                                </td>
-                              ))}
-                            </tr>
-                          ))}
-
-                          {/* User Added Custom Rows */}
-                          {config.customRows?.map((crow) => (
-                            <tr key={crow.id} className="border-b border-dashed border-neutral-300 text-neutral-800 bg-amber-50/30">
-                              <td className="px-1 py-0.5 text-left font-semibold">
-                                <InlineText
-                                  value={crow.beaconFrom}
-                                  onChange={(val) => handleUpdateCustomRowCell(crow.id, 'beaconFrom', val)}
-                                  isEditingGlobal={showEditHints}
-                                />
-                              </td>
-                              <td className="px-1 py-0.5 text-right">
-                                <InlineText
-                                  value={String(crow.northingX || '')}
-                                  onChange={(val) => handleUpdateCustomRowCell(crow.id, 'northingX', val)}
-                                  isEditingGlobal={showEditHints}
-                                />
-                              </td>
-                              <td className="px-1 py-0.5 text-right">
-                                <InlineText
-                                  value={String(crow.eastingY || '')}
-                                  onChange={(val) => handleUpdateCustomRowCell(crow.id, 'eastingY', val)}
-                                  isEditingGlobal={showEditHints}
-                                />
-                              </td>
-                              <td className="px-1 py-0.5 text-center">
-                                <InlineText
-                                  value={`${crow.bearingDeg || '00'} ${crow.bearingMin || '00'}`}
-                                  onChange={(val) => {
-                                    const parts = val.split(' ');
-                                    handleUpdateCustomRowCell(crow.id, 'bearingDeg', parts[0] || '00');
-                                    handleUpdateCustomRowCell(crow.id, 'bearingMin', parts[1] || '00');
-                                  }}
-                                  isEditingGlobal={showEditHints}
-                                />
-                              </td>
-                              <td className="px-1 py-0.5 text-right">
-                                <InlineText
-                                  value={String(crow.distanceFt || '')}
-                                  onChange={(val) => handleUpdateCustomRowCell(crow.id, 'distanceFt', val)}
-                                  isEditingGlobal={showEditHints}
-                                />
-                              </td>
-                              <td className="px-1 py-0.5 text-right font-semibold">
-                                <InlineText
-                                  value={crow.beaconTo}
-                                  onChange={(val) => handleUpdateCustomRowCell(crow.id, 'beaconTo', val)}
-                                  isEditingGlobal={showEditHints}
-                                />
-                              </td>
-                              {config.customColumns?.map((col) => (
-                                <td key={col.id} className="px-1 py-0.5 text-left border-l border-neutral-200">
-                                  <InlineText
-                                    value={crow.customValues?.[col.id] || ''}
-                                    placeholder="—"
-                                    onChange={(val) => handleUpdateCustomRowCell(crow.id, col.id, val)}
-                                    isEditingGlobal={showEditHints}
-                                  />
-                                </td>
-                              ))}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </div>
-
-                  {/* Bottom Footer: Official Survey Certification & Approval Boxes */}
-                  <div className="border-t-[2px] border-black grid grid-cols-[1.2fr_0.9fr_0.9fr] text-xs font-serif flex-shrink-0 min-h-[110px]">
-                    {/* Left Column: Licensed Surveyor Certification */}
-                    <div className="p-2 flex flex-col justify-between border-r-[2px] border-black">
-                      {/* Top Certification Statement */}
-                      <div className="text-[8.5px] italic leading-[1.3] text-black">
-                        <span>I,</span>
-                        <span className="inline-block mx-1 font-bold not-italic tracking-wide">
-                          <InlineText
-                            value={config.surveyorName}
-                            onChange={(val) => setConfig({ ...config, surveyorName: val })}
-                            className="font-bold not-italic font-serif"
-                            isEditingGlobal={showEditHints}
-                          />
-                        </span>
-                        <span className="tracking-widest text-neutral-400 font-mono text-[7px]">...........................</span>
-                        <span className="not-italic">licensed surveyor,</span>
-                        <div className="mt-0.5">
-                          certify that this plan is faithfully and correctly executed and accurately shows the land within the limits of the description given to me by my client.
-                        </div>
-                      </div>
-
-                      {/* Bottom Surveyor Signature & Date */}
-                      <div className="mt-2 pt-1 flex flex-col gap-1">
-                        {/* Signature Line and License Number */}
-                        <div className="text-right">
-                          <div className="tracking-widest text-neutral-400 font-mono text-[7.5px] leading-none mb-0.5">
-                            .......................................................
-                          </div>
-                          <div className="text-[8px] font-serif font-bold uppercase tracking-wider text-black">
-                            LICENSED SURVEYOR NO.{' '}
-                            <span className="font-mono underline font-bold">
-                              <InlineText
-                                value={config.surveyorLicenseNo.replace(/^No\.?\s*/i, '')}
-                                onChange={(val) => setConfig({ ...config, surveyorLicenseNo: val })}
-                                className="font-mono underline font-bold"
-                                isEditingGlobal={showEditHints}
-                              />
-                            </span>
-                          </div>
-                        </div>
-
-                        {/* Date */}
-                        <div className="text-[8.5px] font-serif font-normal text-black flex items-center gap-1">
-                          <span>Date.</span>
-                          <span className="font-serif">
-                            <InlineText
-                              value={config.surveyDate}
-                              onChange={(val) => setConfig({ ...config, surveyDate: val })}
-                              className="font-serif"
-                              isEditingGlobal={showEditHints}
-                            />
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Middle Column: APPROVED SEAL: */}
-                    <div className="p-2 flex flex-col justify-start border-r-[2px] border-black">
-                      <div className="text-[8.5px] font-serif font-normal uppercase text-black">
-                        APPROVED SEAL:
-                      </div>
-                    </div>
-
-                    {/* Right Column: Regional Surveyor Approval & Signature Line */}
-                    <div className="p-2 flex flex-col justify-end">
-                      <div className="text-center w-full">
-                        {/* Dotted Signature Line */}
-                        <div className="tracking-widest text-neutral-400 font-mono text-[7.5px] leading-none mb-1">
-                          ...................................................
-                        </div>
-                        {/* Authority Title */}
-                        <div className="text-[8px] font-serif text-black leading-tight">
-                          for: Director of Surveys
-                        </div>
-                        <div className="text-[8.5px] font-serif font-medium text-black leading-tight mt-0.5">
-                          Regional Surveyor,
-                          <InlineText
-                            value={config.regionalSurveyorCode || 'GAR'}
-                            onChange={(val) => setConfig({ ...config, regionalSurveyorCode: val.toUpperCase() })}
-                            className="font-serif font-medium text-black ml-0.5"
-                            title="Double-click to change Region Code (e.g. GAR, AR, WR, CR)"
-                            isEditingGlobal={showEditHints}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                  {/* Plan Data Table Overlay */}
+                  <CadastralPlanDataTable
+                    config={config}
+                    boundarySchedule={boundarySchedule}
+                    showEditHints={showEditHints}
+                    onRenameBeacon={handleRenameBeacon}
+                    onAddTableColumn={handleAddTableColumn}
+                    onAddTableRow={handleAddTableRow}
+                    onUpdateCustomRowCell={handleUpdateCustomRowCell}
+                    onUpdateTieLineBeacon={handleUpdateTieLineBeacon}
+                    onUpdateTieLineCustomValue={handleUpdateTieLineCustomValue}
+                    onUpdateScheduleCustomValue={handleUpdateScheduleCustomValue}
+                  />
                 </div>
+
+                {/* Official Cadastral Footer Block */}
+                <CadastralPlanFooter
+                  config={config}
+                  onUpdateConfig={handleUpdateConfig}
+                  showEditHints={showEditHints}
+                />
               </div>
             </div>
-          </div>
 
-        {/* Modal Bottom Actions (Hidden during print) */}
-        <div className="no-print px-5 py-3.5 bg-slate-950 border-t border-slate-800 flex items-center justify-between flex-shrink-0">
-          <div className="flex items-center gap-2 text-xs text-slate-400">
-            {exportNotice ? (
-              <span className="text-emerald-400 font-bold flex items-center gap-1.5 animate-pulse">
-                <Check className="w-4 h-4" /> {exportNotice}
-              </span>
-            ) : (
-              <span>
-                Region Code: <strong className="text-amber-400">({config.regionalSurveyorCode || 'GAR'})</strong> • Standard Scale: <strong>1:2500</strong> on A4 Sheet
-              </span>
+            {/* INQUIRY & INSPECTION TERMINAL AT BOTTOM */}
+            <CadastralInquiryTerminal
+              inquiryMode={inquiryMode}
+              onSetInquiryMode={setInquiryMode}
+              clickedPoints={clickedInquiryPoints}
+              onClearPoints={() => setClickedInquiryPoints([])}
+              logs={inquiryLogs}
+              onClearLogs={() => setInquiryLogs([])}
+              isMinimized={isTerminalMinimized}
+              onToggleMinimize={() => setIsTerminalMinimized(!isTerminalMinimized)}
+              defaultDatumElevation={datumElevation}
+              onUpdateDatumElevation={setDatumElevation}
+            />
+          </div>
+        </div>
+
+        {/* Modal Bottom Footer Actions */}
+        <div className="no-print px-6 py-3.5 bg-slate-950 border-t border-slate-800 flex items-center justify-between flex-shrink-0">
+          <div className="flex items-center gap-2 text-xs text-slate-400 font-mono">
+            {exportNotice && (
+              <span className="text-amber-400 font-semibold animate-pulse">{exportNotice}</span>
+            )}
+            {!exportNotice && (
+              <span>Standard 4-line Grid: Easting {config.eastingMin}–{config.eastingMax} | Northing {config.northingMin}–{config.northingMax}</span>
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <button
               onClick={handlePrint}
-              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold transition-colors cursor-pointer flex items-center gap-2"
+              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center gap-2 border border-slate-700 transition-colors cursor-pointer"
             >
               <Printer className="w-4 h-4" /> Print / Save as PDF
             </button>
             <button
               onClick={handleDownloadPng}
               disabled={isExporting}
-              className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-xs font-bold transition-all shadow-lg shadow-amber-500/20 cursor-pointer flex items-center gap-2"
+              className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-2 shadow-lg shadow-amber-500/20 transition-all cursor-pointer disabled:opacity-50"
             >
-              <Download className="w-4 h-4" /> {isExporting ? 'Generating...' : 'Export High-Res PNG'}
+              <Download className="w-4 h-4" /> Export High-Res PNG
             </button>
           </div>
         </div>
