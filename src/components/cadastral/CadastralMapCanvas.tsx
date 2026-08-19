@@ -13,6 +13,7 @@ interface CadastralMapCanvasProps {
   setEditingBeaconId: (id: string | null) => void;
   draggingBeaconId: string | null;
   onLabelMouseDown: (beaconId: string, e: React.MouseEvent) => void;
+  onNorthArrowMouseDown?: (e: React.MouseEvent) => void;
   // Inquiry tool props
   inquiryMode: InquiryMode;
   clickedInquiryPoints: InquiryPoint[];
@@ -29,6 +30,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
   setEditingBeaconId,
   draggingBeaconId,
   onLabelMouseDown,
+  onNorthArrowMouseDown,
   inquiryMode,
   clickedInquiryPoints,
   onCanvasClick,
@@ -398,18 +400,37 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
         )}
       </svg>
 
-      {/* Standard Cadastral True North Arrow & Reference Meridian Indicator */}
-      <div className="absolute top-2 left-3 flex flex-col items-center">
-        <div className="flex flex-col items-center">
-          <svg width="28" height="50" viewBox="0 0 28 50" className="overflow-visible">
+      {/* Standard Cadastral True North Arrow & Reference Meridian Indicator (Movable) */}
+      <div
+        style={
+          config.northArrowPosition
+            ? {
+                position: 'absolute',
+                left: `${config.northArrowPosition.x}px`,
+                top: `${config.northArrowPosition.y}px`,
+              }
+            : {
+                position: 'absolute',
+                top: '100px', // Default: at the left beside the 1000 feet grid line
+                left: '8px',
+              }
+        }
+        className="flex flex-col items-center z-20 select-none group"
+      >
+        <div
+          onMouseDown={onNorthArrowMouseDown}
+          className="flex flex-col items-center cursor-move p-1 rounded hover:bg-slate-200/50 transition-colors"
+          title="Click and drag to lift and position North Arrow anywhere on the cadastral plan"
+        >
+          <svg width="28" height="50" viewBox="0 0 28 50" className="overflow-visible pointer-events-none">
             {/* Traditional Lands Commission Star/Fletched North Arrow */}
             <path d="M 14 2 L 20 38 L 14 30 L 8 38 Z" fill="#000000" stroke="#000000" strokeWidth="1" />
             <path d="M 14 2 L 14 30 L 8 38 Z" fill="#ffffff" stroke="#000000" strokeWidth="0.8" />
             <line x1="14" y1="30" x2="14" y2="46" stroke="#000000" strokeWidth="1.5" />
           </svg>
-          <span className="font-serif font-black text-sm -mt-1">N</span>
+          <span className="font-serif font-black text-sm -mt-1 pointer-events-none">N</span>
         </div>
-        <div className="text-[7.5px] italic font-serif leading-tight mt-1 text-center whitespace-pre-line text-neutral-800 max-w-[90px]">
+        <div className="text-[7.5px] italic font-serif leading-tight mt-0.5 text-center whitespace-pre-line text-neutral-800 max-w-[95px]">
           <InlineText
             value={config.referenceMeridian}
             onChange={(val) => onUpdateConfig({ referenceMeridian: val })}

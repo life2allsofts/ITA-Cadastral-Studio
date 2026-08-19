@@ -71,15 +71,22 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   const [initialOffset, setInitialOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [hasMovedDuringDrag, setHasMovedDuringDrag] = useState(false);
 
-  // Reset all movable label positions back to default
+  // State for dragging Plan Data Table and North Arrow
+  const [draggingElement, setDraggingElement] = useState<'table' | 'northArrow' | null>(null);
+  const [elementDragStartPos, setElementDragStartPos] = useState<{ x: number; y: number } | null>(null);
+  const [elementInitialPos, setElementInitialPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  // Reset all movable element and label positions back to default
   const handleResetLabelOffsets = () => {
     setConfig((prev) => ({
       ...prev,
+      tablePosition: undefined,
+      northArrowPosition: undefined,
       beacons: prev.beacons.map((b) => ({ ...b, offsetX: 0, offsetY: 0 })),
     }));
   };
 
-  // Dragging event handlers
+  // Dragging event handlers for Beacon Labels
   const handleLabelMouseDown = (beaconId: string, e: React.MouseEvent) => {
     e.stopPropagation();
     const beacon = config.beacons.find((b) => b.id === beaconId);
@@ -89,37 +96,83 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     setHasMovedDuringDrag(false);
   };
 
-  const handleMouseMove = useCallback((e: MouseEvent) => {
-    if (!draggingBeaconId || !dragStartPos) return;
-    const dx = e.clientX - dragStartPos.x;
-    const dy = e.clientY - dragStartPos.y;
+  // Dragging handler for Plan Data Table
+  const handleTableMouseDown = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setDraggingElement('table');
+    setElementDragStartPos({ x: e.clientX, y: e.clientY });
+    // Default table pos is roughly centered top: x: (520-470)/2 = 25, y: 6
+    const curPos = config.tablePosition || { x: 25, y: 6 };
+    setElementInitialPos(curPos);
+  };
 
-    if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
-      setHasMovedDuringDrag(true);
+  // Dragging handler for North Arrow
+  const handleNorthArrowMouseDown = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setDraggingElement('northArrow');
+    setElementDragStartPos({ x: e.clientX, y: e.clientY });
+    // Default north arrow pos: x: 8, y: 100
+    const curPos = config.northArrowPosition || { x: 8, y: 100 };
+    setElementInitialPos(curPos);
+  };
+
+  const handleMouseMove = useCallback((e: MouseEvent) => {
+    if (draggingBeaconId && dragStartPos) {
+      const dx = e.clientX - dragStartPos.x;
+      const dy = e.clientY - dragStartPos.y;
+
+      if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
+        setHasMovedDuringDrag(true);
+      }
+
+      const newOffsetX = initialOffset.x + dx;
+      const newOffsetY = initialOffset.y + dy;
+
+      setConfig((prev) => ({
+        ...prev,
+        beacons: prev.beacons.map((b) =>
+          b.id === draggingBeaconId
+            ? { ...b, offsetX: newOffsetX, offsetY: newOffsetY }
+            : b
+        ),
+      }));
+      return;
     }
 
-    const newOffsetX = initialOffset.x + dx;
-    const newOffsetY = initialOffset.y + dy;
+    if (draggingElement && elementDragStartPos) {
+      const dx = e.clientX - elementDragStartPos.x;
+      const dy = e.clientY - elementDragStartPos.y;
 
-    setConfig((prev) => ({
-      ...prev,
-      beacons: prev.beacons.map((b) =>
-        b.id === draggingBeaconId
-          ? { ...b, offsetX: newOffsetX, offsetY: newOffsetY }
-          : b
-      ),
-    }));
-  }, [draggingBeaconId, dragStartPos, initialOffset]);
+      const newX = elementInitialPos.x + dx;
+      const newY = elementInitialPos.y + dy;
+
+      if (draggingElement === 'table') {
+        setConfig((prev) => ({
+          ...prev,
+          tablePosition: { x: newX, y: newY },
+        }));
+      } else if (draggingElement === 'northArrow') {
+        setConfig((prev) => ({
+          ...prev,
+          northArrowPosition: { x: newX, y: newY },
+        }));
+      }
+    }
+  }, [draggingBeaconId, dragStartPos, initialOffset, draggingElement, elementDragStartPos, elementInitialPos]);
 
   const handleMouseUp = useCallback(() => {
     if (draggingBeaconId) {
       setDraggingBeaconId(null);
       setDragStartPos(null);
     }
-  }, [draggingBeaconId]);
+    if (draggingElement) {
+      setDraggingElement(null);
+      setElementDragStartPos(null);
+    }
+  }, [draggingBeaconId, draggingElement]);
 
   useEffect(() => {
-    if (draggingBeaconId) {
+    if (draggingBeaconId || draggingElement) {
       window.addEventListener('mousemove', handleMouseMove);
       window.addEventListener('mouseup', handleMouseUp);
       return () => {
@@ -127,7 +180,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         window.removeEventListener('mouseup', handleMouseUp);
       };
     }
-  }, [draggingBeaconId, handleMouseMove, handleMouseUp]);
+  }, [draggingBeaconId, draggingElement, handleMouseMove, handleMouseUp]);
 
   // Initialize Cadastral Plan Configuration with standard Survey & Mapping Division defaults
   const [config, setConfig] = useState<CadastralPlanConfig>(() => {
@@ -854,6 +907,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                     setEditingBeaconId={setEditingBeaconId}
                     draggingBeaconId={draggingBeaconId}
                     onLabelMouseDown={handleLabelMouseDown}
+                    onNorthArrowMouseDown={handleNorthArrowMouseDown}
                     inquiryMode={inquiryMode}
                     clickedInquiryPoints={clickedInquiryPoints}
                     onCanvasClick={handleCanvasClick}
@@ -872,6 +926,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                     onUpdateTieLineBeacon={handleUpdateTieLineBeacon}
                     onUpdateTieLineCustomValue={handleUpdateTieLineCustomValue}
                     onUpdateScheduleCustomValue={handleUpdateScheduleCustomValue}
+                    onTableMouseDown={handleTableMouseDown}
                   />
                 </div>
 

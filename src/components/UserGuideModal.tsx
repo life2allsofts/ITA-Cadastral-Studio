@@ -72,7 +72,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       ),
     },
     {
-      title: '3. Cadastral Site Plan Generator (v2.0.1)',
+      title: '3. Cadastral Site Plan Studio (v2.0.6)',
       icon: <FileText className="w-5 h-5 text-pink-400" />,
       content: (
         <div className="space-y-2 text-xs leading-relaxed text-slate-300">
@@ -81,22 +81,22 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
           </p>
           <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
             <li>
-              <strong className="text-pink-400">4-Grid Line Geometry:</strong> Standard 1:2,500 scale layout on A4 with 4 intersecting grid lines (1,000 ft or 500 ft intervals) with plot centered.
+              <strong className="text-pink-400">Movable Table & North Arrow:</strong> Lift and drag both the Plan Data table and the True North arrow anywhere on the cadastral canvas. Default North arrow sits beside the 1,000 ft grid line.
             </li>
             <li>
-              <strong className="text-amber-400">Interactive Canvas Editing:</strong> Double-click any corner label (P1, P2...) or text element directly on the plan to edit in real time.
+              <strong className="text-cyan-400">Intersecting Grid Table & Auto-Scaling Text:</strong> Clean row and column intersecting lines with automatic font size reduction/scaling when columns or rows expand.
             </li>
             <li>
-              <strong className="text-cyan-400">Custom Plan Data Table:</strong> Add custom rows, add/remove custom columns (e.g. Remarks, Elevation, Owner), and edit any table cell.
+              <strong className="text-amber-400">Global In-Place Editing:</strong> Every single text element, header, coordinate cell, seal title, and meridian description is editable in-place on double-click.
             </li>
             <li>
-              <strong className="text-yellow-400">16 Regions of Ghana:</strong> Select from Ghana's 16 administrative regions with automatic Regional Surveyor bracket codes (e.g. GAR, AR, WR, CR).
+              <strong className="text-emerald-400">Statutory Footer Layout:</strong> Licensed Surveyor certification block takes the largest part, followed by an empty square Approved Seal box, and an Approved By regional surveyor block.
             </li>
             <li>
-              <strong className="text-emerald-400">Area Computations:</strong> Accurate computation of acreage (Acres), hectares (Ha), and square feet.
+              <strong className="text-yellow-400">CSV Cadastral Importer (v2.0.5):</strong> Import coordinates as <code className="text-amber-300 font-mono">northing, easting, beacon</code>, configure boundary traverse vs tie lines, and auto-calculate bearings.
             </li>
             <li>
-              <strong className="text-purple-400">Clean A4 Print Isolation:</strong> 1-click print isolates the official plan document without web UI headers or canvas artifacts.
+              <strong className="text-purple-400">Inquiry & Measure Suite:</strong> Interactive Measure tool (verify 1,000 ft grid intervals), Area Calculator, Coordinate Generator, and Volume computation with dockable bottom terminal.
             </li>
           </ul>
         </div>

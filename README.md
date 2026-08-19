@@ -3,7 +3,7 @@
 **Forge interactive, publication-ready maps from Python code, CSV, KML, and GeoJSON — with seamless Ghana Grid (EPSG:2136) transformation support, Spatial Drawing Suite & Lands Commission Cadastral Site Plan Generator**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-2.0.4-amber.svg)](https://github.com/life2allsofts/MapForge)
+[![Version](https://img.shields.io/badge/Version-2.0.6-amber.svg)](https://github.com/life2allsofts/MapForge)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Leaflet](https://img.shields.io/badge/Leaflet-GIS_Mapping-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com/)
@@ -17,7 +17,8 @@
 ## 📋 Table of Contents
 
 - [Overview](#-overview)
-- [What's New in Version 2.0.4](#-whats-new-in-version-204)
+- [What's New in Version 2.0.6](#-whats-new-in-version-206)
+- [What's New in Version 2.0.5](#-whats-new-in-version-205)
 - [Features](#-features)
 - [Cadastral Site Plan Generator & Inquiry Suite](#-cadastral-site-plan-generator--inquiry-suite)
 - [Dual Grid Overlays & High-Legibility Badges](#-dual-grid-overlays--high-legibility-badges)
@@ -38,40 +39,41 @@
 **MapForge** is a comprehensive web application that transforms geospatial data into interactive, publication-grade maps and standardized Cadastral Site Plans. Whether you are a data scientist pasting Python code (`matplotlib`/`folium`), a surveyor working with KML/KMZ files, a researcher analyzing CSV coordinate tables, or a licensed surveyor preparing Lands Commission certified site plans, MapForge provides an end-to-end workspace to visualize, inspect, convert, draw, edit, and export your geospatial data.
 
 ### Key Highlights
-- 🔍 **Interactive Cadastral Inquiry & Inspection Suite (v2.0.4)**: Integrated inspection tools directly inside the Cadastral Plan Studio:
-  - **Distance Measure**: Click two points or corner beacons to measure distance (in feet and meters) and Whole Circle Bearing (WCB) to verify whether grid intervals are exactly 1,000 ft / 500 ft and check boundary line measurements.
-  - **Area Calculator**: Click polygon corners in sequence and close on the initial corner to compute precise acreage, hectares, and square feet.
-  - **Coordinate Generator**: Click on any corner beacon or canvas position to instantly generate Ghana Grid Easting ($Y$) and Northing ($X$) values and verify them against the Plan Data table.
-  - **Volume Analysis**: Compute earthwork cut/fill volume given corner elevation data and user-defined datum height.
-  - **Interactive Terminal Console**: Logs real-time inquiry computations at the bottom of the window with copy-to-clipboard support.
-- 📐 **Optimal Grid Layout & Non-Intersecting Table Clearance (v2.0.4)**: The 4 intersecting grid lines are positioned with dedicated upper margin clearance to ensure the Plan Data table and Meridian indicator never overlap or intersect grid lines.
-- 🧩 **Modular Clean Component Architecture (v2.0.4)**: Refactored `CadastralPlanModal.tsx` into specialized sub-components (`CadastralMapCanvas.tsx`, `CadastralPlanHeader.tsx`, `CadastralPlanFooter.tsx`, `CadastralPlanDataTable.tsx`, `CadastralPlanForms.tsx`, `CadastralInquiryTerminal.tsx`, `InlineText.tsx`, and `inquiryTypes.ts`).
-- 📜 **Standardized Cadastral Site Plan Generator**: Generate official Ghana Lands Commission standard site plans on printable A4 sheets with 4 intersecting grid lines at 1:2,500 scale, beacon boundary schedule with Whole Circle Bearings (WCB), distances, coordinate tables, dynamic rows/columns, and automated Acreage/Hectare area computation.
-- 🏛️ **Statutory Submission Standards**: Removed pre-filled regional approval stamps and seal graphics from draft plans, leaving clean signature lines and seal areas for official endorsement by the Regional Surveyor upon plan submission.
-- 🖐️ **Interactive Movable Corner Beacon Labels**: Smoothly drag-and-drop corner beacon labels ($P_1, P_2, P_3, P_4$) anywhere on the cadastral canvas with dynamic leader connection lines to prevent text overlaps with lines or adjacent labels.
-- 🖨️ **Print & PDF Isolation Engine**: Enhanced `@media print` rules and clean DOM rendering ensure that only the official A4 site plan sheet is printed or exported to PDF/PNG without blank outputs or UI artifacts.
-- ✏️ **In-Place Live Double-Click Editing**: Double-click any label, corner beacon text, plan title, applicant name, area override, surveyor credentials, or regional office code directly on the sheet to edit.
+- 🖐️ **Movable Plan Data Table & True North Arrow (v2.0.6)**: Lift and drag both the Plan Data table and the True North arrow to position them anywhere across the cadastral plan. By default, the North arrow sits on the left beside the 1,000 ft grid line.
+- 📐 **Intersecting Grid Lines & Auto-Scaling Table (v2.0.6)**: Plan Data table features complete intersecting horizontal and vertical borders with automated font scaling to guarantee perfect legibility without overflow when adding columns or rows.
+- 🏛️ **Statutory Footer Layout & Clean Seal Square (v2.0.6)**: Refactored footer proportions — Licensed Surveyor block takes the largest part, followed by an empty square Approved Seal box (purely for official physical stamping), and an Approved By regional surveyor block.
+- ✏️ **Universal In-Place Live Editing (v2.0.6)**: Every text element across the cadastral plan — titles, client specifications, table cells, headers, meridian notes, seal labels, and surveyor details — is double-click editable.
+- 📂 **Flexible CSV Cadastral Importer with Tie-Line Support (v2.0.5)**: Import survey coordinates directly formatted as `northing, easting, beacon`, select connection geometry (polygon, line, or points), designate control and closure points, and auto-compute tie lines.
+- 🔍 **Interactive Cadastral Inquiry & Inspection Suite**: Real-time measure tools (verify 1,000 ft grid intervals), Area Calculator, Coordinate Generator, and Volume computation logged directly to a dockable bottom terminal.
 
 ---
 
-## 🚀 What's New in Version 2.0.4
+## 🚀 What's New in Version 2.0.6
 
-- 🔍 **Interactive Cadastral Inquiry Suite**:
-  - **Measure Distance Tool**: Measure point-to-point distances and bearings to verify 1,000 ft grid intervals and boundary lengths.
-  - **Area Calculator**: Click corners sequentially and close on the starting point for instant polygon acreage, hectare, and square-foot calculation.
-  - **Coordinate Generator**: Click plot corners or grid intersections to inspect Eastings/Northings and compare against the Plan Data table.
-  - **Volume Analysis**: Earthwork volume estimation with customizable datum elevations.
-  - **Inquiry Terminal**: Interactive console dock at the bottom of the studio with 1-click clipboard export.
-- 📐 **Enhanced Grid Alignment & Table Clearance**: Shifted 4 intersecting grid lines toward the bottom of the canvas, ensuring ample clearance for the Plan Data table and True North meridian indicator.
-- 🧩 **Modular Refactoring**: Split `CadastralPlanModal.tsx` into clean, maintainable sub-components in `/src/components/cadastral/`.
+1. **Movable Table & North Arrow**:
+   - Implemented drag handles for both the **Plan Data table** and the **True North arrow**.
+   - Default position for the North arrow is at the left beside the 1,000 ft grid line.
+   - Plan Data table can be positioned anywhere across the plan or reset to default center alignment.
+2. **Grid Table with Intersecting Column & Row Lines**:
+   - The Plan Data table now features clean, continuous intersecting border lines separating every row and column.
+   - Text size automatically scales down (from 7.5px to 6.5px) when additional columns or rows are added.
+3. **Statutory Approved Seal Section & Footer Layout**:
+   - Updated footer column proportions: Licensed Surveyor declaration takes the largest part ($1.6\text{fr}$), Approved Seal section follows as an empty square ($0.9\text{fr}$) with only the "APPROVED SEAL:" heading, and the Approved By regional surveyor section is slightly bigger ($1.1\text{fr}$).
+4. **Universal In-Place Editable Text**:
+   - Every single text string across the cadastral plan is editable via double-click with persistent state.
 
-1. **Statutory Submission Standards (Approval Stamp & Seal Removal)**:
-   - Removed the pre-printed "APPROVED BY THE REGIONAL SURVEYOR" red watermark stamp and mock seal graphic from the cadastral canvas.
-   - The **APPROVED SEAL** box and **APPROVED BY** section now provide official clean entry areas and signature lines to be stamped and endorsed when the plan is submitted by the licensed surveyor to the Lands Commission (Survey & Mapping Division).
-2. **Fixed Footer Divider Line Intersections**:
-   - Fixed the vertical separation lines between the Licensed Surveyor certification, Approved Seal, and Regional Surveyor approval sections so they connect directly and intersect cleanly from the top dividing line to the bottom outer border with 90-degree joints.
-3. **Version 2.0.3 Branding & Specs**:
-   - Updated header badges, navigation specifications, `package.json`, and documentation to **v2.0.3**.
+---
+
+## 🚀 What's New in Version 2.0.5
+
+1. **CSV Cadastral Importer (`northing, easting, beacon`)**:
+   - Flexible delimiter parsing (tabs, commas, spaces).
+   - Point role assignment: select plot boundary corners, control pillars, and closure control points.
+   - Automatic Tie Line calculation (bearing & distance) from the first control point to the first plot corner.
+   - 1-click transition from CSV import to the official Cadastral Plan & Table.
+2. **Cadastral Inquiry Suite Dock**:
+   - Added dockable terminal console at the bottom of the Cadastral Plan Studio.
+   - Measure tool, area calculator, coordinate inspector, and earthwork volume analysis.
 
 ---
 
@@ -79,10 +81,17 @@
 
 | Feature | Description | Status |
 |---------|-------------|--------|
-| 📜 **Cadastral Site Plan Generator** | Lands Commission A4 site plan with 4 intersecting grid lines, beacon schedule, bearings & acreage | ✅ Live (v2.0.2) |
+| 🖐️ **Movable Table & North Arrow** | Lift and drag table and north arrow anywhere on the cadastral plan | ✅ Live (v2.0.6) |
+| 📐 **Intersecting Table Grid & Auto-Scaling** | Row/column intersecting lines with dynamic text scaling | ✅ Live (v2.0.6) |
+| 🏛️ **Statutory Clean Seal Layout** | Proportional footer with empty square seal box | ✅ Live (v2.0.6) |
+| ✏️ **Universal Double-Click Editing** | In-place editing of all headers, cells, and plan text | ✅ Live (v2.0.6) |
+| 📂 **CSV Cadastral Importer** | Import `northing, easting, beacon` with control & closure point selection | ✅ Live (v2.0.5) |
+| 🔍 **Inquiry & Measure Terminal** | Measure distances, verify 1,000 ft grid lines, compute area & volume | ✅ Live (v2.0.4) |
+| 📜 **Cadastral Site Plan Generator** | Lands Commission A4 site plan with 4 intersecting grid lines, beacon schedule & acreage | ✅ Live (v2.0.2) |
 | 🖐️ **Movable Beacon Labels** | Drag-and-drop beacon labels with leader lines to eliminate overlaps | ✅ Live (v2.0.2) |
 | 🖨️ **Print & PDF Isolation** | Verified A4 print engine with zero blank pages and no application artifacts | ✅ Live (v2.0.2) |
-| ✏️ **Double-Click Canvas Editing** | In-place editing of corner labels, title, clients, area text, and surveyor data | ✅ Live (v2.0.2) |
+| 📊 **Dynamic Table Rows & Columns** | Add custom columns (Remarks, Elevation) and station rows to Plan Data table | ✅ Live (v2.0.2) |
+| 🏛️ **16 Regions & Surveyor Code** | Select Ghana region and customize Regional Surveyor code `(GAR, AR, WR, CR)` | ✅ Live (v2.0.2) |
 | 📊 **Dynamic Table Rows & Columns** | Add custom columns (Remarks, Elevation) and station rows to Plan Data table | ✅ Live (v2.0.2) |
 | 🏛️ **16 Regions & Surveyor Code** | Select Ghana region and customize Regional Surveyor code `(GAR, AR, WR, CR)` | ✅ Live (v2.0.2) |
 | 📐 **4-Corner Cadastral Box Tool** | Draw 4 corners around a plot to center it inside 4-grid line intersections | ✅ Live |

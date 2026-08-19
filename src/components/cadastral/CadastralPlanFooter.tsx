@@ -14,9 +14,9 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
   showEditHints,
 }) => {
   return (
-    <div className="grid grid-cols-[1.2fr_0.9fr_0.9fr] border-t-[2px] border-black text-xs font-serif min-h-[140px] flex-shrink-0">
-      {/* Column 1: Licensed Surveyor Declaration Block */}
-      <div className="p-2 border-r-[2px] border-black flex flex-col justify-between">
+    <div className="grid grid-cols-[1.6fr_0.9fr_1.1fr] border-t-[2.5px] border-black text-xs font-serif min-h-[140px] flex-shrink-0">
+      {/* Column 1: Licensed Surveyor Declaration Block (Takes the largest part) */}
+      <div className="p-2 border-r-[2.5px] border-black flex flex-col justify-between">
         <div className="text-[9.5px] leading-snug text-justify text-neutral-900 font-serif">
           I,{' '}
           <span className="font-bold underline decoration-1">
@@ -61,22 +61,27 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
         </div>
       </div>
 
-      {/* Column 2: Approved Seal Official Stamping Box */}
-      <div className="p-2 border-r-[2px] border-black flex flex-col items-center justify-start bg-neutral-50/20">
-        <div className="text-[10px] font-black uppercase tracking-wider text-neutral-900 text-center border-b border-neutral-300 pb-0.5 w-full">
-          APPROVED SEAL:
+      {/* Column 2: Approved Seal Official Stamping Box (Square, completely empty apart from heading) */}
+      <div className="p-2 border-r-[2.5px] border-black flex flex-col items-center justify-start aspect-square sm:aspect-auto">
+        <div className="text-[10px] font-black uppercase tracking-wider text-neutral-900 text-center border-b border-black pb-1 w-full">
+          <InlineText
+            value="APPROVED SEAL:"
+            onChange={() => {}}
+            isEditingGlobal={showEditHints}
+          />
         </div>
-        <div className="flex-1 w-full flex items-center justify-center">
-          <div className="text-[8px] italic text-neutral-300 font-mono text-center select-none uppercase">
-            [ Official Lands Commission Seal ]
-          </div>
-        </div>
+        {/* Completely empty area inside for real physical official seal upon submission */}
+        <div className="flex-1 w-full" />
       </div>
 
-      {/* Column 3: Regional Surveyor Endorsement & Approval Block */}
+      {/* Column 3: Regional Surveyor Endorsement & Approval Block (A little bigger than Approved Seal) */}
       <div className="p-2 flex flex-col justify-between">
-        <div className="text-[9.5px] font-black uppercase tracking-wider text-neutral-900 border-b border-neutral-300 pb-0.5 text-center">
-          APPROVED
+        <div className="text-[9.5px] font-black uppercase tracking-wider text-neutral-900 border-b border-black pb-1 text-center">
+          <InlineText
+            value="APPROVED BY"
+            onChange={() => {}}
+            isEditingGlobal={showEditHints}
+          />
         </div>
 
         {/* Approval Signature Line & Position Subtitle */}

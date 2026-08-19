@@ -103,7 +103,7 @@ export interface CadastralPlanConfig {
   regionalSurveyorOffice: string; // "GREATER ACCRA"
   directorOfSurveysDate: string;
   directorOfSurveysName: string; // "KWAME ASAMOAH OWUSU"
-  referenceMeridian: string; // "Meridian 1° West. National Grid."
+  referenceMeridian: string; // "Meridian 1° West.\nNational Grid."
   colorEdge: string; // "#ec4899" (Pink)
 
   // 4 Grid Lines (Easting Min/Max, Northing Min/Max)
@@ -112,6 +112,10 @@ export interface CadastralPlanConfig {
   northingMin: number; // e.g. 390000
   northingMax: number; // e.g. 391000
   gridInterval: number; // 1000 or 500
+
+  // Movable Element Positions (px offsets or canvas coordinates)
+  tablePosition?: { x: number; y: number };
+  northArrowPosition?: { x: number; y: number };
 
   beacons: BeaconEntry[];
   tieLines?: TieLineEntry[];
