@@ -243,11 +243,24 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         northingMax: drawnBox.northingMax,
       }));
     } else if (datasetPoints && datasetPoints.length >= 3) {
-      const beacons: BeaconEntry[] = datasetPoints.map((p, idx) => {
+      // Exclude points designated as closure control point from plot corner beacons & table
+      const closurePt = datasetPoints.find((p) => p.group === 'Closure Control Point');
+      const controlPt = datasetPoints.find((p) => p.group === 'Control Point (Base)');
+
+      // Plot corner points (excluding control point and closure point)
+      let cornerPoints = datasetPoints.filter(
+        (p) => p.group !== 'Control Point (Base)' && p.group !== 'Closure Control Point'
+      );
+      if (cornerPoints.length < 3) {
+        // Fallback: take all except closure
+        cornerPoints = datasetPoints.filter((p) => p.group !== 'Closure Control Point');
+      }
+
+      const beacons: BeaconEntry[] = cornerPoints.map((p, idx) => {
         const ghana = p.eastingFt && p.northingFt ? { eastingFt: p.eastingFt, northingFt: p.northingFt } : wgs84ToGhanaGrid(p.lat, p.lon);
         return {
           id: p.id,
-          name: p.name.includes('/') ? p.name : `SGGA.C3335/26/${idx + 1}`,
+          name: p.name.includes('/') || p.name.includes('SGGA') ? p.name : `SGGA.C3335/26/${idx + 1}`,
           lat: p.lat,
           lon: p.lon,
           eastingFt: ghana.eastingFt,
@@ -255,17 +268,42 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         };
       });
 
+      // Calculate Tie Line from Control Point (if provided) to First Corner Beacon
+      const tieLines = [...(config.tieLines || [])];
+      if (controlPt && beacons.length > 0) {
+        const ctrlGhana = controlPt.eastingFt && controlPt.northingFt ? { eastingFt: controlPt.eastingFt, northingFt: controlPt.northingFt } : wgs84ToGhanaGrid(controlPt.lat, controlPt.lon);
+        const firstB = beacons[0];
+        const bearingDist = calculateBearingAndDistance(
+          ctrlGhana.eastingFt,
+          ctrlGhana.northingFt,
+          firstB.eastingFt,
+          firstB.northingFt
+        );
+
+        tieLines[0] = {
+          id: 'tie_1',
+          beaconFrom: controlPt.name,
+          northingX: ctrlGhana.northingFt,
+          eastingY: ctrlGhana.eastingFt,
+          bearingDeg: bearingDist.bearingDeg,
+          bearingMin: bearingDist.bearingMin,
+          distanceFt: bearingDist.distanceFt,
+          beaconTo: firstB.name,
+        };
+      }
+
       const autoGrid = computeAutoGridIntersection(beacons, config.gridInterval);
       setConfig((prev) => ({
         ...prev,
         beacons,
+        tieLines: controlPt ? tieLines : prev.tieLines,
         eastingMin: autoGrid.eastingMin,
         eastingMax: autoGrid.eastingMax,
         northingMin: autoGrid.northingMin,
         northingMax: autoGrid.northingMax,
       }));
     }
-  }, [isOpen, drawnBox]);
+  }, [isOpen, drawnBox, datasetPoints]);
 
   if (!isOpen) return null;
 

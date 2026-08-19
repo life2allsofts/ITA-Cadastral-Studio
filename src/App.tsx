@@ -377,7 +377,12 @@ export default function App() {
             {/* Active Panel Content */}
             <div className="flex-1 overflow-y-auto">
               {activeTab === 'code' && <CodeToMapEditor onDatasetParsed={handleDatasetParsed} />}
-              {activeTab === 'csv' && <CSVUploader onDatasetParsed={handleDatasetParsed} />}
+              {activeTab === 'csv' && (
+                <CSVUploader
+                  onDatasetParsed={handleDatasetParsed}
+                  onOpenCadastralPlan={handleOpenCadastralPlan}
+                />
+              )}
               {activeTab === 'kml' && <KMLUploader onDatasetParsed={handleDatasetParsed} />}
               {activeTab === 'geojson' && <GeoJSONUploader onDatasetParsed={handleDatasetParsed} />}
               {activeTab === 'ghana_grid' && <GhanaGridConverter onAddPointToMap={handleAddConvertedPoint} />}

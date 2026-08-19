@@ -1,6 +1,13 @@
 import { MapDataset, MapPoint, MapLine, DatasetMetadata } from '../types';
 import { ghanaGridToWGS84, wgs84ToGhanaGrid, detectCoordinateType } from './ghanaGrid';
 
+export interface CSVParseOptions {
+  connectionMode?: 'polygon' | 'line' | 'none';
+  controlPointIndex?: number | null; // e.g. 0 for first point
+  closurePointIndex?: number | null; // e.g. last index for closure control point
+  selectedCornerIndices?: number[]; // list of indices to include as plot corners
+}
+
 /**
  * Parse Python code (matplotlib, folium, etc.) into structured MapDataset
  */
@@ -35,23 +42,19 @@ export function parsePythonCode(code: string): MapDataset {
   const ylabelMatch = code.match(/(?:ax\.set_ylabel|plt\.ylabel)\s*\(\s*["']([^"']+)["']/i);
   if (ylabelMatch) metadata.ylabel = ylabelMatch[1];
 
-  // 4. Try parsing array of dictionaries like:
-  // clusters = [ {"name": "Accra (1–9)", "lat": 5.590, "lon": -0.182}, ... ]
-  // or points = [ {"name": "...", "easting": 900000, "northing": 100000}, ... ]
+  // 4. Try parsing array of dictionaries
   const dictArrayMatch = code.match(/(?:clusters|points|locations|data|nodes|control_points|sites)\s*=\s*\[([\s\S]*?)\]/i);
 
   let extractedItems: any[] = [];
 
   if (dictArrayMatch && dictArrayMatch[1]) {
     const rawArrayContent = dictArrayMatch[1];
-    // Find all dictionary blocks {...}
     const dictRegex = /\{[^{}]+\}/g;
     const matches = rawArrayContent.match(dictRegex);
 
     if (matches) {
       matches.forEach((dictStr, idx) => {
         try {
-          // Normalize Python dict syntax to valid JSON string
           const jsonStr = dictStr
             .replace(/'/g, '"')
             .replace(/([a-zA-Z0-9_]+)\s*:/g, '"$1":')
@@ -60,7 +63,6 @@ export function parsePythonCode(code: string): MapDataset {
           const obj = JSON.parse(jsonStr);
           extractedItems.push(obj);
         } catch (e) {
-          // Regex fallback if JSON parse fails
           const nameM = dictStr.match(/["'](?:name|label|id|title|site)["']\s*:\s*["']([^"']+)["']/i);
           const latM = dictStr.match(/["'](?:lat|latitude|y)["']\s*:\s*([-+]?\d*\.?\d+)/i);
           const lonM = dictStr.match(/["'](?:lon|lng|longitude|x)["']\s*:\s*([-+]?\d*\.?\d+)/i);
@@ -114,44 +116,39 @@ export function parsePythonCode(code: string): MapDataset {
     }
   }
 
-  // Convert extracted items into MapPoints
-  extractedItems.forEach((item, index) => {
-    let lat = 0;
-    let lon = 0;
-    let eastingFt: number | undefined;
-    let northingFt: number | undefined;
+  // Process extracted objects
+  extractedItems.forEach((item, idx) => {
+    let lat = item.lat;
+    let lon = item.lon || item.lng;
+    let eastingFt = item.easting;
+    let northingFt = item.northing;
 
-    if (typeof item.lat === 'number' && typeof item.lon === 'number') {
-      lat = item.lat;
-      lon = item.lon;
-      const ghanaRes = wgs84ToGhanaGrid(lat, lon);
-      eastingFt = ghanaRes.eastingFt;
-      northingFt = ghanaRes.northingFt;
-    } else if (typeof item.easting === 'number' && typeof item.northing === 'number') {
-      eastingFt = item.easting;
-      northingFt = item.northing;
+    if ((lat === undefined || lon === undefined) && eastingFt !== undefined && northingFt !== undefined) {
       const wgsRes = ghanaGridToWGS84(eastingFt, northingFt);
       lat = wgsRes.lat;
       lon = wgsRes.lon;
-      metadata.crsUsed = 'Ghana Grid EPSG:2136 -> WGS84';
+    } else if (lat !== undefined && lon !== undefined && (eastingFt === undefined || northingFt === undefined)) {
+      const ghanaRes = wgs84ToGhanaGrid(lat, lon);
+      eastingFt = ghanaRes.eastingFt;
+      northingFt = ghanaRes.northingFt;
     }
 
-    if (lat !== 0 || lon !== 0) {
+    if (lat !== undefined && lon !== undefined) {
       points.push({
-        id: `pt_${index + 1}`,
-        name: item.name || item.label || `Point ${index + 1}`,
-        lat,
-        lon,
+        id: `point_${idx + 1}_${Date.now()}`,
+        name: item.name || `Station ${idx + 1}`,
+        lat: typeof lat === 'number' ? lat : parseFloat(lat),
+        lon: typeof lon === 'number' ? lon : parseFloat(lon),
         eastingFt,
         northingFt,
+        group: item.cluster || item.group || 'Validation Points',
+        color: '#f59e0b',
         markerStyle: 'circle',
-        color: '#ef4444', // Red markers like 'ro' in matplotlib
-        details: item,
       });
     }
   });
 
-  // If points were extracted and transect flow is indicated in title/comments, construct transect line
+  // If points were extracted, construct transect line
   if (points.length >= 2) {
     const transectCoords: [number, number][] = points.map((p) => [p.lat, p.lon]);
     lines.push({
@@ -177,161 +174,213 @@ export function parsePythonCode(code: string): MapDataset {
 }
 
 /**
- * Parse CSV file or raw string into MapDataset
+ * Robust cell splitter supporting comma, tab, semicolon, and multiple whitespace delimiters
  */
-export function parseCSV(csvText: string, titleName: string = 'Imported CSV Map Data'): MapDataset {
-  const linesRaw = csvText.trim().split(/\r?\n/).filter((line) => line.trim() !== '');
-  if (linesRaw.length === 0) {
-    throw new Error('CSV file is empty.');
-  }
+export function splitCsvRow(rowStr: string): string[] {
+  const trimmed = rowStr.trim();
+  if (!trimmed) return [];
 
-  const firstRowCells = linesRaw[0].split(',').map((cell) => cell.trim().replace(/['"]/g, ''));
-  
-  // Count how many cells in the first row are valid numbers
-  const numericCellsCount = firstRowCells.filter((cell) => cell !== '' && !isNaN(Number(cell))).length;
-  
-  // Check if first row is a header row or data row
+  // Check delimiter preference: Tab > Comma > Semicolon > Multi-space
+  if (trimmed.includes('\t')) {
+    return trimmed.split('\t').map((c) => c.trim().replace(/^['"]|['"]$/g, '')).filter((c) => c !== '');
+  }
+  if (trimmed.includes(',')) {
+    return trimmed.split(',').map((c) => c.trim().replace(/^['"]|['"]$/g, '')).filter((c) => c !== '');
+  }
+  if (trimmed.includes(';')) {
+    return trimmed.split(';').map((c) => c.trim().replace(/^['"]|['"]$/g, '')).filter((c) => c !== '');
+  }
+  // Whitespace delimiter (space-separated)
+  return trimmed.split(/\s{2,}|\t/).map((c) => c.trim().replace(/^['"]|['"]$/g, '')).filter((c) => c !== '');
+}
+
+export interface RawParsedCsvRow {
+  index: number;
+  originalLine: string;
+  northing: number;
+  easting: number;
+  beaconName: string;
+  lat: number;
+  lon: number;
+  isLikelyControl?: boolean;
+}
+
+/**
+ * Inspects and extracts raw survey points from CSV text (supporting format: northing, easting, beacon)
+ */
+export function inspectRawCsvRows(csvText: string): RawParsedCsvRow[] {
+  const linesRaw = csvText.trim().split(/\r?\n/).filter((line) => line.trim() !== '');
+  if (linesRaw.length === 0) return [];
+
+  const firstRowCells = splitCsvRow(linesRaw[0]);
   const hasHeaderKeywords = firstRowCells.some((cell) => {
     const lower = cell.toLowerCase();
-    return ['lat', 'latitude', 'lon', 'lng', 'longitude', 'easting', 'northing', 'label', 'name', 'site', 'station', 'point', 'x_gc', 'y_gc', 'n', 'e'].includes(lower);
+    return ['lat', 'latitude', 'lon', 'lng', 'longitude', 'easting', 'northing', 'label', 'name', 'site', 'station', 'point', 'x_gc', 'y_gc', 'n', 'e', 'beacon'].includes(lower);
   });
 
-  // If 2 or more cells in first row are numbers and no header keywords, it's a data row!
+  const numericCellsCount = firstRowCells.filter((cell) => cell !== '' && !isNaN(Number(cell))).length;
   const hasHeader = hasHeaderKeywords || (numericCellsCount < 2 && isNaN(Number(firstRowCells[0])));
+  const startIndex = hasHeader ? 1 : 0;
 
-  let header: string[] = [];
-  let startIndex = 0;
-
-  if (hasHeader) {
-    header = firstRowCells.map((h) => h.toLowerCase());
-    startIndex = 1;
-  } else {
-    // Generate synthetic header
-    header = firstRowCells.map((_, idx) => `col_${idx + 1}`);
-    startIndex = 0;
-  }
-
-  // Detect column indices
-  let labelIdx = header.findIndex((h) => ['label', 'name', 'id', 'site', 'cluster', 'station', 'point', 'pnt', 'pt'].includes(h));
-  let eastingIdx = header.findIndex((h) => ['easting', 'easting_ft', 'easting_m', 'e', 'x_gc', 'east', 'easting_feet'].includes(h));
-  let northingIdx = header.findIndex((h) => ['northing', 'northing_ft', 'northing_m', 'n', 'y_gc', 'north', 'northing_feet'].includes(h));
-  let latIdx = header.findIndex((h) => ['lat', 'latitude', 'lat_wgs84', 'y_wgs84'].includes(h));
-  let lonIdx = header.findIndex((h) => ['lng', 'lon', 'longitude', 'lon_wgs84', 'x_wgs84', 'long'].includes(h));
-
-  // Handle generic 'x' and 'y' column names based on numeric range in first data row
-  const genericXIdx = header.findIndex((h) => h === 'x');
-  const genericYIdx = header.findIndex((h) => h === 'y');
-  if (genericXIdx !== -1 && genericYIdx !== -1 && linesRaw.length > startIndex) {
-    const sampleRow = linesRaw[startIndex].split(',').map((c) => c.trim().replace(/['"]/g, ''));
-    const xVal = parseFloat(sampleRow[genericXIdx]);
-    const yVal = parseFloat(sampleRow[genericYIdx]);
-    if (!isNaN(xVal) && !isNaN(yVal)) {
-      if (Math.abs(xVal) > 10000 || Math.abs(yVal) > 10000) {
-        if (eastingIdx === -1) eastingIdx = genericXIdx;
-        if (northingIdx === -1) northingIdx = genericYIdx;
-      } else {
-        if (lonIdx === -1) lonIdx = genericXIdx;
-        if (latIdx === -1) latIdx = genericYIdx;
-      }
-    }
-  }
-
-  const points: MapPoint[] = [];
-  let detectedFormat: 'wgs84' | 'ghana_grid' = 'wgs84';
+  const results: RawParsedCsvRow[] = [];
 
   for (let i = startIndex; i < linesRaw.length; i++) {
-    const row = linesRaw[i].split(',').map((cell) => cell.trim().replace(/['"]/g, ''));
-    if (row.length < 2 || !row.some((cell) => cell !== '')) continue;
+    const rawLine = linesRaw[i];
+    const cells = splitCsvRow(rawLine);
+    if (cells.length < 2) continue;
 
-    let label = '';
-    if (labelIdx !== -1 && row[labelIdx]) {
-      label = row[labelIdx];
-    } else {
-      // Check if first column is non-numeric label
-      if (isNaN(parseFloat(row[0])) && row[0] !== '') {
-        label = row[0];
-      } else {
-        label = `Point ${points.length + 1}`;
-      }
-    }
-
-    let lat = 0;
-    let lon = 0;
-    let eastingFt: number | undefined;
     let northingFt: number | undefined;
+    let eastingFt: number | undefined;
+    let beaconName: string = '';
 
-    if (northingIdx !== -1 && eastingIdx !== -1 && row[northingIdx] && row[eastingIdx]) {
-      northingFt = parseFloat(row[northingIdx]);
-      eastingFt = parseFloat(row[eastingIdx]);
-      detectedFormat = 'ghana_grid';
-      if (!isNaN(northingFt) && !isNaN(eastingFt)) {
-        const wgsRes = ghanaGridToWGS84(eastingFt, northingFt);
-        lat = wgsRes.lat;
-        lon = wgsRes.lon;
-      }
-    } else if (latIdx !== -1 && lonIdx !== -1 && row[latIdx] && row[lonIdx]) {
-      lat = parseFloat(row[latIdx]);
-      lon = parseFloat(row[lonIdx]);
-      if (!isNaN(lat) && !isNaN(lon)) {
-        const ghanaRes = wgs84ToGhanaGrid(lat, lon);
-        eastingFt = ghanaRes.eastingFt;
-        northingFt = ghanaRes.northingFt;
-      }
+    // Test for Ghanaian Standard Survey Format: [Northing, Easting, Beacon]
+    const n1 = parseFloat(cells[0]);
+    const n2 = parseFloat(cells[1]);
+
+    if (!isNaN(n1) && !isNaN(n2)) {
+      // In Ghana Grid (EPSG:2136), standard coordinates:
+      // Typically Eastings ~ 500,000 to 1,500,000+ ft and Northings ~ 50,000 to 1,500,000 ft
+      // In user's format: "northing, easting, beacon" -> cells[0]=northing, cells[1]=easting, cells[2]=beacon
+      northingFt = n1;
+      eastingFt = n2;
+      beaconName = cells.slice(2).join(' ').trim() || `Point ${results.length + 1}`;
     } else {
-      // Fallback: search numeric columns
-      const numbers = row.map((val) => parseFloat(val)).filter((val) => !isNaN(val));
+      // Search columns
+      const numbers = cells.map((c) => parseFloat(c)).filter((c) => !isNaN(c));
+      const nonNumbers = cells.filter((c) => isNaN(parseFloat(c)));
+
       if (numbers.length >= 2) {
-        const coordType = detectCoordinateType(numbers[0], numbers[1]);
-        if (coordType === 'wgs84') {
-          if (Math.abs(numbers[0]) <= 15 && Math.abs(numbers[1]) <= 15) {
-            lat = numbers[0];
-            lon = numbers[1];
-          } else {
-            lon = numbers[0];
-            lat = numbers[1];
-          }
-          const ghanaRes = wgs84ToGhanaGrid(lat, lon);
-          eastingFt = ghanaRes.eastingFt;
-          northingFt = ghanaRes.northingFt;
-        } else {
-          // Check which is easting and which is northing based on typical range
-          // Eastings in Ghana are larger (~600k-1.2M ft), Northings are (~50k-1.5M ft)
-          if (numbers[0] > 500000 && numbers[1] < numbers[0]) {
-            eastingFt = numbers[0];
-            northingFt = numbers[1];
-          } else if (numbers[1] > 500000 && numbers[0] < numbers[1]) {
-            eastingFt = numbers[1];
-            northingFt = numbers[0];
-          } else {
-            eastingFt = numbers[0];
-            northingFt = numbers[1];
-          }
-          const wgsRes = ghanaGridToWGS84(eastingFt, northingFt);
-          lat = wgsRes.lat;
-          lon = wgsRes.lon;
-          detectedFormat = 'ghana_grid';
-        }
+        northingFt = numbers[0];
+        eastingFt = numbers[1];
+        beaconName = nonNumbers.join(' ').trim() || `Point ${results.length + 1}`;
       }
     }
 
-    if (lat !== 0 || lon !== 0 || (eastingFt !== undefined && northingFt !== undefined)) {
-      const details: Record<string, string | number> = {};
-      header.forEach((colName, colIdx) => {
-        if (row[colIdx] !== undefined) {
-          details[colName] = row[colIdx];
-        }
+    if (northingFt !== undefined && eastingFt !== undefined) {
+      const wgs = ghanaGridToWGS84(eastingFt, northingFt);
+      results.push({
+        index: results.length,
+        originalLine: rawLine,
+        northing: northingFt,
+        easting: eastingFt,
+        beaconName: beaconName.trim(),
+        lat: wgs.lat,
+        lon: wgs.lon,
+        isLikelyControl: results.length === 0, // default first point as control point
       });
+    }
+  }
 
-      points.push({
-        id: `csv_pt_${i + 1}_${Date.now()}`,
-        name: label,
-        lat,
-        lon,
-        eastingFt,
-        northingFt,
-        color: detectedFormat === 'ghana_grid' ? '#10b981' : '#3b82f6',
-        markerStyle: 'circle',
-        details,
+  return results;
+}
+
+/**
+ * Parse CSV file or raw string into MapDataset with custom connection & control point options
+ */
+export function parseCSV(
+  csvText: string,
+  titleName: string = 'Imported CSV Map Data',
+  options?: CSVParseOptions
+): MapDataset {
+  const rawRows = inspectRawCsvRows(csvText);
+  if (rawRows.length === 0) {
+    throw new Error('CSV file is empty or no valid coordinates could be identified.');
+  }
+
+  const controlIdx = options?.controlPointIndex !== undefined ? options.controlPointIndex : 0;
+  const closureIdx = options?.closurePointIndex !== undefined ? options.closurePointIndex : (rawRows.length > 2 ? rawRows.length - 1 : null);
+  const selectedCornerIndices = options?.selectedCornerIndices || rawRows.map((r) => r.index).filter((idx) => idx !== controlIdx && idx !== closureIdx);
+
+  const points: MapPoint[] = [];
+
+  rawRows.forEach((row) => {
+    const isControl = row.index === controlIdx;
+    const isClosure = row.index === closureIdx;
+    const isCorner = selectedCornerIndices.includes(row.index);
+
+    let group = 'Survey Point';
+    let color = '#10b981'; // Emerald
+    let markerStyle: 'circle' | 'square' | 'triangle' | 'star' | 'pin' = 'circle';
+
+    if (isControl) {
+      group = 'Control Point (Base)';
+      color = '#ef4444'; // Red
+      markerStyle = 'triangle';
+    } else if (isClosure) {
+      group = 'Closure Control Point';
+      color = '#8b5cf6'; // Purple
+      markerStyle = 'square';
+    } else if (isCorner) {
+      group = 'Plot Corner';
+      color = '#ec4899'; // Pink
+      markerStyle = 'circle';
+    }
+
+    points.push({
+      id: `csv_pt_${row.index + 1}_${Date.now()}`,
+      name: row.beaconName,
+      lat: row.lat,
+      lon: row.lon,
+      eastingFt: row.easting,
+      northingFt: row.northing,
+      group,
+      color,
+      markerStyle,
+      details: {
+        'Northing (X)': `${row.northing.toFixed(2)} ft`,
+        'Easting (Y)': `${row.easting.toFixed(2)} ft`,
+        'Role': isControl ? 'Control Station' : isClosure ? 'Closure Check Station' : 'Boundary Corner',
+      },
+    });
+  });
+
+  const lines: MapLine[] = [];
+  const connectionMode = options?.connectionMode || (selectedCornerIndices.length >= 3 ? 'polygon' : 'line');
+
+  // Filter corners for polygon boundary
+  const cornerPoints = rawRows
+    .filter((r) => selectedCornerIndices.includes(r.index))
+    .map((r) => [r.lat, r.lon] as [number, number]);
+
+  if (connectionMode === 'polygon' && cornerPoints.length >= 3) {
+    // Close polygon loop
+    const closedCoords = [...cornerPoints, cornerPoints[0]];
+    lines.push({
+      id: `parcel_boundary_${Date.now()}`,
+      name: `${titleName} - Parcel Boundary`,
+      coordinates: closedCoords,
+      strokeColor: '#ec4899',
+      strokeWidth: 3,
+      fillColor: '#ec489922',
+      isPolygon: true,
+      dashed: false,
+    });
+  } else if (connectionMode === 'line' && cornerPoints.length >= 2) {
+    lines.push({
+      id: `transect_line_${Date.now()}`,
+      name: `${titleName} - Boundary Transect`,
+      coordinates: cornerPoints,
+      strokeColor: '#3b82f6',
+      strokeWidth: 2.5,
+      dashed: true,
+    });
+  }
+
+  // Connect Control Point to First Corner via a Tie Line
+  if (controlIdx !== null && controlIdx !== undefined && rawRows[controlIdx] && cornerPoints.length > 0) {
+    const ctrl = rawRows[controlIdx];
+    const firstCorner = rawRows.find((r) => selectedCornerIndices.includes(r.index));
+    if (firstCorner) {
+      lines.push({
+        id: `tie_line_${Date.now()}`,
+        name: `Tie Line: ${ctrl.beaconName} -> ${firstCorner.beaconName}`,
+        coordinates: [
+          [ctrl.lat, ctrl.lon],
+          [firstCorner.lat, firstCorner.lon],
+        ],
+        strokeColor: '#ef4444',
+        strokeWidth: 2,
+        dashed: true,
       });
     }
   }
@@ -339,99 +388,110 @@ export function parseCSV(csvText: string, titleName: string = 'Imported CSV Map 
   return {
     id: `csv_dataset_${Date.now()}`,
     title: titleName,
-    description: `CSV parsed successfully with ${points.length} spatial features (${detectedFormat === 'ghana_grid' ? 'Ghana Grid EPSG:2136' : 'WGS84'})`,
+    description: `Imported survey points: ${points.length} stations (${selectedCornerIndices.length} plot corners)`,
     sourceFormat: 'csv',
     points,
-    lines: [],
+    lines,
     metadata: {
-      figureTitle: '',
-      crsUsed: detectedFormat === 'ghana_grid' ? 'Ghana Grid EPSG:2136' : 'WGS84 (EPSG:4326)',
+      figureTitle: titleName,
+      crsUsed: 'Ghana National Grid (EPSG:2136)',
+      notes: `Control Point: ${controlIdx !== null && rawRows[controlIdx] ? rawRows[controlIdx].beaconName : 'None'}, Closure Point: ${closureIdx !== null && rawRows[closureIdx] ? rawRows[closureIdx].beaconName : 'None'}`,
     },
     createdAt: new Date().toISOString(),
   };
 }
 
 /**
- * Parse KML XML string into MapDataset
+ * Parse KML / KMZ file into MapDataset
  */
-export function parseKML(kmlText: string, filename: string = 'Imported KML File'): MapDataset {
+export function parseKML(kmlText: string, titleName: string = 'Imported KML Layer'): MapDataset {
   const points: MapPoint[] = [];
   const lines: MapLine[] = [];
 
-  const parser = new DOMParser();
-  const xmlDoc = parser.parseFromString(kmlText, 'text/xml');
+  const placemarkRegex = /<Placemark[\s\S]*?<\/Placemark>/gi;
+  const placemarks = kmlText.match(placemarkRegex) || [];
 
-  const placemarks = xmlDoc.getElementsByTagName('Placemark');
+  placemarks.forEach((pm, idx) => {
+    const nameMatch = pm.match(/<name>([\s\S]*?)<\/name>/i);
+    const name = nameMatch ? nameMatch[1].trim() : `Placemark ${idx + 1}`;
 
-  for (let i = 0; i < placemarks.length; i++) {
-    const pm = placemarks[i];
-    const nameEl = pm.getElementsByTagName('name')[0];
-    const name = nameEl ? nameEl.textContent || `Feature ${i + 1}` : `Feature ${i + 1}`;
+    const pointMatch = pm.match(/<Point>[\s\S]*?<coordinates>([\s\S]*?)<\/coordinates>[\s\S]*?<\/Point>/i);
+    if (pointMatch) {
+      const coordStr = pointMatch[1].trim();
+      const parts = coordStr.split(',').map((c) => parseFloat(c.trim()));
+      if (parts.length >= 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+        const lon = parts[0];
+        const lat = parts[1];
+        const ghana = wgs84ToGhanaGrid(lat, lon);
 
-    const pointEl = pm.getElementsByTagName('Point')[0];
-    if (pointEl) {
-      const coordsEl = pointEl.getElementsByTagName('coordinates')[0];
-      if (coordsEl && coordsEl.textContent) {
-        const parts = coordsEl.textContent.trim().split(',');
-        if (parts.length >= 2) {
-          const lon = parseFloat(parts[0]);
-          const lat = parseFloat(parts[1]);
-          if (!isNaN(lat) && !isNaN(lon)) {
-            const ghanaRes = wgs84ToGhanaGrid(lat, lon);
-            points.push({
-              id: `kml_pt_${i + 1}`,
-              name,
-              lat,
-              lon,
-              eastingFt: ghanaRes.eastingFt,
-              northingFt: ghanaRes.northingFt,
-              color: '#8b5cf6',
-              markerStyle: 'pin',
-            });
-          }
-        }
-      }
-    }
-
-    const lineEl = pm.getElementsByTagName('LineString')[0];
-    if (lineEl) {
-      const coordsEl = lineEl.getElementsByTagName('coordinates')[0];
-      if (coordsEl && coordsEl.textContent) {
-        const rawCoords = coordsEl.textContent.trim().split(/\s+/);
-        const lineCoords: [number, number][] = [];
-        rawCoords.forEach((tupleStr) => {
-          const parts = tupleStr.split(',');
-          if (parts.length >= 2) {
-            const lon = parseFloat(parts[0]);
-            const lat = parseFloat(parts[1]);
-            if (!isNaN(lat) && !isNaN(lon)) {
-              lineCoords.push([lat, lon]);
-            }
-          }
+        points.push({
+          id: `kml_pt_${idx + 1}_${Date.now()}`,
+          name,
+          lat,
+          lon,
+          eastingFt: ghana.eastingFt,
+          northingFt: ghana.northingFt,
+          color: '#a855f7',
+          markerStyle: 'pin',
         });
-        if (lineCoords.length > 0) {
-          lines.push({
-            id: `kml_line_${i + 1}`,
-            name,
-            coordinates: lineCoords,
-            strokeColor: '#8b5cf6',
-            strokeWidth: 3,
-          });
-        }
       }
     }
-  }
+
+    const lineMatch = pm.match(/<LineString>[\s\S]*?<coordinates>([\s\S]*?)<\/coordinates>[\s\S]*?<\/LineString>/i);
+    if (lineMatch) {
+      const rawCoords = lineMatch[1].trim().split(/\s+/);
+      const coords: [number, number][] = [];
+      rawCoords.forEach((pair) => {
+        const parts = pair.split(',').map((c) => parseFloat(c.trim()));
+        if (parts.length >= 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+          coords.push([parts[1], parts[0]]);
+        }
+      });
+      if (coords.length >= 2) {
+        lines.push({
+          id: `kml_line_${idx + 1}_${Date.now()}`,
+          name,
+          coordinates: coords,
+          strokeColor: '#8b5cf6',
+          strokeWidth: 3,
+        });
+      }
+    }
+
+    const polyMatch = pm.match(/<Polygon>[\s\S]*?<coordinates>([\s\S]*?)<\/coordinates>[\s\S]*?<\/Polygon>/i);
+    if (polyMatch) {
+      const rawCoords = polyMatch[1].trim().split(/\s+/);
+      const coords: [number, number][] = [];
+      rawCoords.forEach((pair) => {
+        const parts = pair.split(',').map((c) => parseFloat(c.trim()));
+        if (parts.length >= 2 && !isNaN(parts[0]) && !isNaN(parts[1])) {
+          coords.push([parts[1], parts[0]]);
+        }
+      });
+      if (coords.length >= 3) {
+        lines.push({
+          id: `kml_poly_${idx + 1}_${Date.now()}`,
+          name,
+          coordinates: coords,
+          strokeColor: '#ec4899',
+          strokeWidth: 3,
+          isPolygon: true,
+          fillColor: '#ec489933',
+        });
+      }
+    }
+  });
 
   return {
     id: `kml_dataset_${Date.now()}`,
-    title: filename.replace('.kml', '').replace('.kmz', ''),
-    description: `KML features loaded: ${points.length} points, ${lines.length} linear features`,
+    title: titleName,
+    description: `Parsed from KML geospatial data (${points.length} points, ${lines.length} lines/polygons)`,
     sourceFormat: 'kml',
     points,
     lines,
     metadata: {
-      figureTitle: `KML Visualizer: ${filename}`,
-      crsUsed: 'WGS84 (KML Standard)',
+      figureTitle: titleName,
+      crsUsed: 'WGS84 (EPSG:4326)',
     },
     createdAt: new Date().toISOString(),
   };
@@ -440,42 +500,55 @@ export function parseKML(kmlText: string, filename: string = 'Imported KML File'
 /**
  * Parse GeoJSON into MapDataset
  */
-export function parseGeoJSON(geoJsonText: string, name: string = 'GeoJSON Layer'): MapDataset {
+export function parseGeoJSON(geoJsonText: string, titleName: string = 'Imported GeoJSON Layer'): MapDataset {
   const points: MapPoint[] = [];
   const lines: MapLine[] = [];
 
-  const json = JSON.parse(geoJsonText);
-  const features = json.type === 'FeatureCollection' ? json.features : json.type === 'Feature' ? [json] : [];
+  const parsed = JSON.parse(geoJsonText);
+  const features = parsed.type === 'FeatureCollection' ? parsed.features : parsed.type === 'Feature' ? [parsed] : [];
 
   features.forEach((feat: any, idx: number) => {
     const props = feat.properties || {};
-    const featName = props.name || props.label || props.id || `Feature ${idx + 1}`;
+    const name = props.name || props.title || props.id || `Feature ${idx + 1}`;
+    const geom = feat.geometry;
+    if (!geom) return;
 
-    if (feat.geometry) {
-      if (feat.geometry.type === 'Point') {
-        const [lon, lat] = feat.geometry.coordinates;
-        if (typeof lat === 'number' && typeof lon === 'number') {
-          const ghanaRes = wgs84ToGhanaGrid(lat, lon);
-          points.push({
-            id: `geojson_pt_${idx + 1}`,
-            name: featName,
-            lat,
-            lon,
-            eastingFt: ghanaRes.eastingFt,
-            northingFt: ghanaRes.northingFt,
-            color: '#f59e0b',
-            markerStyle: 'circle',
-            details: props,
-          });
-        }
-      } else if (feat.geometry.type === 'LineString') {
-        const coords: [number, number][] = feat.geometry.coordinates.map(([lon, lat]: [number, number]) => [lat, lon]);
+    if (geom.type === 'Point' && Array.isArray(geom.coordinates)) {
+      const lon = geom.coordinates[0];
+      const lat = geom.coordinates[1];
+      const ghana = wgs84ToGhanaGrid(lat, lon);
+      points.push({
+        id: `geojson_pt_${idx + 1}_${Date.now()}`,
+        name,
+        lat,
+        lon,
+        eastingFt: ghana.eastingFt,
+        northingFt: ghana.northingFt,
+        color: '#06b6d4',
+        markerStyle: 'circle',
+        details: props,
+      });
+    } else if (geom.type === 'LineString' && Array.isArray(geom.coordinates)) {
+      const coords = geom.coordinates.map((c: number[]) => [c[1], c[0]] as [number, number]);
+      lines.push({
+        id: `geojson_line_${idx + 1}_${Date.now()}`,
+        name,
+        coordinates: coords,
+        strokeColor: props.stroke || '#0284c7',
+        strokeWidth: props['stroke-width'] || 3,
+      });
+    } else if (geom.type === 'Polygon' && Array.isArray(geom.coordinates)) {
+      const ring = geom.coordinates[0];
+      if (Array.isArray(ring)) {
+        const coords = ring.map((c: number[]) => [c[1], c[0]] as [number, number]);
         lines.push({
-          id: `geojson_line_${idx + 1}`,
-          name: featName,
+          id: `geojson_poly_${idx + 1}_${Date.now()}`,
+          name,
           coordinates: coords,
-          strokeColor: '#f59e0b',
-          strokeWidth: 3,
+          strokeColor: props.stroke || '#ec4899',
+          strokeWidth: props['stroke-width'] || 3,
+          isPolygon: true,
+          fillColor: props.fill || '#ec489933',
         });
       }
     }
@@ -483,14 +556,14 @@ export function parseGeoJSON(geoJsonText: string, name: string = 'GeoJSON Layer'
 
   return {
     id: `geojson_dataset_${Date.now()}`,
-    title: name,
-    description: `GeoJSON layer imported (${points.length} points, ${lines.length} lines)`,
+    title: titleName,
+    description: `Parsed from GeoJSON FeatureCollection (${points.length} points, ${lines.length} lines/polygons)`,
     sourceFormat: 'geojson',
     points,
     lines,
     metadata: {
-      figureTitle: name,
-      crsUsed: 'EPSG:4326',
+      figureTitle: titleName,
+      crsUsed: 'WGS84 (EPSG:4326)',
     },
     createdAt: new Date().toISOString(),
   };

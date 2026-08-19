@@ -59,7 +59,6 @@ export type CoordinateDisplayMode = 'wgs84' | 'ghana_grid_ft' | 'ghana_grid_m' |
 export type GridOverlayMode = 'none' | 'geo' | 'ghana_grid' | 'both';
 
 export interface AppSettings {
-  showLabelsPermanent: any;
   theme: AppTheme;
   darkMode: boolean;
   defaultBasemap: BasemapStyle;

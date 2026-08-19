@@ -1,29 +1,122 @@
-import React, { useState } from 'react';
-import { FileSpreadsheet, Upload, RefreshCw, AlertTriangle, CheckCircle2, Sparkles } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import {
+  FileSpreadsheet,
+  Upload,
+  RefreshCw,
+  AlertTriangle,
+  CheckCircle2,
+  Sparkles,
+  Layers,
+  MapPin,
+  Compass,
+  ArrowRight,
+  Sliders,
+  Check,
+  Building,
+} from 'lucide-react';
 import { MapDataset } from '../types';
-import { parseCSV } from '../utils/parsers';
+import { parseCSV, inspectRawCsvRows, RawParsedCsvRow } from '../utils/parsers';
 import { SAMPLE_GHANA_GRID_CSV, SAMPLE_WGS84_CSV } from '../data/sampleDatasets';
 
 interface CSVUploaderProps {
   onDatasetParsed: (dataset: MapDataset) => void;
+  onOpenCadastralPlan?: () => void;
 }
 
-export const CSVUploader: React.FC<CSVUploaderProps> = ({ onDatasetParsed }) => {
+export const CSVUploader: React.FC<CSVUploaderProps> = ({
+  onDatasetParsed,
+  onOpenCadastralPlan,
+}) => {
   const [csvContent, setCsvContent] = useState<string>(SAMPLE_GHANA_GRID_CSV);
-  const [datasetTitle, setDatasetTitle] = useState<string>('Ghana Grid Control Survey Data');
+  const [datasetTitle, setDatasetTitle] = useState<string>('Site Plan Survey Data');
   const [error, setError] = useState<string | null>(null);
   const [successInfo, setSuccessInfo] = useState<string | null>(null);
+
+  // Connection & Point selection options
+  const [connectionMode, setConnectionMode] = useState<'polygon' | 'line' | 'none'>('polygon');
+  const [controlPointIdx, setControlPointIdx] = useState<number | null>(0);
+  const [closurePointIdx, setClosurePointIdx] = useState<number | null>(5);
+  const [selectedCorners, setSelectedCorners] = useState<number[]>([1, 2, 3, 4]);
+  const [parsedRows, setParsedRows] = useState<RawParsedCsvRow[]>([]);
+
+  // Update parsed preview rows whenever csv content changes
+  useEffect(() => {
+    try {
+      const rows = inspectRawCsvRows(csvContent);
+      setParsedRows(rows);
+
+      if (rows.length > 0) {
+        // Automatically default first point as control point if available
+        setControlPointIdx(0);
+        // Default last point as closure point if more than 3 rows
+        if (rows.length >= 4) {
+          const lastIdx = rows.length - 1;
+          setClosurePointIdx(lastIdx);
+          // Middle points as plot corners
+          const corners = rows.map((r) => r.index).filter((idx) => idx !== 0 && idx !== lastIdx);
+          setSelectedCorners(corners);
+        } else {
+          setClosurePointIdx(null);
+          setSelectedCorners(rows.map((r) => r.index).filter((idx) => idx !== 0));
+        }
+      }
+    } catch {
+      setParsedRows([]);
+    }
+  }, [csvContent]);
+
+  const handleToggleCorner = (index: number) => {
+    if (selectedCorners.includes(index)) {
+      setSelectedCorners(selectedCorners.filter((i) => i !== index));
+    } else {
+      setSelectedCorners([...selectedCorners, index].sort((a, b) => a - b));
+    }
+  };
 
   const handleParse = () => {
     try {
       setError(null);
-      const dataset = parseCSV(csvContent, datasetTitle);
+      const dataset = parseCSV(csvContent, datasetTitle, {
+        connectionMode,
+        controlPointIndex: controlPointIdx,
+        closurePointIndex: closurePointIdx,
+        selectedCornerIndices: selectedCorners,
+      });
+
       if (dataset.points.length === 0) {
-        setError('No valid points could be extracted from CSV.');
+        setError('No valid points could be extracted from the CSV.');
         return;
       }
-      setSuccessInfo(`Loaded ${dataset.points.length} points (${dataset.metadata.crsUsed})`);
+
+      setSuccessInfo(`Loaded ${dataset.points.length} points (${selectedCorners.length} plot corners, ${controlPointIdx !== null ? '1 control station' : '0 control'})`);
       onDatasetParsed(dataset);
+    } catch (err: any) {
+      setError(err.message || 'Error parsing CSV file.');
+    }
+  };
+
+  const handleParseAndOpenPlan = () => {
+    try {
+      setError(null);
+      const dataset = parseCSV(csvContent, datasetTitle, {
+        connectionMode,
+        controlPointIndex: controlPointIdx,
+        closurePointIndex: closurePointIdx,
+        selectedCornerIndices: selectedCorners,
+      });
+
+      if (dataset.points.length === 0) {
+        setError('No valid points could be extracted from the CSV.');
+        return;
+      }
+
+      setSuccessInfo(`Loaded ${dataset.points.length} points into Site Plan.`);
+      onDatasetParsed(dataset);
+      if (onOpenCadastralPlan) {
+        setTimeout(() => {
+          onOpenCadastralPlan();
+        }, 100);
+      }
     } catch (err: any) {
       setError(err.message || 'Error parsing CSV file.');
     }
@@ -37,7 +130,7 @@ export const CSVUploader: React.FC<CSVUploaderProps> = ({ onDatasetParsed }) => 
     reader.onload = (event) => {
       const text = event.target?.result as string;
       setCsvContent(text);
-      setDatasetTitle(file.name.replace('.csv', ''));
+      setDatasetTitle(file.name.replace(/\.[^/.]+$/, ''));
       setError(null);
     };
     reader.readAsText(file);
@@ -46,12 +139,12 @@ export const CSVUploader: React.FC<CSVUploaderProps> = ({ onDatasetParsed }) => 
   return (
     <div className="flex flex-col h-full bg-slate-900 border-r border-slate-800 text-slate-100 p-4 space-y-4 overflow-y-auto">
       {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+      <div className="flex items-center justify-between pb-3 border-b border-slate-800 flex-shrink-0">
         <div className="flex items-center gap-2">
           <FileSpreadsheet className="w-5 h-5 text-emerald-400" />
           <div>
-            <h3 className="font-extrabold text-sm text-white">CSV to Map</h3>
-            <p className="text-[11px] text-slate-400">Import CSV with WGS84 or Ghana Grid columns</p>
+            <h3 className="font-extrabold text-sm text-white">CSV to Cadastral Site Plan</h3>
+            <p className="text-[11px] text-slate-400">Import Northing, Easting, Beacon & Control Points</p>
           </div>
         </div>
 
@@ -59,13 +152,13 @@ export const CSVUploader: React.FC<CSVUploaderProps> = ({ onDatasetParsed }) => 
           <button
             onClick={() => {
               setCsvContent(SAMPLE_GHANA_GRID_CSV);
-              setDatasetTitle('Ghana Grid Control Points');
+              setDatasetTitle('Site Plan (SGGA G4250/24)');
               setError(null);
             }}
-            className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 text-[11px] font-semibold border border-slate-700 transition-colors"
-            title="Load Ghana Grid Northing/Easting CSV"
+            className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400 text-[11px] font-semibold border border-slate-700 transition-colors cursor-pointer"
+            title="Load standard Northing, Easting, Beacon survey format"
           >
-            Sample Ghana Grid
+            Sample Site Plan CSV
           </button>
           <button
             onClick={() => {
@@ -73,7 +166,7 @@ export const CSVUploader: React.FC<CSVUploaderProps> = ({ onDatasetParsed }) => 
               setDatasetTitle('WGS84 Clusters CSV');
               setError(null);
             }}
-            className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-400 text-[11px] font-semibold border border-slate-700 transition-colors"
+            className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-400 text-[11px] font-semibold border border-slate-700 transition-colors cursor-pointer"
             title="Load WGS84 Lat/Lng CSV"
           >
             Sample WGS84
@@ -83,7 +176,7 @@ export const CSVUploader: React.FC<CSVUploaderProps> = ({ onDatasetParsed }) => 
 
       {/* Dataset Title Field */}
       <div className="space-y-1">
-        <label className="text-xs font-semibold text-slate-300">Dataset Name / Figure Title</label>
+        <label className="text-xs font-semibold text-slate-300">Dataset / Plan Name</label>
         <input
           type="text"
           value={datasetTitle}
@@ -93,30 +186,213 @@ export const CSVUploader: React.FC<CSVUploaderProps> = ({ onDatasetParsed }) => 
       </div>
 
       {/* File Dropzone */}
-      <div className="relative border-2 border-dashed border-slate-800 hover:border-emerald-500/50 rounded-2xl p-4 text-center transition-colors bg-slate-950/50">
+      <div className="relative border-2 border-dashed border-slate-800 hover:border-emerald-500/50 rounded-2xl p-3.5 text-center transition-colors bg-slate-950/50">
         <input
           type="file"
-          accept=".csv,.txt"
+          accept=".csv,.txt,.tsv"
           onChange={handleFileUpload}
           className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
         />
-        <Upload className="w-6 h-6 text-emerald-400 mx-auto mb-1.5" />
-        <p className="text-xs font-semibold text-slate-200">Click or Drag & Drop CSV File</p>
-        <p className="text-[10px] text-slate-500 mt-0.5">Supports headers: lat, lon OR northing, easting</p>
+        <Upload className="w-5 h-5 text-emerald-400 mx-auto mb-1" />
+        <p className="text-xs font-semibold text-slate-200">Click or Drag & Drop CSV / TXT File</p>
+        <p className="text-[10px] text-slate-500 mt-0.5 font-mono">Format: Northing, Easting, Beacon (Tab or Comma)</p>
       </div>
 
       {/* CSV Raw Textarea */}
-      <div className="flex-1 min-h-[180px] flex flex-col rounded-2xl bg-slate-950 border border-slate-800 overflow-hidden shadow-inner">
-        <div className="bg-slate-900/80 px-3 py-1.5 border-b border-slate-800 text-[11px] font-mono text-slate-400">
-          Raw CSV Data Preview
+      <div className="flex flex-col rounded-2xl bg-slate-950 border border-slate-800 overflow-hidden shadow-inner">
+        <div className="bg-slate-900/80 px-3 py-1.5 border-b border-slate-800 text-[11px] font-mono text-slate-400 flex items-center justify-between">
+          <span>Raw Survey Coordinates (Northing, Easting, Beacon)</span>
+          <span className="text-[10px] text-emerald-400">{parsedRows.length} Points Detected</span>
         </div>
         <textarea
           value={csvContent}
           onChange={(e) => setCsvContent(e.target.value)}
-          className="w-full flex-1 p-3 bg-transparent text-xs font-mono text-slate-200 outline-none resize-none leading-relaxed"
+          className="w-full h-32 p-3 bg-transparent text-xs font-mono text-slate-200 outline-none resize-none leading-relaxed"
           spellCheck={false}
         />
       </div>
+
+      {/* SURVEY POINT CLASSIFICATION & CONNECTION CONFIGURATION */}
+      {parsedRows.length > 0 && (
+        <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-3">
+          <div className="flex items-center justify-between border-b border-slate-800/80 pb-2">
+            <span className="text-xs font-bold text-amber-400 uppercase tracking-wider flex items-center gap-1.5">
+              <Sliders className="w-3.5 h-3.5" /> Point Role & Boundary Setup
+            </span>
+            <span className="text-[10px] text-slate-400">
+              Select Corners & Control Points
+            </span>
+          </div>
+
+          {/* Connection Mode Selector */}
+          <div>
+            <label className="block text-[11px] font-semibold text-slate-300 mb-1.5">Boundary Connection:</label>
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => setConnectionMode('polygon')}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1 border ${
+                  connectionMode === 'polygon'
+                    ? 'bg-pink-500/20 text-pink-300 border-pink-500/40 shadow-sm'
+                    : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+                }`}
+              >
+                Closed Polygon
+              </button>
+              <button
+                type="button"
+                onClick={() => setConnectionMode('line')}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1 border ${
+                  connectionMode === 'line'
+                    ? 'bg-blue-500/20 text-blue-300 border-blue-500/40 shadow-sm'
+                    : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+                }`}
+              >
+                Transect Line
+              </button>
+              <button
+                type="button"
+                onClick={() => setConnectionMode('none')}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1 border ${
+                  connectionMode === 'none'
+                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 shadow-sm'
+                    : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+                }`}
+              >
+                Points Only
+              </button>
+            </div>
+          </div>
+
+          {/* Control Point & Closure Point Dropdowns */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-[10px] font-semibold uppercase tracking-wider text-red-400 mb-1">
+                Control Point (Base Station):
+              </label>
+              <select
+                value={controlPointIdx !== null ? controlPointIdx : ''}
+                onChange={(e) => {
+                  const val = e.target.value === '' ? null : Number(e.target.value);
+                  setControlPointIdx(val);
+                }}
+                className="w-full bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-amber-500"
+              >
+                <option value="">None (No Tie Line)</option>
+                {parsedRows.map((r) => (
+                  <option key={r.index} value={r.index}>
+                    Point #{r.index + 1}: {r.beaconName}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-semibold uppercase tracking-wider text-purple-400 mb-1">
+                Closure Control Point:
+              </label>
+              <select
+                value={closurePointIdx !== null ? closurePointIdx : ''}
+                onChange={(e) => {
+                  const val = e.target.value === '' ? null : Number(e.target.value);
+                  setClosurePointIdx(val);
+                }}
+                className="w-full bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-amber-500"
+              >
+                <option value="">None (Not in CSV)</option>
+                {parsedRows.map((r) => (
+                  <option key={r.index} value={r.index}>
+                    Point #{r.index + 1}: {r.beaconName} (Omit from table)
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Point Selection Checklist */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-[11px] font-semibold text-slate-300">
+                Plot Corners ({selectedCorners.length} of {parsedRows.length} active):
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  if (selectedCorners.length === parsedRows.length) {
+                    setSelectedCorners([]);
+                  } else {
+                    setSelectedCorners(parsedRows.map((r) => r.index).filter((idx) => idx !== controlPointIdx && idx !== closurePointIdx));
+                  }
+                }}
+                className="text-[10px] text-amber-400 hover:underline cursor-pointer"
+              >
+                Reset Default Corners
+              </button>
+            </div>
+
+            <div className="space-y-1 max-h-40 overflow-y-auto pr-1">
+              {parsedRows.map((r) => {
+                const isCtrl = r.index === controlPointIdx;
+                const isClosure = r.index === closurePointIdx;
+                const isCorner = selectedCorners.includes(r.index);
+
+                return (
+                  <div
+                    key={r.index}
+                    onClick={() => {
+                      if (!isCtrl && !isClosure) {
+                        handleToggleCorner(r.index);
+                      }
+                    }}
+                    className={`flex items-center justify-between p-2 rounded-xl text-xs font-mono border transition-colors cursor-pointer ${
+                      isCtrl
+                        ? 'bg-red-950/40 border-red-800/60 text-red-300'
+                        : isClosure
+                        ? 'bg-purple-950/40 border-purple-800/60 text-purple-300'
+                        : isCorner
+                        ? 'bg-pink-950/30 border-pink-800/60 text-pink-200'
+                        : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:bg-slate-900'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={isCorner}
+                        disabled={isCtrl || isClosure}
+                        onChange={() => handleToggleCorner(r.index)}
+                        className="rounded accent-pink-500"
+                        onClick={(e) => e.stopPropagation()}
+                      />
+                      <span className="font-bold">#{r.index + 1} {r.beaconName}</span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      {isCtrl && (
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-sans font-bold bg-red-500/20 text-red-300 border border-red-500/40">
+                          CONTROL
+                        </span>
+                      )}
+                      {isClosure && (
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-sans font-bold bg-purple-500/20 text-purple-300 border border-purple-500/40">
+                          CLOSURE
+                        </span>
+                      )}
+                      {!isCtrl && !isClosure && isCorner && (
+                        <span className="px-1.5 py-0.5 rounded text-[9px] font-sans font-bold bg-pink-500/20 text-pink-300 border border-pink-500/40">
+                          CORNER
+                        </span>
+                      )}
+                      <span className="text-[10px] text-slate-400">
+                        N: {r.northing.toFixed(1)} | E: {r.easting.toFixed(1)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {error && (
         <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs flex items-center gap-2">
@@ -132,14 +408,27 @@ export const CSVUploader: React.FC<CSVUploaderProps> = ({ onDatasetParsed }) => 
         </div>
       )}
 
-      {/* Action Button */}
-      <button
-        onClick={handleParse}
-        className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-slate-950 font-extrabold text-xs shadow-lg shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 group"
-      >
-        <Sparkles className="w-4 h-4 fill-slate-950" />
-        <span>Forge Map From CSV</span>
-      </button>
+      {/* Action Buttons */}
+      <div className="space-y-2 pt-1">
+        {/* Main "Show Site Plan" button */}
+        <button
+          onClick={handleParseAndOpenPlan}
+          className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold text-xs shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer group"
+        >
+          <Building className="w-4 h-4 text-slate-950" />
+          <span>Show Cadastral Site Plan & Table</span>
+          <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+        </button>
+
+        {/* Secondary: Forge Map */}
+        <button
+          onClick={handleParse}
+          className="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 text-xs font-bold border border-slate-700 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          <span>Plot Points to Interactive GIS Map</span>
+        </button>
+      </div>
     </div>
   );
 };

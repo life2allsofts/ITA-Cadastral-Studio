@@ -32,7 +32,7 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
   onUpdateScheduleCustomValue,
 }) => {
   return (
-    <div className="absolute top-2 right-2 bg-white/95 border border-black p-1 shadow-sm max-w-[370px] z-10">
+    <div className="absolute top-1 left-1/2 -translate-x-1/2 bg-white/95 border border-black p-1 shadow-sm w-[460px] max-w-[94%] z-10">
       {/* Table Controls (Hidden in Print) */}
       <div className="no-print flex items-center justify-between border-b border-black pb-1 mb-1 px-1">
         <span className="text-[8px] font-bold font-serif uppercase tracking-wider">
@@ -71,83 +71,56 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
             <th className="px-1 text-right">DISTANCE<br/>(FEET)</th>
             <th className="px-1 text-right">BEACON<br/>TO</th>
             {config.customColumns?.map((col) => (
-              <th key={col.id} className="px-1 text-left font-bold border-l border-neutral-300">
+              <th
+                key={col.id}
+                className={`px-1 ${
+                  col.align === 'center'
+                    ? 'text-center'
+                    : col.align === 'right'
+                    ? 'text-right'
+                    : 'text-left'
+                }`}
+              >
                 {col.label}
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {boundarySchedule.map((row, idx) => (
-            <tr key={idx} className="border-b border-neutral-200">
-              <td className="px-1 py-0.5 text-left font-semibold">
+          {/* 1. Official Tie Lines from Control Survey Pillars */}
+          {config.tieLines?.map((tl, idx) => (
+            <tr key={tl.id || idx} className="border-b border-neutral-300 italic text-neutral-700 bg-amber-50/40">
+              <td className="px-1 py-0.5 font-bold">
                 <InlineText
-                  value={row.beaconFrom}
-                  onChange={(val) => {
-                    const b = config.beacons[idx];
-                    if (b) onRenameBeacon(b.id, val);
-                  }}
-                  isEditingGlobal={showEditHints}
-                />
-              </td>
-              <td className="px-1 py-0.5 text-right">{row.northingX.toFixed(2)}</td>
-              <td className="px-1 py-0.5 text-right">{row.eastingY.toFixed(2)}</td>
-              <td className="px-1 py-0.5 text-center">
-                {row.bearingDeg.toString().padStart(3, '0')} {row.bearingMin.toString().padStart(2, '0')}
-              </td>
-              <td className="px-1 py-0.5 text-right">{row.distanceFt.toFixed(1)}</td>
-              <td className="px-1 py-0.5 text-right font-semibold">
-                <InlineText
-                  value={row.beaconTo}
-                  onChange={(val) => {
-                    const nextIdx = (idx + 1) % config.beacons.length;
-                    const nextB = config.beacons[nextIdx];
-                    if (nextB) onRenameBeacon(nextB.id, val);
-                  }}
-                  isEditingGlobal={showEditHints}
-                />
-              </td>
-              {config.customColumns?.map((col) => (
-                <td key={col.id} className="px-1 py-0.5 text-left border-l border-neutral-200">
-                  <InlineText
-                    value={row.customValues?.[col.id] || ''}
-                    placeholder="—"
-                    onChange={(val) => onUpdateScheduleCustomValue(row, col.id, val)}
-                    isEditingGlobal={showEditHints}
-                  />
-                </td>
-              ))}
-            </tr>
-          ))}
-
-          {/* Tie Lines */}
-          {config.tieLines?.map((tie, idx) => (
-            <tr key={`tie_${idx}`} className="border-t border-black text-neutral-700 bg-neutral-50 font-semibold">
-              <td className="px-1 py-0.5 text-left">
-                <InlineText
-                  value={tie.beaconFrom}
+                  value={tl.beaconFrom}
                   onChange={(val) => onUpdateTieLineBeacon(idx, 'beaconFrom', val)}
                   isEditingGlobal={showEditHints}
                 />
               </td>
-              <td className="px-1 py-0.5 text-right">{tie.northingX.toFixed(2)}</td>
-              <td className="px-1 py-0.5 text-right">{tie.eastingY.toFixed(2)}</td>
-              <td className="px-1 py-0.5 text-center">
-                {tie.bearingDeg.toString().padStart(3, '0')} {tie.bearingMin.toString().padStart(2, '0')}
-              </td>
-              <td className="px-1 py-0.5 text-right">{tie.distanceFt.toLocaleString()}</td>
-              <td className="px-1 py-0.5 text-right font-semibold">
+              <td className="px-1 py-0.5 text-right">{tl.northingX.toFixed(2)}</td>
+              <td className="px-1 py-0.5 text-right">{tl.eastingY.toFixed(2)}</td>
+              <td className="px-1 py-0.5 text-center">{`${tl.bearingDeg}° ${tl.bearingMin}'`}</td>
+              <td className="px-1 py-0.5 text-right">{tl.distanceFt.toFixed(2)}</td>
+              <td className="px-1 py-0.5 text-right font-bold">
                 <InlineText
-                  value={tie.beaconTo}
+                  value={tl.beaconTo}
                   onChange={(val) => onUpdateTieLineBeacon(idx, 'beaconTo', val)}
                   isEditingGlobal={showEditHints}
                 />
               </td>
               {config.customColumns?.map((col) => (
-                <td key={col.id} className="px-1 py-0.5 text-left border-l border-neutral-200">
+                <td
+                  key={col.id}
+                  className={`px-1 py-0.5 ${
+                    col.align === 'center'
+                      ? 'text-center'
+                      : col.align === 'right'
+                      ? 'text-right'
+                      : 'text-left'
+                  }`}
+                >
                   <InlineText
-                    value={tie.customValues?.[col.id] || ''}
-                    placeholder="—"
+                    value={tl.customValues?.[col.id] || '-'}
                     onChange={(val) => onUpdateTieLineCustomValue(idx, col.id, val)}
                     isEditingGlobal={showEditHints}
                   />
@@ -156,61 +129,116 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
             </tr>
           ))}
 
-          {/* User Added Custom Rows */}
-          {config.customRows?.map((crow) => (
-            <tr key={crow.id} className="border-b border-dashed border-neutral-300 text-neutral-800 bg-amber-50/30">
-              <td className="px-1 py-0.5 text-left font-semibold">
+          {/* 2. Boundary Schedule (Closed Traverse) */}
+          {boundarySchedule.map((row, idx) => {
+            const beaconObj = config.beacons.find((b) => b.name === row.beaconFrom);
+            return (
+              <tr key={idx} className="border-b border-neutral-200 hover:bg-neutral-50">
+                <td className="px-1 py-0.5 font-semibold text-neutral-900">
+                  {beaconObj ? (
+                    <InlineText
+                      value={row.beaconFrom}
+                      onChange={(newName) => onRenameBeacon(beaconObj.id, newName)}
+                      isEditingGlobal={showEditHints}
+                    />
+                  ) : (
+                    row.beaconFrom
+                  )}
+                </td>
+                <td className="px-1 py-0.5 text-right">{row.northingX.toFixed(2)}</td>
+                <td className="px-1 py-0.5 text-right">{row.eastingY.toFixed(2)}</td>
+                <td className="px-1 py-0.5 text-center font-medium">
+                  {`${row.bearingDeg}° ${row.bearingMin}'`}
+                </td>
+                <td className="px-1 py-0.5 text-right">{row.distanceFt.toFixed(2)}</td>
+                <td className="px-1 py-0.5 text-right font-semibold text-neutral-900">
+                  {row.beaconTo}
+                </td>
+                {config.customColumns?.map((col) => (
+                  <td
+                    key={col.id}
+                    className={`px-1 py-0.5 ${
+                      col.align === 'center'
+                        ? 'text-center'
+                        : col.align === 'right'
+                        ? 'text-right'
+                        : 'text-left'
+                    }`}
+                  >
+                    <InlineText
+                      value={row.customValues?.[col.id] || '-'}
+                      onChange={(val) => onUpdateScheduleCustomValue(row, col.id, val)}
+                      isEditingGlobal={showEditHints}
+                    />
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+
+          {/* 3. Custom User-Created Rows */}
+          {config.customRows?.map((row) => (
+            <tr key={row.id} className="border-b border-neutral-300 bg-emerald-50/40">
+              <td className="px-1 py-0.5 font-semibold text-neutral-900">
                 <InlineText
-                  value={crow.beaconFrom}
-                  onChange={(val) => onUpdateCustomRowCell(crow.id, 'beaconFrom', val)}
+                  value={row.beaconFrom || ''}
+                  onChange={(val) => onUpdateCustomRowCell(row.id, 'beaconFrom', val)}
                   isEditingGlobal={showEditHints}
                 />
               </td>
               <td className="px-1 py-0.5 text-right">
                 <InlineText
-                  value={String(crow.northingX || '')}
-                  onChange={(val) => onUpdateCustomRowCell(crow.id, 'northingX', val)}
+                  value={row.northingX !== undefined ? String(row.northingX) : '-'}
+                  onChange={(val) => onUpdateCustomRowCell(row.id, 'northingX', val)}
                   isEditingGlobal={showEditHints}
                 />
               </td>
               <td className="px-1 py-0.5 text-right">
                 <InlineText
-                  value={String(crow.eastingY || '')}
-                  onChange={(val) => onUpdateCustomRowCell(crow.id, 'eastingY', val)}
+                  value={row.eastingY !== undefined ? String(row.eastingY) : '-'}
+                  onChange={(val) => onUpdateCustomRowCell(row.id, 'eastingY', val)}
                   isEditingGlobal={showEditHints}
                 />
               </td>
-              <td className="px-1 py-0.5 text-center">
+              <td className="px-1 py-0.5 text-center font-medium">
                 <InlineText
-                  value={`${crow.bearingDeg || '00'} ${crow.bearingMin || '00'}`}
-                  onChange={(val) => {
-                    const parts = val.split(' ');
-                    onUpdateCustomRowCell(crow.id, 'bearingDeg', parts[0] || '00');
-                    onUpdateCustomRowCell(crow.id, 'bearingMin', parts[1] || '00');
-                  }}
+                  value={
+                    row.bearingDeg !== undefined
+                      ? `${row.bearingDeg}° ${row.bearingMin || 0}'`
+                      : '-'
+                  }
+                  onChange={(val) => onUpdateCustomRowCell(row.id, 'bearingDeg', val)}
                   isEditingGlobal={showEditHints}
                 />
               </td>
               <td className="px-1 py-0.5 text-right">
                 <InlineText
-                  value={String(crow.distanceFt || '')}
-                  onChange={(val) => onUpdateCustomRowCell(crow.id, 'distanceFt', val)}
+                  value={row.distanceFt !== undefined ? String(row.distanceFt) : '-'}
+                  onChange={(val) => onUpdateCustomRowCell(row.id, 'distanceFt', val)}
                   isEditingGlobal={showEditHints}
                 />
               </td>
-              <td className="px-1 py-0.5 text-right font-semibold">
+              <td className="px-1 py-0.5 text-right font-semibold text-neutral-900">
                 <InlineText
-                  value={crow.beaconTo}
-                  onChange={(val) => onUpdateCustomRowCell(crow.id, 'beaconTo', val)}
+                  value={row.beaconTo || ''}
+                  onChange={(val) => onUpdateCustomRowCell(row.id, 'beaconTo', val)}
                   isEditingGlobal={showEditHints}
                 />
               </td>
               {config.customColumns?.map((col) => (
-                <td key={col.id} className="px-1 py-0.5 text-left border-l border-neutral-200">
+                <td
+                  key={col.id}
+                  className={`px-1 py-0.5 ${
+                    col.align === 'center'
+                      ? 'text-center'
+                      : col.align === 'right'
+                      ? 'text-right'
+                      : 'text-left'
+                  }`}
+                >
                   <InlineText
-                    value={crow.customValues?.[col.id] || ''}
-                    placeholder="—"
-                    onChange={(val) => onUpdateCustomRowCell(crow.id, col.id, val)}
+                    value={row.customValues?.[col.id] || '-'}
+                    onChange={(val) => onUpdateCustomRowCell(row.id, col.id, val)}
                     isEditingGlobal={showEditHints}
                   />
                 </td>

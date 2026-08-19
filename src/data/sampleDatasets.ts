@@ -30,17 +30,14 @@ ax.grid(True, linestyle="--", alpha=0.5)
 plt.savefig("Figure1_Ghana_Validation_Map.png", dpi=300, bbox_inches="tight")
 print("Map generated and saved as Figure1_Ghana_Validation_Map.png")`;
 
-export const SAMPLE_GHANA_GRID_CSV = `id,northing,easting,label
-1,114250,900180,Accra Central Survey Mark
-2,220400,928500,Dodowa Control Pillar
-3,207800,899200,Aburi Ridge Station
-4,195600,105100,Enchi Boundary Post
-5,193100,222900,Asankragwa Control Point
-6,339800,204600,Wiaso Regional Marker
-7,429300,256300,Bibiani Mine Station
-8,559200,195500,Mim Forestry Pillar
-9,754200,251300,Sunyani Geodetic Station
-10,1051200,342100,Bui Dam Hydro Marker`;
+// Official Ghana Survey Department format: Northing(X) | Easting(Y) | Beacon Name
+// First point is Control Point, Last point is Closure Control Point (omitted from boundary table)
+export const SAMPLE_GHANA_GRID_CSV = `398265.77\t1285606.78\tSGGA 101/03/34
+380331.76\t1294702.33\tSGGA G4250/24/1
+380343.89\t1294800.95\tSGGA G4250/24/2
+380273.25\t1294800.21\tSGGA G4250/24/3
+380257.88\t1294703.7\tSGGA G4250/24/4
+397904.2\t1285863.54\tSGGA 101 03 35`;
 
 export const SAMPLE_WGS84_CSV = `id,lng,lat,label
 1,-0.182,5.590,Accra Cluster (1–9)
