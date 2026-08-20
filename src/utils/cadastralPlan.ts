@@ -117,6 +117,20 @@ export interface CadastralPlanConfig {
   tablePosition?: { x: number; y: number };
   northArrowPosition?: { x: number; y: number };
 
+  // Footer Column Widths & Editable Bottom Section Elements
+  footerColumnWidths?: [number, number, number]; // e.g. [38, 36, 26] (Column 2 expanded to the right)
+  surveyorDeclarationPrefix?: string; // "I,"
+  surveyorDots?: string; // "..........................."
+  surveyorDeclarationBody?: string; // "licensed surveyor, certify that this plan is faithfully and correctly executed and accurately shows the land within the limits of the description given to me by my client."
+  surveyorSignLine?: string; // "..................................................."
+  surveyorDateLabel?: string; // "DATE."
+  surveyorLicenseLabel?: string; // "LICENSED SURVEYOR NO."
+  approvedSealText?: string; // default empty
+  approvedHeaderText?: string; // "APPROVED"
+  regionalSignLine?: string; // "..................................................."
+  forDirectorTitle?: string; // "FOR: DIRECTOR OF SURVEYS"
+  regionalSurveyorTitle?: string; // "Regional Surveyor,"
+
   beacons: BeaconEntry[];
   tieLines?: TieLineEntry[];
   customColumns?: CadastralTableColumn[];

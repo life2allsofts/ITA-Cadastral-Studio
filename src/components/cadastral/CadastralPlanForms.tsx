@@ -171,6 +171,35 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
               className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 font-serif italic focus:outline-none focus:border-amber-500"
             />
           </div>
+
+          <div>
+            <label className="block text-slate-400 text-xs font-medium mb-1">
+              Footer Columns Layout (Surveyor / Approved Seal / Regional Approval)
+            </label>
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => onUpdateConfig({ footerColumnWidths: [38, 36, 26] })}
+                className="px-2 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs text-amber-300 font-medium transition-colors cursor-pointer text-center"
+              >
+                Expanded Seal (38/36/26)
+              </button>
+              <button
+                type="button"
+                onClick={() => onUpdateConfig({ footerColumnWidths: [34, 42, 24] })}
+                className="px-2 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs text-amber-300 font-medium transition-colors cursor-pointer text-center"
+              >
+                Wide Seal (34/42/24)
+              </button>
+              <button
+                type="button"
+                onClick={() => onUpdateConfig({ footerColumnWidths: [42, 30, 28] })}
+                className="px-2 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 font-medium transition-colors cursor-pointer text-center"
+              >
+                Standard (42/30/28)
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     );

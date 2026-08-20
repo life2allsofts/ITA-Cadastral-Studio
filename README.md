@@ -3,7 +3,7 @@
 **Forge interactive, publication-ready maps from Python code, CSV, KML, and GeoJSON — with seamless Ghana Grid (EPSG:2136) transformation support, Spatial Drawing Suite & Lands Commission Cadastral Site Plan Generator**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-2.0.6-amber.svg)](https://github.com/life2allsofts/MapForge)
+[![Version](https://img.shields.io/badge/Version-2.1.0-amber.svg)](https://github.com/life2allsofts/MapForge)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Leaflet](https://img.shields.io/badge/Leaflet-GIS_Mapping-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com/)
@@ -17,8 +17,8 @@
 ## 📋 Table of Contents
 
 - [Overview](#-overview)
+- [What's New in Version 2.1.0](#-whats-new-in-version-210)
 - [What's New in Version 2.0.6](#-whats-new-in-version-206)
-- [What's New in Version 2.0.5](#-whats-new-in-version-205)
 - [Features](#-features)
 - [Cadastral Site Plan Generator & Inquiry Suite](#-cadastral-site-plan-generator--inquiry-suite)
 - [Dual Grid Overlays & High-Legibility Badges](#-dual-grid-overlays--high-legibility-badges)
@@ -39,12 +39,25 @@
 **MapForge** is a comprehensive web application that transforms geospatial data into interactive, publication-grade maps and standardized Cadastral Site Plans. Whether you are a data scientist pasting Python code (`matplotlib`/`folium`), a surveyor working with KML/KMZ files, a researcher analyzing CSV coordinate tables, or a licensed surveyor preparing Lands Commission certified site plans, MapForge provides an end-to-end workspace to visualize, inspect, convert, draw, edit, and export your geospatial data.
 
 ### Key Highlights
-- 🖐️ **Movable Plan Data Table & True North Arrow (v2.0.6)**: Lift and drag both the Plan Data table and the True North arrow to position them anywhere across the cadastral plan. By default, the North arrow sits on the left beside the 1,000 ft grid line.
-- 📐 **Intersecting Grid Lines & Auto-Scaling Table (v2.0.6)**: Plan Data table features complete intersecting horizontal and vertical borders with automated font scaling to guarantee perfect legibility without overflow when adding columns or rows.
-- 🏛️ **Statutory Footer Layout & Clean Seal Square (v2.0.6)**: Refactored footer proportions — Licensed Surveyor block takes the largest part, followed by an empty square Approved Seal box (purely for official physical stamping), and an Approved By regional surveyor block.
-- ✏️ **Universal In-Place Live Editing (v2.0.6)**: Every text element across the cadastral plan — titles, client specifications, table cells, headers, meridian notes, seal labels, and surveyor details — is double-click editable.
+- 🏛️ **Adjustable Footer Columns & Expanded Seal Column (v2.1.0)**: Drag vertical borders to resize footer columns interactively. The Approved Seal column is cleanly expanded to the right and left completely empty for official Lands Commission physical stamping.
+- ✏️ **Universal Bottom Section Editing (v2.1.0)**: Every single text item across the footer block—licensed surveyor declaration text, dates, surveyor license numbers, signature lines, approval titles, and regional surveyor codes—is double-click editable in place.
+- 🖐️ **Movable Plan Data Table & True North Arrow (v2.0.6)**: Lift and drag both the Plan Data table and the True North arrow to position them anywhere across the cadastral plan.
+- 📐 **Intersecting Grid Lines & Auto-Scaling Table (v2.0.6)**: Plan Data table features complete intersecting horizontal and vertical borders with automated font scaling to guarantee perfect legibility without overflow.
 - 📂 **Flexible CSV Cadastral Importer with Tie-Line Support (v2.0.5)**: Import survey coordinates directly formatted as `northing, easting, beacon`, select connection geometry (polygon, line, or points), designate control and closure points, and auto-compute tie lines.
 - 🔍 **Interactive Cadastral Inquiry & Inspection Suite**: Real-time measure tools (verify 1,000 ft grid intervals), Area Calculator, Coordinate Generator, and Volume computation logged directly to a dockable bottom terminal.
+
+---
+
+## 🚀 What's New in Version 2.1.0
+
+1. **Clean Expanded Approved Seal Box**:
+   - Removed all text and watermarks from the Approved Seal column, leaving a pristine, open stamping area ready for the official Lands Commission round seal.
+   - Expanded the column width to the right (default 36%–40%) to comfortably accommodate standard statutory stamping dimensions.
+2. **Interactive Adjustable Footer Columns**:
+   - Added interactive draggable vertical divider handles between all three footer columns (Licensed Surveyor, Approved Seal, Regional Surveyor Approval).
+   - Real-time percentage feedback and preset buttons (`Expanded Seal (36%)`, `Extra Wide Seal (40%)`, `Standard (30%)`, and `Reset`).
+3. **Universal Bottom Section In-Place Editing**:
+   - Double-click to edit any text element in the footer: declaration prefix (`I,`), surveyor name, dot leader lines, declaration body statement, signature lines, date labels, license labels, approval title (`APPROVED`), director title (`FOR: DIRECTOR OF SURVEYS`), and regional surveyor titles/codes.
 
 ---
 
@@ -53,14 +66,9 @@
 1. **Movable Table & North Arrow**:
    - Implemented drag handles for both the **Plan Data table** and the **True North arrow**.
    - Default position for the North arrow is at the left beside the 1,000 ft grid line.
-   - Plan Data table can be positioned anywhere across the plan or reset to default center alignment.
 2. **Grid Table with Intersecting Column & Row Lines**:
-   - The Plan Data table now features clean, continuous intersecting border lines separating every row and column.
-   - Text size automatically scales down (from 7.5px to 6.5px) when additional columns or rows are added.
-3. **Statutory Approved Seal Section & Footer Layout**:
-   - Updated footer column proportions: Licensed Surveyor declaration takes the largest part ($1.6\text{fr}$), Approved Seal section follows as an empty square ($0.9\text{fr}$) with only the "APPROVED SEAL:" heading, and the Approved By regional surveyor section is slightly bigger ($1.1\text{fr}$).
-4. **Universal In-Place Editable Text**:
-   - Every single text string across the cadastral plan is editable via double-click with persistent state.
+   - The Plan Data table features clean, continuous intersecting border lines separating every row and column.
+   - Text size automatically scales down when additional columns or rows are added.
 
 ---
 
