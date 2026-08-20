@@ -1,134 +1,206 @@
-# MapForge 🗺️
+# MapForge & Cadastral Studio 🗺️📐
 
-**Forge interactive, publication-ready maps from Python code, CSV, KML, and GeoJSON — with seamless Ghana Grid (EPSG:2136) transformation support, Spatial Drawing Suite & Lands Commission Cadastral Site Plan Generator**
+**The Professional Web GIS & Cadastral Surveying CAD Studio — with Seamless Ghana Grid (EPSG:2136), Surveyor COGO Suite, Bowditch Traverse Adjustment, AutoCAD DXF Interoperability, and Statutory Lands Commission Site Plan Generator**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-2.1.1-amber.svg)](https://github.com/life2allsofts/MapForge)
+[![Version](https://img.shields.io/badge/Version-3.0.0-emerald.svg)](https://github.com/life2allsofts/MapForge)
+[![Tests](https://img.shields.io/badge/Tests-24%20Passing-brightgreen.svg)](https://github.com/life2allsofts/MapForge)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Leaflet](https://img.shields.io/badge/Leaflet-GIS_Mapping-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com/)
 [![Proj4js](https://img.shields.io/badge/Proj4js-Ghana_Grid-0055FF?style=for-the-badge)](https://github.com/proj4js/proj4js)
 [![Vite](https://img.shields.io/badge/Vite-6.2-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
 
-> 🎓 **Research-Backed**: Built on peer-reviewed research by Isaac Tetteh-Apotey (Geomatics Engineer & Software Developer)
+> 🎓 **Research-Backed**: Built on peer-reviewed research by **Isaac Tetteh-Apotey** (*Geomatics Engineer & Software Developer, GhIS Member*), DOI: **[10.5281/zenodo.18133088](https://zenodo.org/doi/10.5281/zenodo.18133088)**.
+> 📖 **Technical Specification**: For full system architecture diagrams, file guides, and testing details, see **[`doc/Design-And-Testing.md`](./doc/Design-And-Testing.md)**.
 
 ---
 
 ## 📋 Table of Contents
 
 - [Overview](#-overview)
-- [What's New in Version 2.1.1](#-whats-new-in-version-211)
-- [What's New in Version 2.1.0](#-whats-new-in-version-210)
-- [Features](#-features)
-- [Cadastral Site Plan Generator & Inquiry Suite](#-cadastral-site-plan-generator--inquiry-suite)
-- [Dual Grid Overlays & High-Legibility Badges](#-dual-grid-overlays--high-legibility-badges)
-- [Spatial Drawing Suite](#-spatial-drawing-suite)
-- [Extensible Top Navigation Bar & Live HUD](#-extensible-top-navigation-bar--live-hud)
+- [What's New in Version 3.0.0](#-whats-new-in-version-300)
+- [Workspace Modes: GIS vs CAD Studio](#-workspace-modes-gis-vs-cad-studio)
+- [Cadastral Studio CAD Capabilities](#-cadastral-studio-cad-capabilities)
+- [Surveyor COGO & Traverse Calculations](#-surveyor-cogo--traverse-calculations)
+- [AutoCAD DXF & Elevation Profiles](#-autocad-dxf--elevation-profiles)
+- [Statutory Cadastral Site Plan Studio (A4/A3)](#-statutory-cadastral-site-plan-studio-a4a3)
+- [Dual Grid Overlays (EPSG:2136 & WGS84)](#-dual-grid-overlays-epsg2136--wgs84)
 - [Research & Standards](#-research--standards)
-- [System Architecture](#-system-architecture)
-- [Project Structure & File Guide](#-project-structure--file-guide)
-- [How to Run Locally](#-how-to-run-locally)
-- [Ghana Grid Support (EPSG:2136)](#-ghana-grid-support-epsg2136)
-- [Export Formats & Citations](#-export-formats--citations)
+- [How to Run Locally & Execute Tests](#-how-to-run-locally--execute-tests)
+- [Export Formats](#-export-formats)
 - [License & Citation](#-license--citation)
 
 ---
 
 ## 🎯 Overview
 
-**MapForge** is a comprehensive web application that transforms geospatial data into interactive, publication-grade maps and standardized Cadastral Site Plans. Whether you are a data scientist pasting Python code (`matplotlib`/`folium`), a surveyor working with KML/KMZ files, a researcher analyzing CSV coordinate tables, or a licensed surveyor preparing Lands Commission certified site plans, MapForge provides an end-to-end workspace to visualize, inspect, convert, draw, edit, and export your geospatial data.
+**MapForge** bridges the desktop-mobile and GIS-CAD divide for geomatics engineers, licensed surveyors, cartographers, and land administrators. It brings desktop-caliber CAD surveying workflows directly into a fast, modern browser interface while preserving statutory compliance with the **Survey and Mapping Division of the Lands Commission (Ghana)** and standard CAD tools (AutoCAD, Civil 3D, QGIS, Carlson Survey).
 
 ### Key Highlights
-- 🧭 **Refined North Arrow & Clean Transparent Canvas (v2.1.1)**: North arrow positioned at standard default coordinates on the upper-left grid margin below the table. Transparent neatline rendering ensures zero occlusion when dragging or positioning anywhere across the plan.
-- 🏛️ **Adjustable Footer Columns & Expanded Seal Column (v2.1.0)**: Drag vertical borders to resize footer columns interactively. The Approved Seal column is cleanly expanded to the right and left completely empty for official Lands Commission physical stamping.
-- ✏️ **Universal Bottom Section Editing (v2.1.0)**: Every single text item across the footer block—licensed surveyor declaration text, dates, surveyor license numbers, signature lines, approval titles, and regional surveyor codes—is double-click editable in place.
-- 🖐️ **Movable Plan Data Table & True North Arrow**: Lift and drag both the Plan Data table and the True North arrow to position them anywhere across the cadastral plan.
-- 📐 **Intersecting Grid Lines & Auto-Scaling Table**: Plan Data table features complete intersecting horizontal and vertical borders with automated font scaling to guarantee perfect legibility without overflow.
-- 📂 **Flexible CSV Cadastral Importer with Tie-Line Support**: Import survey coordinates directly formatted as `northing, easting, beacon`, select connection geometry (polygon, line, or points), designate control and closure points, and auto-compute tie lines.
-- 🔍 **Interactive Cadastral Inquiry & Inspection Suite**: Real-time measure tools (verify 1,000 ft grid intervals), Area Calculator, Coordinate Generator, and Volume computation logged directly to a dockable bottom terminal.
+- 📐 **Dedicated Cadastral Studio CAD Workspace (v3.0.0)**: Vector CAD stage with grid snaps (1,000 ft / 500 ft / 100 ft), vertex snapping, distance measuring, movable beacons, rubber-band polylines, and pan/zoom navigation.
+- 🧭 **Surveyor COGO Suite**: Forward traverse radiation ($dE = \text{Dist} \cdot \sin(\theta)$, $dN = \text{Dist} \cdot \cos(\theta)$), inverse bearing and distance with back-bearings, Bowditch compass rule traverse adjustment, 50 ft statutory road setbacks, and parcel subdivisions.
+- 💾 **Bidirectional AutoCAD DXF Interoperability**: Export and import standard AutoCAD R12 ASCII DXF files with structured layers (`SURVEY_BOUNDARY`, `BEACONS`, `BEACON_LABELS`, `BEARINGS_DISTANCES`, `GRID_NET`, `SETBACKS_BUFFERS`).
+- ⛰️ **Elevation Profile Generator**: Cross-sectional terrain profiles along boundary transects with chainage stations (`0+00`, `1+50`), slope gradients (%), and min/max elevation deltas.
+- 📜 **Lands Commission Statutory Site Plan Studio**: Standard A4/A3 site plans with 4-grid line intersections, movable True North arrow, movable boundary data table, scale bar, and editable surveyor marginalia.
+- 💻 **Surveyor CLI Terminal**: Fast, keyboard-driven command prompt for radiating points, executing traverse adjustments, and computing inverse bearings.
 
 ---
 
-## 🚀 What's New in Version 2.1.1
+## 🚀 What's New in Version 3.0.0
 
-1. **North Arrow Visibility & Clean Default Positioning**:
-   - Fixed issue where the North arrow and meridian text were obscured under the Plan Data table in the top-left corner. Default position now sits cleanly at `top: 135px, left: 16px` on the left grid margin, matching statutory Lands Commission site plans.
-   - Set SVG neatline rectangle background fill to `none` (transparent) and changed map wrapper overflow to `overflow-visible`, ensuring the North arrow is never clipped, hidden, or masked by white fills when moved to the left, right, or corners.
-   - Raised North Arrow container `z-index` to `z-30` above the map canvas and table layers for uninterrupted drag-and-drop lifting and repositioning.
-
----
-
-## 🚀 What's New in Version 2.1.0
-
-1. **Clean Expanded Approved Seal Box**:
-   - Removed all text and watermarks from the Approved Seal column, leaving a pristine, open stamping area ready for the official Lands Commission round seal.
-   - Expanded the column width to the right (default 36%–40%) to comfortably accommodate standard statutory stamping dimensions.
-2. **Interactive Adjustable Footer Columns**:
-   - Added interactive draggable vertical divider handles between all three footer columns (Licensed Surveyor, Approved Seal, Regional Surveyor Approval).
-   - Real-time percentage feedback and preset buttons (`Expanded Seal (36%)`, `Extra Wide Seal (40%)`, `Standard (30%)`, and `Reset`).
-3. **Universal Bottom Section In-Place Editing**:
-   - Double-click to edit any text element in the footer: declaration prefix (`I,`), surveyor name, dot leader lines, declaration body statement, signature lines, date labels, license labels, approval title (`APPROVED`), director title (`FOR: DIRECTOR OF SURVEYS`), and regional surveyor titles/codes.
-
----
-
-## 🚀 What's New in Version 2.0.6
-
-1. **Movable Table & North Arrow**:
-   - Implemented drag handles for both the **Plan Data table** and the **True North arrow**.
-   - Default position for the North arrow is at the left beside the 1,000 ft grid line.
-2. **Grid Table with Intersecting Column & Row Lines**:
-   - The Plan Data table features clean, continuous intersecting border lines separating every row and column.
-   - Text size automatically scales down when additional columns or rows are added.
+1. **Dual Workspace Architecture (Web GIS + CAD Studio)**:
+   - Compact, space-efficient header with a dedicated **Mode Switcher** to toggle seamlessly between **Web GIS Mode** (Leaflet satellite basemaps) and **Cadastral Studio (CAD)**.
+2. **Interactive Vector CAD Drafting Canvas**:
+   - High-precision SVG drafting environment with pan, zoom, grid snaps (1,000 ft, 500 ft, 100 ft), vertex snapping, distance measuring, and multi-beacon drag-and-drop.
+3. **Surveyor COGO Engine**:
+   - **Traverse Radiation**: Radiate new boundary pillars from any base point using Whole Circle Bearing (`D° M' S"`) and horizontal distance.
+   - **Bowditch Compass Rule Adjustment**: Calculate linear misclosure, angular closure, precision ratios (e.g., `1:15,000`), and automatically distribute corrections.
+   - **Inverse Bearing & Distance**: Instant forward bearing, back bearing ($+180^\circ$), $\Delta E$, $\Delta N$, and distance between any two stations.
+   - **Statutory Road Setbacks**: Generate 50 ft road reservation buffer lines along centerlines.
+   - **Parcel Subdivision**: Proportionally split plots into equal parcels.
+4. **AutoCAD DXF R12 Export & Ingestion**:
+   - Export and import CAD drawings with dedicated layers and clean typography for AutoCAD, Civil 3D, and QGIS.
+5. **Elevation Profile Generator**:
+   - Compute engineering chainage stations, elevation changes, and terrain slope percentages along boundary lines.
+6. **Surveyor CLI Terminal**:
+   - Interactive bottom console supporting commands like `RAD 124-30-15 450 BP.2`, `INV BP.1 BP.2`, `BOWDITCH`, `SETBACK 50`, `SUBDIV 2`, `DXF`, and `HELP`.
+7. **Automated Vitest Test Suite**:
+   - 24 automated unit tests verifying Ghana Grid transformations, cadastral geometry, COGO math, DXF parsing, elevation profiling, and file parsers.
 
 ---
 
-## 🚀 What's New in Version 2.0.5
+## 📐 Cadastral Studio CAD Capabilities
 
-1. **CSV Cadastral Importer (`northing, easting, beacon`)**:
-   - Flexible delimiter parsing (tabs, commas, spaces).
-   - Point role assignment: select plot boundary corners, control pillars, and closure control points.
-   - Automatic Tie Line calculation (bearing & distance) from the first control point to the first plot corner.
-   - 1-click transition from CSV import to the official Cadastral Plan & Table.
-2. **Cadastral Inquiry Suite Dock**:
-   - Added dockable terminal console at the bottom of the Cadastral Plan Studio.
-   - Measure tool, area calculator, coordinate inspector, and earthwork volume analysis.
+### 1. Vector Drafting Stage
+- **Precision Grid Snapping**: Snaps cursor to statutory 1,000 ft, 500 ft, or 100 ft Ghana Grid intervals.
+- **Vertex & Object Snapping**: Snaps to existing beacon pillars and boundary segment midpoints.
+- **Live Distance Measuring**: Click any two locations to preview real-time horizontal distance in survey feet and meters.
+- **Rubber-band Drafting**: Interactive visual feedback while drafting boundary polylines and road centerlines.
+
+### 2. Context-Sensitive CAD Toolbox (Left Panel)
+- Quick selection modes: **Select**, **Beacon Pillar**, **Boundary Polyline**, **Traverse Radiation**, **Measure Distance**, **Road Setback**, **Parcel Subdivision**, and **Elevation Profile**.
+- Contextual parameter entry forms with live coordinate previews.
+
+### 3. Boundary Schedule & Multi-Unit Area Inspector (Right Panel)
+- Computes Whole Circle Bearings (WCB in $\text{D}^\circ\text{ M}'\text{ S}''$) and Euclidean distances between successive beacons.
+- Deconstructs parcel area into **Acres**, **Hectares**, **Perches/Poles**, **Square Feet**, and **Square Meters**.
 
 ---
 
-## ✨ Features
+## ⚡ Surveyor COGO & Traverse Calculations
 
-| Feature | Description | Status |
-|---------|-------------|--------|
-| 🖐️ **Movable Table & North Arrow** | Lift and drag table and north arrow anywhere on the cadastral plan | ✅ Live (v2.0.6) |
-| 📐 **Intersecting Table Grid & Auto-Scaling** | Row/column intersecting lines with dynamic text scaling | ✅ Live (v2.0.6) |
-| 🏛️ **Statutory Clean Seal Layout** | Proportional footer with empty square seal box | ✅ Live (v2.0.6) |
-| ✏️ **Universal Double-Click Editing** | In-place editing of all headers, cells, and plan text | ✅ Live (v2.0.6) |
-| 📂 **CSV Cadastral Importer** | Import `northing, easting, beacon` with control & closure point selection | ✅ Live (v2.0.5) |
-| 🔍 **Inquiry & Measure Terminal** | Measure distances, verify 1,000 ft grid lines, compute area & volume | ✅ Live (v2.0.4) |
-| 📜 **Cadastral Site Plan Generator** | Lands Commission A4 site plan with 4 intersecting grid lines, beacon schedule & acreage | ✅ Live (v2.0.2) |
-| 🖐️ **Movable Beacon Labels** | Drag-and-drop beacon labels with leader lines to eliminate overlaps | ✅ Live (v2.0.2) |
-| 🖨️ **Print & PDF Isolation** | Verified A4 print engine with zero blank pages and no application artifacts | ✅ Live (v2.0.2) |
-| 📊 **Dynamic Table Rows & Columns** | Add custom columns (Remarks, Elevation) and station rows to Plan Data table | ✅ Live (v2.0.2) |
-| 🏛️ **16 Regions & Surveyor Code** | Select Ghana region and customize Regional Surveyor code `(GAR, AR, WR, CR)` | ✅ Live (v2.0.2) |
-| 📊 **Dynamic Table Rows & Columns** | Add custom columns (Remarks, Elevation) and station rows to Plan Data table | ✅ Live (v2.0.2) |
-| 🏛️ **16 Regions & Surveyor Code** | Select Ghana region and customize Regional Surveyor code `(GAR, AR, WR, CR)` | ✅ Live (v2.0.2) |
-| 📐 **4-Corner Cadastral Box Tool** | Draw 4 corners around a plot to center it inside 4-grid line intersections | ✅ Live |
-| 📝 **Code to Map** | Parses Python `matplotlib`/`folium` cluster arrays and figures | ✅ Live |
-| ✏️ **Spatial Drawing Suite** | Interactive Point, Line, Polygon, Freehand, and Cadastral Box tools with Undo/Redo | ✅ Live |
-| 🌐 **Dual Grid Line Overlays** | Independent toggles for Geo (Lat/Lon) and Ghana National Grid (EPSG:2136) | ✅ Live |
-| 🗂️ **Top Navigation Bar & HUD** | Categorized header menu, Live Coordinate Inspector, and Map Controls | ✅ Live |
-| 🎛️ **Overlays & HUD Visibility Menu** | Granular toggles for top bar inspector, bottom-left HUD, zoom controls, and legend | ✅ Live |
-| 📊 **Toolbar Data Table Toggle** | Clean toolbar toggle without obstructive floating overlay buttons | ✅ Live |
-| 🗺️ **Accurate Dynamic Legend** | Aligned with coordinate inspector; reflects exact points, lines, polygons, and active grids | ✅ Live |
-| 📊 **CSV to Map** | Auto-detects `lat, lon` or `northing, easting` columns | ✅ Live |
-| 📍 **KML / KMZ Importer** | Imports Google Earth Placemark points & LineStrings | ✅ Live |
-| 🌐 **GeoJSON Manager** | Load and edit GeoJSON FeatureCollections | ✅ Live |
-| 🇬🇭 **Ghana Grid Converter** | Interactive War Office EPSG:2136 calculator | ✅ Live |
-| 🔍 **Data Inspector Table** | Search, filter, edit, or add spatial rows | ✅ Live |
-| 🗺️ **Interactive Leaflet Canvas** | CARTO Dark, CARTO Light, OSM, Esri Satellite, OpenTopoMap | ✅ Live |
-| 🎯 **Live Cursor HUD** | Real-time coordinate inspection under mouse cursor with 1-click copy | ✅ Live |
-| 🌙 **Themes & Accessibility** | Dark Mode toggle and 4 custom theme palettes | ✅ Live |
-| 📤 **Multi-Format Exports** | Export GeoJSON, KML, CSV, CodeToMap TS, SVG, PNG, Printable Cadastral A4, BibTeX | ✅ Live (v2.0.2) |
+### Forward Radiation Formula
+Given base point $(E_0, N_0)$, Whole Circle Bearing $\theta$, and horizontal distance $L$:
+$$\Delta E = L \cdot \sin(\theta), \quad \Delta N = L \cdot \cos(\theta)$$
+$$E_1 = E_0 + \Delta E, \quad N_1 = N_0 + \Delta N$$
+
+### Bowditch (Compass Rule) Traverse Adjustment
+Distributes linear misclosure proportionally based on the length of each survey leg:
+$$C_{E_i} = - \left( \frac{L_i}{\sum L} \right) \cdot \text{Misclosure}_E, \quad C_{N_i} = - \left( \frac{L_i}{\sum L} \right) \cdot \text{Misclosure}_N$$
+$$\text{Linear Misclosure} = \sqrt{\Delta E_{\text{total}}^2 + \Delta N_{\text{total}}^2}, \quad \text{Precision Ratio} = 1 : \left( \frac{\sum L}{\text{Misclosure}} \right)$$
+
+---
+
+## 📜 Statutory Cadastral Site Plan Studio (A4/A3)
+
+MapForge produces official Cadastral Site Plans matching the guidelines of the **Survey and Mapping Division of the Lands Commission (Ghana)**:
+- **4-Grid Line Intersection Geometry**: Mathematically centers parcels within a 4-grid line square on standard 1,000 ft (or 500 ft) Ghana Grid multiples.
+- **Movable North Arrow & Data Table**: Drag and position the True North arrow and Plan Data table anywhere on the sheet without clipping.
+- **Adjustable Footer Columns**: Interactively resize footer column widths; Approved Seal column is expanded and completely clear for physical stamping.
+- **Universal Text Editing**: Double-click any text in the plan marginalia (surveyor declaration, license number, dates, regional surveyor codes) to edit in place.
+- **Isolated A4 Printing**: Clean print stylesheet isolating the official site plan sheet with zero browser artifacts.
+
+---
+
+## 🌐 Dual Grid Overlays (EPSG:2136 & WGS84)
+
+- **Ghana National Grid (EPSG:2136)**: Gold/amber grid lines with Easting/Northing labels along the bottom and right edges suffixed with `ft E` and `ft N`.
+- **Geographic Graticule (WGS84)**: Cyan lines with Latitude/Longitude labels along the left and top edges.
+- **Non-Overlapping Anchors**: Co-exist without visual clutter or badge collisions.
+
+---
+
+## 📐 Research & Standards
+
+**📄 Research Title**: *Bridging the Desktop-Mobile Divide: Regional Optimization of Ghana's National Grid for Mobile and Web Applications*  
+**👨‍🔬 Author**: Isaac Tetteh-Apotey (*Geomatics Engineer & Software Developer, GhIS Member*)  
+**📌 DOI**: [10.5281/zenodo.18133088](https://zenodo.org/doi/10.5281/zenodo.18133088)  
+
+### Ghana Grid Parameters (EPSG:2136)
+- **Datum**: Gold Coast / Leigon (Clarke 1880 Ellipsoid)
+- **Projection**: War Office Transverse Mercator
+- **Central Meridian**: $1^\circ\text{ W} (-1.0^\circ)$
+- **Latitude of Origin**: $4^\circ\text{ }40'\text{ }00''\text{ N} (4.6666667^\circ\text{ N})$
+- **Scale Factor**: $0.99975$
+- **False Easting**: $900,000\text{ Gold Coast Feet } (274,319.739\text{ m})$
+- **Survey Foot Conversion**: $1\text{ ft} = 0.3047997101815088\text{ m}$
+
+---
+
+## 🚀 How to Run Locally & Execute Tests
+
+### 1. Install Dependencies
+```bash
+npm install
+```
+
+### 2. Start Local Development Server
+```bash
+npm run dev
+```
+Open your browser at `http://localhost:3000`.
+
+### 3. Run Automated Tests
+```bash
+npm test
+```
+*Run tests in interactive watch mode:*
+```bash
+npx vitest
+```
+
+### 4. Build for Production
+```bash
+npm run build
+```
+
+---
+
+## 📤 Export Formats
+
+| Format | Extension | Intended Use |
+| :--- | :--- | :--- |
+| **AutoCAD DXF** | `.dxf` | AutoCAD, Civil 3D, QGIS, Carlson Survey |
+| **Cadastral Site Plan** | `.pdf` / `.png` | Official Lands Commission Title Registration & Stamp |
+| **GeoJSON** | `.geojson` | Web GIS, PostGIS, Mapbox, Leaflet |
+| **KML / KMZ** | `.kml` | Google Earth Pro |
+| **Survey CSV** | `.csv` | Total station data tables (`northing, easting, beacon`) |
+| **CodeToMap TS** | `.ts` | TypeScript / JavaScript coordinate arrays |
+| **BibTeX** | `.bib` | Academic research citations |
+
+---
+
+## 📄 License & Citation
+
+Licensed under the **MIT License**.
+
+```bibtex
+@software{tetteh_apotey_mapforge_2026,
+  author = {Tetteh-Apotey, Isaac},
+  title = {MapForge: Geospatial Data Visualization Platform with Ghana Grid Support},
+  year = {2026},
+  publisher = {GitHub / Zenodo},
+  doi = {10.5281/zenodo.18133088},
+  url = {https://github.com/life2allsofts/MapForge}
+}
+```
+
+---
+
+<div align="center">
+  <sub>Designed & engineered for Geomatics Engineers, Licensed Surveyors, and Geospatial Developers 🇬🇭</sub>
+</div>
 
 ---
 

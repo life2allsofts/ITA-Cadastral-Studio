@@ -13,6 +13,7 @@ import { DataPreviewTable } from './components/DataPreviewTable';
 import { UserGuideModal } from './components/UserGuideModal';
 import { ExportModal } from './components/ExportModal';
 import { CadastralPlanModal } from './components/CadastralPlanModal';
+import { CadastralStudioWorkspace } from './components/cad/CadastralStudioWorkspace';
 
 import { MapDataset, AppSettings, SourceFormat, MapPoint, MapLine, DrawToolType } from './types';
 import { parsePythonCode } from './utils/parsers';
@@ -34,6 +35,9 @@ const EMPTY_DATASET: MapDataset = {
 };
 
 export default function App() {
+  // Application Workspace Mode: 'cad' (Full Cadastral CAD Studio) or 'gis' (GIS Map & Layers)
+  const [appMode, setAppMode] = useState<'cad' | 'gis'>('cad');
+
   // Application State
   const [dataset, setDataset] = useState<MapDataset>(EMPTY_DATASET);
   const [selectedPoint, setSelectedPoint] = useState<MapPoint | null>(null);
@@ -252,181 +256,197 @@ export default function App() {
         onForgeMap={() => setActiveTab('code')}
         isTopMenuBarVisible={isTopMenuBarVisible}
         onToggleTopMenuBar={() => setIsTopMenuBarVisible(!isTopMenuBarVisible)}
+        appMode={appMode}
+        onToggleAppMode={setAppMode}
       />
 
-      {/* Extensible Top Menu Bar */}
-      <TopMenuBar
-        isVisible={isTopMenuBarVisible}
-        onToggleVisibility={() => setIsTopMenuBarVisible(false)}
-        activeTab={activeTab}
-        onSelectTab={(tab) => {
-          setActiveTab(tab);
-          setIsSidePanelOpen(true);
-        }}
-        isSidePanelOpen={isSidePanelOpen}
-        onToggleDataTable={handleToggleDataTable}
-        settings={settings}
-        onUpdateSettings={handleUpdateSettings}
-        onOpenUserGuide={() => setIsUserGuideOpen(true)}
-        onOpenExportModal={() => setIsExportModalOpen(true)}
-        onOpenCadastralPlan={() => handleOpenCadastralPlan()}
-        onNewProject={() => setIsConfirmClearOpen(true)}
-        activeDrawTool={activeDrawTool}
-        onSelectDrawTool={(tool) => setActiveDrawTool(tool)}
-        isCoordToolOpen={isCoordToolOpen}
-        onToggleCoordTool={() => setIsCoordToolOpen((prev) => !prev)}
-        isFullscreen={isFullscreen}
-        onToggleFullscreen={toggleFullscreen}
-        cursorPos={cursorPos}
-        onZoomIn={() => mapActionsRef.current?.zoomIn()}
-        onZoomOut={() => mapActionsRef.current?.zoomOut()}
-        onRecenter={() => mapActionsRef.current?.recenter()}
-      />
-
-      {/* Top-Left Hamburger Drawer (Workspace & Data Tools) */}
-      <LeftMenuDrawer
-        isOpen={isLeftMenuOpen}
-        onClose={() => setIsLeftMenuOpen(false)}
-        activeTab={activeTab}
-        onSelectTab={(tab) => {
-          setActiveTab(tab);
-          setIsSidePanelOpen(true);
-        }}
-        onOpenUserGuide={() => setIsUserGuideOpen(true)}
-        onOpenExportModal={() => setIsExportModalOpen(true)}
-        onNewProject={() => setIsConfirmClearOpen(true)}
-        settings={settings}
-        onUpdateSettings={handleUpdateSettings}
-      />
-
-      {/* Top-Right Hamburger Drawer (Version, Developed By, Settings & Support) */}
-      <RightMenuDrawer
-        isOpen={isRightMenuOpen}
-        onClose={() => setIsRightMenuOpen(false)}
-        settings={settings}
-        onUpdateSettings={handleUpdateSettings}
-        onOpenUserGuide={() => setIsUserGuideOpen(true)}
-        onSelectTab={(tab) => {
-          setActiveTab(tab);
-          setIsSidePanelOpen(true);
-        }}
-        onOpenExportModal={() => setIsExportModalOpen(true)}
-        onOpenCadastralPlan={() => handleOpenCadastralPlan()}
-      />
-
-      {/* Main App Body Workspace */}
-      <main
-        className={
-          isFullscreen
-            ? 'flex-1 h-0 min-h-0 w-full flex relative overflow-hidden bg-slate-950'
-            : 'flex-1 h-0 min-h-0 w-full flex relative overflow-hidden'
-        }
-      >
-        {/* Full Screen Mode Notice Banner (Transient - disappears after 3.5s) */}
-        {isFullscreen && showFullscreenNotice && (
-          <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 bg-slate-900/95 border border-amber-500/40 px-3.5 py-1.5 rounded-full shadow-2xl text-amber-400 text-xs font-bold flex items-center gap-2 animate-in fade-in zoom-in duration-200">
-            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-            <span>Full Screen Interactive Workspace</span>
-            <button
-              onClick={toggleFullscreen}
-              className="ml-2 px-2.5 py-0.5 rounded-md bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 text-[10px] font-mono transition-colors cursor-pointer border border-amber-500/30"
-            >
-              ESC to Exit
-            </button>
-          </div>
-        )}
-
-        {/* Left Input & Processing Side Panel */}
-        {isSidePanelOpen && (
-          <div className="w-80 md:w-96 h-full border-r border-slate-800 bg-slate-900 flex flex-col z-20 shrink-0 shadow-xl transition-all">
-            {/* Tab Bar Controls */}
-            <div className="bg-slate-950/80 p-2 border-b border-slate-800 flex items-center justify-between">
-              <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
-                {[
-                  { id: 'code', label: 'Code', icon: <Code className="w-3.5 h-3.5 text-amber-400" /> },
-                  { id: 'csv', label: 'CSV', icon: <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" /> },
-                  { id: 'ghana_grid', label: 'Grid', icon: <Compass className="w-3.5 h-3.5 text-yellow-400" /> },
-                  { id: 'kml', label: 'KML', icon: <MapPin className="w-3.5 h-3.5 text-purple-400" /> },
-                  { id: 'geojson', label: 'GeoJSON', icon: <Globe className="w-3.5 h-3.5 text-cyan-400" /> },
-                  { id: 'inspector', label: 'Table', icon: <Table className="w-3.5 h-3.5 text-blue-400" /> },
-                ].map((t) => (
-                  <button
-                    key={t.id}
-                    onClick={() => setActiveTab(t.id as any)}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors whitespace-nowrap ${
-                      activeTab === t.id
-                        ? 'bg-slate-800 text-white border border-slate-700 shadow'
-                        : 'text-slate-400 hover:text-slate-200'
-                    }`}
-                  >
-                    {t.icon}
-                    <span>{t.label}</span>
-                  </button>
-                ))}
-              </div>
-
-              <button
-                onClick={() => setIsSidePanelOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 shrink-0"
-                title="Collapse Panel"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Active Panel Content */}
-            <div className="flex-1 overflow-y-auto">
-              {activeTab === 'code' && <CodeToMapEditor onDatasetParsed={handleDatasetParsed} />}
-              {activeTab === 'csv' && (
-                <CSVUploader
-                  onDatasetParsed={handleDatasetParsed}
-                  onOpenCadastralPlan={handleOpenCadastralPlan}
-                />
-              )}
-              {activeTab === 'kml' && <KMLUploader onDatasetParsed={handleDatasetParsed} />}
-              {activeTab === 'geojson' && <GeoJSONUploader onDatasetParsed={handleDatasetParsed} />}
-              {activeTab === 'ghana_grid' && <GhanaGridConverter onAddPointToMap={handleAddConvertedPoint} />}
-              {activeTab === 'inspector' && (
-                <DataPreviewTable
-                  dataset={dataset}
-                  onUpdateDataset={setDataset}
-                  onSelectPoint={setSelectedPoint}
-                  selectedPointId={selectedPoint?.id}
-                />
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* Central Map Canvas */}
-        <div id="interactive-map-container" className="flex-1 h-full w-full min-h-0 relative overflow-hidden">
-          <InteractiveMap
-            dataset={dataset}
+      {/* Conditionally Render Cadastral Studio CAD Environment or GIS Map Workspace */}
+      {appMode === 'cad' ? (
+        <main className="flex-1 h-0 min-h-0 w-full flex relative overflow-hidden bg-slate-950">
+          <CadastralStudioWorkspace
+            initialPoints={dataset.points}
+            initialLines={dataset.lines}
+            onOpenInstantSitePlan={handleOpenCadastralPlan}
+            onCloseStudio={() => setAppMode('gis')}
+          />
+        </main>
+      ) : (
+        <>
+          {/* Extensible Top Menu Bar */}
+          <TopMenuBar
+            isVisible={isTopMenuBarVisible}
+            onToggleVisibility={() => setIsTopMenuBarVisible(false)}
+            activeTab={activeTab}
+            onSelectTab={(tab) => {
+              setActiveTab(tab);
+              setIsSidePanelOpen(true);
+            }}
+            isSidePanelOpen={isSidePanelOpen}
+            onToggleDataTable={handleToggleDataTable}
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
-            onSelectPoint={setSelectedPoint}
-            selectedPointId={selectedPoint?.id}
+            onOpenUserGuide={() => setIsUserGuideOpen(true)}
             onOpenExportModal={() => setIsExportModalOpen(true)}
-            onOpenCadastralPlan={handleOpenCadastralPlan}
-            onToggleFullscreen={toggleFullscreen}
-            isFullscreen={isFullscreen}
-            onAddPoint={handleAddPointFromMap}
-            onUpdatePoint={handleUpdatePoint}
-            onDeletePoint={handleDeletePoint}
-            onAddLine={handleAddLineFromMap}
-            onDeleteLine={handleDeleteLineFromMap}
+            onOpenCadastralPlan={() => handleOpenCadastralPlan()}
+            onNewProject={() => setIsConfirmClearOpen(true)}
             activeDrawTool={activeDrawTool}
             onSelectDrawTool={(tool) => setActiveDrawTool(tool)}
             isCoordToolOpen={isCoordToolOpen}
             onToggleCoordTool={() => setIsCoordToolOpen((prev) => !prev)}
-            onCursorMove={setCursorPos}
-            onRegisterMapActions={(actions) => {
-              mapActionsRef.current = actions;
-            }}
-            className="w-full h-full"
+            isFullscreen={isFullscreen}
+            onToggleFullscreen={toggleFullscreen}
+            cursorPos={cursorPos}
+            onZoomIn={() => mapActionsRef.current?.zoomIn()}
+            onZoomOut={() => mapActionsRef.current?.zoomOut()}
+            onRecenter={() => mapActionsRef.current?.recenter()}
           />
-        </div>
-      </main>
+
+          {/* Top-Left Hamburger Drawer (Workspace & Data Tools) */}
+          <LeftMenuDrawer
+            isOpen={isLeftMenuOpen}
+            onClose={() => setIsLeftMenuOpen(false)}
+            activeTab={activeTab}
+            onSelectTab={(tab) => {
+              setActiveTab(tab);
+              setIsSidePanelOpen(true);
+            }}
+            onOpenUserGuide={() => setIsUserGuideOpen(true)}
+            onOpenExportModal={() => setIsExportModalOpen(true)}
+            onNewProject={() => setIsConfirmClearOpen(true)}
+            settings={settings}
+            onUpdateSettings={handleUpdateSettings}
+          />
+
+          {/* Top-Right Hamburger Drawer (Version, Developed By, Settings & Support) */}
+          <RightMenuDrawer
+            isOpen={isRightMenuOpen}
+            onClose={() => setIsRightMenuOpen(false)}
+            settings={settings}
+            onUpdateSettings={handleUpdateSettings}
+            onOpenUserGuide={() => setIsUserGuideOpen(true)}
+            onSelectTab={(tab) => {
+              setActiveTab(tab);
+              setIsSidePanelOpen(true);
+            }}
+            onOpenExportModal={() => setIsExportModalOpen(true)}
+            onOpenCadastralPlan={() => handleOpenCadastralPlan()}
+          />
+
+          {/* Main GIS App Body Workspace */}
+          <main
+            className={
+              isFullscreen
+                ? 'flex-1 h-0 min-h-0 w-full flex relative overflow-hidden bg-slate-950'
+                : 'flex-1 h-0 min-h-0 w-full flex relative overflow-hidden'
+            }
+          >
+            {/* Full Screen Mode Notice Banner (Transient - disappears after 3.5s) */}
+            {isFullscreen && showFullscreenNotice && (
+              <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 bg-slate-900/95 border border-amber-500/40 px-3.5 py-1.5 rounded-full shadow-2xl text-amber-400 text-xs font-bold flex items-center gap-2 animate-in fade-in zoom-in duration-200">
+                <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+                <span>Full Screen Interactive Workspace</span>
+                <button
+                  onClick={toggleFullscreen}
+                  className="ml-2 px-2.5 py-0.5 rounded-md bg-amber-500/20 hover:bg-amber-500/40 text-amber-300 text-[10px] font-mono transition-colors cursor-pointer border border-amber-500/30"
+                >
+                  ESC to Exit
+                </button>
+              </div>
+            )}
+
+            {/* Left Input & Processing Side Panel */}
+            {isSidePanelOpen && (
+              <div className="w-80 md:w-96 h-full border-r border-slate-800 bg-slate-900 flex flex-col z-20 shrink-0 shadow-xl transition-all">
+                {/* Tab Bar Controls */}
+                <div className="bg-slate-950/80 p-2 border-b border-slate-800 flex items-center justify-between">
+                  <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
+                    {[
+                      { id: 'code', label: 'Code', icon: <Code className="w-3.5 h-3.5 text-amber-400" /> },
+                      { id: 'csv', label: 'CSV', icon: <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" /> },
+                      { id: 'ghana_grid', label: 'Grid', icon: <Compass className="w-3.5 h-3.5 text-yellow-400" /> },
+                      { id: 'kml', label: 'KML', icon: <MapPin className="w-3.5 h-3.5 text-purple-400" /> },
+                      { id: 'geojson', label: 'GeoJSON', icon: <Globe className="w-3.5 h-3.5 text-cyan-400" /> },
+                      { id: 'inspector', label: 'Table', icon: <Table className="w-3.5 h-3.5 text-blue-400" /> },
+                    ].map((t) => (
+                      <button
+                        key={t.id}
+                        onClick={() => setActiveTab(t.id as any)}
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1 transition-colors whitespace-nowrap ${
+                          activeTab === t.id
+                            ? 'bg-slate-800 text-white border border-slate-700 shadow'
+                            : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        {t.icon}
+                        <span>{t.label}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  <button
+                    onClick={() => setIsSidePanelOpen(false)}
+                    className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 shrink-0"
+                    title="Collapse Panel"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {/* Active Panel Content */}
+                <div className="flex-1 overflow-y-auto">
+                  {activeTab === 'code' && <CodeToMapEditor onDatasetParsed={handleDatasetParsed} />}
+                  {activeTab === 'csv' && (
+                    <CSVUploader
+                      onDatasetParsed={handleDatasetParsed}
+                      onOpenCadastralPlan={handleOpenCadastralPlan}
+                    />
+                  )}
+                  {activeTab === 'kml' && <KMLUploader onDatasetParsed={handleDatasetParsed} />}
+                  {activeTab === 'geojson' && <GeoJSONUploader onDatasetParsed={handleDatasetParsed} />}
+                  {activeTab === 'ghana_grid' && <GhanaGridConverter onAddPointToMap={handleAddConvertedPoint} />}
+                  {activeTab === 'inspector' && (
+                    <DataPreviewTable
+                      dataset={dataset}
+                      onUpdateDataset={setDataset}
+                      onSelectPoint={setSelectedPoint}
+                      selectedPointId={selectedPoint?.id}
+                    />
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Central Map Canvas */}
+            <div id="interactive-map-container" className="flex-1 h-full w-full min-h-0 relative overflow-hidden">
+              <InteractiveMap
+                dataset={dataset}
+                settings={settings}
+                onUpdateSettings={handleUpdateSettings}
+                onSelectPoint={setSelectedPoint}
+                selectedPointId={selectedPoint?.id}
+                onOpenExportModal={() => setIsExportModalOpen(true)}
+                onOpenCadastralPlan={handleOpenCadastralPlan}
+                onToggleFullscreen={toggleFullscreen}
+                isFullscreen={isFullscreen}
+                onAddPoint={handleAddPointFromMap}
+                onUpdatePoint={handleUpdatePoint}
+                onDeletePoint={handleDeletePoint}
+                onAddLine={handleAddLineFromMap}
+                onDeleteLine={handleDeleteLineFromMap}
+                activeDrawTool={activeDrawTool}
+                onSelectDrawTool={(tool) => setActiveDrawTool(tool)}
+                isCoordToolOpen={isCoordToolOpen}
+                onToggleCoordTool={() => setIsCoordToolOpen((prev) => !prev)}
+                onCursorMove={setCursorPos}
+                onRegisterMapActions={(actions) => {
+                  mapActionsRef.current = actions;
+                }}
+                className="w-full h-full"
+              />
+            </div>
+          </main>
+        </>
+      )}
 
       {/* Interactive User Guide Modal */}
       <UserGuideModal

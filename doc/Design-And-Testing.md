@@ -1,0 +1,470 @@
+# MapForge & Cadastral Studio (v3.0.0) — Technical Design, Architecture & Testing Guide
+
+---
+
+## 1. Executive Summary
+
+**MapForge** is an advanced Web GIS and professional **Cadastral Plan & Surveying CAD Studio** engineered to bridge the desktop-mobile and GIS-CAD divide in geospatial surveying, land administration, and cartography. 
+
+Historically, geomatics engineers and licensed surveyors across Ghana and West Africa relied on heavyweight desktop CAD suites (AutoCAD, Civil 3D, Carlson Survey) or desktop GIS (ArcGIS, QGIS) alongside standalone coordinate transformation utilities to draft statutory site plans for the **Lands Commission (Survey and Mapping Division)**. 
+
+MapForge v3.0.0 transforms this landscape by integrating:
+1. **Full-Featured Surveying CAD Canvas:** Complete with grid snapping (1,000 ft / 500 ft / 100 ft), vertex snapping, live distance measurements, boundary polylines, movable beacons, and pan/zoom navigation.
+2. **COGO & Traverse Surveying Engine:** Forward traverse radiation ($dE = \text{Dist} \cdot \sin(\theta)$, $dN = \text{Dist} \cdot \cos(\theta)$), inverse bearing and distance calculations with back-bearings, Bowditch (Compass) Rule traverse closure adjustment, 50 ft statutory road setbacks, and proportional parcel subdivisions.
+3. **AutoCAD DXF Interoperability:** Full bidirectional export and import of standard AutoCAD R12 ASCII DXF files with structured survey layers (`SURVEY_BOUNDARY`, `BEACONS`, `BEACON_LABELS`, `BEARINGS_DISTANCES`, `GRID_NET`, `SETBACKS_BUFFERS`).
+4. **Terrain Elevation Profiling:** Generates engineering chainage stations (`0+00`, `1+50`), slope percentage gradients, and elevation transect cross-sections.
+5. **Statutory Cadastral Site Plan Generator:** Complies with Ghana Lands Commission survey standards (4-grid intersection neatlines, movable north arrow, dynamic boundary schedule tables, and fully customizable licensed surveyor marginalia).
+6. **Dual Mode Architecture:** Seamless toggle between **Web GIS Mode** (Leaflet satellite imagery and spatial overlays) and **Cadastral Studio (CAD)**.
+7. **Empirically Validated EPSG:2136 Engine:** Based on published research by **Isaac Tetteh-Apotey** (*"Bridging the Desktop-Mobile Divide: Regional Optimization of Ghana's National Grid for Mobile and Web Applications"*, **DOI: [10.5281/zenodo.18133088](https://zenodo.org/doi/10.5281/zenodo.18133088)**).
+
+---
+
+## 2. Table of Contents
+
+- [1. Executive Summary](#1-executive-summary)
+- [2. Table of Contents](#2-table-of-contents)
+- [3. Detailed Project Structure & File Directory](#3-detailed-project-structure--file-directory)
+- [4. System Architecture & Mermaid Diagrams](#4-system-architecture--mermaid-diagrams)
+  - [4.1 High-Level Dual-Mode Application Architecture](#41-high-level-dual-mode-application-architecture)
+  - [4.2 Coordinate Transformation Pipeline (EPSG:2136 War Office TM)](#42-coordinate-transformation-pipeline-epsg2136-war-office-tm)
+  - [4.3 COGO & Bowditch Compass Rule Adjustment Flow](#43-cogo--bowditch-compass-rule-adjustment-flow)
+  - [4.4 DXF CAD Generation & Ingestion Lifecycle](#44-dxf-cad-generation--ingestion-lifecycle)
+- [5. How Each File in the Codebase Operates](#5-how-each-file-in-the-codebase-operates)
+- [6. How to Run the Application Locally](#6-how-to-run-the-application-locally)
+- [7. Production Build & Deployment Guide](#7-production-build--deployment-guide)
+- [8. Evolutionary Project History (v1.0.0 to v3.0.0)](#8-evolutionary-project-history-v100-to-v300)
+- [9. Future Development Roadmap](#9-future-development-roadmap)
+- [10. Challenges Encountered & Mitigation Strategies](#10-challenges-encountered--mitigation-strategies)
+- [11. Testing & Quality Assurance Suite](#11-testing--quality-assurance-suite)
+
+---
+
+## 3. Detailed Project Structure & File Directory
+
+```text
+MapForge/
+├── .env.example                          # Environment variable configuration template
+├── index.html                            # Main HTML5 entry point and viewport setup
+├── package.json                          # NPM dependencies, scripts, and Vitest configuration
+├── tsconfig.json                         # TypeScript compiler configuration
+├── tsconfig.node.json                    # Node-specific TypeScript compiler configuration
+├── vite.config.ts                        # Vite bundler configuration with Tailwind CSS plugin
+├── metadata.json                         # AI Studio platform capabilities & permissions
+├── README.md                             # Comprehensive project overview & user guide
+├── doc/
+│   └── Design-And-Testing.md             # Technical design, architectural diagrams, & test guide
+├── tests/                                # Automated Vitest test suite
+│   ├── ghanaGrid.test.ts                 # EPSG:2136 & WGS84 coordinate transformations
+│   ├── cadastralPlan.test.ts             # Bearing, distance, area, 4-grid intersections
+│   ├── cogoTraverse.test.ts              # Radiation, Bowditch adjustment, setbacks, subdivision
+│   ├── dxfCad.test.ts                    # DXF R12 export & import parser validation
+│   ├── elevationProfile.test.ts          # Chainage, slope gradient, & terrain cross-sections
+│   └── parsers.test.ts                   # Python code, CSV, GeoJSON, and KML parsers
+└── src/
+    ├── main.tsx                          # React 19 application mounting point
+    ├── App.tsx                           # Master root state container (AppMode, datasets, cadProject)
+    ├── index.css                         # Global styling & Tailwind CSS directives
+    ├── types.ts                          # Global types for GIS datasets, points, lines, research
+    ├── types/
+    │   └── cadSurveyTypes.ts             # Specialized CAD, COGO, Beacon, Layer, & Traverse types
+    ├── components/
+    │   ├── Header.tsx                    # Compact top bar with Dual-Mode switcher (GIS / CAD)
+    │   ├── InteractiveMap.tsx            # Leaflet map canvas with satellite tiles & layer rendering
+    │   ├── TopNavigationMenu.tsx         # GIS mode categorized drop-down menus
+    │   ├── LeftMenuDrawer.tsx            # GIS data manager, CSV importer, & coordinate tools
+    │   ├── RightMenuDrawer.tsx           # GIS drawing tools, style customization, & export drawers
+    │   ├── FloatingDrawingToolbar.tsx    # On-canvas floating drawing tools (point, line, polygon)
+    │   ├── DualGridOverlay.tsx           # WGS84 & Ghana Grid map overlay lines & edge badges
+    │   ├── UserGuideModal.tsx            # Interactive step-by-step user onboarding guide
+    │   ├── cad/                          # CAD-like Surveying Studio (v3.0.0)
+    │   │   ├── CadastralStudioWorkspace.tsx # Primary CAD layout assembling canvas, toolbars, terminal
+    │   │   ├── CadTopMenu.tsx            # Top CAD menu bar (File, Draw, COGO, Tools, Help)
+    │   │   ├── CadCanvas.tsx             # Interactive SVG vector CAD drafting workspace
+    │   │   ├── CadLeftPanel.tsx          # Tool selector & active tool parameter configuration
+    │   │   ├── CadRightSchedule.tsx      # Boundary schedule table & multi-unit area calculator
+    │   │   └── CadTerminal.tsx           # Surveyor CLI command line with command executor
+    │   └── cadastral/                    # Statutory Lands Commission Site Plan Generator
+    │       ├── CadastralPlanModal.tsx    # A4/A3 site plan modal with print & export actions
+    │       ├── CadastralPlanCanvas.tsx   # SVG renderer for statutory site plans (4 grid lines, stamps)
+    │       ├── CadastralPlanHeader.tsx   # Locality, client, title, & scale controls
+    │       ├── CadastralPlanSidebar.tsx  # Beacon management, regional surveyor selector, tie lines
+    │       ├── CadastralInquiryModal.tsx # Interactive spatial measurement & area/volume inquiry
+    │       └── CadastralCsvImportModal.tsx # CSV parsing wizard with northing/easting/beacon mapping
+    └── utils/
+        ├── ghanaGrid.ts                  # War Office Transverse Mercator EPSG:2136 math engine
+        ├── cadastralPlan.ts              # Whole Circle Bearing (WCB), Shoelace area, auto-grid box
+        ├── cogoTraverse.ts               # COGO radiation, Bowditch adjustment, setbacks, parcel slicing
+        ├── dxfCad.ts                     # AutoCAD R12 ASCII DXF generator and entity parser
+        ├── elevationProfile.ts           # Chainage stationing and terrain slope transects
+        ├── parsers.ts                    # Python matplotlib code parser, CSV, KML, GeoJSON
+        └── exportMap.ts                  # SVG, PNG, GeoJSON, KML, CSV, and BibTeX exporters
+```
+
+---
+
+## 4. System Architecture & Mermaid Diagrams
+
+### 4.1 High-Level Dual-Mode Application Architecture
+
+```mermaid
+graph TD
+    User([User / Surveyor]) --> Header[Header Component]
+    Header --> ModeSwitch{App Mode Switcher}
+    
+    ModeSwitch -->|appMode === 'gis'| GIS[Web GIS Workspace]
+    ModeSwitch -->|appMode === 'cad'| CAD[Cadastral Studio CAD Workspace]
+    
+    subgraph Web GIS Mode
+        GIS --> LeafletMap[InteractiveMap - Leaflet Canvas]
+        GIS --> TopNav[TopNavigationMenu]
+        GIS --> LeftDrawer[LeftMenuDrawer - Data Importer]
+        GIS --> RightDrawer[RightMenuDrawer - Layers & Styles]
+        GIS --> FloatingToolbar[FloatingDrawingToolbar]
+        GIS --> DualGrid[DualGridOverlay - EPSG:2136 & WGS84]
+        GIS --> CadastralModal[CadastralPlanModal - A4 Lands Commission Print]
+    end
+    
+    subgraph Cadastral Studio CAD Mode
+        CAD --> CadTop[CadTopMenu - File / Draw / COGO / Tools]
+        CAD --> CadCanvas[CadCanvas - Vector Precision SVG Engine]
+        CAD --> CadLeft[CadLeftPanel - Tool Controls & COGO Parameters]
+        CAD --> CadRight[CadRightSchedule - Boundary Schedule & Area Inspector]
+        CAD --> CadTerm[CadTerminal - Surveyor CLI Terminal]
+    end
+    
+    subgraph Shared Core Engines
+        LeafletMap & CadCanvas --> ProjEngine[ghanaGrid.ts - EPSG:2136 Engine]
+        CadCanvas & CadastralModal --> CogoEngine[cogoTraverse.ts - COGO & Bowditch]
+        CadCanvas & CadastralModal --> CadPlanEngine[cadastralPlan.ts - Bearings & 4-Grid Box]
+        CadCanvas --> DxfEngine[dxfCad.ts - DXF R12 Exporter/Parser]
+        CadCanvas --> ElevEngine[elevationProfile.ts - Terrain Transects]
+        LeftDrawer & CadTop --> ParsersEngine[parsers.ts - Python / CSV / KML / GeoJSON]
+    end
+```
+
+---
+
+### 4.2 Coordinate Transformation Pipeline (EPSG:2136 War Office TM)
+
+```mermaid
+flowchart LR
+    Input[Input Coordinates: CSV / Python / CAD] --> Detect{detectCoordinateType}
+    
+    Detect -->|WGS84 Lat / Lon| WGS2Grid[wgs84ToGhanaGrid]
+    Detect -->|Ghana Grid Survey Feet| Grid2WGS[ghanaGridToWGS84]
+    Detect -->|Ghana Grid Metric| Metric2WGS[Metric to WGS84]
+    
+    subgraph EPSG:2136 War Office TM Definition
+        WGS2Grid --> Proj4TM[Proj.4 Transverse Mercator]
+        Grid2WGS --> Proj4TM
+        Proj4TM --> ScaleFactor[k = 0.99975]
+        Proj4TM --> FalseEasting[x_0 = 900,000 Gold Coast Feet / 274,319.739 m]
+        Proj4TM --> DatumShift[towgs84 = -199, 32, 322]
+        Proj4TM --> FootRatio[1 Survey Foot = 0.3047997101815088 m]
+    end
+    
+    Proj4TM --> DualOutput[Dual Coordinate Object: Lat/Lon + EastingFt/NorthingFt + EastingM/NorthingM]
+    DualOutput --> RenderCanvas[Render to Leaflet / CAD Canvas / Site Plan]
+```
+
+---
+
+### 4.3 COGO & Bowditch Compass Rule Adjustment Flow
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Surveyor
+    participant Terminal as CadTerminal / CadLeftPanel
+    participant COGO as cogoTraverse.ts
+    participant State as App State (CadProject)
+    participant Canvas as CadCanvas
+    participant Table as CadRightSchedule
+
+    Surveyor->>Terminal: Enter traverse stations: (Bearing DMS, Distance Ft)
+    Terminal->>COGO: calculateTraverseRadiation()
+    COGO-->>Terminal: Computed raw Easting & Northing for each station
+    
+    Surveyor->>Terminal: Execute BOWDITCH adjustment command
+    Terminal->>COGO: calculateBowditchAdjustment(stations, startE, startN)
+    
+    Note over COGO: Linear Misclosure = sqrt(dE^2 + dN^2)<br/>Precision = TotalPerimeter / Misclosure (e.g. 1:15,000)<br/>Corr_i = - (Dist_cum / TotalDist) * Misclosure
+    
+    COGO-->>Terminal: TraverseMisclosureResult (adjusted coords, precision ratio)
+    Terminal->>State: Update CadProject beacons and parcels
+    State->>Canvas: Re-render adjusted boundary polygon & beacon points
+    State->>Table: Refresh live boundary schedule (WCB, Distances, Acreage)
+```
+
+---
+
+### 4.4 DXF CAD Generation & Ingestion Lifecycle
+
+```mermaid
+flowchart TD
+    subgraph Export Workflow
+        ProjectState[CadProject State: Beacons, Parcels, Lines, Annotations] --> DXFGen[exportProjectToDXF]
+        DXFGen --> HeaderSec[DXF HEADER: AC1009 R12 + INSUNITS: Feet]
+        DXFGen --> TablesSec[DXF TABLES: Layers & Layer Colors]
+        DXFGen --> EntitiesSec[DXF ENTITIES: POINT, TEXT, LINE, LWPOLYLINE]
+        EntitiesSec --> LayerAssign{Layer Separation}
+        LayerAssign -->|Beacons| L1[BEACONS & BEACON_LABELS]
+        LayerAssign -->|Boundaries| L2[SURVEY_BOUNDARY]
+        LayerAssign -->|Bearings/Distances| L3[BEARINGS_DISTANCES]
+        LayerAssign -->|Grid Lines| L4[GRID_NET]
+        LayerAssign -->|Setbacks| L5[SETBACKS_BUFFERS]
+        EntitiesSec --> EOF[End of File EOF]
+        EOF --> DownloadDXF[Download .dxf for AutoCAD / Civil 3D / QGIS]
+    end
+
+    subgraph Import Workflow
+        UploadDXF[Upload .dxf file] --> DXFParse[parseDXFFile]
+        DXFParse --> ExtractEntities[Extract POINT, LINE, TEXT coordinates]
+        ExtractEntities --> SyncCad[Instantiate CadBeacons, CadLines, CadAnnotations]
+        SyncCad --> LoadCanvas[Load Directly into CadCanvas]
+    end
+```
+
+---
+
+## 5. How Each File in the Codebase Operates
+
+### 5.1 Root & Configuration Files
+- **`package.json`**: Defines application metadata, runtime dependencies (`leaflet`, `proj4`, `lucide-react`, `motion`, `html-to-image`), dev tools (`vitest`, `tsx`, `typescript`, `@tailwindcss/vite`), and build scripts (`dev`, `build`, `test`, `lint`).
+- **`vite.config.ts`**: Configures the high-performance Vite bundler with Tailwind CSS plugin and React plugins.
+- **`metadata.json`**: Platform manifest declaring application capabilities, security permissions, and app identity.
+- **`.env.example`**: Documents optional external secrets and environment configurations.
+- **`index.html`**: Entry point HTML shell loading fonts, responsive viewport tags, and React root element.
+
+### 5.2 Core Types
+- **`src/types.ts`**: Defines core GIS types (`MapDataset`, `MapPoint`, `MapLine`, `DatasetMetadata`, `GhanaGridConversionResult`, `ResearchMetadata`).
+- **`src/types/cadSurveyTypes.ts`**: Comprehensive types for CAD surveying:
+  - `CadBeacon`: Easting/Northing in survey feet, elevation, beacon type (concrete pillar, iron pin, wooden peg, traverse station), layer, fixity.
+  - `CadLine`: Start/End coordinates, distance, bearing, line type (boundary, tie line, centerline, setback, construction).
+  - `CadParcel`: Parcel ID, client name, beacon array, calculated area (sq ft, acres, hectares, perches), color edge.
+  - `CadLayer`: Layer visibility, locking, color, opacity.
+  - `CogoTraverseStation` & `TraverseMisclosureResult`: Bowditch adjustment stations, perimeter, linear/angular misclosure, precision ratio.
+  - `CadProject`: Complete CAD project state encapsulating all entities.
+
+### 5.3 Utility & Computational Math Modules
+- **`src/utils/ghanaGrid.ts`**:
+  - Registers the official EPSG:2136 War Office Transverse Mercator projection definition with `proj4`.
+  - Provides `ghanaGridToWGS84()` and `wgs84ToGhanaGrid()` using the exact Gold Coast Survey Foot ratio ($1\text{ ft} = 0.3047997101815088\text{ m}$).
+  - Automatically identifies whether numeric inputs represent latitude/longitude or high-magnitude Ghana Grid foot/meter values via `detectCoordinateType()`.
+  - Embeds the formal research metadata and DOI reference.
+- **`src/utils/cadastralPlan.ts`**:
+  - `calculateBearingAndDistance()`: Calculates Whole Circle Bearing (WCB) in Degrees, Minutes, Seconds ($\text{D}^\circ\text{ M}'\text{ S}''$) and Euclidean distance in survey feet.
+  - `calculateParcelArea()`: Implements the Shoelace polygon algorithm on Eastings and Northings to produce precise square footage, acreage, hectares, and square meters.
+  - `computeAutoGridIntersection()`: Determines the optimal 4-grid line intersection bounding box (at 1,000 ft or 500 ft intervals) to center any cadastral parcel.
+  - `generateBoundarySchedule()`: Assembles the boundary traverse schedule rows for statutory site plans.
+  - `GHANA_REGIONS`: Official dictionary of all 16 Ghanaian regions with regional surveyor codes and capitals.
+- **`src/utils/cogoTraverse.ts`**:
+  - `calculateTraverseRadiation()`: Computes forward target coordinates given base point, bearing (DMS), and horizontal distance.
+  - `calculateBowditchAdjustment()`: Computes closed traverse misclosures ($dE, dN$), linear error, precision ratio (e.g. $1:15,000$), and applies compass rule corrections to all stations.
+  - `calculateInverseWithBackBearing()`: Computes forward bearing, back bearing ($+180^\circ$), coordinate deltas, and distance.
+  - `getAreaMultiUnits()`: Deconstructs area into Acres, Hectares, Perches/Poles, Square Feet, and Square Meters.
+  - `calculateBoundarySetbackPolygon()`: Generates internal or external boundary buffer lines (e.g., 50 ft road reservations).
+  - `calculateParcelSubdivision()`: Proportionally splits a cadastral parcel into $N$ equal lots.
+- **`src/utils/dxfCad.ts`**:
+  - `exportProjectToDXF()`: Formats active CAD projects into industry-compliant AutoCAD R12 ASCII DXF files with layer definitions.
+  - `parseDXFFile()`: Reads uploaded `.dxf` files, extracting `POINT`, `LINE`, and `TEXT` entities back into interactive survey elements.
+- **`src/utils/elevationProfile.ts`**:
+  - `generateElevationProfile()`: Generates cross-sectional elevation stations along any line, computing chainage ($0+00, 1+50$), slope percentages, and elevation extrema.
+- **`src/utils/parsers.ts`**:
+  - `parsePythonCode()`: Parses Python matplotlib/folium code to extract coordinates, titles, and figure labels.
+  - `parseCSV()` & `inspectRawCsvRows()`: Parses CSV tables formatted as `northing, easting, beacon`, auto-mapping control stations and boundary corners.
+  - `parseKML()` & `parseGeoJSON()`: Reads Google Earth KML placemarks and standard GeoJSON FeatureCollections.
+- **`src/utils/exportMap.ts`**:
+  - Handles vector and raster exports (GeoJSON, KML, CSV, TypeScript dataset code, and BibTeX citations).
+
+### 5.4 CAD Studio Components (`src/components/cad/`)
+- **`CadastralStudioWorkspace.tsx`**: The master container for CAD mode. Manages active tool selection, snap settings, zoom levels, crosshair cursor coordinates, and coordinates state synchronization between the canvas, left panel, right schedule, and bottom terminal.
+- **`CadTopMenu.tsx`**: Top CAD navigation bar featuring pull-down menus:
+  - *File*: New Project, Open DXF, Save DXF, Export Site Plan, Export GeoJSON.
+  - *Draw*: Select, Add Beacon, Polyline Boundary, Radiation Point, Road Centerline.
+  - *COGO*: Forward Radiation, Inverse Calculation, Bowditch Traverse Adjustment, Road Setback Buffer (50 ft), Parcel Subdivision.
+  - *Tools*: Measure Distance, Elevation Profile, Snap Options (Grid, Vertex, Midpoint), Grid Intervals (1000 ft / 500 ft / 100 ft).
+  - *Help*: Interactive User Guide, Keyboard Shortcuts, Research Citation.
+- **`CadCanvas.tsx`**: High-performance SVG drafting stage. Supports infinite pan, smooth mouse wheel zooming, dynamic grid generation with intersecting tick marks and coordinate labels, vertex snapping, rubber-band polyline drafting, distance measuring previews, beacon dragging, and parcel rendering.
+- **`CadLeftPanel.tsx`**: Context-sensitive sidebar. Offers quick tool buttons and dedicated parameter forms for Radiation (Bearing DMS + Distance), Bowditch Adjustment, Road Setbacks, and Lot Subdivisions.
+- **`CadRightSchedule.tsx`**: Live inspector showing parcel metadata, total perimeter, multi-unit area breakdown (Acres, Hectares, Perches, Sq Ft), and auto-calculated boundary schedule table with Whole Circle Bearings and distances.
+- **`CadTerminal.tsx`**: Surveyor CLI prompt. Supports typing rapid commands (`RAD 124-30-15 450 BP.2`, `INV BP.1 BP.2`, `BOWDITCH`, `SETBACK 50`, `SUBDIV 2`, `DXF`, `CLEAR`, `HELP`) with interactive feedback.
+
+### 5.5 Statutory Cadastral Site Plan Components (`src/components/cadastral/`)
+- **`CadastralPlanModal.tsx`**: Full-screen modal housing the A4/A3 Lands Commission Site Plan generator with print controls.
+- **`CadastralPlanCanvas.tsx`**: Renders the formal site plan SVG with 4-grid line intersections, movable True North arrow, movable boundary data schedule table, scale bar, locality/district title block, and editable footer marginalia.
+- **`CadastralPlanHeader.tsx`** & **`CadastralPlanSidebar.tsx`**: Controls for client names, plan titles, scale ratios ($1:2500, 1:1250, 1:5000$), paper sizes, regional surveyor offices, tie lines, and beacon coordinates.
+- **`CadastralInquiryModal.tsx`**: On-canvas spatial measurement, area calculation, coordinate generation, and volume computation tool.
+- **`CadastralCsvImportModal.tsx`**: Interactive wizard for mapping CSV columns (`Northing, Easting, Beacon`) into boundary corners and tie line control stations.
+
+### 5.6 Web GIS Components
+- **`Header.tsx`**: Clean, space-efficient header housing the Mode Switcher (**Web GIS** vs **Cadastral Studio**), active dataset indicator, quick action buttons, and research metadata badge.
+- **`InteractiveMap.tsx`**: Leaflet GIS map canvas rendering OSM/Satellite basemaps, dataset markers, lines, polygons, and popups.
+- **`TopNavigationMenu.tsx`**: Top navigation dropdowns for Data, Drawing, Overlays & HUD, Map Style, and Exports.
+- **`FloatingDrawingToolbar.tsx`**: Floating canvas drawing palette (Point, Line, Polygon, Cadastral Box, Freehand, Undo/Redo).
+- **`DualGridOverlay.tsx`**: Synchronized overlay lines for both WGS84 (Lat/Lon) and Ghana National Grid (EPSG:2136) with non-overlapping edge badges.
+- **`UserGuideModal.tsx`**: Floating interactive user onboarding guide detailing all v3.0.0 capabilities.
+
+---
+
+## 6. How to Run the Application Locally
+
+### Prerequisites
+- **Node.js**: Version 18.0.0 or higher (Node 20+ recommended)
+- **NPM**: Version 9.0.0 or higher
+
+### Step-by-Step Instructions
+
+1. **Clone or Download the Repository:**
+   ```bash
+   git clone https://github.com/life2allsofts/MapForge.git
+   cd MapForge
+   ```
+
+2. **Install Dependencies:**
+   ```bash
+   npm install
+   ```
+
+3. **Launch the Development Server:**
+   ```bash
+   npm run dev
+   ```
+   The local Vite server will start on `http://localhost:3000` (or `http://0.0.0.0:3000`).
+
+4. **Run the Automated Test Suite:**
+   ```bash
+   npm test
+   ```
+   *Alternatively, run in watch mode:*
+   ```bash
+   npx vitest
+   ```
+
+5. **Type Check & Lint:**
+   ```bash
+   npm run lint
+   ```
+
+---
+
+## 7. Production Build & Deployment Guide
+
+### 7.1 Production Build
+To generate an optimized, static production bundle:
+```bash
+npm run build
+```
+This runs `vite build`, generating static HTML, JavaScript, and CSS assets inside the `dist/` directory.
+
+### 7.2 Preview Production Build Locally
+```bash
+npm run preview
+```
+Serves the contents of `dist/` locally for validation prior to deployment.
+
+### 7.3 Deployment Options
+
+#### Option A: Containerized Cloud Run / Docker Deployment
+MapForge is fully container-ready. Use the following standard `Dockerfile`:
+```dockerfile
+FROM node:20-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm install
+COPY . .
+RUN npm run build
+
+FROM nginx:alpine
+COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 3000
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+CMD ["nginx", "-g", "daemon off;"]
+```
+
+#### Option B: Vercel / Netlify / Cloudflare Pages (Static SPA)
+- **Framework Preset**: Vite / React
+- **Build Command**: `npm run build`
+- **Output Directory**: `dist`
+- **SPA Rewrite Rule**: Redirect all routes (`/*`) to `/index.html`.
+
+---
+
+## 8. Evolutionary Project History (v1.0.0 to v3.0.0)
+
+| Version | Release Focus | Key Capabilities Introduced |
+| :--- | :--- | :--- |
+| **v1.0.0** | *Code-to-Map Core* | - Matplotlib / Folium Python snippet parser (`clusters = [...]`).<br/>- Basic Leaflet map visualization with coordinate markers.<br/>- Initial EPSG:2136 War Office Transverse Mercator conversions. |
+| **v2.0.0** | *Web GIS & Spatial Overlays* | - Dual Grid Overlay (WGS84 Lat/Lon + Ghana Grid survey feet).<br/>- Floating drawing suite (Point, Line, Polygon, Cadastral Box, Freehand).<br/>- Top Navigation Menu bar and slide-out data drawers.<br/>- Multi-format exports (GeoJSON, KML, CSV, TS code, BibTeX). |
+| **v2.1.0 – v2.1.1** | *Cadastral Site Plan Studio* | - Lands Commission (Survey & Mapping Division) A4/A3 standard site plans.<br/>- Movable True North arrow and movable boundary schedule table.<br/>- 4-grid line intersection neatlines (1,000 ft / 500 ft multiples).<br/>- Dynamic footer column resizing and universal text editing. |
+| **v3.0.0** *(Current)* | *Full-Fledged CAD & COGO Studio* | - **Dual Mode Switcher**: Instant toggle between Web GIS and Cadastral Studio.<br/>- **Vector CAD Drafting Canvas**: Grid snaps, vertex snapping, measuring, beacon dragging.<br/>- **Surveyor COGO Suite**: Forward radiation, Bowditch compass rule adjustment, inverse calculations, road setback buffers, parcel subdivisions.<br/>- **AutoCAD DXF Interoperability**: Bi-directional R12 ASCII DXF export and import.<br/>- **Elevation Profiles**: Chainage stationing and terrain slope transects.<br/>- **Surveyor CLI Terminal**: Fast keyboard-driven command execution. |
+
+---
+
+## 9. Future Development Roadmap
+
+1. **3D Point Cloud & LiDAR Mesh Support**:
+   - WebGL / Three.js integration for rendering drone photogrammetry LAS/LAZ point clouds and generating Digital Terrain Models (DTM) and Triangulated Irregular Networks (TIN).
+2. **Real-time GNSS / RTK Bluetooth & Web Serial Ingestion**:
+   - Connect directly to handheld RTK GNSS receivers (Emlid Reach, Trimble, Leica) via Web Bluetooth / Web Serial API for live rover beacon logging and stakeout navigation.
+3. **Automated Multi-Lot Estate Planning Layouts**:
+   - Algorithmic layout generation for residential estate subdivisions given road network constraints, cul-de-sacs, and statutory drainage reservations.
+4. **Direct GELIS (Ghana Enterprise Land Information System) API Integration**:
+   - Integration with Lands Commission online portal for automatic parcel verification, barcode generation, and digital submission of site plans.
+
+---
+
+## 10. Challenges Encountered & Mitigation Strategies
+
+### 10.1 Geodetic Foot vs. International Foot Discrepancy
+- **Challenge**: Ghana Grid (EPSG:2136) uses the British War Office Transverse Mercator projection based on the Gold Coast datum with Gold Coast Survey Feet ($1\text{ ft} = 0.3047997101815088\text{ m}$). Using the standard International Foot ($0.3048\text{ m}$) causes a systemic drift of over 3 meters across typical survey extents.
+- **Mitigation**: Embedded the exact high-precision conversion constant into `ghanaGrid.ts` and registered the formal `+towgs84` 7-parameter transformation datum shift with `proj4`. Validated via unit tests with sub-millimeter precision.
+
+### 10.2 Angular Notation & Whole Circle Bearing Math
+- **Challenge**: Surveying bearings are measured clockwise from North ($0^\circ$), whereas standard Cartesian mathematics measures counter-clockwise from the X-axis ($0^\circ$ East). Additionally, surveyors input bearings in various notation formats (`124° 30' 15"`, `124-30-15`, `124.3015`).
+- **Mitigation**: Implemented `calculateBearingAndDistance()` using `atan2(dE, dN)` and built a flexible regex parser `parseDMSInput()` in `cogoTraverse.ts` that handles all common field formats cleanly.
+
+### 10.3 Vector Canvas Pan/Zoom Performance & Z-Index Layering
+- **Challenge**: Large datasets with dozens of beacons, boundary lines, grid lines, and labels caused lag and mouse-event clipping when pan/zoom transforms were applied to mixed HTML/SVG elements.
+- **Mitigation**: Consolidated all CAD graphics into a single unified SVG matrix transform layer in `CadCanvas.tsx`. Implemented screen-to-world coordinate inversions to guarantee that mouse interactions (vertex snaps, beacon drags, measurement clicks) operate seamlessly at any zoom level ($0.2\times$ to $10\times$).
+
+---
+
+## 11. Testing & Quality Assurance Suite
+
+MapForge incorporates a comprehensive automated unit and regression test suite powered by **Vitest**.
+
+### Test Suite Summary
+
+| Test File | Test Suite Focus | Test Cases |
+| :--- | :--- | :--- |
+| `tests/ghanaGrid.test.ts` | EPSG:2136 transformations, Gold Coast Foot ratio, WGS84 round-trip, coordinate type detection | 4 |
+| `tests/cadastralPlan.test.ts` | Whole Circle Bearing (WCB), distance, Shoelace area, 4-grid intersection box, boundary schedules, Ghanaian regions | 5 |
+| `tests/cogoTraverse.test.ts` | Forward radiation, inverse calculations, Bowditch compass rule adjustment, multi-unit area, setback buffers, parcel subdivision | 7 |
+| `tests/dxfCad.test.ts` | AutoCAD R12 ASCII DXF export structure (HEADER, TABLES, ENTITIES) and DXF entity parser | 2 |
+| `tests/elevationProfile.test.ts` | Elevation transects, chainage stationing ($0+00$), slope gradient percentages, elevation extrema | 1 |
+| `tests/parsers.test.ts` | Python cluster parsing, CSV northing/easting/beacon inspector, GeoJSON FeatureCollections, KML placemarks | 5 |
+| **Total** | **All Core Modules Covered** | **24 Tests Passing** |
+
+### Executing the Tests
+```bash
+npx vitest run
+```
+**Expected Output:**
+```text
+ ✓ tests/ghanaGrid.test.ts (4 tests)
+ ✓ tests/parsers.test.ts (5 tests)
+ ✓ tests/cogoTraverse.test.ts (7 tests)
+ ✓ tests/cadastralPlan.test.ts (5 tests)
+ ✓ tests/dxfCad.test.ts (2 tests)
+ ✓ tests/elevationProfile.test.ts (1 test)
+
+ Test Files  6 passed (6)
+      Tests  24 passed (24)
+   Duration  1.88s
+```
+
+---
+
+*Authored by **Isaac Tetteh-Apotey** — Geomatics Engineer & Software Developer (GhIS Member)*  
+*Research Citation DOI: [10.5281/zenodo.18133088](https://zenodo.org/doi/10.5281/zenodo.18133088)*

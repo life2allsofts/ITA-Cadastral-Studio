@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, BookOpen, Code, Compass, FileSpreadsheet, MapPin, Download, ChevronRight, ChevronLeft, Sparkles, Minimize2, Maximize2, Pencil, Grid, Layers, FileText, BoxSelect } from 'lucide-react';
+import { X, BookOpen, Code, Compass, FileSpreadsheet, MapPin, Download, ChevronRight, ChevronLeft, Sparkles, Minimize2, Maximize2, Pencil, Grid, Layers, FileText, BoxSelect, Terminal, Sliders, Ruler, Split, Mountain } from 'lucide-react';
 
 interface UserGuideModalProps {
   isOpen: boolean;
@@ -19,164 +19,167 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
 
   const steps = [
     {
-      title: '1. Code to Map (Python)',
-      icon: <Code className="w-5 h-5 text-amber-400" />,
+      title: '1. Dual Workspace Modes (v3.0.0)',
+      icon: <Compass className="w-5 h-5 text-amber-400" />,
       content: (
         <div className="space-y-2.5 text-xs leading-relaxed text-slate-300">
           <p>
-            MapForge parses Python script files containing geospatial structures like
-            <code className="text-amber-400 bg-slate-950 px-1 py-0.5 rounded font-mono ml-1">clusters = [...]</code> or
-            <code className="text-amber-400 bg-slate-950 px-1 py-0.5 rounded font-mono ml-1">points = [...]</code>.
+            MapForge v3.0.0 introduces a dedicated <strong className="text-amber-300">Dual Mode Switcher</strong> in the top header:
           </p>
-          <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 font-mono text-[10px] text-slate-300 space-y-0.5">
-            <p className="text-slate-500"># Example Python dictionary array supported:</p>
-            <p className="text-amber-300">clusters = [</p>
-            <p className="pl-3 text-emerald-400">{"{\"name\": \"Accra (1–9)\", \"lat\": 5.590, \"lon\": -0.182}"},</p>
-            <p className="pl-3 text-emerald-400">{"{\"name\": \"Dodowa (10–13)\", \"lat\": 5.882, \"lon\": -0.093}"},</p>
-            <p className="text-amber-300">]</p>
+          <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-[11px]">
+            <div className="flex items-center justify-between text-slate-200">
+              <span className="text-emerald-400 font-bold">🌍 Web GIS Mode:</span>
+              <span className="text-slate-400">Leaflet satellite basemaps & spatial overlays</span>
+            </div>
+            <div className="flex items-center justify-between text-slate-200">
+              <span className="text-pink-400 font-bold">📐 Cadastral Studio (CAD):</span>
+              <span className="text-slate-400">Full-fledged professional surveying CAD canvas</span>
+            </div>
           </div>
           <p>
-            Automatically extracts point labels, coordinates, figure titles from
-            <code className="text-cyan-400 font-mono"> ax.set_title(...)</code>, and export filenames.
+            Toggle effortlessly between geographic context and precision vector survey drafting at any point in your workflow.
           </p>
         </div>
       ),
     },
     {
-      title: "2. Ghana Grid EPSG:2136 Engine",
-      icon: <Compass className="w-5 h-5 text-emerald-400" />,
+      title: '2. Cadastral Studio CAD Workspace',
+      icon: <Sliders className="w-5 h-5 text-pink-400" />,
       content: (
-        <div className="space-y-2.5 text-xs leading-relaxed text-slate-300">
+        <div className="space-y-2 text-xs leading-relaxed text-slate-300">
           <p>
-            MapForge embeds authoritative research by <strong className="text-amber-300">Isaac Tetteh-Apotey</strong> for
-            Ghana's National Grid transformation (War Office Transverse Mercator, Gold Coast Survey Feet):
+            A high-performance CAD interface designed for licensed surveyors and geomatics engineers:
           </p>
-          <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1 font-mono text-[10px]">
+          <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
+            <li>
+              <strong className="text-amber-300">Top Navigation CAD Bar:</strong> Categorized pull-down menus for <em>File</em>, <em>Draw</em>, <em>COGO</em>, <em>Tools</em>, and <em>Help</em>.
+            </li>
+            <li>
+              <strong className="text-emerald-300">Interactive Precision Canvas:</strong> Smooth pan, zoom, grid snaps (1,000 ft / 500 ft / 100 ft), vertex snapping, distance measuring, and multi-beacon drag positioning.
+            </li>
+            <li>
+              <strong className="text-cyan-300">Left CAD Toolbox:</strong> Quick-select modes for Select, Beacon, Boundary Polyline, Radiation, Distance Measure, Road Setback, Lot Subdivision, and Profile Transects.
+            </li>
+            <li>
+              <strong className="text-yellow-300">Right Boundary Schedule & Area Inspector:</strong> Live auto-computed Whole Circle Bearings (WCB), distances, multi-unit acreage, hectares, and perches.
+            </li>
+          </ul>
+        </div>
+      ),
+    },
+    {
+      title: '3. Surveyor COGO & Traverse Engine',
+      icon: <Ruler className="w-5 h-5 text-emerald-400" />,
+      content: (
+        <div className="space-y-2 text-xs leading-relaxed text-slate-300">
+          <p>Complete coordinate geometry suite with statutory precision thresholds:</p>
+          <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
+            <li>
+              <strong className="text-amber-400">Forward Radiation:</strong> Radiate new boundary pillars from any base point using Whole Circle Bearing (<code className="text-amber-300 font-mono">D° M' S"</code>) and horizontal distance.
+            </li>
+            <li>
+              <strong className="text-emerald-400">Bowditch Compass Rule Adjustment:</strong> Perform closed traverse closure computations, calculate linear misclosure, precision ratio (e.g. 1:15,000), and auto-distribute corrections.
+            </li>
+            <li>
+              <strong className="text-blue-400">Inverse Calculations:</strong> Instant forward bearing, back bearing (+180°), $\Delta E$, $\Delta N$, and distance between any two selected stations.
+            </li>
+            <li>
+              <strong className="text-purple-400">Road Buffer & Setback:</strong> Generate 50 ft or custom statutory road reservation buffer lines along centerlines.
+            </li>
+            <li>
+              <strong className="text-pink-400">Proportional Parcel Subdivision:</strong> Automatically partition cadastral plots into equal parcels or custom lot counts.
+            </li>
+          </ul>
+        </div>
+      ),
+    },
+    {
+      title: '4. AutoCAD DXF & Elevation Profiles',
+      icon: <Mountain className="w-5 h-5 text-indigo-400" />,
+      content: (
+        <div className="space-y-2 text-xs leading-relaxed text-slate-300">
+          <p>Seamless CAD interoperability and terrain cross-sections:</p>
+          <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
+            <li>
+              <strong className="text-amber-400">AutoCAD R12 ASCII DXF Export & Import:</strong> Generates industry-standard DXF files with dedicated layers (<code>SURVEY_BOUNDARY</code>, <code>BEACONS</code>, <code>BEACON_LABELS</code>, <code>BEARINGS_DISTANCES</code>, <code>GRID_NET</code>) for AutoCAD, Civil 3D, QGIS, and Carlson Survey.
+            </li>
+            <li>
+              <strong className="text-cyan-400">Elevation Profile Generator:</strong> Generate terrain cross-section stations along any boundary transect, displaying chainage stations (e.g. <code>0+00</code>, <code>1+50</code>), slope gradients (%), and min/max elevation deltas.
+            </li>
+          </ul>
+        </div>
+      ),
+    },
+    {
+      title: '5. Surveyor CLI Command Terminal',
+      icon: <Terminal className="w-5 h-5 text-cyan-400" />,
+      content: (
+        <div className="space-y-2 text-xs leading-relaxed text-slate-300">
+          <p>Power-user command-line interface with keyboard hotkeys:</p>
+          <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 font-mono text-[10px] space-y-1 text-slate-300">
+            <p><span className="text-cyan-400 font-bold">RAD &lt;bearing&gt; &lt;dist&gt; [name]</span> : Radiate point (e.g. <span className="text-amber-300">RAD 124-30-15 450 BP.2</span>)</p>
+            <p><span className="text-cyan-400 font-bold">INV &lt;pt1&gt; &lt;pt2&gt;</span> : Compute inverse bearing & distance</p>
+            <p><span className="text-cyan-400 font-bold">BOWDITCH</span> : Execute traverse closure adjustment</p>
+            <p><span className="text-cyan-400 font-bold">SETBACK &lt;dist&gt;</span> : Generate road buffer setback</p>
+            <p><span className="text-cyan-400 font-bold">SUBDIV &lt;lots&gt;</span> : Subdivide active parcel into N plots</p>
+            <p><span className="text-cyan-400 font-bold">DXF</span> : Export DXF drawing file</p>
+          </div>
+          <p className="text-[11px] text-slate-400">
+            Hotkeys: <kbd className="px-1 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">S</kbd> Select | <kbd className="px-1 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">B</kbd> Beacon | <kbd className="px-1 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">L</kbd> Line | <kbd className="px-1 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">R</kbd> Radiation | <kbd className="px-1 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">M</kbd> Measure.
+          </p>
+        </div>
+      ),
+    },
+    {
+      title: '6. Cadastral Site Plan Studio (A4/A3 Standard)',
+      icon: <FileText className="w-5 h-5 text-pink-400" />,
+      content: (
+        <div className="space-y-2 text-xs leading-relaxed text-slate-300">
+          <p>
+            Standardized site plans complying with <strong className="text-pink-300">Ghana Lands Commission (Survey & Mapping Division)</strong>:
+          </p>
+          <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
+            <li>
+              <strong className="text-pink-400">Adjustable Footer Columns & Expanded Seal:</strong> Drag the vertical borders between footer columns to dynamically adjust column widths. The Approved Seal column is cleanly expanded to the right and left completely empty for official physical stamping.
+            </li>
+            <li>
+              <strong className="text-amber-400">Universal Bottom Section Editing:</strong> Every text element in the footer—licensed surveyor declaration, dates, license numbers, signature lines, approval titles, and regional surveyor codes—is fully editable on double-click.
+            </li>
+            <li>
+              <strong className="text-cyan-400">Movable Table & North Arrow:</strong> Lift and drag both the Plan Data table and the True North arrow anywhere on the cadastral canvas without clipping.
+            </li>
+            <li>
+              <strong className="text-emerald-400">Intersecting Grid Lines:</strong> 4-grid line intersection geometry centered on standard 1,000 ft or 500 ft multiples.
+            </li>
+          </ul>
+        </div>
+      ),
+    },
+    {
+      title: "7. Code to Map & Ghana Grid EPSG:2136",
+      icon: <Code className="w-5 h-5 text-amber-400" />,
+      content: (
+        <div className="space-y-2 text-xs leading-relaxed text-slate-300">
+          <p>
+            MapForge embeds authoritative research by <strong className="text-amber-300">Isaac Tetteh-Apotey</strong> (DOI: 10.5281/zenodo.18133088) for Ghana National Grid transformations:
+          </p>
+          <div className="p-2 rounded-xl bg-slate-950 border border-slate-800 space-y-1 font-mono text-[10px]">
             <div className="flex justify-between">
               <span className="text-slate-500">CRS Identifier:</span>
               <span className="text-emerald-400 font-bold">EPSG:2136</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">Survey Foot Ratio:</span>
+              <span className="text-slate-500">Survey Foot Conversion:</span>
               <span className="text-slate-200">1 ft = 0.3047997101815088 m</span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">False Easting:</span>
-              <span className="text-slate-200">900,000 Gold Coast Ft</span>
+              <span className="text-slate-200">900,000 Gold Coast Feet</span>
             </div>
           </div>
           <p>
-            Paste Easting/Northing columns in CSV or use the interactive calculator to transform points instantly.
+            Paste Python snippets (<code className="text-amber-300 font-mono">clusters = [...]</code>), CSV tables, GeoJSON, or KML for instant rendering.
           </p>
-        </div>
-      ),
-    },
-    {
-      title: '3. Cadastral Site Plan Studio (v2.1.0)',
-      icon: <FileText className="w-5 h-5 text-pink-400" />,
-      content: (
-        <div className="space-y-2 text-xs leading-relaxed text-slate-300">
-          <p>
-            Generate standardized site plans complying with <strong className="text-pink-300">Ghana Lands Commission (Survey & Mapping Division)</strong> requirements:
-          </p>
-          <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-            <li>
-              <strong className="text-pink-400">Adjustable Footer Columns & Expanded Seal (v2.1.0):</strong> Drag the vertical borders between footer columns to dynamically adjust column widths. The Approved Seal column is cleanly expanded to the right and left completely empty for official physical stamping.
-            </li>
-            <li>
-              <strong className="text-amber-400">Universal Bottom Section Editing (v2.1.0):</strong> Every text element in the footer—licensed surveyor declaration, dates, license numbers, signature lines, approval titles, and regional surveyor codes—is fully editable on double-click.
-            </li>
-            <li>
-              <strong className="text-cyan-400">Movable Table & North Arrow:</strong> Lift and drag both the Plan Data table and the True North arrow anywhere on the cadastral canvas.
-            </li>
-            <li>
-              <strong className="text-emerald-400">Intersecting Grid Table & Auto-Scaling Text:</strong> Clean row and column intersecting lines with automatic font size reduction/scaling when columns or rows expand.
-            </li>
-            <li>
-              <strong className="text-yellow-400">CSV Cadastral Importer:</strong> Import coordinates as <code className="text-amber-300 font-mono">northing, easting, beacon</code>, configure boundary traverse vs tie lines, and auto-calculate bearings.
-            </li>
-            <li>
-              <strong className="text-purple-400">Inquiry & Measure Suite:</strong> Interactive Measure tool (verify 1,000 ft grid intervals), Area Calculator, Coordinate Generator, and Volume computation with dockable bottom terminal.
-            </li>
-          </ul>
-        </div>
-      ),
-    },
-    {
-      title: '4. Spatial Drawing Suite',
-      icon: <Pencil className="w-5 h-5 text-purple-400" />,
-      content: (
-        <div className="space-y-2 text-xs leading-relaxed text-slate-300">
-          <p>Use the floating drawing toolbar or top navigation menu:</p>
-          <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-            <li>
-              <strong className="text-amber-400">Point Tool:</strong> Click map to add customized points with custom labels.
-            </li>
-            <li>
-              <strong className="text-blue-400">Line Tool:</strong> Click two or more vertices to form transects with live distance meters.
-            </li>
-            <li>
-              <strong className="text-purple-400">Polygon Tool:</strong> Click points to draw closed areas with auto-closing polygon detector.
-            </li>
-            <li>
-              <strong className="text-pink-400">Cadastral Box:</strong> Click 4 corners to fit a cadastral bounding box.
-            </li>
-            <li>
-              <strong className="text-indigo-400">Freehand Sketch:</strong> Hold click and drag mouse freely across canvas.
-            </li>
-            <li>
-              <strong className="text-cyan-400">Undo/Redo:</strong> Instant step history while creating shapes.
-            </li>
-          </ul>
-        </div>
-      ),
-    },
-    {
-      title: '5. Dual Grid Overlays & Top Navigation',
-      icon: <Grid className="w-5 h-5 text-cyan-400" />,
-      content: (
-        <div className="space-y-2 text-xs leading-relaxed text-slate-300">
-          <p>Extensible navigation and visual tools:</p>
-          <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-            <li>
-              <strong className="text-purple-400">Top Navigation Bar:</strong> Categorized dropdowns for Data, Drawing, Overlays & HUD, Map Style, and Exports.
-            </li>
-            <li>
-              <strong className="text-cyan-400">Dual Grid Lines:</strong> Toggle Geo Grid (WGS84 Lat/Lon) and Ghana National Grid (EPSG:2136) independently with non-overlapping boundary badges.
-            </li>
-            <li>
-              <strong className="text-yellow-400">Live Coordinate Inspector:</strong> Real-time cursor coordinates in top menu bar and bottom HUD with 1-click clipboard copy.
-            </li>
-            <li>
-              <strong className="text-emerald-400">Right Menu Drawer:</strong> Access all tools, cadastral plan generator, and theme settings.
-            </li>
-          </ul>
-        </div>
-      ),
-    },
-    {
-      title: '6. Multi-Format Vector & Raster Exports',
-      icon: <Download className="w-5 h-5 text-amber-400" />,
-      content: (
-        <div className="space-y-2 text-xs leading-relaxed text-slate-300">
-          <p>Export spatial datasets and graphics for research publications and official submissions:</p>
-          <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-            <li>
-              <strong className="text-pink-400">Cadastral A4 Print:</strong> High-resolution print-ready site plans formatted to official Lands Commission standards.
-            </li>
-            <li>
-              <strong className="text-emerald-400">Vector Exports:</strong> GeoJSON, KML (Google Earth), CSV, and SVG.
-            </li>
-            <li>
-              <strong className="text-amber-400">High-Res PNG:</strong> Capture live map rendering with legends and title badges.
-            </li>
-            <li>
-              <strong className="text-cyan-400">CodeToMap TS:</strong> Export data back into TypeScript cluster definitions.
-            </li>
-            <li>
-              <strong className="text-purple-400">BibTeX Citation:</strong> Copy publication citation (DOI: 10.5281/zenodo.18133088).
-            </li>
-          </ul>
         </div>
       ),
     },
@@ -212,7 +215,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
     );
   }
 
-  // Small Non-blocking Floating Window
+  // Floating Window
   return (
     <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[100000] w-80 sm:w-96 max-h-[85vh] bg-slate-900/95 border border-amber-500/50 rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-5 duration-200">
       {/* Widget Header */}
@@ -253,7 +256,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       <div className="p-4 overflow-y-auto max-h-[50vh] flex-1">
         {steps[currentStep].content}
 
-        {currentStep === 0 && (
+        {currentStep === 6 && (
           <div className="mt-3 pt-3 border-t border-slate-800 flex justify-end">
             <button
               onClick={() => {
@@ -311,3 +314,4 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
     </div>
   );
 };
+
