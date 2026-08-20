@@ -72,7 +72,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
     .join(' ');
 
   return (
-    <div className="relative flex-1 flex flex-col items-center justify-center min-h-[500px] overflow-hidden">
+    <div className="relative flex-1 flex flex-col items-center justify-center min-h-[500px] w-full overflow-visible">
       {/* SVG Map Rendering with Exact Intersecting Grid Lines & Crosshairs */}
       <svg
         ref={svgMapRef}
@@ -84,13 +84,13 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           inquiryMode !== 'none' ? 'cursor-crosshair' : 'cursor-default'
         }`}
       >
-        {/* Grid Outer Neatlines */}
+        {/* Grid Outer Neatlines (Transparent fill so map background and moved elements are never obscured) */}
         <rect
           x={gridMarginX}
           y={gridMarginTop}
           width={gridInnerWidth}
           height={gridInnerHeight}
-          fill="#ffffff"
+          fill="none"
           stroke="#000000"
           strokeWidth="1.5"
         />
@@ -411,18 +411,18 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
               }
             : {
                 position: 'absolute',
-                top: '100px', // Default: at the left beside the 1000 feet grid line
-                left: '8px',
+                top: '135px', // Default: positioned cleanly at the left beside the grid line without table collision
+                left: '16px',
               }
         }
-        className="flex flex-col items-center z-20 select-none group"
+        className="flex flex-col items-center z-30 select-none group"
       >
         <div
           onMouseDown={onNorthArrowMouseDown}
-          className="flex flex-col items-center cursor-move p-1 rounded hover:bg-slate-200/50 transition-colors"
+          className="flex flex-col items-center cursor-move p-1 rounded hover:bg-slate-200/60 active:cursor-grabbing transition-colors"
           title="Click and drag to lift and position North Arrow anywhere on the cadastral plan"
         >
-          <svg width="28" height="50" viewBox="0 0 28 50" className="overflow-visible pointer-events-none">
+          <svg width="28" height="50" viewBox="0 0 28 50" className="overflow-visible pointer-events-none drop-shadow-sm">
             {/* Traditional Lands Commission Star/Fletched North Arrow */}
             <path d="M 14 2 L 20 38 L 14 30 L 8 38 Z" fill="#000000" stroke="#000000" strokeWidth="1" />
             <path d="M 14 2 L 14 30 L 8 38 Z" fill="#ffffff" stroke="#000000" strokeWidth="0.8" />

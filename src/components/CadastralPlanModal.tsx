@@ -111,8 +111,8 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     e.stopPropagation();
     setDraggingElement('northArrow');
     setElementDragStartPos({ x: e.clientX, y: e.clientY });
-    // Default north arrow pos: x: 8, y: 100
-    const curPos = config.northArrowPosition || { x: 8, y: 100 };
+    // Default north arrow pos: x: 16, y: 135
+    const curPos = config.northArrowPosition || { x: 16, y: 135 };
     setElementInitialPos(curPos);
   };
 
@@ -897,7 +897,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                 />
 
                 {/* Main Cadastral Map Canvas & 4-Line Grid Intersections */}
-                <div className="relative flex-1 flex flex-col items-center justify-center overflow-hidden">
+                <div className="relative flex-1 flex flex-col items-center justify-center overflow-visible">
                   <CadastralMapCanvas
                     config={config}
                     showEditHints={showEditHints}

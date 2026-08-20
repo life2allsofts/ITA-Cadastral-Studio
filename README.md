@@ -3,7 +3,7 @@
 **Forge interactive, publication-ready maps from Python code, CSV, KML, and GeoJSON — with seamless Ghana Grid (EPSG:2136) transformation support, Spatial Drawing Suite & Lands Commission Cadastral Site Plan Generator**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-2.1.0-amber.svg)](https://github.com/life2allsofts/MapForge)
+[![Version](https://img.shields.io/badge/Version-2.1.1-amber.svg)](https://github.com/life2allsofts/MapForge)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Leaflet](https://img.shields.io/badge/Leaflet-GIS_Mapping-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com/)
@@ -17,8 +17,8 @@
 ## 📋 Table of Contents
 
 - [Overview](#-overview)
+- [What's New in Version 2.1.1](#-whats-new-in-version-211)
 - [What's New in Version 2.1.0](#-whats-new-in-version-210)
-- [What's New in Version 2.0.6](#-whats-new-in-version-206)
 - [Features](#-features)
 - [Cadastral Site Plan Generator & Inquiry Suite](#-cadastral-site-plan-generator--inquiry-suite)
 - [Dual Grid Overlays & High-Legibility Badges](#-dual-grid-overlays--high-legibility-badges)
@@ -39,12 +39,22 @@
 **MapForge** is a comprehensive web application that transforms geospatial data into interactive, publication-grade maps and standardized Cadastral Site Plans. Whether you are a data scientist pasting Python code (`matplotlib`/`folium`), a surveyor working with KML/KMZ files, a researcher analyzing CSV coordinate tables, or a licensed surveyor preparing Lands Commission certified site plans, MapForge provides an end-to-end workspace to visualize, inspect, convert, draw, edit, and export your geospatial data.
 
 ### Key Highlights
+- 🧭 **Refined North Arrow & Clean Transparent Canvas (v2.1.1)**: North arrow positioned at standard default coordinates on the upper-left grid margin below the table. Transparent neatline rendering ensures zero occlusion when dragging or positioning anywhere across the plan.
 - 🏛️ **Adjustable Footer Columns & Expanded Seal Column (v2.1.0)**: Drag vertical borders to resize footer columns interactively. The Approved Seal column is cleanly expanded to the right and left completely empty for official Lands Commission physical stamping.
 - ✏️ **Universal Bottom Section Editing (v2.1.0)**: Every single text item across the footer block—licensed surveyor declaration text, dates, surveyor license numbers, signature lines, approval titles, and regional surveyor codes—is double-click editable in place.
-- 🖐️ **Movable Plan Data Table & True North Arrow (v2.0.6)**: Lift and drag both the Plan Data table and the True North arrow to position them anywhere across the cadastral plan.
-- 📐 **Intersecting Grid Lines & Auto-Scaling Table (v2.0.6)**: Plan Data table features complete intersecting horizontal and vertical borders with automated font scaling to guarantee perfect legibility without overflow.
-- 📂 **Flexible CSV Cadastral Importer with Tie-Line Support (v2.0.5)**: Import survey coordinates directly formatted as `northing, easting, beacon`, select connection geometry (polygon, line, or points), designate control and closure points, and auto-compute tie lines.
+- 🖐️ **Movable Plan Data Table & True North Arrow**: Lift and drag both the Plan Data table and the True North arrow to position them anywhere across the cadastral plan.
+- 📐 **Intersecting Grid Lines & Auto-Scaling Table**: Plan Data table features complete intersecting horizontal and vertical borders with automated font scaling to guarantee perfect legibility without overflow.
+- 📂 **Flexible CSV Cadastral Importer with Tie-Line Support**: Import survey coordinates directly formatted as `northing, easting, beacon`, select connection geometry (polygon, line, or points), designate control and closure points, and auto-compute tie lines.
 - 🔍 **Interactive Cadastral Inquiry & Inspection Suite**: Real-time measure tools (verify 1,000 ft grid intervals), Area Calculator, Coordinate Generator, and Volume computation logged directly to a dockable bottom terminal.
+
+---
+
+## 🚀 What's New in Version 2.1.1
+
+1. **North Arrow Visibility & Clean Default Positioning**:
+   - Fixed issue where the North arrow and meridian text were obscured under the Plan Data table in the top-left corner. Default position now sits cleanly at `top: 135px, left: 16px` on the left grid margin, matching statutory Lands Commission site plans.
+   - Set SVG neatline rectangle background fill to `none` (transparent) and changed map wrapper overflow to `overflow-visible`, ensuring the North arrow is never clipped, hidden, or masked by white fills when moved to the left, right, or corners.
+   - Raised North Arrow container `z-index` to `z-30` above the map canvas and table layers for uninterrupted drag-and-drop lifting and repositioning.
 
 ---
 
