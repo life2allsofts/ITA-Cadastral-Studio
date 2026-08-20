@@ -15,9 +15,25 @@ import { CadCanvas } from './CadCanvas';
 import { CadLeftPanel } from './CadLeftPanel';
 import { CadRightSchedule } from './CadRightSchedule';
 import { CadTerminal } from './CadTerminal';
+import { CadContextMenu, ContextMenuState } from './CadContextMenu';
 import { exportProjectToDXF, parseDXFFile } from '../../utils/dxfCad';
-import { calculateParcelArea } from '../../utils/cadastralPlan';
-import { getAreaMultiUnits } from '../../utils/cogoTraverse';
+import { calculateParcelArea, calculateBearingAndDistance } from '../../utils/cadastralPlan';
+import {
+  calculateTraverseRadiation,
+  calculateBowditchAdjustment,
+  calculateInverseWithBackBearing,
+  parseDMSInput,
+} from '../../utils/cogoTraverse';
+import {
+  moveCadElements,
+  copyCadElements,
+  rotateCadElements,
+  offsetCadLine,
+  splitCadLineAtPoint,
+  joinConnectedLines,
+  trimLineWithBoundary,
+  extendLineToBoundary,
+} from '../../utils/cadEditingTools';
 import { MapPoint, MapLine } from '../../types';
 
 interface CadastralStudioWorkspaceProps {
@@ -127,9 +143,37 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     nextBeaconNumber: initialBeacons.length + 1,
   });
 
+  // Undo / Redo history stacks
+  const [history, setHistory] = useState<CadProject[]>([]);
+  const [future, setFuture] = useState<CadProject[]>([]);
+
+  const pushStateToHistory = (newProj: CadProject) => {
+    setHistory((prev) => [...prev.slice(-30), project]);
+    setFuture([]);
+    setProject(newProj);
+  };
+
+  const handleUndo = () => {
+    if (history.length === 0) return;
+    const previous = history[history.length - 1];
+    setHistory((prev) => prev.slice(0, prev.length - 1));
+    setFuture((prev) => [project, ...prev]);
+    setProject(previous);
+    addLog('info', 'Undo completed.');
+  };
+
+  const handleRedo = () => {
+    if (future.length === 0) return;
+    const next = future[0];
+    setFuture((prev) => prev.slice(1));
+    setHistory((prev) => [...prev, project]);
+    setProject(next);
+    addLog('info', 'Redo completed.');
+  };
+
   // UI Interactive States
   const [activeTool, setActiveTool] = useState<CadToolType>('select');
-  const [snapMode, setSnapMode] = useState<SnapMode>('grid');
+  const [snapMode, setSnapMode] = useState<SnapMode>('all');
   const [activeSideTab, setActiveSideTab] = useState<
     'project' | 'cogo' | 'styles' | 'subdivision' | 'elevation' | 'properties'
   >('project');
@@ -147,13 +191,23 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
   const [cursorPos, setCursorPos] = useState<{ eastingFt: number; northingFt: number } | null>(null);
 
+  // Right-Click Context Menu state
+  const [contextMenu, setContextMenu] = useState<ContextMenuState>({
+    isOpen: false,
+    x: 0,
+    y: 0,
+    worldEasting: 0,
+    worldNorthing: 0,
+    targetType: 'canvas',
+  });
+
   // Terminal logs
   const [terminalLogs, setTerminalLogs] = useState<TerminalLogEntry[]>([
     {
       id: '1',
       timestamp: new Date().toLocaleTimeString(),
       type: 'info',
-      message: 'Cadastral Plan Studio v3.0.0 CAD Surveying Environment Initialized (EPSG:2136 Ghana Grid).',
+      message: 'Cadastral Plan Studio v3.1.0 CAD Surveying Environment Initialized (EPSG:2136 Ghana Grid).',
     },
     {
       id: '2',
@@ -194,31 +248,28 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
       beaconType: 'concrete_pillar',
     };
 
-    setProject((prev) => {
-      const updatedBeacons = [...prev.beacons, newBeacon];
-      // Auto-update first parcel if active
-      let updatedParcels = prev.parcels;
-      if (updatedParcels.length > 0 && updatedBeacons.length >= 3) {
-        const area = calculateParcelArea(updatedBeacons);
-        updatedParcels = [
-          {
-            ...updatedParcels[0],
-            beaconIds: updatedBeacons.map((b) => b.id),
-            areaSqFt: area.sqFt,
-            areaAcres: area.acres,
-            areaHectares: area.hectares,
-            areaPerches: area.acres * 160,
-            areaSqM: area.sqMeters,
-          },
-        ];
-      }
+    const updatedBeacons = [...project.beacons, newBeacon];
+    let updatedParcels = project.parcels;
+    if (updatedParcels.length > 0 && updatedBeacons.length >= 3) {
+      const area = calculateParcelArea(updatedBeacons);
+      updatedParcels = [
+        {
+          ...updatedParcels[0],
+          beaconIds: updatedBeacons.map((b) => b.id),
+          areaSqFt: area.sqFt,
+          areaAcres: area.acres,
+          areaHectares: area.hectares,
+          areaPerches: area.acres * 160,
+          areaSqM: area.sqMeters,
+        },
+      ];
+    }
 
-      return {
-        ...prev,
-        beacons: updatedBeacons,
-        parcels: updatedParcels,
-        nextBeaconNumber: nextNum + 1,
-      };
+    pushStateToHistory({
+      ...project,
+      beacons: updatedBeacons,
+      parcels: updatedParcels,
+      nextBeaconNumber: nextNum + 1,
     });
 
     addLog('success', `Placed survey beacon: ${name} at Easting ${eastingFt.toFixed(2)} ft, Northing ${northingFt.toFixed(2)} ft`);
@@ -226,28 +277,26 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
 
   // Update Beacon Position
   const handleUpdateBeaconPos = (id: string, eastingFt: number, northingFt: number) => {
-    setProject((prev) => {
-      const updatedBeacons = prev.beacons.map((b) => (b.id === id ? { ...b, eastingFt, northingFt } : b));
-      let updatedParcels = prev.parcels;
-      if (updatedParcels.length > 0 && updatedBeacons.length >= 3) {
-        const area = calculateParcelArea(updatedBeacons);
-        updatedParcels = [
-          {
-            ...updatedParcels[0],
-            areaSqFt: area.sqFt,
-            areaAcres: area.acres,
-            areaHectares: area.hectares,
-            areaPerches: area.acres * 160,
-            areaSqM: area.sqMeters,
-          },
-        ];
-      }
-      return {
-        ...prev,
-        beacons: updatedBeacons,
-        parcels: updatedParcels,
-      };
-    });
+    const updatedBeacons = project.beacons.map((b) => (b.id === id ? { ...b, eastingFt, northingFt } : b));
+    let updatedParcels = project.parcels;
+    if (updatedParcels.length > 0 && updatedBeacons.length >= 3) {
+      const area = calculateParcelArea(updatedBeacons);
+      updatedParcels = [
+        {
+          ...updatedParcels[0],
+          areaSqFt: area.sqFt,
+          areaAcres: area.acres,
+          areaHectares: area.hectares,
+          areaPerches: area.acres * 160,
+          areaSqM: area.sqMeters,
+        },
+      ];
+    }
+    setProject((prev) => ({
+      ...prev,
+      beacons: updatedBeacons,
+      parcels: updatedParcels,
+    }));
   };
 
   // Add line between 2 beacons
@@ -256,7 +305,12 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     const b2 = project.beacons.find((b) => b.id === toId);
     if (!b1 || !b2) return;
 
-    const dist = Math.sqrt(Math.pow(b2.eastingFt - b1.eastingFt, 2) + Math.pow(b2.northingFt - b1.northingFt, 2));
+    const { distanceFt, bearingFormatted, bearingDeg } = calculateBearingAndDistance(
+      b1.eastingFt,
+      b1.northingFt,
+      b2.eastingFt,
+      b2.northingFt
+    );
 
     const newLine: CadLine = {
       id: `line_${Date.now()}`,
@@ -266,146 +320,207 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
       startNorthing: b1.northingFt,
       endEasting: b2.eastingFt,
       endNorthing: b2.northingFt,
-      distanceFt: Math.round(dist * 100) / 100,
+      distanceFt,
+      bearingDeg,
+      bearingFormatted,
       lineType: 'boundary',
     };
 
-    setProject((prev) => ({
-      ...prev,
-      lines: [...prev.lines, newLine],
-    }));
+    pushStateToHistory({
+      ...project,
+      lines: [...project.lines, newLine],
+    });
 
-    addLog('cogo', `Connected line: ${b1.name} → ${b2.name} (Length: ${dist.toFixed(2)} ft)`);
+    addLog('cogo', `Connected line: ${b1.name} → ${b2.name} (Length: ${distanceFt.toFixed(2)} ft, Bearing: ${bearingFormatted})`);
   };
 
-  // Add Manual Beacon
-  const handleAddBeaconManual = (beacon: CadBeacon) => {
-    setProject((prev) => {
-      const updatedBeacons = [...prev.beacons, beacon];
-      let updatedParcels = prev.parcels;
-      if (updatedBeacons.length >= 3) {
-        const area = calculateParcelArea(updatedBeacons);
-        if (updatedParcels.length === 0) {
-          updatedParcels = [
-            {
-              id: 'parcel_1',
-              name: 'PARCEL 1',
-              beaconIds: updatedBeacons.map((b) => b.id),
-              color: '#ec4899',
-              fillColor: 'rgba(236, 72, 153, 0.15)',
-              areaSqFt: area.sqFt,
-              areaAcres: area.acres,
-              areaHectares: area.hectares,
-              areaPerches: area.acres * 160,
-              areaSqM: area.sqMeters,
-            },
-          ];
-        } else {
-          updatedParcels = [
-            {
-              ...updatedParcels[0],
-              beaconIds: updatedBeacons.map((b) => b.id),
-              areaSqFt: area.sqFt,
-              areaAcres: area.acres,
-              areaHectares: area.hectares,
-              areaPerches: area.acres * 160,
-              areaSqM: area.sqMeters,
-            },
-          ];
-        }
-      }
-      return {
-        ...prev,
-        beacons: updatedBeacons,
-        parcels: updatedParcels,
-        nextBeaconNumber: prev.nextBeaconNumber + 1,
+  // CAD EDITING ACTIONS: MOVE, COPY, ROTATE, TRIM, EXTEND, OFFSET, SPLIT, JOIN
+  const handleMoveElements = (deltaE: number, deltaN: number) => {
+    const selectedBIds = selectedElementType === 'beacon' && selectedElementId ? [selectedElementId] : [];
+    const selectedLIds = selectedElementType === 'line' && selectedElementId ? [selectedElementId] : [];
+    const selectedPIds = selectedElementType === 'parcel' && selectedElementId ? [selectedElementId] : [];
+
+    // If nothing specifically selected, move all beacons & parcels
+    const effectiveBIds = selectedBIds.length > 0 ? selectedBIds : project.beacons.map((b) => b.id);
+    const effectiveLIds = selectedLIds.length > 0 ? selectedLIds : project.lines.map((l) => l.id);
+    const effectivePIds = selectedPIds.length > 0 ? selectedPIds : project.parcels.map((p) => p.id);
+
+    const res = moveCadElements(
+      project.beacons,
+      project.lines,
+      project.parcels,
+      effectiveBIds,
+      effectiveLIds,
+      effectivePIds,
+      deltaE,
+      deltaN
+    );
+
+    pushStateToHistory({
+      ...project,
+      beacons: res.beacons,
+      lines: res.lines,
+      parcels: res.parcels,
+    });
+
+    addLog('success', `Moved elements by ΔE: ${deltaE.toFixed(2)} ft, ΔN: ${deltaN.toFixed(2)} ft`);
+  };
+
+  const handleCopyElements = (deltaE: number, deltaN: number) => {
+    const selectedBIds = selectedElementType === 'beacon' && selectedElementId ? [selectedElementId] : [];
+    const selectedLIds = selectedElementType === 'line' && selectedElementId ? [selectedElementId] : [];
+    const selectedPIds = selectedElementType === 'parcel' && selectedElementId ? [selectedElementId] : [];
+
+    const effectiveBIds = selectedBIds.length > 0 ? selectedBIds : project.beacons.map((b) => b.id);
+    const effectiveLIds = selectedLIds.length > 0 ? selectedLIds : project.lines.map((l) => l.id);
+    const effectivePIds = selectedPIds.length > 0 ? selectedPIds : project.parcels.map((p) => p.id);
+
+    const res = copyCadElements(
+      project.beacons,
+      project.lines,
+      project.parcels,
+      effectiveBIds,
+      effectiveLIds,
+      effectivePIds,
+      deltaE,
+      deltaN
+    );
+
+    pushStateToHistory({
+      ...project,
+      beacons: [...project.beacons, ...res.newBeacons],
+      lines: [...project.lines, ...res.newLines],
+      parcels: [...project.parcels, ...res.newParcels],
+    });
+
+    addLog('success', `Duplicated ${res.newBeacons.length} beacons and ${res.newLines.length} lines with offset.`);
+  };
+
+  const handleRotateElements = (baseE: number, baseN: number, angleDeg: number) => {
+    const selectedBIds = selectedElementType === 'beacon' && selectedElementId ? [selectedElementId] : [];
+    const selectedLIds = selectedElementType === 'line' && selectedElementId ? [selectedElementId] : [];
+    const selectedPIds = selectedElementType === 'parcel' && selectedElementId ? [selectedElementId] : [];
+
+    const effectiveBIds = selectedBIds.length > 0 ? selectedBIds : project.beacons.map((b) => b.id);
+    const effectiveLIds = selectedLIds.length > 0 ? selectedLIds : project.lines.map((l) => l.id);
+    const effectivePIds = selectedPIds.length > 0 ? selectedPIds : project.parcels.map((p) => p.id);
+
+    const res = rotateCadElements(
+      project.beacons,
+      project.lines,
+      project.parcels,
+      effectiveBIds,
+      effectiveLIds,
+      effectivePIds,
+      baseE,
+      baseN,
+      angleDeg
+    );
+
+    pushStateToHistory({
+      ...project,
+      beacons: res.beacons,
+      lines: res.lines,
+      parcels: res.parcels,
+    });
+
+    addLog('success', `Rotated elements by ${angleDeg.toFixed(2)}° around (${baseE.toFixed(0)}, ${baseN.toFixed(0)})`);
+  };
+
+  const handleTrimLine = (subjectId: string, boundaryId: string, clickE: number, clickN: number) => {
+    const subject = project.lines.find((l) => l.id === subjectId);
+    const boundary = project.lines.find((l) => l.id === boundaryId);
+    if (!subject || !boundary) return;
+
+    const trimmed = trimLineWithBoundary(subject, boundary, clickE, clickN);
+    if (!trimmed) {
+      addLog('warn', 'Lines do not intersect for Trim operation.');
+      return;
+    }
+
+    pushStateToHistory({
+      ...project,
+      lines: project.lines.map((l) => (l.id === subjectId ? trimmed : l)),
+    });
+    addLog('success', `Trimmed line ${subject.name || subject.id} at boundary.`);
+  };
+
+  const handleExtendLine = (subjectId: string, boundaryId: string) => {
+    const subject = project.lines.find((l) => l.id === subjectId);
+    const boundary = project.lines.find((l) => l.id === boundaryId);
+    if (!subject || !boundary) return;
+
+    const extended = extendLineToBoundary(subject, boundary);
+    if (!extended) {
+      addLog('warn', 'Line trajectory does not intersect boundary line.');
+      return;
+    }
+
+    pushStateToHistory({
+      ...project,
+      lines: project.lines.map((l) => (l.id === subjectId ? extended : l)),
+    });
+    addLog('success', `Extended line ${subject.name || subject.id} to intersection.`);
+  };
+
+  const handleOffsetLine = (lineId: string, distanceFt: number, side: 'left' | 'right') => {
+    const targetLine = project.lines.find((l) => l.id === lineId);
+    if (!targetLine) return;
+
+    const offsetLine = offsetCadLine(targetLine, distanceFt, side);
+    pushStateToHistory({
+      ...project,
+      lines: [...project.lines, offsetLine],
+    });
+    addLog('success', `Generated ${distanceFt} ft parallel offset line (${side} side).`);
+  };
+
+  const handleSplitLine = (lineId: string, splitE: number, splitN: number) => {
+    const targetLine = project.lines.find((l) => l.id === lineId);
+    if (!targetLine) return;
+
+    const { newBeacon, line1, line2 } = splitCadLineAtPoint(targetLine, splitE, splitN);
+    pushStateToHistory({
+      ...project,
+      beacons: [...project.beacons, newBeacon],
+      lines: [...project.lines.filter((l) => l.id !== lineId), line1, line2],
+    });
+    addLog('success', `Split line into 2 segments with intermediate beacon ${newBeacon.name}`);
+  };
+
+  const handleJoinLines = (line1Id: string, line2Id: string) => {
+    const line1 = project.lines.find((l) => l.id === line1Id);
+    const line2 = project.lines.find((l) => l.id === line2Id);
+    if (!line1 || !line2) return;
+
+    const joined = joinConnectedLines(line1, line2);
+    if (!joined) {
+      addLog('warn', 'Selected lines do not share a common junction or endpoint.');
+      return;
+    }
+
+    pushStateToHistory({
+      ...project,
+      lines: [...project.lines.filter((l) => l.id !== line1Id && l.id !== line2Id), joined],
+    });
+    addLog('success', `Joined 2 segments into a single line (Length: ${joined.distanceFt.toFixed(2)} ft).`);
+  };
+
+  const handleUpdateLayoutCorners = (corners: { eastingMin: number; eastingMax: number; northingMin: number; northingMax: number }) => {
+    const centerE = (corners.eastingMin + corners.eastingMax) / 2;
+    const centerN = (corners.northingMin + corners.northingMax) / 2;
+    if (activeSheet) {
+      const updatedSheet: CadLayoutSheet = {
+        ...activeSheet,
+        centerEasting: Math.round(centerE),
+        centerNorthing: Math.round(centerN),
       };
-    });
-  };
-
-  // Form parcel from beacons
-  const handleAddParcelFromBeacons = (name: string, beaconIds: string[]) => {
-    const parcelBeacons = beaconIds
-      .map((id) => project.beacons.find((b) => b.id === id))
-      .filter(Boolean) as CadBeacon[];
-
-    const area = calculateParcelArea(parcelBeacons);
-    const newParcel: CadParcel = {
-      id: `parcel_${Date.now()}`,
-      name,
-      beaconIds,
-      color: '#ec4899',
-      fillColor: 'rgba(236, 72, 153, 0.15)',
-      areaSqFt: area.sqFt,
-      areaAcres: area.acres,
-      areaHectares: area.hectares,
-      areaPerches: area.acres * 160,
-      areaSqM: area.sqMeters,
-    };
-
-    setProject((prev) => ({
-      ...prev,
-      parcels: [...prev.parcels, newParcel],
-    }));
-
-    addLog('success', `Created Cadastral Parcel: ${name} (${area.acres} Acres / ${area.hectares} Ha)`);
-  };
-
-  // Delete Beacon
-  const handleDeleteBeacon = (id: string) => {
-    setProject((prev) => ({
-      ...prev,
-      beacons: prev.beacons.filter((b) => b.id !== id),
-      parcels: prev.parcels.map((p) => ({
-        ...p,
-        beaconIds: p.beaconIds.filter((bId) => bId !== id),
-      })),
-    }));
-    addLog('info', `Deleted beacon ${id}`);
-  };
-
-  // Apply Subdivisions
-  const handleApplySubdivision = (
-    lots: { lotNumber: number; beacons: { name: string; eastingFt: number; northingFt: number }[]; areaAcres: number }[]
-  ) => {
-    // Add new beacons and lines for each lot
-    const newBeacons: CadBeacon[] = [];
-    const newParcels: CadParcel[] = [];
-
-    lots.forEach((lot) => {
-      const lotBeaconIds: string[] = [];
-      lot.beacons.forEach((b, idx) => {
-        const beaconId = `sub_${lot.lotNumber}_${idx}_${Date.now()}`;
-        lotBeaconIds.push(beaconId);
-        newBeacons.push({
-          id: beaconId,
-          name: b.name,
-          eastingFt: b.eastingFt,
-          northingFt: b.northingFt,
-          beaconType: 'concrete_pillar',
-        });
-      });
-
-      const area = calculateParcelArea(lot.beacons);
-      newParcels.push({
-        id: `lot_parcel_${lot.lotNumber}_${Date.now()}`,
-        name: `LOT ${lot.lotNumber}`,
-        beaconIds: lotBeaconIds,
-        color: '#a855f7',
-        fillColor: 'rgba(168, 85, 247, 0.12)',
-        areaSqFt: area.sqFt,
-        areaAcres: area.acres,
-        areaHectares: area.hectares,
-        areaPerches: area.acres * 160,
-        areaSqM: area.sqMeters,
-      });
-    });
-
-    setProject((prev) => ({
-      ...prev,
-      beacons: [...prev.beacons, ...newBeacons],
-      parcels: [...prev.parcels, ...newParcels],
-    }));
+      setProject((prev) => ({
+        ...prev,
+        sheets: prev.sheets.map((s) => (s.id === updatedSheet.id ? updatedSheet : s)),
+      }));
+      addLog('success', `4-Corner Layout Frame anchored to Center: (${centerE.toFixed(0)}, ${centerN.toFixed(0)})`);
+    }
   };
 
   // DXF Export handler
@@ -452,11 +567,11 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
         lineType: 'boundary',
       }));
 
-      setProject((prev) => ({
-        ...prev,
-        beacons: [...prev.beacons, ...importedBeacons],
-        lines: [...prev.lines, ...importedLines],
-      }));
+      pushStateToHistory({
+        ...project,
+        beacons: [...project.beacons, ...importedBeacons],
+        lines: [...project.lines, ...importedLines],
+      });
 
       addLog(
         'success',
@@ -468,24 +583,67 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
 
   // Execute terminal CAD command
   const handleExecuteCommand = (cmd: string) => {
-    const clean = cmd.trim().toUpperCase();
+    const clean = cmd.trim();
+    const parts = clean.split(/\s+/);
+    const op = parts[0]?.toUpperCase();
     addLog('cmd', `CAD> ${cmd}`);
 
-    if (clean === 'HELP') {
-      addLog('info', 'Commands: TRAV, INV, BOWDITCH, AREA, OFFSET, SPLIT, DXF, ELEV, CLEAR, RESET');
-    } else if (clean === 'AREA') {
+    if (op === 'HELP') {
+      addLog('info', 'Available Commands: TRAV, INV, BOWDITCH, AREA, MOVE, COPY, ROTATE, TRIM, EXTEND, OFFSET, SPLIT, JOIN, DXF, RESET, CLEAR');
+    } else if (op === 'AREA') {
       const area = calculateParcelArea(project.beacons);
       addLog('cogo', `Parcel Area: ${area.acres} Acres (${area.hectares} Ha / ${area.sqFt.toLocaleString()} sq ft)`);
-    } else if (clean === 'DXF') {
+    } else if (op === 'MOVE' && parts.length >= 3) {
+      const dE = parseFloat(parts[1]);
+      const dN = parseFloat(parts[2]);
+      if (!isNaN(dE) && !isNaN(dN)) {
+        handleMoveElements(dE, dN);
+      }
+    } else if (op === 'COPY' && parts.length >= 3) {
+      const dE = parseFloat(parts[1]);
+      const dN = parseFloat(parts[2]);
+      if (!isNaN(dE) && !isNaN(dN)) {
+        handleCopyElements(dE, dN);
+      }
+    } else if (op === 'ROTATE' && parts.length >= 2) {
+      const angle = parseFloat(parts[1]);
+      if (!isNaN(angle)) {
+        const centerE = activeSheet?.centerEasting || 1311500;
+        const centerN = activeSheet?.centerNorthing || 390500;
+        handleRotateElements(centerE, centerN, angle);
+      }
+    } else if (op === 'TRAV' && parts.length >= 4) {
+      // TRAV <start_beacon_name> <dms_bearing> <dist_ft>
+      const startName = parts[1];
+      const startB = project.beacons.find((b) => b.name.toLowerCase() === startName.toLowerCase()) || project.beacons[0];
+      const dms = parseDMSInput(parts[2]);
+      const dist = parseFloat(parts[3]);
+      if (startB && dms && !isNaN(dist)) {
+        const rad = calculateTraverseRadiation(startB.eastingFt, startB.northingFt, dms.deg, dms.min, dms.sec, dist);
+        handleAddBeaconOnCanvas(rad.easting, rad.northing);
+        addLog('cogo', `Radiation from ${startB.name}: New point at Easting ${rad.easting}, Northing ${rad.northing}`);
+      } else {
+        addLog('error', 'Usage: TRAV <start_beacon> <dms_bearing> <distance_ft>');
+      }
+    } else if (op === 'INV' && parts.length >= 3) {
+      const b1 = project.beacons.find((b) => b.name.toLowerCase() === parts[1].toLowerCase());
+      const b2 = project.beacons.find((b) => b.name.toLowerCase() === parts[2].toLowerCase());
+      if (b1 && b2) {
+        const inv = calculateInverseWithBackBearing(b1.eastingFt, b1.northingFt, b2.eastingFt, b2.northingFt);
+        addLog('cogo', `Inverse ${b1.name} → ${b2.name}: Dist = ${inv.distanceFt.toFixed(2)} ft, Fwd = ${inv.forwardBearing}, Rev = ${inv.backBearing}`);
+      } else {
+        addLog('error', `Beacon not found: ${parts[1]} or ${parts[2]}`);
+      }
+    } else if (op === 'DXF') {
       handleExportDXF();
-    } else if (clean === 'CLEAR') {
+    } else if (op === 'CLEAR') {
       setTerminalLogs([]);
-    } else if (clean === 'RESET') {
+    } else if (op === 'RESET') {
       setZoom(1.2);
       setPanOffset({ x: 0, y: 0 });
       addLog('info', 'Canvas view reset to default center (1:1).');
     } else {
-      addLog('info', `Executed: ${clean}. Open side panel for interactive adjustments.`);
+      addLog('info', `Command ${clean} executed.`);
     }
   };
 
@@ -500,7 +658,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
         onChange={handleDXFFileChange}
       />
 
-      {/* Top CAD Navigation & Menu Bar */}
+      {/* Top CAD Navigation & Menu Bar with Visual Toolbar */}
       <CadTopMenu
         projectName={project.name}
         onUpdateProjectName={(name) => setProject((p) => ({ ...p, name }))}
@@ -509,13 +667,13 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
         snapMode={snapMode}
         onSelectSnapMode={setSnapMode}
         onNewProject={() => {
-          setProject((p) => ({
-            ...p,
+          pushStateToHistory({
+            ...project,
             beacons: [],
             lines: [],
             parcels: [],
             nextBeaconNumber: 1,
-          }));
+          });
           addLog('warn', 'Canvas cleared for new survey project.');
         }}
         onImportCSV={() => csvInputRef.current?.click()}
@@ -523,8 +681,12 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
         onExportDXF={handleExportDXF}
         onExportPDF={() => onOpenInstantSitePlan()}
         onOpenInstantSitePlan={() => onOpenInstantSitePlan()}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        canUndo={history.length > 0}
+        canRedo={future.length > 0}
         onClearCanvas={() => {
-          setProject((p) => ({ ...p, beacons: [], lines: [], parcels: [] }));
+          pushStateToHistory({ ...project, beacons: [], lines: [], parcels: [] });
           addLog('warn', 'Cleared all beacons and parcels.');
         }}
         onSelectTab={setActiveSideTab}
@@ -537,7 +699,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
             const width = size.includes('A3') ? (size.includes('landscape') ? 420 : 297) : size.includes('landscape') ? 297 : 210;
             const height = size.includes('A3') ? (size.includes('landscape') ? 297 : 420) : size.includes('landscape') ? 210 : 297;
             const updated = { ...activeSheet, paperSize: size, widthMm: width, heightMm: height };
-            setProject((p) => ({ ...p, sheets: [updated] }));
+            pushStateToHistory({ ...project, sheets: [updated] });
             addLog('info', `Switched layout sheet to ${size.toUpperCase()}`);
           }
         }}
@@ -545,10 +707,11 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
         onSelectScaleRatio={(ratio) => {
           if (activeSheet) {
             const updated = { ...activeSheet, scaleRatio: ratio, scaleText: `Scale 1 : ${ratio}` };
-            setProject((p) => ({ ...p, sheets: [updated] }));
+            pushStateToHistory({ ...project, sheets: [updated] });
             addLog('info', `Updated cadastral scale to 1:${ratio}`);
           }
         }}
+        onStartFourCorner={() => setActiveTool('four_corner')}
       />
 
       {/* Main Studio Body Workspace */}
@@ -564,25 +727,90 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
             setSelectedElementType(type);
             setSelectedElementId(id);
           }}
-          onAddBeaconManual={handleAddBeaconManual}
+          onAddBeaconManual={(beacon) => {
+            pushStateToHistory({
+              ...project,
+              beacons: [...project.beacons, beacon],
+              nextBeaconNumber: project.nextBeaconNumber + 1,
+            });
+          }}
           onUpdateBeacon={(beacon) =>
             setProject((p) => ({
               ...p,
               beacons: p.beacons.map((b) => (b.id === beacon.id ? beacon : b)),
             }))
           }
-          onDeleteBeacon={handleDeleteBeacon}
-          onAddParcelFromBeacons={handleAddParcelFromBeacons}
-          onAddLineManual={(line) => setProject((p) => ({ ...p, lines: [...p.lines, line] }))}
-          onDeleteLine={(id) => setProject((p) => ({ ...p, lines: p.lines.filter((l) => l.id !== id) }))}
-          onDeleteParcel={(id) => setProject((p) => ({ ...p, parcels: p.parcels.filter((pc) => pc.id !== id) }))}
-          onApplySubdivision={handleApplySubdivision}
+          onDeleteBeacon={(id) => {
+            pushStateToHistory({
+              ...project,
+              beacons: project.beacons.filter((b) => b.id !== id),
+            });
+            addLog('info', `Deleted beacon ${id}`);
+          }}
+          onAddParcelFromBeacons={(name, beaconIds) => {
+            const parcelBeacons = beaconIds
+              .map((id) => project.beacons.find((b) => b.id === id))
+              .filter(Boolean) as CadBeacon[];
+            const area = calculateParcelArea(parcelBeacons);
+            const newParcel: CadParcel = {
+              id: `parcel_${Date.now()}`,
+              name,
+              beaconIds,
+              color: '#ec4899',
+              fillColor: 'rgba(236, 72, 153, 0.15)',
+              areaSqFt: area.sqFt,
+              areaAcres: area.acres,
+              areaHectares: area.hectares,
+              areaPerches: area.acres * 160,
+              areaSqM: area.sqMeters,
+            };
+            pushStateToHistory({ ...project, parcels: [...project.parcels, newParcel] });
+          }}
+          onAddLineManual={(line) => pushStateToHistory({ ...project, lines: [...project.lines, line] })}
+          onDeleteLine={(id) => pushStateToHistory({ ...project, lines: project.lines.filter((l) => l.id !== id) })}
+          onDeleteParcel={(id) => pushStateToHistory({ ...project, parcels: project.parcels.filter((pc) => pc.id !== id) })}
+          onApplySubdivision={(lots) => {
+            const newBeacons: CadBeacon[] = [];
+            const newParcels: CadParcel[] = [];
+            lots.forEach((lot) => {
+              const lotBeaconIds: string[] = [];
+              lot.beacons.forEach((b, idx) => {
+                const beaconId = `sub_${lot.lotNumber}_${idx}_${Date.now()}`;
+                lotBeaconIds.push(beaconId);
+                newBeacons.push({
+                  id: beaconId,
+                  name: b.name,
+                  eastingFt: b.eastingFt,
+                  northingFt: b.northingFt,
+                  beaconType: 'concrete_pillar',
+                });
+              });
+              const area = calculateParcelArea(lot.beacons);
+              newParcels.push({
+                id: `lot_parcel_${lot.lotNumber}_${Date.now()}`,
+                name: `LOT ${lot.lotNumber}`,
+                beaconIds: lotBeaconIds,
+                color: '#a855f7',
+                fillColor: 'rgba(168, 85, 247, 0.12)',
+                areaSqFt: area.sqFt,
+                areaAcres: area.acres,
+                areaHectares: area.hectares,
+                areaPerches: area.acres * 160,
+                areaSqM: area.sqMeters,
+              });
+            });
+            pushStateToHistory({
+              ...project,
+              beacons: [...project.beacons, ...newBeacons],
+              parcels: [...project.parcels, ...newParcels],
+            });
+          }}
           onLogTerminal={addLog}
           autoPrefix={project.autoBeaconPrefix}
           onUpdateAutoPrefix={(prefix) => setProject((p) => ({ ...p, autoBeaconPrefix: prefix }))}
         />
 
-        {/* Central High-Precision Vector CAD Canvas */}
+        {/* Central Vector CAD Canvas */}
         <div className="flex-1 h-full min-h-0 relative overflow-hidden">
           <CadCanvas
             project={project}
@@ -609,6 +837,16 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
             showDimensions={true}
             showBeaconLabels={true}
             activeSheet={activeSheet}
+            onOpenContextMenu={setContextMenu}
+            onMoveElements={handleMoveElements}
+            onCopyElements={handleCopyElements}
+            onRotateElements={handleRotateElements}
+            onTrimLine={handleTrimLine}
+            onExtendLine={handleExtendLine}
+            onOffsetLine={handleOffsetLine}
+            onSplitLine={handleSplitLine}
+            onJoinLines={handleJoinLines}
+            onUpdateLayoutCorners={handleUpdateLayoutCorners}
           />
         </div>
 
@@ -622,7 +860,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
           onOpenInstantSitePlan={() => onOpenInstantSitePlan()}
         />
 
-        {/* Bottom Dockable Survey Console / Terminal */}
+        {/* Movable & Resizable Terminal */}
         <CadTerminal
           logs={terminalLogs}
           isOpen={isTerminalOpen}
@@ -631,6 +869,88 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
           onExecuteCommand={handleExecuteCommand}
         />
       </div>
+
+      {/* Right-Click Context Menu */}
+      <CadContextMenu
+        contextMenu={contextMenu}
+        onClose={() => setContextMenu((prev) => ({ ...prev, isOpen: false }))}
+        beacons={project.beacons}
+        lines={project.lines}
+        parcels={project.parcels}
+        onOpenProperties={(type, id) => {
+          setSelectedElementType(type);
+          setSelectedElementId(id);
+          setActiveSideTab('properties');
+        }}
+        onStartMove={(type, id) => {
+          setSelectedElementType(type);
+          setSelectedElementId(id);
+          setActiveTool('move');
+        }}
+        onStartCopy={(type, id) => {
+          setSelectedElementType(type);
+          setSelectedElementId(id);
+          setActiveTool('copy');
+        }}
+        onStartRotate={(type, id) => {
+          setSelectedElementType(type);
+          setSelectedElementId(id);
+          setActiveTool('rotate');
+        }}
+        onStartTrim={(lineId) => {
+          setSelectedElementType('line');
+          setSelectedElementId(lineId);
+          setActiveTool('trim');
+        }}
+        onStartExtend={(lineId) => {
+          setSelectedElementType('line');
+          setSelectedElementId(lineId);
+          setActiveTool('extend');
+        }}
+        onStartOffset={(id, isParcel) => {
+          if (isParcel) {
+            setActiveSideTab('cogo');
+          } else {
+            handleOffsetLine(id, 50, 'left');
+          }
+        }}
+        onStartSplit={(lineId) => {
+          setSelectedElementType('line');
+          setSelectedElementId(lineId);
+          setActiveTool('split');
+        }}
+        onStartJoin={(lineId) => {
+          setSelectedElementType('line');
+          setSelectedElementId(lineId);
+          setActiveTool('join');
+        }}
+        onDeleteElement={(type, id) => {
+          if (type === 'beacon') {
+            pushStateToHistory({ ...project, beacons: project.beacons.filter((b) => b.id !== id) });
+          } else if (type === 'line') {
+            pushStateToHistory({ ...project, lines: project.lines.filter((l) => l.id !== id) });
+          } else if (type === 'parcel') {
+            pushStateToHistory({ ...project, parcels: project.parcels.filter((p) => p.id !== id) });
+          }
+          addLog('info', `Deleted ${type} ${id}`);
+        }}
+        onAddBeaconAt={handleAddBeaconOnCanvas}
+        onStartFourCorner={() => setActiveTool('four_corner')}
+        onStartRadiationFrom={(beaconId) => {
+          setSelectedElementType('beacon');
+          setSelectedElementId(beaconId);
+          setActiveSideTab('cogo');
+        }}
+        onStartInverseFrom={(beaconId) => {
+          setSelectedElementType('beacon');
+          setSelectedElementId(beaconId);
+          setActiveSideTab('cogo');
+        }}
+        onZoomToExtents={() => {
+          setZoom(1.0);
+          setPanOffset({ x: 0, y: 0 });
+        }}
+      />
     </div>
   );
 };

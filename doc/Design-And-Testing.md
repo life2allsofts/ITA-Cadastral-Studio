@@ -390,14 +390,15 @@ CMD ["nginx", "-g", "daemon off;"]
 
 ---
 
-## 8. Evolutionary Project History (v1.0.0 to v3.0.0)
+## 8. Evolutionary Project History (v1.0.0 to v3.1.0)
 
 | Version | Release Focus | Key Capabilities Introduced |
 | :--- | :--- | :--- |
 | **v1.0.0** | *Code-to-Map Core* | - Matplotlib / Folium Python snippet parser (`clusters = [...]`).<br/>- Basic Leaflet map visualization with coordinate markers.<br/>- Initial EPSG:2136 War Office Transverse Mercator conversions. |
 | **v2.0.0** | *Web GIS & Spatial Overlays* | - Dual Grid Overlay (WGS84 Lat/Lon + Ghana Grid survey feet).<br/>- Floating drawing suite (Point, Line, Polygon, Cadastral Box, Freehand).<br/>- Top Navigation Menu bar and slide-out data drawers.<br/>- Multi-format exports (GeoJSON, KML, CSV, TS code, BibTeX). |
 | **v2.1.0 – v2.1.1** | *Cadastral Site Plan Studio* | - Lands Commission (Survey & Mapping Division) A4/A3 standard site plans.<br/>- Movable True North arrow and movable boundary schedule table.<br/>- 4-grid line intersection neatlines (1,000 ft / 500 ft multiples).<br/>- Dynamic footer column resizing and universal text editing. |
-| **v3.0.0** *(Current)* | *Full-Fledged CAD & COGO Studio* | - **Dual Mode Switcher**: Instant toggle between Web GIS and Cadastral Studio.<br/>- **Vector CAD Drafting Canvas**: Grid snaps, vertex snapping, measuring, beacon dragging.<br/>- **Surveyor COGO Suite**: Forward radiation, Bowditch compass rule adjustment, inverse calculations, road setback buffers, parcel subdivisions.<br/>- **AutoCAD DXF Interoperability**: Bi-directional R12 ASCII DXF export and import.<br/>- **Elevation Profiles**: Chainage stationing and terrain slope transects.<br/>- **Surveyor CLI Terminal**: Fast keyboard-driven command execution. |
+| **v3.0.0** | *CAD & COGO Foundation* | - Dual Mode Switcher (Web GIS & Cadastral CAD Studio).<br/>- Vector CAD drafting canvas with grid & vertex snaps.<br/>- Surveyor COGO calculations (radiation, inverse, Bowditch adjustment, setbacks, subdivision).<br/>- AutoCAD R12 DXF export/import & elevation profiles. |
+| **v3.1.0** *(Current)* | *Advanced CAD Editing & OSNAP Suite* | - **Advanced CAD Editing Engine**: Move, Copy, Rotate around base points, Trim lines at intersecting boundaries, Extend lines to targets, Offset / Setbacks, Split lines with intermediate beacons, and Join connected segments.<br/>- **Multi-Mode Snap Engine (OSNAP)**: Visual indicators for Endpoints (🟩), Midpoints (🔺), Intersections (❌), Polar Angle Tracking (🔶) at $15^\circ/30^\circ/45^\circ/90^\circ$, and Ghana Grid snaps.<br/>- **Interactive Right-Click Context Menu**: Instant contextual menu for beacons, lines, parcels, and canvas with properties inspection, radiation, inverse, and geometric transforms.<br/>- **Movable & Resizable CAD Terminal**: Height dragging handle, floating undock window, command history traversal, and command pipeline. |
 
 ---
 
@@ -441,10 +442,12 @@ MapForge incorporates a comprehensive automated unit and regression test suite p
 | `tests/ghanaGrid.test.ts` | EPSG:2136 transformations, Gold Coast Foot ratio, WGS84 round-trip, coordinate type detection | 4 |
 | `tests/cadastralPlan.test.ts` | Whole Circle Bearing (WCB), distance, Shoelace area, 4-grid intersection box, boundary schedules, Ghanaian regions | 5 |
 | `tests/cogoTraverse.test.ts` | Forward radiation, inverse calculations, Bowditch compass rule adjustment, multi-unit area, setback buffers, parcel subdivision | 7 |
+| `tests/cadEditingTools.test.ts` | Line-line intersections, element movement, copy/duplication, rotation, parallel offsets, line splits, line joins, trims, extends | 8 |
+| `tests/cadSnapEngine.test.ts` | Object Snaps (endpoint, midpoint, intersection), Polar tracking angles, Ghana Grid interval snapping | 5 |
 | `tests/dxfCad.test.ts` | AutoCAD R12 ASCII DXF export structure (HEADER, TABLES, ENTITIES) and DXF entity parser | 2 |
 | `tests/elevationProfile.test.ts` | Elevation transects, chainage stationing ($0+00$), slope gradient percentages, elevation extrema | 1 |
 | `tests/parsers.test.ts` | Python cluster parsing, CSV northing/easting/beacon inspector, GeoJSON FeatureCollections, KML placemarks | 5 |
-| **Total** | **All Core Modules Covered** | **24 Tests Passing** |
+| **Total** | **All Core Modules Covered** | **37 Tests Passing** |
 
 ### Executing the Tests
 ```bash
@@ -456,12 +459,14 @@ npx vitest run
  ✓ tests/parsers.test.ts (5 tests)
  ✓ tests/cogoTraverse.test.ts (7 tests)
  ✓ tests/cadastralPlan.test.ts (5 tests)
+ ✓ tests/cadEditingTools.test.ts (8 tests)
+ ✓ tests/cadSnapEngine.test.ts (5 tests)
  ✓ tests/dxfCad.test.ts (2 tests)
  ✓ tests/elevationProfile.test.ts (1 test)
 
- Test Files  6 passed (6)
-      Tests  24 passed (24)
-   Duration  1.88s
+ Test Files  8 passed (8)
+      Tests  37 passed (37)
+   Duration  2.10s
 ```
 
 ---

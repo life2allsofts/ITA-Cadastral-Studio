@@ -11,6 +11,10 @@ import {
   Sparkles,
   ChevronUp,
   ChevronDown,
+  GripHorizontal,
+  Move,
+  Pin,
+  PinOff,
 } from 'lucide-react';
 import { TerminalLogEntry } from '../../types/cadSurveyTypes';
 
@@ -30,8 +34,22 @@ export const CadTerminal: React.FC<CadTerminalProps> = ({
   onExecuteCommand,
 }) => {
   const [cmdInput, setCmdInput] = useState('');
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [history, setHistory] = useState<string[]>([]);
+  const [historyIdx, setHistoryIdx] = useState<number>(-1);
   const [copiedLogs, setCopiedLogs] = useState(false);
+  const [isFloating, setIsFloating] = useState(false);
+
+  // Height resizing state (docked mode)
+  const [height, setHeight] = useState<number>(200);
+  const [isResizing, setIsResizing] = useState(false);
+  const resizeStartY = useRef(0);
+  const resizeStartHeight = useRef(200);
+
+  // Floating position state (undocked mode)
+  const [floatingPos, setFloatingPos] = useState({ x: 100, y: 100 });
+  const [isDraggingFloating, setIsDraggingFloating] = useState(false);
+  const dragOffset = useRef({ x: 0, y: 0 });
+
   const logContainerRef = useRef<HTMLDivElement>(null);
 
   // Auto-scroll to bottom on new log
@@ -41,13 +59,87 @@ export const CadTerminal: React.FC<CadTerminalProps> = ({
     }
   }, [logs]);
 
+  // Handle vertical resizing (up and down)
+  useEffect(() => {
+    const handleMouseMove = (e: MouseEvent) => {
+      if (isResizing) {
+        const delta = resizeStartY.current - e.clientY;
+        const newHeight = Math.min(Math.max(resizeStartHeight.current + delta, 100), window.innerHeight * 0.75);
+        setHeight(newHeight);
+      }
+      if (isDraggingFloating) {
+        setFloatingPos({
+          x: Math.max(10, Math.min(window.innerWidth - 450, e.clientX - dragOffset.current.x)),
+          y: Math.max(10, Math.min(window.innerHeight - 300, e.clientY - dragOffset.current.y)),
+        });
+      }
+    };
+
+    const handleMouseUp = () => {
+      setIsResizing(false);
+      setIsDraggingFloating(false);
+    };
+
+    if (isResizing || isDraggingFloating) {
+      window.addEventListener('mousemove', handleMouseMove);
+      window.addEventListener('mouseup', handleMouseUp);
+    }
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [isResizing, isDraggingFloating]);
+
   if (!isOpen) return null;
+
+  const handleStartResize = (e: React.MouseEvent) => {
+    e.preventDefault();
+    setIsResizing(true);
+    resizeStartY.current = e.clientY;
+    resizeStartHeight.current = height;
+  };
+
+  const handleStartDragFloating = (e: React.MouseEvent) => {
+    if (isFloating) {
+      setIsDraggingFloating(true);
+      dragOffset.current = {
+        x: e.clientX - floatingPos.x,
+        y: e.clientY - floatingPos.y,
+      };
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!cmdInput.trim()) return;
-    onExecuteCommand(cmdInput.trim());
+    const cmd = cmdInput.trim();
+    onExecuteCommand(cmd);
+    setHistory((prev) => [...prev, cmd]);
+    setHistoryIdx(-1);
     setCmdInput('');
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (history.length > 0) {
+        const nextIdx = historyIdx === -1 ? history.length - 1 : Math.max(0, historyIdx - 1);
+        setHistoryIdx(nextIdx);
+        setCmdInput(history[nextIdx] || '');
+      }
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (historyIdx !== -1) {
+        const nextIdx = historyIdx + 1;
+        if (nextIdx >= history.length) {
+          setHistoryIdx(-1);
+          setCmdInput('');
+        } else {
+          setHistoryIdx(nextIdx);
+          setCmdInput(history[nextIdx] || '');
+        }
+      }
+    }
   };
 
   const handleCopyLogs = () => {
@@ -57,22 +149,59 @@ export const CadTerminal: React.FC<CadTerminalProps> = ({
     setTimeout(() => setCopiedLogs(false), 1500);
   };
 
+  // Render floating vs docked styling
+  const containerStyle: React.CSSProperties = isFloating
+    ? {
+        position: 'fixed',
+        left: `${floatingPos.x}px`,
+        top: `${floatingPos.y}px`,
+        width: '500px',
+        height: `${height}px`,
+        zIndex: 50,
+      }
+    : {
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        height: `${height}px`,
+        zIndex: 40,
+      };
+
   return (
     <div
-      className={`absolute bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 shadow-2xl flex flex-col transition-all duration-200 ${
-        isExpanded ? 'h-80' : 'h-48'
+      style={containerStyle}
+      className={`bg-slate-950/95 backdrop-blur-md border border-slate-800 shadow-2xl flex flex-col transition-shadow ${
+        isFloating ? 'rounded-2xl overflow-hidden' : 'border-t'
       }`}
     >
+      {/* Resizer Handle Bar (Adjust up/down) */}
+      {!isFloating && (
+        <div
+          onMouseDown={handleStartResize}
+          className="h-2 w-full bg-slate-900/90 hover:bg-amber-500/50 cursor-ns-resize flex items-center justify-center transition-colors group"
+          title="Drag up/down to adjust terminal height"
+        >
+          <GripHorizontal className="w-6 h-3 text-slate-600 group-hover:text-amber-300" />
+        </div>
+      )}
+
       {/* Terminal Title Bar */}
-      <div className="bg-slate-900 px-3 py-1.5 border-b border-slate-800 flex items-center justify-between select-none">
+      <div
+        onMouseDown={handleStartDragFloating}
+        className={`bg-slate-900 px-3 py-1.5 border-b border-slate-800 flex items-center justify-between select-none ${
+          isFloating ? 'cursor-move' : ''
+        }`}
+      >
         <div className="flex items-center gap-2">
           <Terminal className="w-3.5 h-3.5 text-emerald-400" />
           <span className="font-mono font-bold text-xs text-slate-200">
-            Survey CAD Console & Calculation Terminal
+            CAD Survey Console & Command Terminal
           </span>
           <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
             EPSG:2136
           </span>
+          {isFloating && <span className="text-[10px] text-amber-400 font-bold">(Floating)</span>}
         </div>
 
         <div className="flex items-center gap-1.5 text-xs text-slate-400">
@@ -82,7 +211,7 @@ export const CadTerminal: React.FC<CadTerminalProps> = ({
             title="Copy Calculation Log"
           >
             {copiedLogs ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-            <span className="hidden sm:inline">Copy Log</span>
+            <span className="hidden sm:inline">Copy</span>
           </button>
           <button
             onClick={onClearLogs}
@@ -92,11 +221,18 @@ export const CadTerminal: React.FC<CadTerminalProps> = ({
             <Trash2 className="w-3.5 h-3.5" />
           </button>
           <button
-            onClick={() => setIsExpanded(!isExpanded)}
-            className="p-1 rounded hover:bg-slate-800 hover:text-slate-200 transition-colors"
-            title={isExpanded ? 'Collapse' : 'Expand'}
+            onClick={() => setIsFloating(!isFloating)}
+            className="p-1 rounded hover:bg-slate-800 hover:text-cyan-300 transition-colors"
+            title={isFloating ? 'Dock to bottom' : 'Undock (Movable)'}
           >
-            {isExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
+            {isFloating ? <Pin className="w-3.5 h-3.5" /> : <PinOff className="w-3.5 h-3.5" />}
+          </button>
+          <button
+            onClick={() => setHeight(height > 250 ? 150 : 350)}
+            className="p-1 rounded hover:bg-slate-800 hover:text-slate-200 transition-colors"
+            title={height > 250 ? 'Shrink' : 'Expand'}
+          >
+            {height > 250 ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronUp className="w-3.5 h-3.5" />}
           </button>
           <button
             onClick={onClose}
@@ -111,7 +247,7 @@ export const CadTerminal: React.FC<CadTerminalProps> = ({
       {/* Log Output Area */}
       <div
         ref={logContainerRef}
-        className="flex-1 overflow-y-auto p-2.5 font-mono text-[11px] space-y-1 select-text bg-slate-950"
+        className="flex-1 overflow-y-auto p-2.5 font-mono text-[11px] space-y-1 select-text bg-slate-950/90"
       >
         {logs.map((log) => {
           let badgeColor = 'text-slate-400 bg-slate-800';
@@ -133,14 +269,15 @@ export const CadTerminal: React.FC<CadTerminalProps> = ({
         })}
       </div>
 
-      {/* Interactive Command Input Line (AutoCAD style: e.g. TRAV, INV, AREA, OFFSET, SPLIT, HELP) */}
+      {/* Interactive Command Input Line (AutoCAD style: e.g. TRAV, INV, MOVE, COPY, ROTATE, TRIM, EXTEND, AREA, OFFSET, SPLIT, HELP) */}
       <form onSubmit={handleSubmit} className="bg-slate-900 px-3 py-1.5 border-t border-slate-800 flex items-center gap-2">
         <span className="text-emerald-400 font-mono font-bold text-xs">CAD&gt;</span>
         <input
           type="text"
           value={cmdInput}
           onChange={(e) => setCmdInput(e.target.value)}
-          placeholder="Enter command: TRAV, INV, BOWDITCH, AREA, OFFSET, SPLIT, DXF, ELEV, HELP..."
+          onKeyDown={handleKeyDown}
+          placeholder="Command: TRAV, INV, MOVE, COPY, ROTATE, TRIM, EXTEND, OFFSET, SPLIT, JOIN, AREA, DXF, HELP..."
           className="flex-1 bg-transparent text-xs text-slate-100 font-mono focus:outline-none placeholder:text-slate-600"
         />
         <button

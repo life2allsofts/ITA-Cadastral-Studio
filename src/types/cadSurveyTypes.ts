@@ -1,6 +1,16 @@
 import { MapPoint, MapLine } from '../types';
 
-export type PaperSize = 'A4_portrait' | 'A4_landscape' | 'A3_portrait' | 'A3_landscape' | 'Letter' | 'Custom';
+export type PaperSize =
+  | 'A4_portrait'
+  | 'A4_landscape'
+  | 'A3_portrait'
+  | 'A3_landscape'
+  | 'A2_portrait'
+  | 'A2_landscape'
+  | 'A1_portrait'
+  | 'A1_landscape'
+  | 'Letter'
+  | 'Custom';
 
 export type BeaconSymbology = 'concrete_pillar' | 'iron_pin' | 'boundary_tree' | 'control_station' | 'tbm';
 
@@ -9,19 +19,24 @@ export type CadLineType = 'boundary' | 'traverse' | 'tie_line' | 'offset_setback
 export type CadToolType = 
   | 'select'
   | 'pan'
+  | 'move'
+  | 'copy'
+  | 'rotate'
+  | 'trim'
+  | 'extend'
+  | 'offset'
+  | 'split'
+  | 'join'
   | 'beacon'
   | 'line'
   | 'polygon'
-  | 'offset'
-  | 'split'
-  | 'trim'
-  | 'extend'
   | 'measure'
   | 'dimension'
   | 'text'
-  | 'layout_frame';
+  | 'layout_frame'
+  | 'four_corner';
 
-export type SnapMode = 'none' | 'endpoint' | 'midpoint' | 'beacon' | 'grid' | 'all';
+export type SnapMode = 'none' | 'grid' | 'endpoint' | 'midpoint' | 'intersection' | 'polar_angle' | 'all';
 
 export interface CadBeacon {
   id: string;
