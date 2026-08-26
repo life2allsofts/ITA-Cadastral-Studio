@@ -19,12 +19,12 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
 
   const steps = [
     {
-      title: '1. Dual Workspace Modes (v3.1.2)',
+      title: '1. Dual Workspace Modes (v3.1.3)',
       icon: <Compass className="w-5 h-5 text-amber-400" />,
       content: (
         <div className="space-y-2.5 text-xs leading-relaxed text-slate-300">
           <p>
-            MapForge v3.1.2 introduces a dedicated <strong className="text-amber-300">Dual Mode Switcher</strong> in the top header:
+            MapForge v3.1.3 introduces a dedicated <strong className="text-amber-300">Dual Mode Switcher</strong> in the top header:
           </p>
           <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-[11px]">
             <div className="flex items-center justify-between text-slate-200">

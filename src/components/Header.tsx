@@ -96,7 +96,7 @@ export const Header: React.FC<HeaderProps> = ({
                 MapForge
               </h1>
               <span className="px-1.5 py-0.2 text-[9px] font-bold rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                v3.1.2
+                v3.1.3
               </span>
               <span className="px-1.5 py-0.2 text-[9px] font-bold rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 hidden sm:inline-block">
                 EPSG:2136

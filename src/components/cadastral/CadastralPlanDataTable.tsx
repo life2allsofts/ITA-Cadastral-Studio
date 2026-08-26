@@ -4,6 +4,8 @@ import { InlineText } from './InlineText';
 import {
   CadastralPlanConfig,
   CadastralBoundaryScheduleRow,
+  formatBearingDMS,
+  formatDistanceFt,
 } from '../../utils/cadastralPlan';
 
 interface CadastralPlanDataTableProps {
@@ -344,7 +346,7 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
               </td>
               <td className="border-r border-black text-center" style={{ padding: fontSizeStyle.padding }}>
                 <InlineText
-                  value={`${tl.bearingDeg}° ${tl.bearingMin}'`}
+                  value={formatBearingDMS(tl.bearingDeg, tl.bearingMin)}
                   onChange={(val) => {
                     const parts = val.replace(/[^0-9\s]/g, ' ').trim().split(/\s+/);
                     if (parts.length >= 1) tl.bearingDeg = parseInt(parts[0], 10) || 0;
@@ -355,7 +357,7 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
               </td>
               <td className="border-r border-black text-right" style={{ padding: fontSizeStyle.padding }}>
                 <InlineText
-                  value={tl.distanceFt.toFixed(2)}
+                  value={tl.distanceFt.toFixed(1)}
                   onChange={(val) => {
                     const parsed = parseFloat(val);
                     if (!isNaN(parsed)) tl.distanceFt = parsed;
@@ -435,14 +437,14 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                 </td>
                 <td className="border-r border-black text-center font-medium" style={{ padding: fontSizeStyle.padding }}>
                   <InlineText
-                    value={`${row.bearingDeg}° ${row.bearingMin}'`}
+                    value={formatBearingDMS(row.bearingDeg, row.bearingMin, row.bearingSec)}
                     onChange={() => {}}
                     isEditingGlobal={showEditHints}
                   />
                 </td>
                 <td className="border-r border-black text-right" style={{ padding: fontSizeStyle.padding }}>
                   <InlineText
-                    value={row.distanceFt.toFixed(2)}
+                    value={row.distanceFt.toFixed(1)}
                     onChange={() => {}}
                     isEditingGlobal={showEditHints}
                   />
@@ -510,7 +512,7 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                   <InlineText
                     value={
                       row.bearingDeg !== undefined
-                        ? `${row.bearingDeg}° ${row.bearingMin || 0}'`
+                        ? formatBearingDMS(Number(row.bearingDeg) || 0, Number(row.bearingMin) || 0)
                         : '-'
                     }
                     onChange={(val) => onUpdateCustomRowCell(row.id, 'bearingDeg', val)}

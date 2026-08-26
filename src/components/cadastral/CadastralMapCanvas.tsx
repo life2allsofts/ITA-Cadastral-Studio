@@ -1,5 +1,9 @@
-import React, { useRef, useState } from 'react';
-import { CadastralPlanConfig, BeaconEntry } from '../../utils/cadastralPlan';
+import React, { useRef, useState, useMemo } from 'react';
+import {
+  CadastralPlanConfig,
+  BeaconEntry,
+  getGridLinesForPaperSize,
+} from '../../utils/cadastralPlan';
 import { InquiryMode, InquiryPoint } from './inquiryTypes';
 import { InlineText } from './InlineText';
 import {
@@ -82,18 +86,27 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
   const gridInnerWidth = Math.max(120, mapBoxWidth - gridMarginLeft - gridMarginRight);
   const gridInnerHeight = Math.max(120, mapBoxHeight - gridMarginTop - gridMarginBottom);
 
+  const gridInfo = useMemo(() => getGridLinesForPaperSize(config), [
+    config.paperSize,
+    config.eastingMin,
+    config.eastingMax,
+    config.northingMin,
+    config.northingMax,
+    config.gridInterval,
+  ]);
+
   const toSvgX = (eastingFt: number) => {
-    const eMin = config.eastingMin;
-    const eMax = config.eastingMax;
-    const ratio = (eastingFt - eMin) / (eMax - eMin);
+    const eMin = gridInfo.gridEastingMin;
+    const eMax = gridInfo.gridEastingMax;
+    const ratio = (eastingFt - eMin) / (eMax - eMin || 1000);
     return gridMarginLeft + ratio * gridInnerWidth;
   };
 
   const toSvgY = (northingFt: number) => {
-    const nMin = config.northingMin;
-    const nMax = config.northingMax;
+    const nMin = gridInfo.gridNorthingMin;
+    const nMax = gridInfo.gridNorthingMax;
     // Y-axis inverted in SVG (North goes up)
-    const ratio = (northingFt - nMin) / (nMax - nMin);
+    const ratio = (northingFt - nMin) / (nMax - nMin || 1000);
     return mapBoxHeight - gridMarginBottom - ratio * gridInnerHeight;
   };
 
@@ -378,137 +391,92 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           onMouseDown={onLayoutMouseDown}
         />
 
-        {/* 4 Intersecting Grid Lines with Full Neatline Crossing & Outer Ticks */}
-        {/* Vertical Left Line (Easting Min) */}
-        <line
-          x1={toSvgX(config.eastingMin)}
-          y1={gridMarginTop - 14}
-          x2={toSvgX(config.eastingMin)}
-          y2={mapBoxHeight - gridMarginBottom + 14}
-          stroke="#000000"
-          strokeWidth="0.8"
-        />
-        {/* Vertical Right Line (Easting Max) */}
-        <line
-          x1={toSvgX(config.eastingMax)}
-          y1={gridMarginTop - 14}
-          x2={toSvgX(config.eastingMax)}
-          y2={mapBoxHeight - gridMarginBottom + 14}
-          stroke="#000000"
-          strokeWidth="0.8"
-        />
+        {/* Multi-Grid Intersecting Lines with Full Neatline Crossing & Outer Ticks */}
+        {/* Dynamic Vertical Grid Lines (Eastings) */}
+        {gridInfo.eastings.map((e) => {
+          const x = toSvgX(e);
+          return (
+            <React.Fragment key={`e_line_${e}`}>
+              <line
+                x1={x}
+                y1={gridMarginTop - 14}
+                x2={x}
+                y2={mapBoxHeight - gridMarginBottom + 14}
+                stroke="#000000"
+                strokeWidth="0.8"
+              />
+              {/* Top Grid Label */}
+              <text
+                x={x}
+                y={gridMarginTop - 18}
+                textAnchor="middle"
+                className="text-[10px] font-mono font-bold"
+                fill="#000"
+              >
+                {e}
+              </text>
+              {/* Bottom Grid Label */}
+              <text
+                x={x}
+                y={mapBoxHeight - gridMarginBottom + 26}
+                textAnchor="middle"
+                className="text-[10px] font-mono font-bold"
+                fill="#000"
+              >
+                {e}
+              </text>
+            </React.Fragment>
+          );
+        })}
 
-        {/* Horizontal Top Line (Northing Max) */}
-        <line
-          x1={gridMarginLeft - 14}
-          y1={toSvgY(config.northingMax)}
-          x2={mapBoxWidth - gridMarginRight + 14}
-          y2={toSvgY(config.northingMax)}
-          stroke="#000000"
-          strokeWidth="0.8"
-        />
-        {/* Horizontal Bottom Line (Northing Min) */}
-        <line
-          x1={gridMarginLeft - 14}
-          y1={toSvgY(config.northingMin)}
-          x2={mapBoxWidth - gridMarginRight + 14}
-          y2={toSvgY(config.northingMin)}
-          stroke="#000000"
-          strokeWidth="0.8"
-        />
+        {/* Dynamic Horizontal Grid Lines (Northings) */}
+        {gridInfo.northings.map((n) => {
+          const y = toSvgY(n);
+          return (
+            <React.Fragment key={`n_line_${n}`}>
+              <line
+                x1={gridMarginLeft - 14}
+                y1={y}
+                x2={mapBoxWidth - gridMarginRight + 14}
+                y2={y}
+                stroke="#000000"
+                strokeWidth="0.8"
+              />
+              {/* Left Grid Label */}
+              <text
+                x={gridMarginLeft - 18}
+                y={y + 4}
+                textAnchor="end"
+                className="text-[10px] font-mono font-bold"
+                fill="#000"
+              >
+                {n}
+              </text>
+              {/* Right Grid Label */}
+              <text
+                x={mapBoxWidth - gridMarginRight + 18}
+                y={y + 4}
+                textAnchor="start"
+                className="text-[10px] font-mono font-bold"
+                fill="#000"
+              >
+                {n}
+              </text>
+            </React.Fragment>
+          );
+        })}
 
-        {/* 4 Grid Intersection Crosshairs (+) */}
-        {[
-          [toSvgX(config.eastingMin), toSvgY(config.northingMax)],
-          [toSvgX(config.eastingMax), toSvgY(config.northingMax)],
-          [toSvgX(config.eastingMin), toSvgY(config.northingMin)],
-          [toSvgX(config.eastingMax), toSvgY(config.northingMin)],
-        ].map(([ix, iy], cIdx) => (
-          <g key={`cross_${cIdx}`}>
-            <line x1={ix - 6} y1={iy} x2={ix + 6} y2={iy} stroke="#000" strokeWidth="1.2" />
-            <line x1={ix} y1={iy - 6} x2={ix} y2={iy + 6} stroke="#000" strokeWidth="1.2" />
-          </g>
-        ))}
-
-        {/* Top Grid Labels */}
-        <text
-          x={toSvgX(config.eastingMin)}
-          y={gridMarginTop - 18}
-          textAnchor="middle"
-          className="text-[11px] font-mono font-bold"
-          fill="#000"
-        >
-          {config.eastingMin}
-        </text>
-        <text
-          x={toSvgX(config.eastingMax)}
-          y={gridMarginTop - 18}
-          textAnchor="middle"
-          className="text-[11px] font-mono font-bold"
-          fill="#000"
-        >
-          {config.eastingMax}
-        </text>
-
-        {/* Bottom Grid Labels */}
-        <text
-          x={toSvgX(config.eastingMin)}
-          y={mapBoxHeight - gridMarginBottom + 26}
-          textAnchor="middle"
-          className="text-[11px] font-mono font-bold"
-          fill="#000"
-        >
-          {config.eastingMin}
-        </text>
-        <text
-          x={toSvgX(config.eastingMax)}
-          y={mapBoxHeight - gridMarginBottom + 26}
-          textAnchor="middle"
-          className="text-[11px] font-mono font-bold"
-          fill="#000"
-        >
-          {config.eastingMax}
-        </text>
-
-        {/* Left Grid Labels */}
-        <text
-          x={gridMarginLeft - 18}
-          y={toSvgY(config.northingMax) + 4}
-          textAnchor="end"
-          className="text-[11px] font-mono font-bold"
-          fill="#000"
-        >
-          {config.northingMax}
-        </text>
-        <text
-          x={gridMarginLeft - 18}
-          y={toSvgY(config.northingMin) + 4}
-          textAnchor="end"
-          className="text-[11px] font-mono font-bold"
-          fill="#000"
-        >
-          {config.northingMin}
-        </text>
-
-        {/* Right Grid Labels */}
-        <text
-          x={mapBoxWidth - gridMarginRight + 18}
-          y={toSvgY(config.northingMax) + 4}
-          textAnchor="start"
-          className="text-[11px] font-mono font-bold"
-          fill="#000"
-        >
-          {config.northingMax}
-        </text>
-        <text
-          x={mapBoxWidth - gridMarginRight + 18}
-          y={toSvgY(config.northingMin) + 4}
-          textAnchor="start"
-          className="text-[11px] font-mono font-bold"
-          fill="#000"
-        >
-          {config.northingMin}
-        </text>
+        {/* Dynamic Grid Intersection Crosshairs (+) */}
+        {gridInfo.crosshairs.map((ch, cIdx) => {
+          const ix = toSvgX(ch.easting);
+          const iy = toSvgY(ch.northing);
+          return (
+            <g key={`cross_${cIdx}`}>
+              <line x1={ix - 6} y1={iy} x2={ix + 6} y2={iy} stroke="#000" strokeWidth="1.2" />
+              <line x1={ix} y1={iy - 6} x2={ix} y2={iy + 6} stroke="#000" strokeWidth="1.2" />
+            </g>
+          );
+        })}
 
         {/* Draw Parcel Polygon with Standard Edging */}
         {config.beacons.length >= 3 && (

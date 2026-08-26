@@ -83,13 +83,15 @@ export interface CustomTableRow {
   isCustomRow?: boolean;
 }
 
+export type CadastralPaperSize = 'A4' | 'A3' | 'A2' | 'A1' | 'A0';
+
 export interface CadastralPlanConfig {
   title: string; // "PLAN OF LAND"
   clientNames: string; // "WILLIAM APPIAGYEI AND HANNAH ASIEDUAA BOATENG"
   legendDescription: string; // "Shewn Edged Pink"
   scaleText: string; // "Scale 1 : 2500"
   scaleRatio: number; // 2500
-  paperSize: 'A4' | 'A3';
+  paperSize: CadastralPaperSize;
   orientation: 'portrait' | 'landscape';
   locality: string; // "NEW NINGO"
   district: string; // "Ni.P.D.A."
@@ -146,6 +148,26 @@ export interface CadastralPlanConfig {
 }
 
 /**
+ * Format bearing into 000 00 00 standard (e.g. "057° 36'" or "001° 06'")
+ */
+export function formatBearingDMS(deg: number, min: number, sec?: number): string {
+  const padDeg = (n: number) => Math.abs(Math.floor(n)).toString().padStart(3, '0');
+  const padMin = (n: number) => Math.abs(Math.floor(n)).toString().padStart(2, '0');
+  const padSec = (n: number) => Math.abs(Math.round(n)).toString().padStart(2, '0');
+  if (sec !== undefined && sec > 0) {
+    return `${padDeg(deg)}° ${padMin(min)}' ${padSec(sec)}"`;
+  }
+  return `${padDeg(deg)}° ${padMin(min)}'`;
+}
+
+/**
+ * Format distance to exactly one decimal place (e.g. "125.4")
+ */
+export function formatDistanceFt(dist: number): string {
+  return (Math.round(dist * 10) / 10).toFixed(1);
+}
+
+/**
  * Calculate Whole Circle Bearing (WCB) in Degrees, Minutes, Seconds from (E1, N1) to (E2, N2)
  */
 export function calculateBearingAndDistance(
@@ -156,7 +178,8 @@ export function calculateBearingAndDistance(
 ): { bearingDeg: number; bearingMin: number; bearingSec: number; distanceFt: number; bearingFormatted: string } {
   const dE = e2 - e1;
   const dN = n2 - n1;
-  const distanceFt = Math.sqrt(dE * dE + dN * dN);
+  const rawDist = Math.sqrt(dE * dE + dN * dN);
+  const distanceFt = Math.round(rawDist * 10) / 10; // 1 decimal place
 
   let rad = Math.atan2(dE, dN);
   let deg = (rad * 180) / Math.PI;
@@ -169,15 +192,97 @@ export function calculateBearingAndDistance(
   const bearingMin = Math.floor(remainderMinutes);
   const bearingSec = Math.round((remainderMinutes - bearingMin) * 60);
 
-  const pad = (n: number) => n.toString().padStart(2, '0');
-  const bearingFormatted = `${pad(bearingDeg)}° ${pad(bearingMin)}' ${pad(bearingSec)}"`;
+  const bearingFormatted = formatBearingDMS(bearingDeg, bearingMin, bearingSec);
 
   return {
     bearingDeg,
     bearingMin,
     bearingSec,
-    distanceFt: Math.round(distanceFt * 10) / 10,
+    distanceFt,
     bearingFormatted,
+  };
+}
+
+export interface GridLinesResult {
+  eastings: number[];
+  northings: number[];
+  crosshairs: { easting: number; northing: number }[];
+  gridEastingMin: number;
+  gridEastingMax: number;
+  gridNorthingMin: number;
+  gridNorthingMax: number;
+}
+
+/**
+ * Compute all grid lines and crosshairs based on selected paper size (A4 to A0).
+ * The larger the canvas, the more grid lines fill the layout frame.
+ */
+export function getGridLinesForPaperSize(config: CadastralPlanConfig): GridLinesResult {
+  const paper = config.paperSize || 'A4';
+  const interval = config.gridInterval || 1000;
+
+  const baseEMin = config.eastingMin;
+  const baseEMax = config.eastingMax;
+  const baseNMin = config.northingMin;
+  const baseNMax = config.northingMax;
+
+  // Grid spans for standard sheet formats:
+  // A4: 1x1 grid cell (2 Easting lines, 2 Northing lines = 4 crosshairs)
+  // A3: 2x2 grid cells (3 Easting lines, 3 Northing lines = 9 crosshairs)
+  // A2: 3x3 grid cells (4 Easting lines, 4 Northing lines = 16 crosshairs)
+  // A1: 5x5 grid cells (6 Easting lines, 6 Northing lines = 36 crosshairs)
+  // A0: 7x7 grid cells (8 Easting lines, 8 Northing lines = 64 crosshairs)
+  let cellsX = 1;
+  let cellsY = 1;
+  if (paper === 'A3') {
+    cellsX = 2;
+    cellsY = 2;
+  } else if (paper === 'A2') {
+    cellsX = 3;
+    cellsY = 3;
+  } else if (paper === 'A1') {
+    cellsX = 5;
+    cellsY = 5;
+  } else if (paper === 'A0') {
+    cellsX = 7;
+    cellsY = 7;
+  }
+
+  const extraLeft = Math.floor((cellsX - 1) / 2);
+  const extraRight = cellsX - 1 - extraLeft;
+  const extraBottom = Math.floor((cellsY - 1) / 2);
+  const extraTop = cellsY - 1 - extraBottom;
+
+  const startE = baseEMin - extraLeft * interval;
+  const endE = baseEMax + extraRight * interval;
+  const startN = baseNMin - extraBottom * interval;
+  const endN = baseNMax + extraTop * interval;
+
+  const eastings: number[] = [];
+  for (let e = startE; e <= endE + 0.1; e += interval) {
+    eastings.push(Math.round(e));
+  }
+
+  const northings: number[] = [];
+  for (let n = startN; n <= endN + 0.1; n += interval) {
+    northings.push(Math.round(n));
+  }
+
+  const crosshairs: { easting: number; northing: number }[] = [];
+  for (const e of eastings) {
+    for (const n of northings) {
+      crosshairs.push({ easting: e, northing: n });
+    }
+  }
+
+  return {
+    eastings,
+    northings,
+    crosshairs,
+    gridEastingMin: startE,
+    gridEastingMax: endE,
+    gridNorthingMin: startN,
+    gridNorthingMax: endN,
   };
 }
 

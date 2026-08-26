@@ -232,11 +232,49 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
           <div>
             <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
-              <Building className="w-4 h-4" /> 4-Grid Lines Intersection Configuration
+              <Building className="w-4 h-4" /> Grid Lines & Paper Format Configuration
             </h3>
             <p className="text-xs text-slate-400 mt-1">
-              Standard Ghanaian Cadastral Plans require precisely 4 intersecting grid lines (2 Eastings & 2 Northings) enclosing the parcel polygon.
+              Select paper canvas size (A4 to A0). The larger the paper size, the more grid lines will fill the layout.
             </p>
+          </div>
+
+          {/* Paper Size selector */}
+          <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-200">Canvas Paper Format</span>
+              <span className="text-[11px] font-mono text-amber-400">
+                Active: {config.paperSize || 'A4'}
+              </span>
+            </div>
+            <div className="grid grid-cols-5 gap-2">
+              {[
+                { id: 'A4', label: 'A4', desc: '1×1 (4 ticks)' },
+                { id: 'A3', label: 'A3', desc: '2×2 (9 ticks)' },
+                { id: 'A2', label: 'A2', desc: '3×3 (16 ticks)' },
+                { id: 'A1', label: 'A1', desc: '5×5 (36 ticks)' },
+                { id: 'A0', label: 'A0', desc: '7×7 (64 ticks)' },
+              ].map((p) => {
+                const isSelected = (config.paperSize || 'A4') === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => onUpdateConfig({ paperSize: p.id as any })}
+                    className={`py-2 px-2 rounded-xl text-center border transition-all cursor-pointer ${
+                      isSelected
+                        ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold shadow-md shadow-amber-500/20'
+                        : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-800 font-medium'
+                    }`}
+                  >
+                    <div className="text-xs font-mono font-bold">{p.label} Canvas</div>
+                    <div className={`text-[9px] mt-0.5 ${isSelected ? 'text-slate-900 font-semibold' : 'text-slate-400'}`}>
+                      {p.desc}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 flex flex-wrap items-center justify-between gap-3">

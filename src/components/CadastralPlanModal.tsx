@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
   X,
   Printer,
@@ -7,11 +7,21 @@ import {
   Edit3,
   Move,
   RotateCcw,
+  Layers,
+  Grid,
+  ChevronDown,
+  Check,
+  Compass,
+  Ruler,
+  Box,
+  MapPin,
+  Sliders,
 } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import { MapPoint, MapLine } from '../types';
 import {
   CadastralPlanConfig,
+  CadastralPaperSize,
   BeaconEntry,
   calculateParcelArea,
   computeAutoGridIntersection,
@@ -20,6 +30,9 @@ import {
   CustomTableRow,
   CadastralBoundaryScheduleRow,
   calculateBearingAndDistance,
+  getGridLinesForPaperSize,
+  formatBearingDMS,
+  formatDistanceFt,
 } from '../utils/cadastralPlan';
 import { wgs84ToGhanaGrid, ghanaGridToWGS84 } from '../utils/ghanaGrid';
 import { CadastralPlanHeader } from './cadastral/CadastralPlanHeader';
@@ -43,6 +56,14 @@ interface CadastralPlanModalProps {
   } | null;
 }
 
+const PAPER_SIZES: { id: CadastralPaperSize; label: string; gridDesc: string; ticksDesc: string }[] = [
+  { id: 'A4', label: 'A4 Canvas', gridDesc: '1×1 Grid', ticksDesc: '4 Corner Ticks' },
+  { id: 'A3', label: 'A3 Canvas', gridDesc: '2×2 Grid', ticksDesc: '9 Grid Ticks' },
+  { id: 'A2', label: 'A2 Canvas', gridDesc: '3×3 Grid', ticksDesc: '16 Grid Ticks' },
+  { id: 'A1', label: 'A1 Canvas', gridDesc: '5×5 Grid', ticksDesc: '36 Grid Ticks' },
+  { id: 'A0', label: 'A0 Canvas', gridDesc: '7×7 Grid', ticksDesc: '64 Grid Ticks' },
+];
+
 export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   isOpen,
   onClose,
@@ -57,6 +78,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   const [editingBeaconId, setEditingBeaconId] = useState<string | null>(null);
   const [customAreaText, setCustomAreaText] = useState<string | null>(null);
   const [showEditHints, setShowEditHints] = useState(true);
+  const [showPaperMenu, setShowPaperMenu] = useState(false);
 
   // Inquiry tool state
   const [inquiryMode, setInquiryMode] = useState<InquiryMode>('none');
@@ -378,8 +400,6 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     }
   }, [isOpen, drawnBox, datasetPoints]);
 
-  if (!isOpen) return null;
-
   const area = calculateParcelArea(config.beacons);
   const boundarySchedule = generateBoundarySchedule(config.beacons);
 
@@ -544,41 +564,59 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   // Map canvas coordinate projection helpers for Inquiry tool clicks
   const mapBoxWidth = 520;
   const mapBoxHeight = 560;
-  const gridMarginX = 60;
-  const gridMarginTop = 100;
-  const gridMarginBottom = 40;
-  const gridInnerWidth = mapBoxWidth - gridMarginX * 2; // 400
-  const gridInnerHeight = mapBoxHeight - gridMarginTop - gridMarginBottom; // 420
+  const layoutShiftX = config.layoutShiftX || 0;
+  const layoutShiftY = config.layoutShiftY || 0;
+  const baseMarginTop = config.gridMarginTop !== undefined ? config.gridMarginTop : 100;
+  const baseMarginBottom = config.gridMarginBottom !== undefined ? config.gridMarginBottom : 40;
+  const baseMarginLeft = config.gridMarginLeft !== undefined ? config.gridMarginLeft : 60;
+  const baseMarginRight = config.gridMarginRight !== undefined ? config.gridMarginRight : 60;
+
+  const gridMarginLeft = Math.max(10, baseMarginLeft + layoutShiftX);
+  const gridMarginRight = Math.max(10, baseMarginRight - layoutShiftX);
+  const gridMarginTop = Math.max(15, baseMarginTop + layoutShiftY);
+  const gridMarginBottom = Math.max(15, baseMarginBottom - layoutShiftY);
+
+  const gridInnerWidth = Math.max(120, mapBoxWidth - gridMarginLeft - gridMarginRight);
+  const gridInnerHeight = Math.max(120, mapBoxHeight - gridMarginTop - gridMarginBottom);
+
+  const gridInfo = useMemo(() => getGridLinesForPaperSize(config), [
+    config.paperSize,
+    config.eastingMin,
+    config.eastingMax,
+    config.northingMin,
+    config.northingMax,
+    config.gridInterval,
+  ]);
 
   const toSvgX = (eastingFt: number) => {
-    const eMin = config.eastingMin;
-    const eMax = config.eastingMax;
-    const ratio = (eastingFt - eMin) / (eMax - eMin);
-    return gridMarginX + ratio * gridInnerWidth;
+    const eMin = gridInfo.gridEastingMin;
+    const eMax = gridInfo.gridEastingMax;
+    const ratio = (eastingFt - eMin) / (eMax - eMin || 1000);
+    return gridMarginLeft + ratio * gridInnerWidth;
   };
 
   const toSvgY = (northingFt: number) => {
-    const nMin = config.northingMin;
-    const nMax = config.northingMax;
-    const ratio = (northingFt - nMin) / (nMax - nMin);
+    const nMin = gridInfo.gridNorthingMin;
+    const nMax = gridInfo.gridNorthingMax;
+    const ratio = (northingFt - nMin) / (nMax - nMin || 1000);
     return mapBoxHeight - gridMarginBottom - ratio * gridInnerHeight;
   };
 
   const fromSvgCoords = (svgX: number, svgY: number): { eastingFt: number; northingFt: number } => {
-    const eMin = config.eastingMin;
-    const eMax = config.eastingMax;
-    const nMin = config.northingMin;
-    const nMax = config.northingMax;
+    const eMin = gridInfo.gridEastingMin;
+    const eMax = gridInfo.gridEastingMax;
+    const nMin = gridInfo.gridNorthingMin;
+    const nMax = gridInfo.gridNorthingMax;
 
-    const ratioX = (svgX - gridMarginX) / gridInnerWidth;
+    const ratioX = (svgX - gridMarginLeft) / gridInnerWidth;
     const ratioY = (mapBoxHeight - gridMarginBottom - svgY) / gridInnerHeight;
 
     const eastingFt = eMin + ratioX * (eMax - eMin);
     const northingFt = nMin + ratioY * (nMax - nMin);
 
     return {
-      eastingFt: Math.round(eastingFt * 100) / 100,
-      northingFt: Math.round(northingFt * 100) / 100,
+      eastingFt: Math.round(eastingFt * 10) / 10,
+      northingFt: Math.round(northingFt * 10) / 10,
     };
   };
 
@@ -632,7 +670,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         addInquiryLog(
           'distance',
           `Distance: ${p1.label} → ${p2.label}`,
-          `Distance = ${distanceFt.toFixed(2)} ft (${(distanceFt * 0.3048).toFixed(2)} m) | Bearing = ${bearingFormatted}`,
+          `Distance = ${distanceFt.toFixed(1)} ft (${(distanceFt * 0.3048).toFixed(1)} m) | Bearing = ${bearingFormatted}`,
           isGridInterval
             ? ` Grid Check Verified: Distance matches standard ${Math.round(distanceFt)} ft Grid Interval!`
             : `Plot corner check: Compare with Boundary Schedule table.`
@@ -782,75 +820,177 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     }
   };
 
+  if (!isOpen) return null;
+
   return (
     <div className="cadastral-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200">
       <div className="cadastral-modal-container bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-6xl max-h-[96vh] flex flex-col shadow-2xl overflow-hidden">
-        {/* Modal Top Header (Hidden during print) */}
-        <div className="no-print px-5 py-3.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between flex-shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
-              <FileText className="w-5 h-5" />
+        {/* Cute Compact Top Navigation Bar (Hidden during print) */}
+        <div className="no-print px-3 sm:px-4 py-2 bg-slate-950/95 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 flex-shrink-0">
+          {/* Left: Cute Brand & Heading */}
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-bold shadow-sm shadow-amber-500/20 flex-shrink-0">
+              <Compass className="w-4 h-4" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="font-serif text-base sm:text-lg font-bold text-slate-100">
-                  Cadastral Site Plan Generator
+                <h2 className="font-serif text-sm sm:text-base font-bold text-slate-100 tracking-tight">
+                  Cadastral Plan Generator
                 </h2>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-pink-500/20 text-pink-300 border border-pink-500/30">
-                  Standard 4-Grid A4 Format
+                <span className="hidden sm:inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                  EPSG:2136
                 </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1">
-                  <Edit3 className="w-3 h-3" /> Double-Click to Edit Text
+                <span className="hidden md:inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 items-center gap-1">
+                  <Edit3 className="w-2.5 h-2.5" /> Double-Click Text to Edit
                 </span>
               </div>
-              <p className="text-xs text-slate-400">
-                Official Lands Commission (Survey & Mapping Division) format • 1:2500 on A4 • Ghana Grid (EPSG:2136)
-              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Quick Tab Switcher */}
-            <div className="flex rounded-xl bg-slate-900 p-1 border border-slate-800">
+          {/* Center: Canvas Size Dropdown Menu + Cute Tab Navigation */}
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* Canvas Paper Size Selection Menu (A4 to A0) */}
+            <div className="relative">
               <button
-                onClick={() => setActiveTab('preview')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                  activeTab === 'preview' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-slate-200'
-                }`}
+                type="button"
+                onClick={() => setShowPaperMenu(!showPaperMenu)}
+                className="px-2.5 py-1 rounded-xl text-xs font-mono font-bold bg-slate-900 hover:bg-slate-800 text-amber-300 border border-amber-500/40 flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+                title="Select Canvas Size (A4 to A0) — Larger paper formats generate more grid lines"
               >
-                Plan Sheet Preview
+                <Grid className="w-3.5 h-3.5 text-amber-400" />
+                <span>{config.paperSize || 'A4'} Canvas</span>
+                <span className="text-[10px] text-amber-400/80 font-normal">
+                  ({PAPER_SIZES.find((p) => p.id === (config.paperSize || 'A4'))?.gridDesc})
+                </span>
+                <ChevronDown className={`w-3 h-3 text-amber-400 transition-transform ${showPaperMenu ? 'rotate-180' : ''}`} />
               </button>
-              <button
-                onClick={() => setActiveTab('details')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                  activeTab === 'details' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                Titles & Approvals
-              </button>
-              <button
-                onClick={() => setActiveTab('table')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                  activeTab === 'table' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                Plan Data Table
-              </button>
-              <button
-                onClick={() => setActiveTab('grid')}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                  activeTab === 'grid' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                4-Grid Setup
-              </button>
+
+              {showPaperMenu && (
+                <div
+                  className="absolute left-0 mt-1.5 w-56 bg-slate-900/95 border border-slate-700/90 rounded-2xl p-1.5 shadow-2xl z-50 backdrop-blur-md animate-in fade-in zoom-in-95 duration-100"
+                  onMouseLeave={() => setShowPaperMenu(false)}
+                >
+                  <div className="px-2.5 py-1 text-[10px] font-mono uppercase text-slate-400 font-bold border-b border-slate-800">
+                    Canvas Paper Size
+                  </div>
+                  <div className="space-y-0.5 mt-1">
+                    {PAPER_SIZES.map((paper) => {
+                      const isSelected = (config.paperSize || 'A4') === paper.id;
+                      return (
+                        <button
+                          key={paper.id}
+                          type="button"
+                          onClick={() => {
+                            handleUpdateConfig({ paperSize: paper.id });
+                            setShowPaperMenu(false);
+                          }}
+                          className={`w-full px-2.5 py-1.5 rounded-xl text-xs flex items-center justify-between font-mono transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'bg-amber-500 text-slate-950 font-bold'
+                              : 'text-slate-200 hover:bg-slate-800'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <span>{paper.label}</span>
+                            <span className={`text-[10px] ${isSelected ? 'text-slate-900 font-semibold' : 'text-slate-400'}`}>
+                              {paper.gridDesc}
+                            </span>
+                          </div>
+                          {isSelected && <Check className="w-3.5 h-3.5 text-slate-950 flex-shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="p-2 mt-1 bg-slate-950/70 rounded-xl text-[10px] text-slate-400 leading-tight border border-slate-800/80">
+                    The larger the paper size, the more grid lines will fill the layout.
+                  </div>
+                </div>
+              )}
             </div>
 
+            {/* Cute Navigation View Tabs */}
+            <div className="flex rounded-xl bg-slate-900/90 p-0.5 border border-slate-800">
+              <button
+                type="button"
+                onClick={() => setActiveTab('preview')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
+                  activeTab === 'preview'
+                    ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>Plan Sheet</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('details')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
+                  activeTab === 'details'
+                    ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Titles & Info</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('table')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
+                  activeTab === 'table'
+                    ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>Plan Table</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('grid')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
+                  activeTab === 'grid'
+                    ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Sliders className="w-3.5 h-3.5" />
+                <span>Grid Setup</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Right: Quick Action Tools (Print, Export, Close) */}
+          <div className="flex items-center gap-1.5">
             <button
-              onClick={onClose}
-              className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+              type="button"
+              onClick={handlePrint}
+              className="px-2.5 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-white border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              title="Print Cadastral Plan"
             >
-              <X className="w-5 h-5" />
+              <Printer className="w-3.5 h-3.5 text-amber-400" />
+              <span className="hidden sm:inline">Print</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDownloadPng}
+              disabled={isExporting}
+              className="px-2.5 py-1 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm disabled:opacity-50"
+              title="Export high-resolution PNG image"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{isExporting ? 'Exporting...' : 'PNG'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer ml-1"
+              title="Close Generator"
+            >
+              <X className="w-4 h-4" />
             </button>
           </div>
         </div>
