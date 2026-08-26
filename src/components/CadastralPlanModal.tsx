@@ -71,8 +71,8 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   const [initialOffset, setInitialOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [hasMovedDuringDrag, setHasMovedDuringDrag] = useState(false);
 
-  // State for dragging Plan Data Table and North Arrow
-  const [draggingElement, setDraggingElement] = useState<'table' | 'northArrow' | null>(null);
+  // State for dragging Plan Data Table, North Arrow, and Layout Frame
+  const [draggingElement, setDraggingElement] = useState<'table' | 'northArrow' | 'layout' | null>(null);
   const [elementDragStartPos, setElementDragStartPos] = useState<{ x: number; y: number } | null>(null);
   const [elementInitialPos, setElementInitialPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
@@ -82,6 +82,8 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       ...prev,
       tablePosition: undefined,
       northArrowPosition: undefined,
+      layoutShiftX: 0,
+      layoutShiftY: 0,
       beacons: prev.beacons.map((b) => ({ ...b, offsetX: 0, offsetY: 0 })),
     }));
   };
@@ -113,6 +115,18 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     setElementDragStartPos({ x: e.clientX, y: e.clientY });
     // Default north arrow pos: x: 16, y: 135
     const curPos = config.northArrowPosition || { x: 16, y: 135 };
+    setElementInitialPos(curPos);
+  };
+
+  // Dragging handler for Layout Frame
+  const handleLayoutMouseDown = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setDraggingElement('layout');
+    setElementDragStartPos({ x: e.clientX, y: e.clientY });
+    const curPos = {
+      x: config.layoutShiftX || 0,
+      y: config.layoutShiftY || 0,
+    };
     setElementInitialPos(curPos);
   };
 
@@ -149,12 +163,18 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       if (draggingElement === 'table') {
         setConfig((prev) => ({
           ...prev,
-          tablePosition: { x: newX, y: newY },
+          tablePosition: { x: Math.round(newX), y: Math.round(newY) },
         }));
       } else if (draggingElement === 'northArrow') {
         setConfig((prev) => ({
           ...prev,
-          northArrowPosition: { x: newX, y: newY },
+          northArrowPosition: { x: Math.round(newX), y: Math.round(newY) },
+        }));
+      } else if (draggingElement === 'layout') {
+        setConfig((prev) => ({
+          ...prev,
+          layoutShiftX: Math.round(newX),
+          layoutShiftY: Math.round(newY),
         }));
       }
     }
@@ -914,6 +934,8 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                     draggingBeaconId={draggingBeaconId}
                     onLabelMouseDown={handleLabelMouseDown}
                     onNorthArrowMouseDown={handleNorthArrowMouseDown}
+                    onLayoutMouseDown={handleLayoutMouseDown}
+                    isDraggingLayout={draggingElement === 'layout'}
                     inquiryMode={inquiryMode}
                     clickedInquiryPoints={clickedInquiryPoints}
                     onCanvasClick={handleCanvasClick}

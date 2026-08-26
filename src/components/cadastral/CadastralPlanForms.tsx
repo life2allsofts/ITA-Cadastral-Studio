@@ -452,7 +452,18 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
 
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div>
-                  <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Shift X (px)</label>
+                  <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">
+                    Shift X (Left ↔ Right): {shiftX}px
+                  </label>
+                  <input
+                    type="range"
+                    min={-160}
+                    max={160}
+                    step={1}
+                    value={shiftX}
+                    onChange={(e) => onUpdateConfig({ layoutShiftX: Number(e.target.value) })}
+                    className="w-full accent-amber-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer mb-1.5"
+                  />
                   <input
                     type="number"
                     step={5}
@@ -462,7 +473,18 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Shift Y (px)</label>
+                  <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">
+                    Shift Y (Top ↕ Down): {shiftY}px
+                  </label>
+                  <input
+                    type="range"
+                    min={-160}
+                    max={160}
+                    step={1}
+                    value={shiftY}
+                    onChange={(e) => onUpdateConfig({ layoutShiftY: Number(e.target.value) })}
+                    className="w-full accent-cyan-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer mb-1.5"
+                  />
                   <input
                     type="number"
                     step={5}

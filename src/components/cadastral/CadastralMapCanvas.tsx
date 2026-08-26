@@ -1,7 +1,20 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import { CadastralPlanConfig, BeaconEntry } from '../../utils/cadastralPlan';
 import { InquiryMode, InquiryPoint } from './inquiryTypes';
 import { InlineText } from './InlineText';
+import {
+  Move,
+  Sliders,
+  ArrowUp,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  RotateCcw,
+  X,
+  Settings2,
+  ChevronDown,
+  ChevronUp,
+} from 'lucide-react';
 
 interface CadastralMapCanvasProps {
   config: CadastralPlanConfig;
@@ -15,6 +28,7 @@ interface CadastralMapCanvasProps {
   onLabelMouseDown: (beaconId: string, e: React.MouseEvent) => void;
   onNorthArrowMouseDown?: (e: React.MouseEvent) => void;
   onLayoutMouseDown?: (e: React.MouseEvent) => void;
+  isDraggingLayout?: boolean;
   // Inquiry tool props
   inquiryMode: InquiryMode;
   clickedInquiryPoints: InquiryPoint[];
@@ -33,12 +47,15 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
   onLabelMouseDown,
   onNorthArrowMouseDown,
   onLayoutMouseDown,
+  isDraggingLayout,
   inquiryMode,
   clickedInquiryPoints,
   onCanvasClick,
   onBeaconClick,
 }) => {
   const svgMapRef = useRef<SVGSVGElement>(null);
+  const [showLayoutPopup, setShowLayoutPopup] = useState(false);
+  const [stepDistance, setStepDistance] = useState<number>(10);
 
   // SVG Coordinate Conversion for Canvas Rendering inside the 4-grid intersection box
   // mapBoxWidth: 520, mapBoxHeight: 560
@@ -87,18 +104,255 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
 
   return (
     <div className="relative flex-1 flex flex-col items-center justify-center min-h-[500px] w-full overflow-visible">
-      {/* Interactive Layout Drag Bar & Notice (Hidden in Print) */}
-      <div className="no-print absolute top-1 right-2 z-30 flex items-center gap-1.5 opacity-80 hover:opacity-100 transition-opacity">
+      {/* Interactive Layout Floating Bar & Quick Controls (Hidden in Print) */}
+      <div className="no-print absolute top-1 right-2 z-30 flex items-center gap-1.5 opacity-90 hover:opacity-100 transition-opacity">
+        {/* Manual Drag Button */}
         <button
           type="button"
           onMouseDown={onLayoutMouseDown}
-          className="px-2 py-0.5 rounded bg-slate-800/80 hover:bg-slate-900 text-amber-300 text-[9px] font-mono font-bold border border-amber-500/40 cursor-move flex items-center gap-1 shadow-sm select-none"
-          title="Click and drag to move grid layout frame up/down/left/right on the sheet (preserves coordinates)"
+          className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold border transition-all select-none flex items-center gap-1.5 shadow-sm ${
+            isDraggingLayout
+              ? 'bg-amber-500 text-slate-950 border-amber-300 ring-2 ring-amber-400 cursor-grabbing'
+              : 'bg-slate-900/90 hover:bg-slate-800 text-amber-300 border-amber-500/40 cursor-grab'
+          }`}
+          title="Click and drag to freely reposition the grid layout frame on the sheet (ground coordinates stay locked)"
         >
-          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
-          Drag Layout Frame
+          <Move className={`w-3.5 h-3.5 ${isDraggingLayout ? 'animate-bounce' : 'text-amber-400'}`} />
+          <span>{isDraggingLayout ? 'Dragging Frame...' : 'Drag Layout Frame'}</span>
+          {(layoutShiftX !== 0 || layoutShiftY !== 0) && (
+            <span className="text-[9px] px-1 py-0.2 rounded bg-amber-400/20 text-amber-300 font-sans">
+              X:{layoutShiftX} Y:{layoutShiftY}
+            </span>
+          )}
         </button>
+
+        {/* Pop-up Distance & Sliders Toggle */}
+        <button
+          type="button"
+          onClick={() => setShowLayoutPopup((prev) => !prev)}
+          className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold border transition-all select-none flex items-center gap-1 shadow-sm cursor-pointer ${
+            showLayoutPopup
+              ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-md'
+              : 'bg-slate-900/90 hover:bg-slate-800 text-slate-200 border-slate-700 hover:text-amber-300'
+          }`}
+          title="Open Layout Sliders and Distance Pop-up tool"
+        >
+          <Sliders className="w-3.5 h-3.5" />
+          <span>{showLayoutPopup ? 'Hide Pop-up' : 'Move Bar & Pop-up'}</span>
+        </button>
+
+        {/* Quick Reset if Shifted */}
+        {(layoutShiftX !== 0 || layoutShiftY !== 0) && (
+          <button
+            type="button"
+            onClick={() => onUpdateConfig({ layoutShiftX: 0, layoutShiftY: 0 })}
+            className="p-1 rounded-lg bg-slate-900/90 hover:bg-slate-800 text-slate-400 hover:text-amber-300 border border-slate-700 transition-colors cursor-pointer"
+            title="Reset layout shift to center (0, 0)"
+          >
+            <RotateCcw className="w-3 h-3" />
+          </button>
+        )}
       </div>
+
+      {/* Floating Layout Positioning & Distance Adjustment Pop-up Dialog */}
+      {showLayoutPopup && (
+        <div className="no-print absolute top-10 right-2 z-40 w-80 bg-slate-900/95 backdrop-blur-md border border-amber-500/40 rounded-2xl p-4 shadow-2xl space-y-3.5 text-slate-200 animate-in fade-in zoom-in-95 duration-150">
+          {/* Pop-up Header */}
+          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+            <div className="flex items-center gap-2">
+              <div className="p-1.5 rounded-lg bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                <Sliders className="w-4 h-4" />
+              </div>
+              <div>
+                <h4 className="text-xs font-bold text-slate-100">Layout Position & Distance</h4>
+                <p className="text-[10px] text-slate-400">Move frame without altering coordinates</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowLayoutPopup(false)}
+              className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* 1. Interactive Sliders / Move Bars */}
+          <div className="space-y-3 bg-slate-950/70 p-2.5 rounded-xl border border-slate-800/80">
+            {/* Horizontal Bar (Left / Right) */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-semibold text-slate-300 flex items-center gap-1">
+                  <ArrowLeft className="w-3 h-3 text-amber-400" />
+                  Horizontal (Left ↔ Right)
+                  <ArrowRight className="w-3 h-3 text-amber-400" />
+                </span>
+                <span className="font-mono text-amber-400 font-bold text-[10px]">
+                  {layoutShiftX > 0 ? `+${layoutShiftX}px (Right)` : layoutShiftX < 0 ? `${layoutShiftX}px (Left)` : '0px (Center)'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ layoutShiftX: layoutShiftX - stepDistance })}
+                  className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300 border border-slate-700 cursor-pointer"
+                  title="Move Left"
+                >
+                  -
+                </button>
+                <input
+                  type="range"
+                  min={-160}
+                  max={160}
+                  step={1}
+                  value={layoutShiftX}
+                  onChange={(e) => onUpdateConfig({ layoutShiftX: Number(e.target.value) })}
+                  className="flex-1 accent-amber-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
+                />
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ layoutShiftX: layoutShiftX + stepDistance })}
+                  className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300 border border-slate-700 cursor-pointer"
+                  title="Move Right"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+            {/* Vertical Bar (Top / Down) */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-semibold text-slate-300 flex items-center gap-1">
+                  <ArrowUp className="w-3 h-3 text-cyan-400" />
+                  Vertical (Top ↕ Down)
+                  <ArrowDown className="w-3 h-3 text-cyan-400" />
+                </span>
+                <span className="font-mono text-cyan-400 font-bold text-[10px]">
+                  {layoutShiftY > 0 ? `+${layoutShiftY}px (Down)` : layoutShiftY < 0 ? `${layoutShiftY}px (Up)` : '0px (Center)'}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ layoutShiftY: layoutShiftY - stepDistance })}
+                  className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300 border border-slate-700 cursor-pointer"
+                  title="Move Up"
+                >
+                  -
+                </button>
+                <input
+                  type="range"
+                  min={-160}
+                  max={160}
+                  step={1}
+                  value={layoutShiftY}
+                  onChange={(e) => onUpdateConfig({ layoutShiftY: Number(e.target.value) })}
+                  className="flex-1 accent-cyan-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
+                />
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ layoutShiftY: layoutShiftY + stepDistance })}
+                  className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300 border border-slate-700 cursor-pointer"
+                  title="Move Down"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* 2. Directional Nudge Pad with Configurable Distance */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between text-[10px] text-slate-400 uppercase font-bold">
+              <span>Directional Distance Nudge</span>
+              <div className="flex items-center gap-1">
+                <span>Step:</span>
+                {[5, 10, 25, 50].map((step) => (
+                  <button
+                    key={step}
+                    type="button"
+                    onClick={() => setStepDistance(step)}
+                    className={`px-1.5 py-0.5 rounded text-[9px] font-mono cursor-pointer transition-colors ${
+                      stepDistance === step
+                        ? 'bg-amber-500 text-slate-950 font-bold'
+                        : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                    }`}
+                  >
+                    {step}px
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-center gap-1.5 py-1">
+              <button
+                type="button"
+                onClick={() => onUpdateConfig({ layoutShiftX: layoutShiftX - stepDistance })}
+                className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition-colors cursor-pointer flex flex-col items-center text-[9px] font-bold"
+                title={`Move Left by ${stepDistance}px`}
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Left</span>
+              </button>
+              <div className="flex flex-col gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ layoutShiftY: layoutShiftY - stepDistance })}
+                  className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 transition-colors cursor-pointer flex flex-col items-center text-[9px] font-bold"
+                  title={`Move Up by ${stepDistance}px`}
+                >
+                  <ArrowUp className="w-3.5 h-3.5" />
+                  <span>Top</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ layoutShiftY: layoutShiftY + stepDistance })}
+                  className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 transition-colors cursor-pointer flex flex-col items-center text-[9px] font-bold"
+                  title={`Move Down by ${stepDistance}px`}
+                >
+                  <ArrowDown className="w-3.5 h-3.5" />
+                  <span>Bottom</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => onUpdateConfig({ layoutShiftX: layoutShiftX + stepDistance })}
+                className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition-colors cursor-pointer flex flex-col items-center text-[9px] font-bold"
+                title={`Move Right by ${stepDistance}px`}
+              >
+                <ArrowRight className="w-3.5 h-3.5" />
+                <span>Right</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 3. Framing Presets */}
+          <div className="pt-1 border-t border-slate-800 flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => onUpdateConfig({ layoutShiftX: 0, layoutShiftY: 0 })}
+              className="flex-1 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-[10px] font-medium transition-colors cursor-pointer text-center"
+            >
+              Balanced (0,0)
+            </button>
+            <button
+              type="button"
+              onClick={() => onUpdateConfig({ layoutShiftX: 0, layoutShiftY: 45 })}
+              className="flex-1 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 text-[10px] font-medium transition-colors cursor-pointer text-center"
+            >
+              Top Room (+45)
+            </button>
+            <button
+              type="button"
+              onClick={() => onUpdateConfig({ layoutShiftX: 0, layoutShiftY: -45 })}
+              className="flex-1 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 text-[10px] font-medium transition-colors cursor-pointer text-center"
+            >
+              Bottom Room (-45)
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* SVG Map Rendering with Exact Intersecting Grid Lines & Crosshairs */}
       <svg
@@ -108,10 +362,10 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
         viewBox={`0 0 ${mapBoxWidth} ${mapBoxHeight}`}
         onClick={onCanvasClick}
         className={`overflow-visible ${
-          inquiryMode !== 'none' ? 'cursor-crosshair' : 'cursor-default'
+          inquiryMode !== 'none' ? 'cursor-crosshair' : isDraggingLayout ? 'cursor-grabbing' : 'cursor-default'
         }`}
       >
-        {/* Grid Outer Neatlines (Transparent fill so map background and moved elements are never obscured) */}
+        {/* Grid Outer Neatlines (Interactive drag target) */}
         <rect
           x={gridMarginLeft}
           y={gridMarginTop}
@@ -120,7 +374,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           fill="none"
           stroke="#000000"
           strokeWidth="1.5"
-          className="cursor-move group-hover:stroke-amber-600"
+          className="cursor-grab active:cursor-grabbing hover:stroke-amber-600 transition-colors"
           onMouseDown={onLayoutMouseDown}
         />
 
