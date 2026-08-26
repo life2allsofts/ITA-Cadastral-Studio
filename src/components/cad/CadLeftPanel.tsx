@@ -17,6 +17,7 @@ import {
   Globe,
   ArrowRight,
   TrendingUp,
+  X,
 } from 'lucide-react';
 import {
   CadProject,
@@ -56,6 +57,7 @@ interface CadLeftPanelProps {
   onLogTerminal: (type: 'info' | 'cogo' | 'cmd' | 'error' | 'success', message: string, data?: any) => void;
   autoPrefix: string;
   onUpdateAutoPrefix: (prefix: string) => void;
+  onClose?: () => void;
 }
 
 export const CadLeftPanel: React.FC<CadLeftPanelProps> = ({
@@ -76,6 +78,7 @@ export const CadLeftPanel: React.FC<CadLeftPanelProps> = ({
   onLogTerminal,
   autoPrefix,
   onUpdateAutoPrefix,
+  onClose,
 }) => {
   // Manual Beacon Add form state
   const [newBeaconName, setNewBeaconName] = useState(`${autoPrefix}${project.nextBeaconNumber || 1}`);
@@ -311,21 +314,32 @@ export const CadLeftPanel: React.FC<CadLeftPanelProps> = ({
   return (
     <div className="w-80 md:w-96 h-full bg-slate-900 border-r border-slate-800 flex flex-col z-30 shrink-0 text-xs text-slate-200">
       {/* Top Sidebar Tab Bar */}
-      <div className="bg-slate-950/80 border-b border-slate-800 p-1 flex items-center justify-between overflow-x-auto scrollbar-none">
-        {tabs.map((t) => (
+      <div className="bg-slate-950/80 border-b border-slate-800 p-1 flex items-center justify-between overflow-x-auto scrollbar-none gap-1">
+        <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => onSelectTab(t.id)}
+              className={`px-2.5 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-all whitespace-nowrap ${
+                activeTab === t.id
+                  ? 'bg-slate-800 text-white shadow-sm border border-slate-700'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {t.icon}
+              <span>{t.label}</span>
+            </button>
+          ))}
+        </div>
+        {onClose && (
           <button
-            key={t.id}
-            onClick={() => onSelectTab(t.id)}
-            className={`px-2.5 py-1.5 rounded-lg font-bold flex items-center gap-1.5 transition-all whitespace-nowrap ${
-              activeTab === t.id
-                ? 'bg-slate-800 text-white shadow-sm border border-slate-700'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors shrink-0"
+            title="Hide panel"
           >
-            {t.icon}
-            <span>{t.label}</span>
+            <X className="w-4 h-4" />
           </button>
-        ))}
+        )}
       </div>
 
       {/* Main Tab Content */}

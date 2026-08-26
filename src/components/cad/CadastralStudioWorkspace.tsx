@@ -171,14 +171,15 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     addLog('info', 'Redo completed.');
   };
 
-  // UI Interactive States
+  // UI Interactive States (hidden by default for maximum workspace canvas)
   const [activeTool, setActiveTool] = useState<CadToolType>('select');
   const [snapMode, setSnapMode] = useState<SnapMode>('all');
   const [activeSideTab, setActiveSideTab] = useState<
     'project' | 'cogo' | 'styles' | 'subdivision' | 'elevation' | 'properties'
   >('project');
-  const [isRightScheduleOpen, setIsRightScheduleOpen] = useState(true);
-  const [isTerminalOpen, setIsTerminalOpen] = useState(true);
+  const [isLeftPanelOpen, setIsLeftPanelOpen] = useState(false);
+  const [isRightScheduleOpen, setIsRightScheduleOpen] = useState(false);
+  const [isTerminalOpen, setIsTerminalOpen] = useState(false);
 
   // Selection state
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
@@ -207,7 +208,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
       id: '1',
       timestamp: new Date().toLocaleTimeString(),
       type: 'info',
-      message: 'Cadastral Plan Studio v3.1.0 CAD Surveying Environment Initialized (EPSG:2136 Ghana Grid).',
+      message: 'Cadastral Plan Studio v3.1.1 CAD Surveying Environment Initialized (EPSG:2136 Ghana Grid).',
     },
     {
       id: '2',
@@ -335,10 +336,22 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
   };
 
   // CAD EDITING ACTIONS: MOVE, COPY, ROTATE, TRIM, EXTEND, OFFSET, SPLIT, JOIN
-  const handleMoveElements = (deltaE: number, deltaN: number) => {
-    const selectedBIds = selectedElementType === 'beacon' && selectedElementId ? [selectedElementId] : [];
-    const selectedLIds = selectedElementType === 'line' && selectedElementId ? [selectedElementId] : [];
-    const selectedPIds = selectedElementType === 'parcel' && selectedElementId ? [selectedElementId] : [];
+  const handleMoveElements = (
+    deltaE: number,
+    deltaN: number,
+    explicitBeaconIds?: string[],
+    explicitLineIds?: string[],
+    explicitParcelIds?: string[]
+  ) => {
+    const selectedBIds = explicitBeaconIds && explicitBeaconIds.length > 0
+      ? explicitBeaconIds
+      : selectedElementType === 'beacon' && selectedElementId ? [selectedElementId] : [];
+    const selectedLIds = explicitLineIds && explicitLineIds.length > 0
+      ? explicitLineIds
+      : selectedElementType === 'line' && selectedElementId ? [selectedElementId] : [];
+    const selectedPIds = explicitParcelIds && explicitParcelIds.length > 0
+      ? explicitParcelIds
+      : selectedElementType === 'parcel' && selectedElementId ? [selectedElementId] : [];
 
     // If nothing specifically selected, move all beacons & parcels
     const effectiveBIds = selectedBIds.length > 0 ? selectedBIds : project.beacons.map((b) => b.id);
@@ -366,10 +379,22 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     addLog('success', `Moved elements by ΔE: ${deltaE.toFixed(2)} ft, ΔN: ${deltaN.toFixed(2)} ft`);
   };
 
-  const handleCopyElements = (deltaE: number, deltaN: number) => {
-    const selectedBIds = selectedElementType === 'beacon' && selectedElementId ? [selectedElementId] : [];
-    const selectedLIds = selectedElementType === 'line' && selectedElementId ? [selectedElementId] : [];
-    const selectedPIds = selectedElementType === 'parcel' && selectedElementId ? [selectedElementId] : [];
+  const handleCopyElements = (
+    deltaE: number,
+    deltaN: number,
+    explicitBeaconIds?: string[],
+    explicitLineIds?: string[],
+    explicitParcelIds?: string[]
+  ) => {
+    const selectedBIds = explicitBeaconIds && explicitBeaconIds.length > 0
+      ? explicitBeaconIds
+      : selectedElementType === 'beacon' && selectedElementId ? [selectedElementId] : [];
+    const selectedLIds = explicitLineIds && explicitLineIds.length > 0
+      ? explicitLineIds
+      : selectedElementType === 'line' && selectedElementId ? [selectedElementId] : [];
+    const selectedPIds = explicitParcelIds && explicitParcelIds.length > 0
+      ? explicitParcelIds
+      : selectedElementType === 'parcel' && selectedElementId ? [selectedElementId] : [];
 
     const effectiveBIds = selectedBIds.length > 0 ? selectedBIds : project.beacons.map((b) => b.id);
     const effectiveLIds = selectedLIds.length > 0 ? selectedLIds : project.lines.map((l) => l.id);
@@ -396,10 +421,23 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     addLog('success', `Duplicated ${res.newBeacons.length} beacons and ${res.newLines.length} lines with offset.`);
   };
 
-  const handleRotateElements = (baseE: number, baseN: number, angleDeg: number) => {
-    const selectedBIds = selectedElementType === 'beacon' && selectedElementId ? [selectedElementId] : [];
-    const selectedLIds = selectedElementType === 'line' && selectedElementId ? [selectedElementId] : [];
-    const selectedPIds = selectedElementType === 'parcel' && selectedElementId ? [selectedElementId] : [];
+  const handleRotateElements = (
+    baseE: number,
+    baseN: number,
+    angleDeg: number,
+    explicitBeaconIds?: string[],
+    explicitLineIds?: string[],
+    explicitParcelIds?: string[]
+  ) => {
+    const selectedBIds = explicitBeaconIds && explicitBeaconIds.length > 0
+      ? explicitBeaconIds
+      : selectedElementType === 'beacon' && selectedElementId ? [selectedElementId] : [];
+    const selectedLIds = explicitLineIds && explicitLineIds.length > 0
+      ? explicitLineIds
+      : selectedElementType === 'line' && selectedElementId ? [selectedElementId] : [];
+    const selectedPIds = explicitParcelIds && explicitParcelIds.length > 0
+      ? explicitParcelIds
+      : selectedElementType === 'parcel' && selectedElementId ? [selectedElementId] : [];
 
     const effectiveBIds = selectedBIds.length > 0 ? selectedBIds : project.beacons.map((b) => b.id);
     const effectiveLIds = selectedLIds.length > 0 ? selectedLIds : project.lines.map((l) => l.id);
@@ -691,6 +729,10 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
         }}
         onSelectTab={setActiveSideTab}
         activeSideTab={activeSideTab}
+        isLeftPanelOpen={isLeftPanelOpen}
+        onToggleLeftPanel={() => setIsLeftPanelOpen(!isLeftPanelOpen)}
+        isRightScheduleOpen={isRightScheduleOpen}
+        onToggleRightSchedule={() => setIsRightScheduleOpen(!isRightScheduleOpen)}
         isTerminalOpen={isTerminalOpen}
         onToggleTerminal={() => setIsTerminalOpen(!isTerminalOpen)}
         paperSize={activeSheet?.paperSize || 'A4_portrait'}
@@ -717,104 +759,110 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
       {/* Main Studio Body Workspace */}
       <div className="flex-1 flex min-h-0 relative overflow-hidden">
         {/* Left Interactive Tool & COGO Sidebar */}
-        <CadLeftPanel
-          project={project}
-          activeTab={activeSideTab}
-          onSelectTab={setActiveSideTab}
-          selectedElementId={selectedElementId}
-          selectedElementType={selectedElementType}
-          onSelectElement={(type, id) => {
-            setSelectedElementType(type);
-            setSelectedElementId(id);
-          }}
-          onAddBeaconManual={(beacon) => {
-            pushStateToHistory({
-              ...project,
-              beacons: [...project.beacons, beacon],
-              nextBeaconNumber: project.nextBeaconNumber + 1,
-            });
-          }}
-          onUpdateBeacon={(beacon) =>
-            setProject((p) => ({
-              ...p,
-              beacons: p.beacons.map((b) => (b.id === beacon.id ? beacon : b)),
-            }))
-          }
-          onDeleteBeacon={(id) => {
-            pushStateToHistory({
-              ...project,
-              beacons: project.beacons.filter((b) => b.id !== id),
-            });
-            addLog('info', `Deleted beacon ${id}`);
-          }}
-          onAddParcelFromBeacons={(name, beaconIds) => {
-            const parcelBeacons = beaconIds
-              .map((id) => project.beacons.find((b) => b.id === id))
-              .filter(Boolean) as CadBeacon[];
-            const area = calculateParcelArea(parcelBeacons);
-            const newParcel: CadParcel = {
-              id: `parcel_${Date.now()}`,
-              name,
-              beaconIds,
-              color: '#ec4899',
-              fillColor: 'rgba(236, 72, 153, 0.15)',
-              areaSqFt: area.sqFt,
-              areaAcres: area.acres,
-              areaHectares: area.hectares,
-              areaPerches: area.acres * 160,
-              areaSqM: area.sqMeters,
-            };
-            pushStateToHistory({ ...project, parcels: [...project.parcels, newParcel] });
-          }}
-          onAddLineManual={(line) => pushStateToHistory({ ...project, lines: [...project.lines, line] })}
-          onDeleteLine={(id) => pushStateToHistory({ ...project, lines: project.lines.filter((l) => l.id !== id) })}
-          onDeleteParcel={(id) => pushStateToHistory({ ...project, parcels: project.parcels.filter((pc) => pc.id !== id) })}
-          onApplySubdivision={(lots) => {
-            const newBeacons: CadBeacon[] = [];
-            const newParcels: CadParcel[] = [];
-            lots.forEach((lot) => {
-              const lotBeaconIds: string[] = [];
-              lot.beacons.forEach((b, idx) => {
-                const beaconId = `sub_${lot.lotNumber}_${idx}_${Date.now()}`;
-                lotBeaconIds.push(beaconId);
-                newBeacons.push({
-                  id: beaconId,
-                  name: b.name,
-                  eastingFt: b.eastingFt,
-                  northingFt: b.northingFt,
-                  beaconType: 'concrete_pillar',
+        {isLeftPanelOpen && (
+          <div className="max-md:absolute max-md:top-0 max-md:bottom-0 max-md:left-0 max-md:z-30 max-md:shadow-2xl z-20 h-full flex shrink-0 animate-in fade-in slide-in-from-left-4 duration-150">
+            <CadLeftPanel
+              project={project}
+              activeTab={activeSideTab}
+              onSelectTab={setActiveSideTab}
+              selectedElementId={selectedElementId}
+              selectedElementType={selectedElementType}
+              onSelectElement={(type, id) => {
+                setSelectedElementType(type);
+                setSelectedElementId(id);
+              }}
+              onAddBeaconManual={(beacon) => {
+                pushStateToHistory({
+                  ...project,
+                  beacons: [...project.beacons, beacon],
+                  nextBeaconNumber: project.nextBeaconNumber + 1,
                 });
-              });
-              const area = calculateParcelArea(lot.beacons);
-              newParcels.push({
-                id: `lot_parcel_${lot.lotNumber}_${Date.now()}`,
-                name: `LOT ${lot.lotNumber}`,
-                beaconIds: lotBeaconIds,
-                color: '#a855f7',
-                fillColor: 'rgba(168, 85, 247, 0.12)',
-                areaSqFt: area.sqFt,
-                areaAcres: area.acres,
-                areaHectares: area.hectares,
-                areaPerches: area.acres * 160,
-                areaSqM: area.sqMeters,
-              });
-            });
-            pushStateToHistory({
-              ...project,
-              beacons: [...project.beacons, ...newBeacons],
-              parcels: [...project.parcels, ...newParcels],
-            });
-          }}
-          onLogTerminal={addLog}
-          autoPrefix={project.autoBeaconPrefix}
-          onUpdateAutoPrefix={(prefix) => setProject((p) => ({ ...p, autoBeaconPrefix: prefix }))}
-        />
+              }}
+              onUpdateBeacon={(beacon) =>
+                setProject((p) => ({
+                  ...p,
+                  beacons: p.beacons.map((b) => (b.id === beacon.id ? beacon : b)),
+                }))
+              }
+              onDeleteBeacon={(id) => {
+                pushStateToHistory({
+                  ...project,
+                  beacons: project.beacons.filter((b) => b.id !== id),
+                });
+                addLog('info', `Deleted beacon ${id}`);
+              }}
+              onAddParcelFromBeacons={(name, beaconIds) => {
+                const parcelBeacons = beaconIds
+                  .map((id) => project.beacons.find((b) => b.id === id))
+                  .filter(Boolean) as CadBeacon[];
+                const area = calculateParcelArea(parcelBeacons);
+                const newParcel: CadParcel = {
+                  id: `parcel_${Date.now()}`,
+                  name,
+                  beaconIds,
+                  color: '#ec4899',
+                  fillColor: 'rgba(236, 72, 153, 0.15)',
+                  areaSqFt: area.sqFt,
+                  areaAcres: area.acres,
+                  areaHectares: area.hectares,
+                  areaPerches: area.acres * 160,
+                  areaSqM: area.sqMeters,
+                };
+                pushStateToHistory({ ...project, parcels: [...project.parcels, newParcel] });
+              }}
+              onAddLineManual={(line) => pushStateToHistory({ ...project, lines: [...project.lines, line] })}
+              onDeleteLine={(id) => pushStateToHistory({ ...project, lines: project.lines.filter((l) => l.id !== id) })}
+              onDeleteParcel={(id) => pushStateToHistory({ ...project, parcels: project.parcels.filter((pc) => pc.id !== id) })}
+              onApplySubdivision={(lots) => {
+                const newBeacons: CadBeacon[] = [];
+                const newParcels: CadParcel[] = [];
+                lots.forEach((lot) => {
+                  const lotBeaconIds: string[] = [];
+                  lot.beacons.forEach((b, idx) => {
+                    const beaconId = `sub_${lot.lotNumber}_${idx}_${Date.now()}`;
+                    lotBeaconIds.push(beaconId);
+                    newBeacons.push({
+                      id: beaconId,
+                      name: b.name,
+                      eastingFt: b.eastingFt,
+                      northingFt: b.northingFt,
+                      beaconType: 'concrete_pillar',
+                    });
+                  });
+                  const area = calculateParcelArea(lot.beacons);
+                  newParcels.push({
+                    id: `lot_parcel_${lot.lotNumber}_${Date.now()}`,
+                    name: `LOT ${lot.lotNumber}`,
+                    beaconIds: lotBeaconIds,
+                    color: '#a855f7',
+                    fillColor: 'rgba(168, 85, 247, 0.12)',
+                    areaSqFt: area.sqFt,
+                    areaAcres: area.acres,
+                    areaHectares: area.hectares,
+                    areaPerches: area.acres * 160,
+                    areaSqM: area.sqMeters,
+                  });
+                });
+                pushStateToHistory({
+                  ...project,
+                  beacons: [...project.beacons, ...newBeacons],
+                  parcels: [...project.parcels, ...newParcels],
+                });
+              }}
+              onLogTerminal={addLog}
+              autoPrefix={project.autoBeaconPrefix}
+              onUpdateAutoPrefix={(prefix) => setProject((p) => ({ ...p, autoBeaconPrefix: prefix }))}
+              onClose={() => setIsLeftPanelOpen(false)}
+            />
+          </div>
+        )}
 
         {/* Central Vector CAD Canvas */}
         <div className="flex-1 h-full min-h-0 relative overflow-hidden">
           <CadCanvas
             project={project}
             activeTool={activeTool}
+            onSetTool={setActiveTool}
             snapMode={snapMode}
             selectedElementId={selectedElementId}
             selectedElementType={selectedElementType}
@@ -847,18 +895,23 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
             onSplitLine={handleSplitLine}
             onJoinLines={handleJoinLines}
             onUpdateLayoutCorners={handleUpdateLayoutCorners}
+            onLogTerminal={addLog}
           />
         </div>
 
         {/* Right Boundary Schedule & Multi-Unit Area Panel */}
-        <CadRightSchedule
-          project={project}
-          activeSheet={activeSheet}
-          onUpdateSheet={(sheet) => setProject((p) => ({ ...p, sheets: [sheet] }))}
-          isOpen={isRightScheduleOpen}
-          onToggleOpen={() => setIsRightScheduleOpen(!isRightScheduleOpen)}
-          onOpenInstantSitePlan={() => onOpenInstantSitePlan()}
-        />
+        {isRightScheduleOpen && (
+          <div className="max-md:absolute max-md:top-0 max-md:bottom-0 max-md:right-0 max-md:z-30 max-md:shadow-2xl z-20 h-full flex shrink-0 animate-in fade-in slide-in-from-right-4 duration-150">
+            <CadRightSchedule
+              project={project}
+              activeSheet={activeSheet}
+              onUpdateSheet={(sheet) => setProject((p) => ({ ...p, sheets: [sheet] }))}
+              isOpen={isRightScheduleOpen}
+              onToggleOpen={() => setIsRightScheduleOpen(!isRightScheduleOpen)}
+              onOpenInstantSitePlan={() => onOpenInstantSitePlan()}
+            />
+          </div>
+        )}
 
         {/* Movable & Resizable Terminal */}
         <CadTerminal

@@ -37,6 +37,9 @@ import {
   CheckSquare,
   Crosshair,
   Link,
+  PanelLeft,
+  PanelRight,
+  Table,
 } from 'lucide-react';
 import {
   CadToolType,
@@ -67,6 +70,10 @@ interface CadTopMenuProps {
   activeSideTab: string;
   isTerminalOpen: boolean;
   onToggleTerminal: () => void;
+  isLeftPanelOpen?: boolean;
+  onToggleLeftPanel?: () => void;
+  isRightScheduleOpen?: boolean;
+  onToggleRightSchedule?: () => void;
   paperSize: PaperSize;
   onSelectPaperSize: (size: PaperSize) => void;
   scaleRatio: number;
@@ -97,6 +104,10 @@ export const CadTopMenu: React.FC<CadTopMenuProps> = ({
   activeSideTab,
   isTerminalOpen,
   onToggleTerminal,
+  isLeftPanelOpen = false,
+  onToggleLeftPanel,
+  isRightScheduleOpen = false,
+  onToggleRightSchedule,
   paperSize,
   onSelectPaperSize,
   scaleRatio,
@@ -504,6 +515,38 @@ export const CadTopMenu: React.FC<CadTopMenuProps> = ({
               <option value="none" className="bg-slate-900 text-white">None (Freehand)</option>
             </select>
           </div>
+
+          {/* Left Panel Toggle Button */}
+          {onToggleLeftPanel && (
+            <button
+              onClick={onToggleLeftPanel}
+              className={`px-2.5 py-1 rounded-lg border flex items-center gap-1.5 font-semibold transition-all ${
+                isLeftPanelOpen
+                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 shadow-sm'
+                  : 'bg-slate-800 text-slate-400 hover:text-slate-200 border-slate-700'
+              }`}
+              title="Toggle Left Explorer & COGO Tools Panel"
+            >
+              <PanelLeft className="w-3.5 h-3.5 text-amber-400" />
+              <span className="hidden sm:inline">Tools & COGO</span>
+            </button>
+          )}
+
+          {/* Right Schedule Toggle Button */}
+          {onToggleRightSchedule && (
+            <button
+              onClick={onToggleRightSchedule}
+              className={`px-2.5 py-1 rounded-lg border flex items-center gap-1.5 font-semibold transition-all ${
+                isRightScheduleOpen
+                  ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40 shadow-sm'
+                  : 'bg-slate-800 text-slate-400 hover:text-slate-200 border-slate-700'
+              }`}
+              title="Toggle Right Boundary Schedule & Parcel Computation"
+            >
+              <PanelRight className="w-3.5 h-3.5 text-cyan-400" />
+              <span className="hidden sm:inline">Schedule</span>
+            </button>
+          )}
 
           {/* Terminal Toggle Button */}
           <button

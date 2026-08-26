@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect } from 'react';
+import React, { useRef, useState, useEffect, useMemo } from 'react';
 import {
   CadProject,
   CadBeacon,
@@ -9,13 +9,32 @@ import {
   SnapMode,
   BeaconSymbology,
 } from '../../types/cadSurveyTypes';
-import { calculateBearingAndDistance } from '../../utils/cadastralPlan';
+import { calculateBearingAndDistance, calculateParcelArea } from '../../utils/cadastralPlan';
 import { findSnapCandidate, SnapSettings, SnapTarget } from '../../utils/cadSnapEngine';
 import { ContextMenuState } from './CadContextMenu';
+import {
+  Move,
+  Copy,
+  RotateCw,
+  Scissors,
+  Maximize2,
+  Minimize2,
+  Spline,
+  GitMerge,
+  Ruler,
+  Plus,
+  CircleDot,
+  CornerUpRight,
+  Check,
+  X,
+  Keyboard,
+  Info,
+} from 'lucide-react';
 
 interface CadCanvasProps {
   project: CadProject;
   activeTool: CadToolType;
+  onSetTool?: (tool: CadToolType) => void;
   snapMode: SnapMode;
   selectedElementId: string | null;
   selectedElementType: 'beacon' | 'line' | 'parcel' | 'annotation' | 'sheet' | null;
@@ -37,20 +56,22 @@ interface CadCanvasProps {
   activeSheet: CadLayoutSheet | null;
   onOpenContextMenu: (state: ContextMenuState) => void;
   // CAD Editing Actions
-  onMoveElements: (deltaE: number, deltaN: number) => void;
-  onCopyElements: (deltaE: number, deltaN: number) => void;
-  onRotateElements: (baseE: number, baseN: number, angleDeg: number) => void;
+  onMoveElements: (deltaE: number, deltaN: number, beaconIds?: string[], lineIds?: string[], parcelIds?: string[]) => void;
+  onCopyElements: (deltaE: number, deltaN: number, beaconIds?: string[], lineIds?: string[], parcelIds?: string[]) => void;
+  onRotateElements: (baseE: number, baseN: number, angleDeg: number, beaconIds?: string[], lineIds?: string[], parcelIds?: string[]) => void;
   onTrimLine: (subjectId: string, boundaryId: string, clickE: number, clickN: number) => void;
   onExtendLine: (subjectId: string, boundaryId: string) => void;
   onOffsetLine: (lineId: string, distanceFt: number, side: 'left' | 'right') => void;
   onSplitLine: (lineId: string, splitE: number, splitN: number) => void;
   onJoinLines: (line1Id: string, line2Id: string) => void;
   onUpdateLayoutCorners: (corners: { eastingMin: number; eastingMax: number; northingMin: number; northingMax: number }) => void;
+  onLogTerminal?: (type: 'info' | 'cogo' | 'cmd' | 'error' | 'success' | 'warn', message: string, data?: any) => void;
 }
 
 export const CadCanvas: React.FC<CadCanvasProps> = ({
   project,
   activeTool,
+  onSetTool,
   snapMode,
   selectedElementId,
   selectedElementType,
@@ -80,6 +101,7 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
   onSplitLine,
   onJoinLines,
   onUpdateLayoutCorners,
+  onLogTerminal,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -88,14 +110,132 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
   const [panStart, setPanStart] = useState({ x: 0, y: 0 });
 
   // Tool-specific interaction states
-  const [activeStartBeaconId, setActiveStartBeaconId] = useState<string | null>(null);
-  const [draggingBeaconId, setDraggingBeaconId] = useState<string | null>(null);
+  const [toolStep, setToolStep] = useState<number>(1); // 1: Select, 2: Basepoint, 3: Target/Displacement
+  const [toolSelectedBeacons, setToolSelectedBeacons] = useState<string[]>([]);
+  const [toolSelectedLines, setToolSelectedLines] = useState<string[]>([]);
+  const [toolSelectedParcels, setToolSelectedParcels] = useState<string[]>([]);
   const [basePoint, setBasePoint] = useState<{ easting: number; northing: number } | null>(null);
+
+  // Line / Trim / Extend / Measure specific states
   const [firstSelectedLineId, setFirstSelectedLineId] = useState<string | null>(null);
+  const [activeStartBeaconId, setActiveStartBeaconId] = useState<string | null>(null);
+  const [measureStartPoint, setMeasureStartPoint] = useState<{ easting: number; northing: number } | null>(null);
   const [fourCornerPoints, setFourCornerPoints] = useState<{ easting: number; northing: number }[]>([]);
+  const [draggingBeaconId, setDraggingBeaconId] = useState<string | null>(null);
 
   // Snapping state
   const [activeSnap, setActiveSnap] = useState<SnapTarget | null>(null);
+
+  // Synchronize initial selections and log tool instructions when activeTool changes
+  useEffect(() => {
+    // Reset internal tool steps
+    setToolStep(1);
+    setBasePoint(null);
+    setFirstSelectedLineId(null);
+    setActiveStartBeaconId(null);
+    setMeasureStartPoint(null);
+    setFourCornerPoints([]);
+
+    // Pre-populate tool selection if an element was already selected
+    const initialB: string[] = [];
+    const initialL: string[] = [];
+    const initialP: string[] = [];
+
+    if (selectedElementId) {
+      if (selectedElementType === 'beacon') initialB.push(selectedElementId);
+      if (selectedElementType === 'line') initialL.push(selectedElementId);
+      if (selectedElementType === 'parcel') initialP.push(selectedElementId);
+    }
+
+    setToolSelectedBeacons(initialB);
+    setToolSelectedLines(initialL);
+    setToolSelectedParcels(initialP);
+
+    // Provide terminal guidance
+    if (!onLogTerminal) return;
+
+    switch (activeTool) {
+      case 'move':
+        onLogTerminal(
+          'cmd',
+          `MOVE > Step 1: Click objects (beacons/lines/parcels) to select. Press [ENTER] or click 'Confirm Selection' when done.`
+        );
+        break;
+      case 'copy':
+        onLogTerminal(
+          'cmd',
+          `COPY > Step 1: Click objects to duplicate. Press [ENTER] or click 'Confirm Selection' when done.`
+        );
+        break;
+      case 'rotate':
+        onLogTerminal(
+          'cmd',
+          `ROTATE > Step 1: Click objects to rotate. Press [ENTER] or click 'Confirm Selection' when done.`
+        );
+        break;
+      case 'trim':
+        onLogTerminal(
+          'cmd',
+          `TRIM > Step 1: Click cutting-edge boundary line.`
+        );
+        break;
+      case 'extend':
+        onLogTerminal(
+          'cmd',
+          `EXTEND > Step 1: Click boundary line to extend towards.`
+        );
+        break;
+      case 'offset':
+        onLogTerminal(
+          'cmd',
+          `OFFSET > Click any boundary line to create a 50 ft parallel offset line.`
+        );
+        break;
+      case 'split':
+        onLogTerminal(
+          'cmd',
+          `SPLIT > Click anywhere along a line segment to insert a new beacon and divide it into two lines.`
+        );
+        break;
+      case 'join':
+        onLogTerminal(
+          'cmd',
+          `JOIN > Step 1: Click first line segment.`
+        );
+        break;
+      case 'measure':
+        onLogTerminal(
+          'cmd',
+          `MEASURE > Step 1: Click origin point (or snap to beacon) to measure inverse bearing & distance.`
+        );
+        break;
+      case 'line':
+        onLogTerminal(
+          'cmd',
+          `LINE > Step 1: Click start beacon/point.`
+        );
+        break;
+      case 'beacon':
+        onLogTerminal(
+          'cmd',
+          `BEACON > Click anywhere on canvas or grid intersection to place a new survey beacon.`
+        );
+        break;
+      case 'four_corner':
+        onLogTerminal(
+          'cmd',
+          `4-CORNER > Click 4 corner points on canvas to define the layout sheet neatline boundary.`
+        );
+        break;
+      case 'select':
+      default:
+        onLogTerminal(
+          'info',
+          `SELECT > Click elements to inspect properties, drag beacons to adjust, or right-click for quick actions.`
+        );
+        break;
+    }
+  }, [activeTool]);
 
   // Convert screen coordinates to world coordinates (Ghana Grid in Feet)
   const screenToWorld = (screenX: number, screenY: number): { easting: number; northing: number } => {
@@ -170,6 +310,8 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
             const b = project.beacons.find((item) => item.id === activeStartBeaconId);
             return b ? { eastingFt: b.eastingFt, northingFt: b.northingFt } : undefined;
           })()
+        : measureStartPoint
+        ? { eastingFt: measureStartPoint.easting, northingFt: measureStartPoint.northing }
         : undefined;
 
       const snap = findSnapCandidate(rawPos.easting, rawPos.northing, project.beacons, project.lines, zoom, snapConfig, anchor);
@@ -200,7 +342,91 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
     }
   };
 
-  // Mouse Down
+  // Helper to advance selection in Move / Copy / Rotate
+  const handleConfirmSelection = () => {
+    let effectiveB = [...toolSelectedBeacons];
+    let effectiveL = [...toolSelectedLines];
+    let effectiveP = [...toolSelectedParcels];
+
+    // If user confirmed with 0 items selected, auto-select all beacons & lines or active selection
+    if (effectiveB.length === 0 && effectiveL.length === 0 && effectiveP.length === 0) {
+      if (selectedElementId) {
+        if (selectedElementType === 'beacon') effectiveB.push(selectedElementId);
+        if (selectedElementType === 'line') effectiveL.push(selectedElementId);
+        if (selectedElementType === 'parcel') effectiveP.push(selectedElementId);
+      } else {
+        effectiveB = project.beacons.map((b) => b.id);
+        effectiveL = project.lines.map((l) => l.id);
+        effectiveP = project.parcels.map((p) => p.id);
+      }
+      setToolSelectedBeacons(effectiveB);
+      setToolSelectedLines(effectiveL);
+      setToolSelectedParcels(effectiveP);
+    }
+
+    const totalCount = effectiveB.length + effectiveL.length + effectiveP.length;
+    setToolStep(2);
+
+    if (onLogTerminal) {
+      onLogTerminal(
+        'cmd',
+        `${activeTool.toUpperCase()} > Step 2: ${totalCount} objects selected. Specify BASE POINT (click on beacon or canvas point).`
+      );
+    }
+  };
+
+  // Helper to Select All items on canvas for active tool
+  const handleSelectAllForTool = () => {
+    const allB = project.beacons.map((b) => b.id);
+    const allL = project.lines.map((l) => l.id);
+    const allP = project.parcels.map((p) => p.id);
+    setToolSelectedBeacons(allB);
+    setToolSelectedLines(allL);
+    setToolSelectedParcels(allP);
+    if (onLogTerminal) {
+      onLogTerminal('info', `Selected all ${allB.length} beacons and ${allL.length} lines.`);
+    }
+  };
+
+  // Helper to cancel tool and return to select
+  const handleCancelTool = () => {
+    setToolStep(1);
+    setBasePoint(null);
+    setFirstSelectedLineId(null);
+    setActiveStartBeaconId(null);
+    setMeasureStartPoint(null);
+    setFourCornerPoints([]);
+    setToolSelectedBeacons([]);
+    setToolSelectedLines([]);
+    setToolSelectedParcels([]);
+    if (onSetTool) onSetTool('select');
+    if (onLogTerminal) onLogTerminal('info', 'Command cancelled.');
+  };
+
+  // Global Keyboard Shortcuts (Enter, Space, Escape)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Ignore if typing in text inputs or textareas
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes((e.target as HTMLElement)?.tagName)) {
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        handleCancelTool();
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        if ((activeTool === 'move' || activeTool === 'copy' || activeTool === 'rotate') && toolStep === 1) {
+          e.preventDefault();
+          handleConfirmSelection();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeTool, toolStep, toolSelectedBeacons, toolSelectedLines, toolSelectedParcels, selectedElementId, selectedElementType, project]);
+
+  // Mouse Down handler
   const handleMouseDown = (e: React.MouseEvent) => {
     // Middle click or Alt-click -> pan
     if (e.button === 1 || activeTool === 'pan' || (e.button === 0 && e.altKey)) {
@@ -216,52 +442,115 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
       // 1. BEACON TOOL
       if (activeTool === 'beacon') {
         onAddBeacon(effectivePos.easting, effectivePos.northing);
+        if (onLogTerminal) {
+          onLogTerminal('success', `Beacon placed at Easting: ${effectivePos.easting.toFixed(2)}, Northing: ${effectivePos.northing.toFixed(2)}`);
+        }
         return;
       }
 
-      // 2. MEASURE TOOL
+      // 2. MEASURE TOOL (2-click inverse)
       if (activeTool === 'measure') {
-        onMeasureClick(effectivePos.easting, effectivePos.northing);
+        if (!measureStartPoint) {
+          setMeasureStartPoint(effectivePos);
+          if (onLogTerminal) {
+            onLogTerminal('cmd', `MEASURE > First point set (${effectivePos.easting.toFixed(2)}, ${effectivePos.northing.toFixed(2)}). Click destination point.`);
+          }
+        } else {
+          const { distanceFt, bearingFormatted } = calculateBearingAndDistance(
+            measureStartPoint.easting,
+            measureStartPoint.northing,
+            effectivePos.easting,
+            effectivePos.northing
+          );
+          const dE = effectivePos.easting - measureStartPoint.easting;
+          const dN = effectivePos.northing - measureStartPoint.northing;
+          const distM = distanceFt * 0.3048;
+
+          if (onLogTerminal) {
+            onLogTerminal(
+              'cogo',
+              `INVERSE RESULT: Distance = ${distanceFt.toFixed(2)} ft (${distM.toFixed(3)} m) | Bearing = ${bearingFormatted} | ΔE = ${dE.toFixed(2)} ft, ΔN = ${dN.toFixed(2)} ft`
+            );
+          }
+          onMeasureClick(effectivePos.easting, effectivePos.northing);
+          setMeasureStartPoint(null);
+        }
         return;
       }
 
-      // 3. MOVE TOOL (Basepoint -> Second point)
+      // 3. MOVE TOOL
       if (activeTool === 'move') {
-        if (!basePoint) {
+        if (toolStep === 1) {
+          // If user clicked canvas in step 1, advance to basepoint with all objects or current selection
+          handleConfirmSelection();
+        } else if (toolStep === 2) {
+          // Set base point
           setBasePoint(effectivePos);
-        } else {
+          setToolStep(3);
+          if (onLogTerminal) {
+            onLogTerminal(
+              'cmd',
+              `MOVE > Step 3: Base point set at (${effectivePos.easting.toFixed(0)}, ${effectivePos.northing.toFixed(0)}). Move mouse to target position and CLICK to place.`
+            );
+          }
+        } else if (toolStep === 3 && basePoint) {
+          // Execute Move
           const deltaE = effectivePos.easting - basePoint.easting;
           const deltaN = effectivePos.northing - basePoint.northing;
-          onMoveElements(deltaE, deltaN);
+          onMoveElements(deltaE, deltaN, toolSelectedBeacons, toolSelectedLines, toolSelectedParcels);
           setBasePoint(null);
+          setToolStep(1);
+          if (onSetTool) onSetTool('select');
         }
         return;
       }
 
       // 4. COPY TOOL
       if (activeTool === 'copy') {
-        if (!basePoint) {
+        if (toolStep === 1) {
+          handleConfirmSelection();
+        } else if (toolStep === 2) {
           setBasePoint(effectivePos);
-        } else {
+          setToolStep(3);
+          if (onLogTerminal) {
+            onLogTerminal(
+              'cmd',
+              `COPY > Step 3: Base point set. Move mouse to target position and CLICK to place duplicate.`
+            );
+          }
+        } else if (toolStep === 3 && basePoint) {
           const deltaE = effectivePos.easting - basePoint.easting;
           const deltaN = effectivePos.northing - basePoint.northing;
-          onCopyElements(deltaE, deltaN);
+          onCopyElements(deltaE, deltaN, toolSelectedBeacons, toolSelectedLines, toolSelectedParcels);
           setBasePoint(null);
+          setToolStep(1);
+          if (onSetTool) onSetTool('select');
         }
         return;
       }
 
       // 5. ROTATE TOOL
       if (activeTool === 'rotate') {
-        if (!basePoint) {
+        if (toolStep === 1) {
+          handleConfirmSelection();
+        } else if (toolStep === 2) {
           setBasePoint(effectivePos);
-        } else {
+          setToolStep(3);
+          if (onLogTerminal) {
+            onLogTerminal(
+              'cmd',
+              `ROTATE > Step 3: Center set at (${effectivePos.easting.toFixed(0)}, ${effectivePos.northing.toFixed(0)}). Move cursor to set angle and CLICK to execute rotation.`
+            );
+          }
+        } else if (toolStep === 3 && basePoint) {
           const dx = effectivePos.easting - basePoint.easting;
           const dy = effectivePos.northing - basePoint.northing;
-          let angleDeg = (Math.atan2(dx, dy) * 180) / Math.PI; // Survey bearing angle
+          let angleDeg = (Math.atan2(dx, dy) * 180) / Math.PI;
           if (angleDeg < 0) angleDeg += 360;
-          onRotateElements(basePoint.easting, basePoint.northing, angleDeg);
+          onRotateElements(basePoint.easting, basePoint.northing, angleDeg, toolSelectedBeacons, toolSelectedLines, toolSelectedParcels);
           setBasePoint(null);
+          setToolStep(1);
+          if (onSetTool) onSetTool('select');
         }
         return;
       }
@@ -276,8 +565,12 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
           const nMax = Math.max(...nextPts.map((p) => p.northing));
           onUpdateLayoutCorners({ eastingMin: eMin, eastingMax: eMax, northingMin: nMin, northingMax: nMax });
           setFourCornerPoints([]);
+          if (onSetTool) onSetTool('select');
         } else {
           setFourCornerPoints(nextPts);
+          if (onLogTerminal) {
+            onLogTerminal('info', `4-Corner: Point ${nextPts.length}/4 set at (${effectivePos.easting.toFixed(0)}, ${effectivePos.northing.toFixed(0)})`);
+          }
         }
         return;
       }
@@ -310,10 +603,29 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
     });
   };
 
+  // Toggle selection helper for multi-step tools
+  const toggleToolSelection = (type: 'beacon' | 'line' | 'parcel', id: string) => {
+    if (type === 'beacon') {
+      setToolSelectedBeacons((prev) =>
+        prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+      );
+    } else if (type === 'line') {
+      setToolSelectedLines((prev) =>
+        prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+      );
+    } else if (type === 'parcel') {
+      setToolSelectedParcels((prev) =>
+        prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+      );
+    }
+  };
+
   // Render Beacon Symbology
   const renderBeaconSymbol = (beacon: CadBeacon, isSelected: boolean) => {
     const { x, y } = worldToScreen(beacon.eastingFt, beacon.northingFt);
     const size = 13;
+
+    const isToolSelected = toolSelectedBeacons.includes(beacon.id);
 
     let symbolElement = null;
     switch (beacon.beaconType) {
@@ -371,10 +683,36 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
           if (activeTool === 'line') {
             if (!activeStartBeaconId) {
               setActiveStartBeaconId(beacon.id);
+              if (onLogTerminal) onLogTerminal('cmd', `LINE > Start set at ${beacon.name}. Click endpoint beacon or point.`);
             } else if (activeStartBeaconId !== beacon.id) {
               onAddLineFromTo(activeStartBeaconId, beacon.id);
               setActiveStartBeaconId(null);
             }
+          } else if ((activeTool === 'move' || activeTool === 'copy' || activeTool === 'rotate') && toolStep === 1) {
+            toggleToolSelection('beacon', beacon.id);
+          } else if ((activeTool === 'move' || activeTool === 'copy' || activeTool === 'rotate') && toolStep === 2) {
+            setBasePoint({ easting: beacon.eastingFt, northing: beacon.northingFt });
+            setToolStep(3);
+            if (onLogTerminal) {
+              onLogTerminal('cmd', `${activeTool.toUpperCase()} > Base point snapped to ${beacon.name}. Click destination to place.`);
+            }
+          } else if ((activeTool === 'move' || activeTool === 'copy' || activeTool === 'rotate') && toolStep === 3 && basePoint) {
+            const deltaE = beacon.eastingFt - basePoint.easting;
+            const deltaN = beacon.northingFt - basePoint.northing;
+            if (activeTool === 'move') {
+              onMoveElements(deltaE, deltaN, toolSelectedBeacons, toolSelectedLines, toolSelectedParcels);
+            } else if (activeTool === 'copy') {
+              onCopyElements(deltaE, deltaN, toolSelectedBeacons, toolSelectedLines, toolSelectedParcels);
+            } else if (activeTool === 'rotate') {
+              const dx = beacon.eastingFt - basePoint.easting;
+              const dy = beacon.northingFt - basePoint.northing;
+              let angleDeg = (Math.atan2(dx, dy) * 180) / Math.PI;
+              if (angleDeg < 0) angleDeg += 360;
+              onRotateElements(basePoint.easting, basePoint.northing, angleDeg, toolSelectedBeacons, toolSelectedLines, toolSelectedParcels);
+            }
+            setBasePoint(null);
+            setToolStep(1);
+            if (onSetTool) onSetTool('select');
           } else {
             onSelectElement('beacon', beacon.id);
           }
@@ -389,13 +727,13 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
         onContextMenu={(e) => handleContextMenu(e, 'beacon', beacon.id)}
       >
         {/* Selection / Active Halo */}
-        {(isSelected || activeStartBeaconId === beacon.id) && (
+        {(isSelected || isToolSelected || activeStartBeaconId === beacon.id) && (
           <circle
             cx={x}
             cy={y}
             r={size + 6}
             fill="none"
-            stroke={activeStartBeaconId === beacon.id ? '#22c55e' : '#f59e0b'}
+            stroke={activeStartBeaconId === beacon.id ? '#22c55e' : isToolSelected ? '#38bdf8' : '#f59e0b'}
             strokeWidth="2.5"
             strokeDasharray="4 2"
             className="animate-pulse"
@@ -520,7 +858,7 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
 
     let glyph = null;
     switch (activeSnap.type) {
-      case 'endpoint': // 🟩 Green Square
+      case 'endpoint':
         glyph = (
           <rect
             x={x - 6}
@@ -533,7 +871,7 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
           />
         );
         break;
-      case 'midpoint': // 🔺 Cyan Triangle
+      case 'midpoint':
         glyph = (
           <polygon
             points={`${x},${y - 7} ${x - 6},${y + 5} ${x + 6},${y + 5}`}
@@ -543,7 +881,7 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
           />
         );
         break;
-      case 'intersection': // ❌ Amber Cross / X
+      case 'intersection':
         glyph = (
           <g>
             <line x1={x - 6} y1={y - 6} x2={x + 6} y2={y + 6} stroke="#f59e0b" strokeWidth="2" />
@@ -551,7 +889,7 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
           </g>
         );
         break;
-      case 'polar_angle': // 🔶 Dashed Guide Line & Angle Badge
+      case 'polar_angle':
         glyph = (
           <g>
             {activeSnap.guideLine && (
@@ -576,7 +914,7 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
         );
         break;
       case 'grid':
-      default: // Violet Ring
+      default:
         glyph = <circle cx={x} cy={y} r="5" fill="none" stroke="#a855f7" strokeWidth="1.8" />;
         break;
     }
@@ -584,7 +922,6 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
     return (
       <g className="snap-indicator pointer-events-none">
         {glyph}
-        {/* Tooltip Label */}
         <g transform={`translate(${x + 10}, ${y + 12})`}>
           <rect
             x="-2"
@@ -650,6 +987,236 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
     );
   };
 
+  // Render Interactive Ghost / Rubberband Previews during Move, Copy, Rotate, Measure, Line
+  const renderRubberbandAndGhosts = () => {
+    if (!cursorPos) return null;
+    const curScreen = worldToScreen(cursorPos.eastingFt, cursorPos.northingFt);
+
+    // 1. MEASURE PREVIEW
+    if (activeTool === 'measure' && measureStartPoint) {
+      const p1 = worldToScreen(measureStartPoint.easting, measureStartPoint.northing);
+      const { distanceFt, bearingFormatted } = calculateBearingAndDistance(
+        measureStartPoint.easting,
+        measureStartPoint.northing,
+        cursorPos.eastingFt,
+        cursorPos.northingFt
+      );
+      return (
+        <g className="pointer-events-none">
+          <line
+            x1={p1.x}
+            y1={p1.y}
+            x2={curScreen.x}
+            y2={curScreen.y}
+            stroke="#38bdf8"
+            strokeWidth="2"
+            strokeDasharray="6 3"
+          />
+          <circle cx={p1.x} cy={p1.y} r="4" fill="#38bdf8" />
+          <g transform={`translate(${(p1.x + curScreen.x) / 2}, ${(p1.y + curScreen.y) / 2 - 12})`}>
+            <rect x="-45" y="-9" width="90" height="18" fill="rgba(15, 23, 42, 0.95)" rx="4" stroke="#38bdf8" strokeWidth="1" />
+            <text x="0" y="3" textAnchor="middle" fill="#38bdf8" fontSize="10" fontWeight="bold" fontFamily="monospace">
+              {bearingFormatted} | {distanceFt.toFixed(1)}'
+            </text>
+          </g>
+        </g>
+      );
+    }
+
+    // 2. LINE DRAW PREVIEW
+    if (activeTool === 'line' && activeStartBeaconId) {
+      const startB = project.beacons.find((b) => b.id === activeStartBeaconId);
+      if (startB) {
+        const p1 = worldToScreen(startB.eastingFt, startB.northingFt);
+        const { distanceFt, bearingFormatted } = calculateBearingAndDistance(
+          startB.eastingFt,
+          startB.northingFt,
+          cursorPos.eastingFt,
+          cursorPos.northingFt
+        );
+        return (
+          <g className="pointer-events-none">
+            <line
+              x1={p1.x}
+              y1={p1.y}
+              x2={curScreen.x}
+              y2={curScreen.y}
+              stroke="#22c55e"
+              strokeWidth="2"
+              strokeDasharray="5 3"
+            />
+            <g transform={`translate(${(p1.x + curScreen.x) / 2}, ${(p1.y + curScreen.y) / 2 - 12})`}>
+              <rect x="-45" y="-9" width="90" height="18" fill="rgba(15, 23, 42, 0.95)" rx="4" stroke="#22c55e" strokeWidth="1" />
+              <text x="0" y="3" textAnchor="middle" fill="#22c55e" fontSize="10" fontWeight="bold" fontFamily="monospace">
+                {bearingFormatted} | {distanceFt.toFixed(1)}'
+              </text>
+            </g>
+          </g>
+        );
+      }
+    }
+
+    // 3. MOVE & COPY GHOST PREVIEW (Step 3)
+    if ((activeTool === 'move' || activeTool === 'copy') && toolStep === 3 && basePoint) {
+      const pBase = worldToScreen(basePoint.easting, basePoint.northing);
+      const deltaE = cursorPos.eastingFt - basePoint.easting;
+      const deltaN = cursorPos.northingFt - basePoint.northing;
+      const { distanceFt, bearingFormatted } = calculateBearingAndDistance(
+        basePoint.easting,
+        basePoint.northing,
+        cursorPos.eastingFt,
+        cursorPos.northingFt
+      );
+
+      const movingBeaconIds = new Set(
+        toolSelectedBeacons.length > 0 ? toolSelectedBeacons : project.beacons.map((b) => b.id)
+      );
+
+      return (
+        <g className="pointer-events-none opacity-85">
+          {/* Displacement Vector */}
+          <line
+            x1={pBase.x}
+            y1={pBase.y}
+            x2={curScreen.x}
+            y2={curScreen.y}
+            stroke="#f59e0b"
+            strokeWidth="2"
+            strokeDasharray="6 3"
+          />
+          <circle cx={pBase.x} cy={pBase.y} r="5" fill="#f59e0b" />
+
+          {/* Ghost Lines */}
+          {project.lines.map((l) => {
+            const isSelected = toolSelectedLines.includes(l.id) || toolSelectedLines.length === 0;
+            if (!isSelected) return null;
+            const gp1 = worldToScreen(l.startEasting + deltaE, l.startNorthing + deltaN);
+            const gp2 = worldToScreen(l.endEasting + deltaE, l.endNorthing + deltaN);
+            return (
+              <line
+                key={`ghost_l_${l.id}`}
+                x1={gp1.x}
+                y1={gp1.y}
+                x2={gp2.x}
+                y2={gp2.y}
+                stroke={activeTool === 'move' ? '#f59e0b' : '#38bdf8'}
+                strokeWidth="2"
+                strokeDasharray="4 2"
+              />
+            );
+          })}
+
+          {/* Ghost Beacons */}
+          {project.beacons.map((b) => {
+            if (!movingBeaconIds.has(b.id)) return null;
+            const gp = worldToScreen(b.eastingFt + deltaE, b.northingFt + deltaN);
+            return (
+              <g key={`ghost_b_${b.id}`}>
+                <circle cx={gp.x} cy={gp.y} r="6" fill="none" stroke={activeTool === 'move' ? '#f59e0b' : '#38bdf8'} strokeWidth="2" strokeDasharray="3 2" />
+                <text x={gp.x + 8} y={gp.y - 4} fill={activeTool === 'move' ? '#f59e0b' : '#38bdf8'} fontSize="9" fontWeight="bold" fontFamily="monospace">
+                  {b.name}
+                </text>
+              </g>
+            );
+          })}
+
+          {/* Live Dynamic Tooltip at cursor */}
+          <g transform={`translate(${curScreen.x + 14}, ${curScreen.y + 14})`}>
+            <rect x="-2" y="-12" width="135" height="34" fill="rgba(15, 23, 42, 0.96)" rx="4" stroke="#f59e0b" strokeWidth="1" />
+            <text x="4" y="0" fill="#f8fafc" fontSize="9" fontWeight="bold" fontFamily="monospace">
+              ΔE: {deltaE.toFixed(1)}' | ΔN: {deltaN.toFixed(1)}'
+            </text>
+            <text x="4" y="14" fill="#f59e0b" fontSize="9" fontWeight="bold" fontFamily="monospace">
+              Dist: {distanceFt.toFixed(1)}' | {bearingFormatted}
+            </text>
+          </g>
+        </g>
+      );
+    }
+
+    // 4. ROTATE GHOST PREVIEW (Step 3)
+    if (activeTool === 'rotate' && toolStep === 3 && basePoint) {
+      const pBase = worldToScreen(basePoint.easting, basePoint.northing);
+      const dx = cursorPos.eastingFt - basePoint.easting;
+      const dy = cursorPos.northingFt - basePoint.northing;
+      let angleDeg = (Math.atan2(dx, dy) * 180) / Math.PI;
+      if (angleDeg < 0) angleDeg += 360;
+
+      const rad = (angleDeg * Math.PI) / 180;
+      const cosA = Math.cos(rad);
+      const sinA = Math.sin(rad);
+
+      const rotatePt = (e: number, n: number) => {
+        const dX = e - basePoint.easting;
+        const dY = n - basePoint.northing;
+        return {
+          easting: basePoint.easting + (dX * cosA - dY * sinA),
+          northing: basePoint.northing + (dX * sinA + dY * cosA),
+        };
+      };
+
+      const rotatingBeaconIds = new Set(
+        toolSelectedBeacons.length > 0 ? toolSelectedBeacons : project.beacons.map((b) => b.id)
+      );
+
+      return (
+        <g className="pointer-events-none opacity-85">
+          {/* Base rotation center */}
+          <circle cx={pBase.x} cy={pBase.y} r="7" fill="none" stroke="#ec4899" strokeWidth="2.5" />
+          <circle cx={pBase.x} cy={pBase.y} r="2" fill="#ec4899" />
+          <line x1={pBase.x} y1={pBase.y} x2={curScreen.x} y2={curScreen.y} stroke="#ec4899" strokeWidth="1.5" strokeDasharray="4 2" />
+
+          {/* Ghost Rotated Lines */}
+          {project.lines.map((l) => {
+            const isSelected = toolSelectedLines.includes(l.id) || toolSelectedLines.length === 0;
+            if (!isSelected) return null;
+            const r1 = rotatePt(l.startEasting, l.startNorthing);
+            const r2 = rotatePt(l.endEasting, l.endNorthing);
+            const gp1 = worldToScreen(r1.easting, r1.northing);
+            const gp2 = worldToScreen(r2.easting, r2.northing);
+            return (
+              <line
+                key={`ghost_rot_l_${l.id}`}
+                x1={gp1.x}
+                y1={gp1.y}
+                x2={gp2.x}
+                y2={gp2.y}
+                stroke="#ec4899"
+                strokeWidth="2"
+                strokeDasharray="4 2"
+              />
+            );
+          })}
+
+          {/* Ghost Rotated Beacons */}
+          {project.beacons.map((b) => {
+            if (!rotatingBeaconIds.has(b.id)) return null;
+            const r = rotatePt(b.eastingFt, b.northingFt);
+            const gp = worldToScreen(r.easting, r.northing);
+            return (
+              <g key={`ghost_rot_b_${b.id}`}>
+                <circle cx={gp.x} cy={gp.y} r="5" fill="none" stroke="#ec4899" strokeWidth="2" strokeDasharray="3 2" />
+              </g>
+            );
+          })}
+
+          {/* Live Rotation angle badge at cursor */}
+          <g transform={`translate(${curScreen.x + 14}, ${curScreen.y + 14})`}>
+            <rect x="-2" y="-12" width="115" height="20" fill="rgba(15, 23, 42, 0.96)" rx="4" stroke="#ec4899" strokeWidth="1" />
+            <text x="4" y="2" fill="#ec4899" fontSize="10" fontWeight="bold" fontFamily="monospace">
+              Angle: {angleDeg.toFixed(2)}°
+            </text>
+          </g>
+        </g>
+      );
+    }
+
+    return null;
+  };
+
+  // Helper for Command Prompt Banner state text
+  const totalSelectedInTool = toolSelectedBeacons.length + toolSelectedLines.length + toolSelectedParcels.length;
+
   return (
     <div
       ref={containerRef}
@@ -670,6 +1237,131 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
       onMouseUp={handleMouseUp}
       onContextMenu={(e) => handleContextMenu(e, 'canvas')}
     >
+      {/* Top Floating Command Prompt Banner */}
+      {activeTool !== 'select' && activeTool !== 'pan' && (
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2.5 bg-slate-900/95 backdrop-blur-md border border-amber-500/40 px-3.5 py-2 rounded-2xl shadow-2xl text-xs text-slate-100 animate-in fade-in slide-in-from-top-2 duration-150 max-w-[95vw]">
+          <div className="flex items-center gap-1.5 bg-amber-500/20 text-amber-300 font-extrabold px-2.5 py-1 rounded-xl text-[11px] uppercase tracking-wider border border-amber-500/30 shrink-0">
+            {activeTool === 'move' && <Move className="w-3.5 h-3.5" />}
+            {activeTool === 'copy' && <Copy className="w-3.5 h-3.5" />}
+            {activeTool === 'rotate' && <RotateCw className="w-3.5 h-3.5" />}
+            {activeTool === 'trim' && <Scissors className="w-3.5 h-3.5" />}
+            {activeTool === 'extend' && <Maximize2 className="w-3.5 h-3.5" />}
+            {activeTool === 'offset' && <Spline className="w-3.5 h-3.5" />}
+            {activeTool === 'split' && <Minimize2 className="w-3.5 h-3.5" />}
+            {activeTool === 'join' && <GitMerge className="w-3.5 h-3.5" />}
+            {activeTool === 'measure' && <Ruler className="w-3.5 h-3.5" />}
+            {activeTool === 'line' && <CornerUpRight className="w-3.5 h-3.5" />}
+            {activeTool === 'beacon' && <CircleDot className="w-3.5 h-3.5" />}
+            {activeTool === 'four_corner' && <CornerUpRight className="w-3.5 h-3.5" />}
+            <span>{activeTool}</span>
+          </div>
+
+          <div className="flex items-center gap-2 text-slate-200 font-medium">
+            {activeTool === 'move' && (
+              <>
+                {toolStep === 1 && (
+                  <span>
+                    Select items to move ({totalSelectedInTool} selected). Press <kbd className="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 font-mono text-[10px] text-amber-400">ENTER</kbd> or click Confirm:
+                  </span>
+                )}
+                {toolStep === 2 && <span>Click base origin point:</span>}
+                {toolStep === 3 && <span>Click destination to place moved objects:</span>}
+              </>
+            )}
+
+            {activeTool === 'copy' && (
+              <>
+                {toolStep === 1 && (
+                  <span>
+                    Select items to copy ({totalSelectedInTool} selected). Press <kbd className="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 font-mono text-[10px] text-amber-400">ENTER</kbd> or click Confirm:
+                  </span>
+                )}
+                {toolStep === 2 && <span>Click base origin point:</span>}
+                {toolStep === 3 && <span>Click destination to place duplicate:</span>}
+              </>
+            )}
+
+            {activeTool === 'rotate' && (
+              <>
+                {toolStep === 1 && (
+                  <span>
+                    Select items to rotate. Press <kbd className="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-700 font-mono text-[10px] text-amber-400">ENTER</kbd> or click Confirm:
+                  </span>
+                )}
+                {toolStep === 2 && <span>Click center of rotation point:</span>}
+                {toolStep === 3 && <span>Click to confirm rotation angle:</span>}
+              </>
+            )}
+
+            {activeTool === 'trim' && (
+              <span>
+                {!firstSelectedLineId
+                  ? 'Step 1: Click cutting boundary edge line'
+                  : 'Step 2: Click the line segment to trim away'}
+              </span>
+            )}
+
+            {activeTool === 'extend' && (
+              <span>
+                {!firstSelectedLineId
+                  ? 'Step 1: Click boundary line to extend towards'
+                  : 'Step 2: Click the line to extend'}
+              </span>
+            )}
+
+            {activeTool === 'offset' && <span>Click any line to create a 50 ft parallel offset</span>}
+            {activeTool === 'split' && <span>Click along any line to insert a beacon and split it</span>}
+            {activeTool === 'join' && (
+              <span>
+                {!firstSelectedLineId ? 'Step 1: Click first line segment' : 'Step 2: Click second adjacent line segment to join'}
+              </span>
+            )}
+            {activeTool === 'measure' && (
+              <span>
+                {!measureStartPoint ? 'Click 1st point to start measurement' : 'Click 2nd destination point'}
+              </span>
+            )}
+            {activeTool === 'line' && (
+              <span>
+                {!activeStartBeaconId ? 'Click start beacon/point' : 'Click endpoint to complete line'}
+              </span>
+            )}
+            {activeTool === 'beacon' && <span>Click anywhere on canvas to place survey beacon</span>}
+            {activeTool === 'four_corner' && (
+              <span>Click 4 corners ({fourCornerPoints.length}/4 set) to fit layout frame</span>
+            )}
+          </div>
+
+          {/* Action buttons inside prompt */}
+          <div className="flex items-center gap-1.5 ml-2 border-l border-slate-800 pl-2">
+            {(activeTool === 'move' || activeTool === 'copy' || activeTool === 'rotate') && toolStep === 1 && (
+              <>
+                <button
+                  onClick={handleConfirmSelection}
+                  className="px-2 py-1 bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 border border-emerald-500/40 rounded-lg font-bold flex items-center gap-1 text-[10px] transition-colors"
+                >
+                  <Check className="w-3 h-3" />
+                  <span>Confirm (Enter)</span>
+                </button>
+                <button
+                  onClick={handleSelectAllForTool}
+                  className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-lg text-[10px] transition-colors"
+                >
+                  Select All
+                </button>
+              </>
+            )}
+            <button
+              onClick={handleCancelTool}
+              className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              title="Cancel (Esc)"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
       <svg ref={svgRef} className="w-full h-full block">
         {/* Background Grid */}
         {renderGridLines()}
@@ -693,18 +1385,23 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
             .join(' ');
 
           const isSelected = selectedElementType === 'parcel' && selectedElementId === parcel.id;
+          const isToolSelected = toolSelectedParcels.includes(parcel.id);
 
           return (
             <g key={parcel.id}>
               <polygon
                 points={pointsStr}
-                fill={parcel.fillColor || 'rgba(236, 72, 153, 0.15)'}
-                stroke={parcel.color || '#ec4899'}
-                strokeWidth={isSelected ? '3.5' : '2'}
+                fill={isToolSelected ? 'rgba(56, 189, 248, 0.25)' : parcel.fillColor || 'rgba(236, 72, 153, 0.15)'}
+                stroke={isToolSelected ? '#38bdf8' : parcel.color || '#ec4899'}
+                strokeWidth={isSelected || isToolSelected ? '3.5' : '2'}
                 className="cursor-pointer transition-all hover:fill-pink-500/25"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onSelectElement('parcel', parcel.id);
+                  if ((activeTool === 'move' || activeTool === 'copy' || activeTool === 'rotate') && toolStep === 1) {
+                    toggleToolSelection('parcel', parcel.id);
+                  } else {
+                    onSelectElement('parcel', parcel.id);
+                  }
                 }}
                 onContextMenu={(e) => handleContextMenu(e, 'parcel', parcel.id)}
               />
@@ -717,6 +1414,8 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
           const p1 = worldToScreen(line.startEasting, line.startNorthing);
           const p2 = worldToScreen(line.endEasting, line.endNorthing);
           const isSelected = selectedElementType === 'line' && selectedElementId === line.id;
+          const isToolSelected = toolSelectedLines.includes(line.id);
+          const isBoundaryCandidate = firstSelectedLineId === line.id;
 
           const midX = (p1.x + p2.x) / 2;
           const midY = (p1.y + p2.y) / 2;
@@ -735,9 +1434,15 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
                 y1={p1.y}
                 x2={p2.x}
                 y2={p2.y}
-                stroke={line.color || (line.lineType === 'offset_setback' ? '#38bdf8' : '#e2e8f0')}
-                strokeWidth={isSelected ? '3' : line.strokeWidth || 1.5}
-                strokeDasharray={line.lineType === 'offset_setback' ? '5 3' : undefined}
+                stroke={
+                  isBoundaryCandidate
+                    ? '#f59e0b'
+                    : isToolSelected
+                    ? '#38bdf8'
+                    : line.color || (line.lineType === 'offset_setback' ? '#38bdf8' : '#e2e8f0')
+                }
+                strokeWidth={isSelected || isToolSelected || isBoundaryCandidate ? '3.5' : line.strokeWidth || 1.5}
+                strokeDasharray={isBoundaryCandidate ? '4 2' : line.lineType === 'offset_setback' ? '5 3' : undefined}
                 className="cursor-pointer hover:stroke-amber-400 transition-colors"
                 onClick={(e) => {
                   e.stopPropagation();
@@ -745,30 +1450,46 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
                   if (activeTool === 'trim') {
                     if (!firstSelectedLineId) {
                       setFirstSelectedLineId(line.id);
+                      if (onLogTerminal) {
+                        onLogTerminal('cmd', `TRIM > Boundary set (${line.name || line.id}). Now click the line segment to trim away.`);
+                      }
                     } else {
                       const rawPos = screenToWorld(e.clientX, e.clientY);
-                      onTrimLine(firstSelectedLineId, line.id, rawPos.easting, rawPos.northing);
+                      onTrimLine(line.id, firstSelectedLineId, rawPos.easting, rawPos.northing);
                       setFirstSelectedLineId(null);
+                      if (onSetTool) onSetTool('select');
                     }
                   } else if (activeTool === 'extend') {
                     if (!firstSelectedLineId) {
                       setFirstSelectedLineId(line.id);
+                      if (onLogTerminal) {
+                        onLogTerminal('cmd', `EXTEND > Boundary set (${line.name || line.id}). Now click the line to extend.`);
+                      }
                     } else {
-                      onExtendLine(firstSelectedLineId, line.id);
+                      onExtendLine(line.id, firstSelectedLineId);
                       setFirstSelectedLineId(null);
+                      if (onSetTool) onSetTool('select');
                     }
                   } else if (activeTool === 'join') {
                     if (!firstSelectedLineId) {
                       setFirstSelectedLineId(line.id);
+                      if (onLogTerminal) {
+                        onLogTerminal('cmd', `JOIN > First line segment selected. Click second connected line segment.`);
+                      }
                     } else {
                       onJoinLines(firstSelectedLineId, line.id);
                       setFirstSelectedLineId(null);
+                      if (onSetTool) onSetTool('select');
                     }
                   } else if (activeTool === 'split') {
                     const rawPos = screenToWorld(e.clientX, e.clientY);
                     onSplitLine(line.id, rawPos.easting, rawPos.northing);
+                    if (onSetTool) onSetTool('select');
                   } else if (activeTool === 'offset') {
                     onOffsetLine(line.id, 50, 'left');
+                    if (onSetTool) onSetTool('select');
+                  } else if ((activeTool === 'move' || activeTool === 'copy' || activeTool === 'rotate') && toolStep === 1) {
+                    toggleToolSelection('line', line.id);
                   } else {
                     onSelectElement('line', line.id);
                   }
@@ -809,6 +1530,9 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
         {project.beacons.map((beacon) =>
           renderBeaconSymbol(beacon, selectedElementType === 'beacon' && selectedElementId === beacon.id)
         )}
+
+        {/* Interactive Ghost and Rubberband Vectors */}
+        {renderRubberbandAndGhosts()}
 
         {/* Active Snapping Glyph */}
         {renderSnapIndicator()}

@@ -1,5 +1,24 @@
-import React from 'react';
-import { Menu, MapPin, Sparkles, BookOpen, Download, Moon, Sun, Layers, Compass, HelpCircle, DraftingCompass, Map as MapIcon } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import {
+  Menu,
+  MapPin,
+  Sparkles,
+  BookOpen,
+  Download,
+  Moon,
+  Sun,
+  Layers,
+  Compass,
+  HelpCircle,
+  DraftingCompass,
+  Map as MapIcon,
+  Ruler,
+  Calculator,
+  ChevronDown,
+  Globe,
+  Waypoints,
+  Pentagon,
+} from 'lucide-react';
 import { MapDataset, AppSettings } from '../types';
 
 interface HeaderProps {
@@ -15,6 +34,8 @@ interface HeaderProps {
   onToggleTopMenuBar?: () => void;
   appMode?: 'gis' | 'cad';
   onToggleAppMode?: (mode: 'gis' | 'cad') => void;
+  onOpenInquirySuite?: (mode?: string) => void;
+  isInquiryOpen?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -30,7 +51,22 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleTopMenuBar,
   appMode = 'gis',
   onToggleAppMode,
+  onOpenInquirySuite,
+  isInquiryOpen = false,
 }) => {
+  const [isInquiryDropdownOpen, setIsInquiryDropdownOpen] = useState(false);
+  const inquiryMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (inquiryMenuRef.current && !inquiryMenuRef.current.contains(e.target as Node)) {
+        setIsInquiryDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   return (
     <header className="sticky top-0 z-30 h-14 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-3 sm:px-4 flex items-center justify-between text-slate-100 shadow-md">
       {/* Left section: Hamburger Menu 1 + Brand Logo */}
@@ -60,7 +96,7 @@ export const Header: React.FC<HeaderProps> = ({
                 MapForge
               </h1>
               <span className="px-1.5 py-0.2 text-[9px] font-bold rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                v3.1.0
+                v3.1.1
               </span>
               <span className="px-1.5 py-0.2 text-[9px] font-bold rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 hidden sm:inline-block">
                 EPSG:2136
@@ -91,7 +127,7 @@ export const Header: React.FC<HeaderProps> = ({
                   ? 'bg-amber-500 text-slate-950 shadow-md font-extrabold'
                   : 'text-slate-400 hover:text-amber-400'
               }`}
-              title="Cadastral Plan Studio v3.0 CAD Surveying Environment"
+              title="Cadastral Plan Studio v3.1.1 CAD Surveying Environment"
             >
               <DraftingCompass className="w-3.5 h-3.5" />
               <span>Cadastral Studio</span>
@@ -103,20 +139,141 @@ export const Header: React.FC<HeaderProps> = ({
         )}
       </div>
 
-      {/* Middle section: Active Dataset Badge (in GIS mode) */}
+      {/* Middle section: Active Dataset Badge + GIS Inquiry & Tools Quick Bar */}
       {appMode === 'gis' && (
-        <div className="hidden xl:flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800/60 border border-slate-700/60 text-xs">
-          <MapPin className="w-3.5 h-3.5 text-emerald-400" />
-          <span className="text-slate-400">Active:</span>
-          <span className="font-semibold text-slate-200 truncate max-w-[180px]">{dataset.title}</span>
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-700/80 text-slate-300 uppercase">
-            {dataset.sourceFormat} ({dataset.points.length} pts)
-          </span>
+        <div className="hidden lg:flex items-center gap-2">
+          {/* Main Navigation Inquiry & Tools Dropdown / Launcher */}
+          {onOpenInquirySuite && (
+            <div ref={inquiryMenuRef} className="relative">
+              <button
+                onClick={() => onOpenInquirySuite()}
+                id="btn-inquiry-tools-nav"
+                className={`px-3 py-1.5 rounded-lg font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm ${
+                  isInquiryOpen
+                    ? 'bg-amber-500 text-slate-950 shadow-amber-500/20'
+                    : 'bg-slate-800/90 hover:bg-slate-700 text-amber-300 border border-amber-500/40 hover:text-amber-200'
+                }`}
+                title="Open GIS Spatial Inquiry & COGO Measurement Suite"
+              >
+                <Calculator className="w-3.5 h-3.5" />
+                <span>Inquiry & Tools</span>
+                <span
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsInquiryDropdownOpen(!isInquiryDropdownOpen);
+                  }}
+                  className="p-0.5 hover:bg-black/20 rounded"
+                >
+                  <ChevronDown className="w-3 h-3 opacity-75" />
+                </span>
+              </button>
+
+              {/* Inquiry Quick Tools Dropdown */}
+              {isInquiryDropdownOpen && (
+                <div className="absolute top-full left-0 mt-1.5 w-64 bg-slate-900 border border-slate-800 rounded-xl shadow-2xl py-1.5 z-50 animate-in fade-in zoom-in-95">
+                  <div className="px-3 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                    GIS Spatial Calculations
+                  </div>
+                  <button
+                    onClick={() => {
+                      onOpenInquirySuite('distance_bearing');
+                      setIsInquiryDropdownOpen(false);
+                    }}
+                    className="w-full text-left px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2"
+                  >
+                    <Ruler className="w-3.5 h-3.5 text-amber-400" />
+                    <div>
+                      <div className="font-semibold">Distance & Bearing (Inverse)</div>
+                      <div className="text-[10px] text-slate-400">Forward/back azimuth, feet, meters</div>
+                    </div>
+                  </button>
+                  <button
+                    onClick={() => {
+                      onOpenInquirySuite('area_perimeter');
+                      setIsInquiryDropdownOpen(false);
+                    }}
+                    className="w-full text-left px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2"
+                  >
+                    <Pentagon className="w-3.5 h-3.5 text-pink-400" />
+                    <div>
+                      <div className="font-semibold">Area & Perimeter Calculator</div>
+                      <div className="text-[10px] text-slate-400">Acres, Hectares, Perches, Sq Ft</div>
+                    </div>
+                  </button>
+                  <button
+                    onClick={() => {
+                      onOpenInquirySuite('cogo_radiation');
+                      setIsInquiryDropdownOpen(false);
+                    }}
+                    className="w-full text-left px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2"
+                  >
+                    <Compass className="w-3.5 h-3.5 text-emerald-400" />
+                    <div>
+                      <div className="font-semibold">COGO Radiation (DMS)</div>
+                      <div className="text-[10px] text-slate-400">Station coordinates from bearing & dist</div>
+                    </div>
+                  </button>
+                  <button
+                    onClick={() => {
+                      onOpenInquirySuite('coordinate_probe');
+                      setIsInquiryDropdownOpen(false);
+                    }}
+                    className="w-full text-left px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2"
+                  >
+                    <MapPin className="w-3.5 h-3.5 text-cyan-400" />
+                    <div>
+                      <div className="font-semibold">Live Coordinate Probe</div>
+                      <div className="text-[10px] text-slate-400">EPSG:2136 Ghana Grid & WGS84</div>
+                    </div>
+                  </button>
+                  <button
+                    onClick={() => {
+                      onOpenInquirySuite('converter');
+                      setIsInquiryDropdownOpen(false);
+                    }}
+                    className="w-full text-left px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2"
+                  >
+                    <Globe className="w-3.5 h-3.5 text-purple-400" />
+                    <div>
+                      <div className="font-semibold">Coordinate System Converter</div>
+                      <div className="text-[10px] text-slate-400">Instant 2-way conversion</div>
+                    </div>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800/60 border border-slate-700/60 text-xs">
+            <MapPin className="w-3.5 h-3.5 text-emerald-400" />
+            <span className="text-slate-400">Active:</span>
+            <span className="font-semibold text-slate-200 truncate max-w-[150px]">{dataset.title}</span>
+            <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-slate-700/80 text-slate-300 uppercase">
+              {dataset.sourceFormat} ({dataset.points.length} pts)
+            </span>
+          </div>
         </div>
       )}
 
       {/* Right section: Quick actions + Dark mode + Hamburger Menu 2 */}
       <div className="flex items-center gap-1.5 sm:gap-2">
+        {/* Mobile/Compact Inquiry & Tools Button */}
+        {appMode === 'gis' && onOpenInquirySuite && (
+          <button
+            onClick={() => onOpenInquirySuite()}
+            id="btn-inquiry-tools-mobile"
+            className={`lg:hidden px-2 py-1 rounded-lg text-xs font-bold transition-all flex items-center gap-1 ${
+              isInquiryOpen
+                ? 'bg-amber-500 text-slate-950'
+                : 'bg-slate-800 text-amber-400 border border-amber-500/40'
+            }`}
+            title="Inquiry & Measurement Tools"
+          >
+            <Calculator className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Inquiry</span>
+          </button>
+        )}
+
         {appMode === 'gis' && onToggleTopMenuBar && (
           <button
             onClick={onToggleTopMenuBar}

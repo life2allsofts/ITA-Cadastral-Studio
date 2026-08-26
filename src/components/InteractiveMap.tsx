@@ -105,35 +105,35 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     onRegisterMapActionsRef.current = onRegisterMapActions;
   });
 
+  const onSelectDrawToolRef = useRef(onSelectDrawTool);
+  useEffect(() => {
+    onSelectDrawToolRef.current = onSelectDrawTool;
+  });
+
   // Coordinate Entry Tool state & Draft preview state
-  const [isCoordToolOpen, setIsCoordToolOpen] = useState(false);
+  const [internalIsCoordToolOpen, setInternalIsCoordToolOpen] = useState(false);
+  const isCoordToolOpen = propIsCoordToolOpen !== undefined ? propIsCoordToolOpen : internalIsCoordToolOpen;
+
+  const handleCloseCoordTool = useCallback(() => {
+    if (propIsCoordToolOpen && onToggleCoordTool) {
+      onToggleCoordTool();
+    } else {
+      setInternalIsCoordToolOpen(false);
+    }
+  }, [propIsCoordToolOpen, onToggleCoordTool]);
+
   const [draftPoints, setDraftPoints] = useState<MapPoint[]>([]);
   const [draftMode, setDraftMode] = useState<EntryMode | 'none'>('none');
 
   // Unified Spatial Drawing Suite State
-  const [activeDrawTool, setActiveDrawToolState] = useState<DrawToolType>('none');
+  const [internalActiveDrawTool, setInternalActiveDrawTool] = useState<DrawToolType>('none');
+  const activeDrawTool = propActiveDrawTool !== undefined ? propActiveDrawTool : internalActiveDrawTool;
 
-  const setActiveDrawTool = (tool: DrawToolType | ((prev: DrawToolType) => DrawToolType)) => {
-    setActiveDrawToolState((prev) => {
-      const next = typeof tool === 'function' ? tool(prev) : tool;
-      if (onSelectDrawTool) {
-        onSelectDrawTool(next);
-      }
-      return next;
-    });
-  };
-
-  useEffect(() => {
-    if (propActiveDrawTool !== undefined) {
-      setActiveDrawToolState(propActiveDrawTool);
-    }
-  }, [propActiveDrawTool]);
-
-  useEffect(() => {
-    if (propIsCoordToolOpen !== undefined) {
-      setIsCoordToolOpen(propIsCoordToolOpen);
-    }
-  }, [propIsCoordToolOpen]);
+  const setActiveDrawTool = useCallback((tool: DrawToolType | ((prev: DrawToolType) => DrawToolType)) => {
+    const next = typeof tool === 'function' ? tool(activeDrawTool) : tool;
+    setInternalActiveDrawTool(next);
+    onSelectDrawToolRef.current?.(next);
+  }, [activeDrawTool]);
   const [drawColor, setDrawColor] = useState('#a855f7');
   const [drawWidth, setDrawWidth] = useState(3);
   const [drawLabel, setDrawLabel] = useState('');
@@ -788,6 +788,31 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
         mapInstanceRef.current = map;
         scheduleInvalidateSize();
+
+        if (onRegisterMapActionsRef.current) {
+          onRegisterMapActionsRef.current({
+            zoomIn: () => {
+              if (mapInstanceRef.current) mapInstanceRef.current.zoomIn();
+            },
+            zoomOut: () => {
+              if (mapInstanceRef.current) mapInstanceRef.current.zoomOut();
+            },
+            recenter: () => {
+              if (!mapInstanceRef.current) return;
+              if (dataset.points && dataset.points.length > 0) {
+                const bounds = L.latLngBounds(dataset.points.map((p) => [p.lat, p.lon]));
+                if (bounds.isValid()) {
+                  mapInstanceRef.current.fitBounds(bounds, { padding: [50, 50] });
+                  return;
+                }
+              }
+              mapInstanceRef.current.setView([6.5, -1.2], 7);
+            },
+            toggleFullscreen: () => {
+              toggleFullscreen();
+            },
+          });
+        }
       } catch (err: any) {
         console.error('Map initialization error:', err);
         if (isMounted) {
@@ -2614,7 +2639,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       {/* Interactive Floating Coordinate Entry Tool */}
       <CoordinateEntryTool
         isOpen={isCoordToolOpen}
-        onClose={() => setIsCoordToolOpen(false)}
+        onClose={handleCloseCoordTool}
         onAddPoint={(pt) => {
           if (onAddPoint) onAddPoint(pt);
         }}

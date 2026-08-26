@@ -19,6 +19,7 @@ import { MapDataset, AppSettings, SourceFormat, MapPoint, MapLine, DrawToolType 
 import { parsePythonCode } from './utils/parsers';
 import { SAMPLE_PYTHON_CODE } from './data/sampleDatasets';
 import { X, ChevronLeft, ChevronRight, Layers, Table, Compass, Code, FileSpreadsheet, MapPin, Globe } from 'lucide-react';
+import { GisInquirySuite, InquiryToolMode } from './components/GisInquirySuite';
 
 const EMPTY_DATASET: MapDataset = {
   id: 'empty_project',
@@ -35,8 +36,8 @@ const EMPTY_DATASET: MapDataset = {
 };
 
 export default function App() {
-  // Application Workspace Mode: 'cad' (Full Cadastral CAD Studio) or 'gis' (GIS Map & Layers)
-  const [appMode, setAppMode] = useState<'cad' | 'gis'>('cad');
+  // Application Workspace Mode: 'gis' (GIS Map & Layers default) or 'cad' (Full Cadastral CAD Studio)
+  const [appMode, setAppMode] = useState<'cad' | 'gis'>('gis');
 
   // Application State
   const [dataset, setDataset] = useState<MapDataset>(EMPTY_DATASET);
@@ -53,6 +54,10 @@ export default function App() {
   const [activeDrawTool, setActiveDrawTool] = useState<DrawToolType>('none');
   const [isCoordToolOpen, setIsCoordToolOpen] = useState(false);
 
+  // GIS Inquiry & Measurement Suite Modal State
+  const [isInquiryOpen, setIsInquiryOpen] = useState(false);
+  const [inquiryMode, setInquiryMode] = useState<InquiryToolMode>('distance_bearing');
+
   // Cadastral Site Plan Modal state & drawn 4-corner box coordinates
   const [isCadastralPlanOpen, setIsCadastralPlanOpen] = useState(false);
   const [drawnCadastralBox, setDrawnCadastralBox] = useState<{
@@ -67,6 +72,13 @@ export default function App() {
       setDrawnCadastralBox(box);
     }
     setIsCadastralPlanOpen(true);
+  };
+
+  const handleOpenInquirySuite = (mode?: string) => {
+    if (mode) {
+      setInquiryMode(mode as InquiryToolMode);
+    }
+    setIsInquiryOpen(true);
   };
 
   // Workspace Fullscreen State & Transient Notice Banner
@@ -258,6 +270,8 @@ export default function App() {
         onToggleTopMenuBar={() => setIsTopMenuBarVisible(!isTopMenuBarVisible)}
         appMode={appMode}
         onToggleAppMode={setAppMode}
+        onOpenInquirySuite={handleOpenInquirySuite}
+        isInquiryOpen={isInquiryOpen}
       />
 
       {/* Conditionally Render Cadastral Studio CAD Environment or GIS Map Workspace */}
@@ -475,6 +489,18 @@ export default function App() {
         datasetPoints={dataset.points}
         datasetLines={dataset.lines}
         drawnBox={drawnCadastralBox}
+      />
+
+      {/* GIS Map Spatial Inquiry & Measurement Suite Drawer */}
+      <GisInquirySuite
+        isOpen={isInquiryOpen && appMode === 'gis'}
+        onClose={() => setIsInquiryOpen(false)}
+        dataset={dataset}
+        onAddPoint={handleAddPointFromMap}
+        onAddLine={handleAddLineFromMap}
+        onOpenCadastralPlan={handleOpenCadastralPlan}
+        cursorPos={cursorPos}
+        initialMode={inquiryMode}
       />
 
       {/* Clear Canvas / New Project Confirmation Modal */}
