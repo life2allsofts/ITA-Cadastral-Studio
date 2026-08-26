@@ -117,6 +117,14 @@ export interface CadastralPlanConfig {
   tablePosition?: { x: number; y: number };
   northArrowPosition?: { x: number; y: number };
 
+  // Movable Layout & Sheet Margin Framing (Moves layout frame/margins without altering ground coordinates or shifting the plot relative to grid lines)
+  layoutShiftX?: number; // Shifts entire grid layout horizontally (px)
+  layoutShiftY?: number; // Shifts entire grid layout vertically (px)
+  gridMarginTop?: number; // Custom top margin/headroom above grid lines (px, default: 100)
+  gridMarginBottom?: number; // Custom bottom margin below grid lines (px, default: 40)
+  gridMarginLeft?: number; // Custom left margin (px, default: 60)
+  gridMarginRight?: number; // Custom right margin (px, default: 60)
+
   // Footer Column Widths & Editable Bottom Section Elements
   footerColumnWidths?: [number, number, number]; // e.g. [38, 36, 26] (Column 2 expanded to the right)
   surveyorDeclarationPrefix?: string; // "I,"

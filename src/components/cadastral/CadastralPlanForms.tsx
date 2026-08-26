@@ -1,5 +1,18 @@
 import React from 'react';
-import { User, ShieldCheck, Building, Plus, Trash2 } from 'lucide-react';
+import {
+  User,
+  ShieldCheck,
+  Building,
+  Plus,
+  Trash2,
+  Move,
+  ArrowUp,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  RotateCcw,
+  Sliders,
+} from 'lucide-react';
 import { CadastralPlanConfig, GHANA_REGIONS } from '../../utils/cadastralPlan';
 
 interface CadastralPlanFormsProps {
@@ -206,78 +219,319 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
   }
 
   if (activeTab === 'grid') {
+    const shiftX = config.layoutShiftX || 0;
+    const shiftY = config.layoutShiftY || 0;
+    const mTop = config.gridMarginTop !== undefined ? config.gridMarginTop : 100;
+    const mBottom = config.gridMarginBottom !== undefined ? config.gridMarginBottom : 40;
+    const mLeft = config.gridMarginLeft !== undefined ? config.gridMarginLeft : 60;
+    const mRight = config.gridMarginRight !== undefined ? config.gridMarginRight : 60;
+
     return (
-      <div className="no-print max-w-3xl mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6 animate-in fade-in duration-150">
-        <div>
-          <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
-            <Building className="w-4 h-4" /> 4-Grid Lines Intersection Configuration
-          </h3>
-          <p className="text-xs text-slate-400 mt-1">
-            Standard Ghanaian Cadastral Plans require precisely 4 intersecting grid lines (2 Eastings & 2 Northings) enclosing the parcel polygon.
-          </p>
+      <div className="no-print max-w-4xl mx-auto space-y-6 animate-in fade-in duration-150">
+        {/* Section 1: 4-Grid Coordinate Values */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
+          <div>
+            <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
+              <Building className="w-4 h-4" /> 4-Grid Lines Intersection Configuration
+            </h3>
+            <p className="text-xs text-slate-400 mt-1">
+              Standard Ghanaian Cadastral Plans require precisely 4 intersecting grid lines (2 Eastings & 2 Northings) enclosing the parcel polygon.
+            </p>
+          </div>
+
+          <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div className="text-xs font-semibold text-slate-200">Auto-Compute Grid Lines</div>
+              <div className="text-[11px] text-slate-400">Calculate 1000 ft or 500 ft bounding box automatically.</div>
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={() => onAutoCenterGrid(1000)}
+                className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-colors cursor-pointer"
+              >
+                Set 1,000 ft Grid
+              </button>
+              <button
+                onClick={() => onAutoCenterGrid(500)}
+                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold border border-slate-700 transition-colors cursor-pointer"
+              >
+                Set 500 ft Grid
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Easting Min (ft)</label>
+              <input
+                type="number"
+                step={500}
+                value={config.eastingMin}
+                onChange={(e) => onUpdateConfig({ eastingMin: Number(e.target.value) })}
+                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono font-bold"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Easting Max (ft)</label>
+              <input
+                type="number"
+                step={500}
+                value={config.eastingMax}
+                onChange={(e) => onUpdateConfig({ eastingMax: Number(e.target.value) })}
+                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono font-bold"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Northing Min (ft)</label>
+              <input
+                type="number"
+                step={500}
+                value={config.northingMin}
+                onChange={(e) => onUpdateConfig({ northingMin: Number(e.target.value) })}
+                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 font-mono font-bold"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Northing Max (ft)</label>
+              <input
+                type="number"
+                step={500}
+                value={config.northingMax}
+                onChange={(e) => onUpdateConfig({ northingMax: Number(e.target.value) })}
+                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 font-mono font-bold"
+              />
+            </div>
+          </div>
         </div>
 
-        <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="text-xs font-semibold text-slate-200">Auto-Compute Grid Lines</div>
-            <div className="text-[11px] text-slate-400">Calculate 1000 ft or 500 ft bounding box automatically.</div>
-          </div>
-          <div className="flex gap-2">
+        {/* Section 2: Movable Layout & Sheet Margin Framing (v3.1.2) */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
+                <Move className="w-4 h-4" /> Movable Layout & Sheet Margins (v3.1.2)
+              </h3>
+              <p className="text-xs text-slate-400 mt-1">
+                Shift the layout up, down, left, or right, or expand margins to make room at the top/bottom/sides without changing ground coordinates or plot geometry.
+              </p>
+            </div>
             <button
-              onClick={() => onAutoCenterGrid(1000)}
-              className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-colors cursor-pointer"
+              onClick={() =>
+                onUpdateConfig({
+                  layoutShiftX: 0,
+                  layoutShiftY: 0,
+                  gridMarginTop: 100,
+                  gridMarginBottom: 40,
+                  gridMarginLeft: 60,
+                  gridMarginRight: 60,
+                })
+              }
+              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium flex items-center gap-1.5 border border-slate-700 transition-colors cursor-pointer"
             >
-              Set 1,000 ft Grid
-            </button>
-            <button
-              onClick={() => onAutoCenterGrid(500)}
-              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold border border-slate-700 transition-colors cursor-pointer"
-            >
-              Set 500 ft Grid
+              <RotateCcw className="w-3.5 h-3.5" /> Reset Framing
             </button>
           </div>
-        </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Easting Min (ft)</label>
-            <input
-              type="number"
-              step={500}
-              value={config.eastingMin}
-              onChange={(e) => onUpdateConfig({ eastingMin: Number(e.target.value) })}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono font-bold"
-            />
+          {/* Quick Framing Presets */}
+          <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+            <div className="text-xs font-semibold text-slate-200">One-Click Framing Presets</div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateConfig({
+                    layoutShiftX: 0,
+                    layoutShiftY: 0,
+                    gridMarginTop: 100,
+                    gridMarginBottom: 40,
+                    gridMarginLeft: 60,
+                    gridMarginRight: 60,
+                  })
+                }
+                className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-amber-300 font-medium text-center transition-colors cursor-pointer"
+              >
+                Standard Balanced
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateConfig({
+                    layoutShiftX: 0,
+                    layoutShiftY: 0,
+                    gridMarginTop: 160,
+                    gridMarginBottom: 30,
+                    gridMarginLeft: 60,
+                    gridMarginRight: 60,
+                  })
+                }
+                className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-cyan-300 font-medium text-center transition-colors cursor-pointer"
+              >
+                Large Top Headroom
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateConfig({
+                    layoutShiftX: 0,
+                    layoutShiftY: 0,
+                    gridMarginTop: 60,
+                    gridMarginBottom: 110,
+                    gridMarginLeft: 60,
+                    gridMarginRight: 60,
+                  })
+                }
+                className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-emerald-300 font-medium text-center transition-colors cursor-pointer"
+              >
+                Large Bottom Space
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateConfig({
+                    layoutShiftX: 0,
+                    layoutShiftY: 0,
+                    gridMarginTop: 90,
+                    gridMarginBottom: 40,
+                    gridMarginLeft: 120,
+                    gridMarginRight: 30,
+                  })
+                }
+                className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-purple-300 font-medium text-center transition-colors cursor-pointer"
+              >
+                Wide Left Margin
+              </button>
+            </div>
           </div>
-          <div>
-            <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Easting Max (ft)</label>
-            <input
-              type="number"
-              step={500}
-              value={config.eastingMax}
-              onChange={(e) => onUpdateConfig({ eastingMax: Number(e.target.value) })}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono font-bold"
-            />
-          </div>
-          <div>
-            <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Northing Min (ft)</label>
-            <input
-              type="number"
-              step={500}
-              value={config.northingMin}
-              onChange={(e) => onUpdateConfig({ northingMin: Number(e.target.value) })}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 font-mono font-bold"
-            />
-          </div>
-          <div>
-            <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Northing Max (ft)</label>
-            <input
-              type="number"
-              step={500}
-              value={config.northingMax}
-              onChange={(e) => onUpdateConfig({ northingMax: Number(e.target.value) })}
-              className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 font-mono font-bold"
-            />
+
+          {/* Layout Directional Shifters & Nudgers */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center justify-between">
+                <span>Layout Position Shift</span>
+                <span className="font-mono text-amber-400">
+                  X: {shiftX}px, Y: {shiftY}px
+                </span>
+              </div>
+
+              <div className="flex items-center justify-center gap-2 py-1">
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ layoutShiftX: shiftX - 15 })}
+                  className="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 transition-colors cursor-pointer"
+                  title="Shift Layout Left"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+                <div className="flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onUpdateConfig({ layoutShiftY: shiftY - 15 })}
+                    className="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 transition-colors cursor-pointer"
+                    title="Shift Layout Up (creates bottom room)"
+                  >
+                    <ArrowUp className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateConfig({ layoutShiftY: shiftY + 15 })}
+                    className="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 transition-colors cursor-pointer"
+                    title="Shift Layout Down (creates top room)"
+                  >
+                    <ArrowDown className="w-4 h-4" />
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ layoutShiftX: shiftX + 15 })}
+                  className="p-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 transition-colors cursor-pointer"
+                  title="Shift Layout Right"
+                >
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div>
+                  <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Shift X (px)</label>
+                  <input
+                    type="number"
+                    step={5}
+                    value={shiftX}
+                    onChange={(e) => onUpdateConfig({ layoutShiftX: Number(e.target.value) })}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Shift Y (px)</label>
+                  <input
+                    type="number"
+                    step={5}
+                    value={shiftY}
+                    onChange={(e) => onUpdateConfig({ layoutShiftY: Number(e.target.value) })}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Individual Margins Fine-Tuner */}
+            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center justify-between">
+                <span>Custom Sheet Margins</span>
+                <Sliders className="w-3.5 h-3.5 text-amber-400" />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 text-xs">
+                <div>
+                  <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Top Headroom (px)</label>
+                  <input
+                    type="number"
+                    min={20}
+                    max={250}
+                    step={10}
+                    value={mTop}
+                    onChange={(e) => onUpdateConfig({ gridMarginTop: Number(e.target.value) })}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Bottom Space (px)</label>
+                  <input
+                    type="number"
+                    min={15}
+                    max={250}
+                    step={10}
+                    value={mBottom}
+                    onChange={(e) => onUpdateConfig({ gridMarginBottom: Number(e.target.value) })}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Left Margin (px)</label>
+                  <input
+                    type="number"
+                    min={10}
+                    max={200}
+                    step={10}
+                    value={mLeft}
+                    onChange={(e) => onUpdateConfig({ gridMarginLeft: Number(e.target.value) })}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Right Margin (px)</label>
+                  <input
+                    type="number"
+                    min={10}
+                    max={200}
+                    step={10}
+                    value={mRight}
+                    onChange={(e) => onUpdateConfig({ gridMarginRight: Number(e.target.value) })}
+                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 font-mono"
+                  />
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -285,81 +539,217 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
   }
 
   if (activeTab === 'table') {
+    const tableX = config.tablePosition?.x ?? 25;
+    const tableY = config.tablePosition?.y ?? 6;
+
     return (
-      <div className="no-print max-w-4xl mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6 animate-in fade-in duration-150">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider">
-              Plan Data Table Structure & Custom Columns
-            </h3>
-            <p className="text-xs text-slate-400 mt-1">
-              Add extra columns (e.g. Remarks, Elevation, Height) or custom row entries to the Plan Data table.
-            </p>
+      <div className="no-print max-w-4xl mx-auto space-y-6 animate-in fade-in duration-150">
+        {/* Table Placement Controls (v3.1.2) */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
+                <Move className="w-4 h-4" /> Plan Data Table Placement & Position (v3.1.2)
+              </h3>
+              <p className="text-xs text-slate-400 mt-1">
+                Move the table anywhere on the cadastral plan (top, bottom, left, right, or over any corner) or drag directly in preview.
+              </p>
+            </div>
+            <button
+              onClick={() => onUpdateConfig({ tablePosition: undefined })}
+              className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium flex items-center gap-1.5 border border-slate-700 transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" /> Reset Position
+            </button>
           </div>
-          <div className="flex gap-2">
-            <button
-              onClick={onAddTableColumn}
-              className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" /> Add Column
-            </button>
-            <button
-              onClick={onAddTableRow}
-              className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" /> Add Custom Row
-            </button>
+
+          <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+            <div className="text-xs font-semibold text-slate-200">Table Position Presets</div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button
+                type="button"
+                onClick={() => onUpdateConfig({ tablePosition: { x: 25, y: 6 } })}
+                className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-amber-300 font-medium text-center transition-colors cursor-pointer"
+              >
+                Top Center (Standard)
+              </button>
+              <button
+                type="button"
+                onClick={() => onUpdateConfig({ tablePosition: { x: -110, y: 6 } })}
+                className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 font-medium text-center transition-colors cursor-pointer"
+              >
+                Top Left Corner
+              </button>
+              <button
+                type="button"
+                onClick={() => onUpdateConfig({ tablePosition: { x: 160, y: 6 } })}
+                className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 font-medium text-center transition-colors cursor-pointer"
+              >
+                Top Right Corner
+              </button>
+              <button
+                type="button"
+                onClick={() => onUpdateConfig({ tablePosition: { x: 25, y: 410 } })}
+                className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-cyan-300 font-medium text-center transition-colors cursor-pointer"
+              >
+                Bottom Center (Above Footer)
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+              <div>
+                <div className="text-xs font-semibold text-slate-200">Directional Nudgers</div>
+                <div className="text-[11px] text-slate-400">Step table position by 10px</div>
+              </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ tablePosition: { x: tableX - 10, y: tableY } })}
+                  className="p-1.5 rounded bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ tablePosition: { x: tableX, y: tableY - 10 } })}
+                  className="p-1.5 rounded bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700"
+                >
+                  <ArrowUp className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ tablePosition: { x: tableX, y: tableY + 10 } })}
+                  className="p-1.5 rounded bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700"
+                >
+                  <ArrowDown className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ tablePosition: { x: tableX + 10, y: tableY } })}
+                  className="p-1.5 rounded bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700"
+                >
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 p-4 rounded-xl bg-slate-950 border border-slate-800">
+              <div>
+                <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Table X (px)</label>
+                <input
+                  type="number"
+                  step={5}
+                  value={tableX}
+                  onChange={(e) =>
+                    onUpdateConfig({ tablePosition: { x: Number(e.target.value), y: tableY } })
+                  }
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Table Y (px)</label>
+                <input
+                  type="number"
+                  step={5}
+                  value={tableY}
+                  onChange={(e) =>
+                    onUpdateConfig({ tablePosition: { x: tableX, y: Number(e.target.value) } })
+                  }
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono"
+                />
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* Custom Columns List */}
-        <div className="space-y-2">
-          <div className="text-xs font-bold text-slate-300 uppercase tracking-wider">Custom Columns ({config.customColumns?.length || 0})</div>
-          {(!config.customColumns || config.customColumns.length === 0) ? (
-            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 text-slate-500 text-xs italic text-center">
-              No custom columns added yet. Click &ldquo;Add Column&rdquo; above to include extra metadata.
+        {/* Structure & Custom Columns */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider">
+                Plan Data Table Structure & Custom Columns
+              </h3>
+              <p className="text-xs text-slate-400 mt-1">
+                Add extra columns (e.g. Remarks, Elevation, Height) or custom row entries to the Plan Data table.
+              </p>
             </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {config.customColumns.map((col) => (
-                <div key={col.id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-                  <span className="text-xs font-semibold text-slate-200">{col.label}</span>
-                  <button
-                    onClick={() => onRemoveTableColumn(col.id)}
-                    className="p-1 rounded text-red-400 hover:text-red-300 hover:bg-red-500/10 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))}
+            <div className="flex gap-2">
+              <button
+                onClick={onAddTableColumn}
+                className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Column
+              </button>
+              <button
+                onClick={onAddTableRow}
+                className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Custom Row
+              </button>
             </div>
-          )}
-        </div>
+          </div>
 
-        {/* Custom Rows List */}
-        <div className="space-y-2">
-          <div className="text-xs font-bold text-slate-300 uppercase tracking-wider">Custom Table Rows ({config.customRows?.length || 0})</div>
-          {(!config.customRows || config.customRows.length === 0) ? (
-            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 text-slate-500 text-xs italic text-center">
-              No custom rows added. Default boundary schedule rows are generated automatically from beacons.
+          {/* Custom Columns List */}
+          <div className="space-y-2">
+            <div className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+              Custom Columns ({config.customColumns?.length || 0})
             </div>
-          ) : (
-            <div className="space-y-1.5">
-              {config.customRows.map((row) => (
-                <div key={row.id} className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800">
-                  <span className="text-xs font-mono text-slate-200">
-                    {row.beaconFrom} &rarr; {row.beaconTo} | Dist: {row.distanceFt} ft
-                  </span>
-                  <button
-                    onClick={() => onRemoveTableRow(row.id)}
-                    className="p-1 rounded text-red-400 hover:text-red-300 hover:bg-red-500/10 cursor-pointer"
+            {!config.customColumns || config.customColumns.length === 0 ? (
+              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 text-slate-500 text-xs italic text-center">
+                No custom columns added yet. Click &ldquo;Add Column&rdquo; above to include extra metadata.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {config.customColumns.map((col) => (
+                  <div
+                    key={col.id}
+                    className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))}
+                    <span className="text-xs font-semibold text-slate-200">{col.label}</span>
+                    <button
+                      onClick={() => onRemoveTableColumn(col.id)}
+                      className="p-1 rounded text-red-400 hover:text-red-300 hover:bg-red-500/10 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Custom Rows List */}
+          <div className="space-y-2">
+            <div className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+              Custom Table Rows ({config.customRows?.length || 0})
             </div>
-          )}
+            {!config.customRows || config.customRows.length === 0 ? (
+              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 text-slate-500 text-xs italic text-center">
+                No custom rows added. Default boundary schedule rows are generated automatically from beacons.
+              </div>
+            ) : (
+              <div className="space-y-1.5">
+                {config.customRows.map((row) => (
+                  <div
+                    key={row.id}
+                    className="flex items-center justify-between p-2.5 rounded-xl bg-slate-950 border border-slate-800"
+                  >
+                    <span className="text-xs font-mono text-slate-200">
+                      {row.beaconFrom} &rarr; {row.beaconTo} | Dist: {row.distanceFt} ft
+                    </span>
+                    <button
+                      onClick={() => onRemoveTableRow(row.id)}
+                      className="p-1 rounded text-red-400 hover:text-red-300 hover:bg-red-500/10 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     );

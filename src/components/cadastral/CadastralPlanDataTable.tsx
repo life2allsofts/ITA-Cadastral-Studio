@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { Plus, GripHorizontal } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Plus, GripHorizontal, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, RotateCcw, LayoutGrid } from 'lucide-react';
 import { InlineText } from './InlineText';
 import {
   CadastralPlanConfig,
@@ -18,6 +18,7 @@ interface CadastralPlanDataTableProps {
   onUpdateTieLineCustomValue: (idx: number, colId: string, value: string) => void;
   onUpdateScheduleCustomValue: (row: CadastralBoundaryScheduleRow, colId: string, value: string) => void;
   onTableMouseDown?: (e: React.MouseEvent) => void;
+  onUpdateConfig?: (updated: Partial<CadastralPlanConfig>) => void;
 }
 
 export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
@@ -32,7 +33,11 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
   onUpdateTieLineCustomValue,
   onUpdateScheduleCustomValue,
   onTableMouseDown,
+  onUpdateConfig,
 }) => {
+  const [showPlacementMenu, setShowPlacementMenu] = useState(false);
+  const [isCompactWidth, setIsCompactWidth] = useState(false);
+
   // Total column count including base 6 columns plus any user-added custom columns
   const customColsCount = config.customColumns?.length || 0;
   const totalColumns = 6 + customColsCount;
@@ -54,7 +59,8 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
     return { fontSize: '7.5px', lineHeight: '1.25', padding: '2.5px 4px' };
   }, [totalColumns, totalRows]);
 
-  // Position: either custom moved {x, y} or default top centered
+  // Position: either custom moved {x, y} or default top centered (x: 25, y: 6)
+  const curPos = config.tablePosition || { x: 25, y: 6 };
   const posStyle: React.CSSProperties = config.tablePosition
     ? {
         position: 'absolute',
@@ -69,26 +75,172 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
         transform: 'translateX(-50%)',
       };
 
+  const handleNudge = (dx: number, dy: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!onUpdateConfig) return;
+    const newX = curPos.x + dx;
+    const newY = curPos.y + dy;
+    onUpdateConfig({ tablePosition: { x: newX, y: newY } });
+  };
+
+  const handleSetPreset = (x: number, y: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!onUpdateConfig) return;
+    onUpdateConfig({ tablePosition: { x, y } });
+    setShowPlacementMenu(false);
+  };
+
   return (
     <div
       style={posStyle}
-      className="bg-white/95 border-[1.5px] border-black p-1 shadow-sm w-[470px] max-w-[96%] z-20 group"
+      className={`bg-white/95 border-[1.5px] border-black p-1 shadow-sm ${
+        isCompactWidth ? 'w-[370px]' : 'w-[470px]'
+      } max-w-[96%] z-20 group`}
     >
       {/* Table Top Controls & Move Handle (Hidden in Print) */}
-      <div className="no-print flex items-center justify-between border-b border-black pb-1 mb-1 px-1">
+      <div className="no-print flex items-center justify-between border-b border-black pb-1 mb-1 px-1 gap-1 flex-wrap">
         <div
           onMouseDown={onTableMouseDown}
-          className="flex items-center gap-1 cursor-move select-none px-1 py-0.5 rounded bg-slate-100 hover:bg-slate-200 border border-slate-300 transition-colors"
-          title="Click and drag to lift and position the Plan Data table anywhere on the plan"
+          className="flex items-center gap-1 cursor-move select-none px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 border border-slate-300 transition-colors flex-1"
+          title="Click and drag to lift and position the Plan Data table anywhere on the cadastral sheet"
         >
-          <GripHorizontal className="w-3 h-3 text-slate-600" />
-          <span className="text-[8px] font-bold font-serif uppercase tracking-wider text-slate-800">
+          <GripHorizontal className="w-3.5 h-3.5 text-slate-700 animate-pulse" />
+          <span className="text-[8.5px] font-bold font-serif uppercase tracking-wider text-slate-900">
             PLAN DATA
           </span>
-          <span className="text-[7px] text-slate-500 italic hidden sm:inline">(Drag to move)</span>
+          <span className="text-[7.5px] font-mono text-slate-500 font-semibold hidden sm:inline">
+            ({curPos.x}, {curPos.y})
+          </span>
         </div>
 
-        <div className="flex items-center gap-1.5 text-[8px]">
+        {/* Quick Position Presets & Nudgers */}
+        <div className="flex items-center gap-1 text-[8px]">
+          <div className="relative">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowPlacementMenu(!showPlacementMenu);
+              }}
+              className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-900 font-bold border border-slate-300 flex items-center gap-0.5 transition-colors cursor-pointer"
+              title="Position Presets"
+            >
+              <LayoutGrid className="w-2.5 h-2.5" /> Pos
+            </button>
+
+            {showPlacementMenu && (
+              <div
+                className="absolute left-0 top-full mt-1 bg-slate-900 border border-slate-700 text-slate-200 rounded-lg shadow-xl p-1.5 z-50 w-44 space-y-1 font-sans text-[9px]"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="text-[8px] font-bold uppercase text-amber-400 px-1 border-b border-slate-800 pb-0.5">
+                  Preset Locations
+                </div>
+                <div className="grid grid-cols-2 gap-1">
+                  <button
+                    onClick={(e) => handleSetPreset(25, 6, e)}
+                    className="px-1.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-left font-medium text-amber-300"
+                  >
+                    Top Center
+                  </button>
+                  <button
+                    onClick={(e) => handleSetPreset(-110, 6, e)}
+                    className="px-1.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-left font-medium text-slate-200"
+                  >
+                    Top Left
+                  </button>
+                  <button
+                    onClick={(e) => handleSetPreset(160, 6, e)}
+                    className="px-1.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-left font-medium text-slate-200"
+                  >
+                    Top Right
+                  </button>
+                  <button
+                    onClick={(e) => handleSetPreset(25, 140, e)}
+                    className="px-1.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-left font-medium text-slate-200"
+                  >
+                    Mid Center
+                  </button>
+                  <button
+                    onClick={(e) => handleSetPreset(-110, 390, e)}
+                    className="px-1.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-left font-medium text-slate-200"
+                  >
+                    Bottom Left
+                  </button>
+                  <button
+                    onClick={(e) => handleSetPreset(160, 390, e)}
+                    className="px-1.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-left font-medium text-slate-200"
+                  >
+                    Bottom Right
+                  </button>
+                  <button
+                    onClick={(e) => handleSetPreset(25, 410, e)}
+                    className="col-span-2 px-1.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-left font-medium text-cyan-300"
+                  >
+                    Bottom Center (Above Footer)
+                  </button>
+                </div>
+                <div className="pt-1 border-t border-slate-800 flex justify-between items-center">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsCompactWidth(!isCompactWidth);
+                    }}
+                    className="text-[8px] text-amber-400 hover:underline"
+                  >
+                    {isCompactWidth ? 'Width: Standard (470px)' : 'Width: Compact (370px)'}
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onUpdateConfig?.({ tablePosition: undefined });
+                      setShowPlacementMenu(false);
+                    }}
+                    className="text-[8px] text-slate-400 hover:text-white"
+                  >
+                    Reset
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Quick Nudgers */}
+          <div className="flex items-center bg-slate-100 rounded border border-slate-300 px-0.5">
+            <button
+              type="button"
+              onClick={(e) => handleNudge(0, -10, e)}
+              className="p-0.5 hover:bg-slate-200 rounded text-slate-700"
+              title="Nudge Table Up"
+            >
+              <ArrowUp className="w-2.5 h-2.5" />
+            </button>
+            <button
+              type="button"
+              onClick={(e) => handleNudge(0, 10, e)}
+              className="p-0.5 hover:bg-slate-200 rounded text-slate-700"
+              title="Nudge Table Down"
+            >
+              <ArrowDown className="w-2.5 h-2.5" />
+            </button>
+            <button
+              type="button"
+              onClick={(e) => handleNudge(-10, 0, e)}
+              className="p-0.5 hover:bg-slate-200 rounded text-slate-700"
+              title="Nudge Table Left"
+            >
+              <ArrowLeft className="w-2.5 h-2.5" />
+            </button>
+            <button
+              type="button"
+              onClick={(e) => handleNudge(10, 0, e)}
+              className="p-0.5 hover:bg-slate-200 rounded text-slate-700"
+              title="Nudge Table Right"
+            >
+              <ArrowRight className="w-2.5 h-2.5" />
+            </button>
+          </div>
+
           <button
             onClick={onAddTableColumn}
             className="px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold border border-amber-300 cursor-pointer flex items-center gap-0.5 transition-colors"

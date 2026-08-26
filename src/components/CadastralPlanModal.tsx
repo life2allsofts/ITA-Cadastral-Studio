@@ -852,21 +852,27 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
 
           {/* Cadastral Sheet Preview & Print Container */}
           <div className={`flex flex-col items-center justify-center ${activeTab === 'preview' ? 'block' : 'hidden print:block'}`}>
-            {/* Interactive Editing & Movable Labels Notice Banner (Hidden during print) */}
-            <div className="no-print mb-3 px-4 py-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs flex flex-wrap items-center justify-between gap-2 w-full max-w-[794px]">
+            {/* Interactive Editing & Movable Layout/Table Notice Banner (Hidden during print) */}
+            <div className="no-print mb-3 px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs flex flex-wrap items-center justify-between gap-2 w-full max-w-[794px]">
               <div className="flex items-center gap-2">
                 <Move className="w-4 h-4 text-amber-400 flex-shrink-0" />
                 <span>
-                  <strong>Interactive Canvas & Movable Labels:</strong> Drag any corner beacon label to reposition it. Double-click any label, text, or table cell to edit.
+                  <strong>Movable Layout & Plan Table (v3.1.2):</strong> Drag the Layout Frame or Plan Data Table to any position on the sheet. Ground coordinates and parcel polygon remain strictly locked and anchored.
                 </span>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
                 <button
-                  onClick={handleResetLabelOffsets}
+                  onClick={() =>
+                    handleUpdateConfig({
+                      layoutShiftX: 0,
+                      layoutShiftY: 0,
+                      tablePosition: undefined,
+                    })
+                  }
                   className="text-[11px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 flex items-center gap-1 cursor-pointer transition-colors"
-                  title="Reset all beacon labels to their default positions"
+                  title="Reset layout shift and table position to defaults"
                 >
-                  <RotateCcw className="w-3 h-3" /> Reset Label Positions
+                  <RotateCcw className="w-3 h-3" /> Reset Positions
                 </button>
                 <button
                   onClick={() => setShowEditHints(!showEditHints)}

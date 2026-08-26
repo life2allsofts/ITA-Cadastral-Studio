@@ -14,6 +14,7 @@ interface CadastralMapCanvasProps {
   draggingBeaconId: string | null;
   onLabelMouseDown: (beaconId: string, e: React.MouseEvent) => void;
   onNorthArrowMouseDown?: (e: React.MouseEvent) => void;
+  onLayoutMouseDown?: (e: React.MouseEvent) => void;
   // Inquiry tool props
   inquiryMode: InquiryMode;
   clickedInquiryPoints: InquiryPoint[];
@@ -31,6 +32,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
   draggingBeaconId,
   onLabelMouseDown,
   onNorthArrowMouseDown,
+  onLayoutMouseDown,
   inquiryMode,
   clickedInquiryPoints,
   onCanvasClick,
@@ -43,19 +45,31 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
   const mapBoxWidth = 520;
   const mapBoxHeight = 560;
 
-  // Grid box layout: shifted towards bottom (marginTop: 100, marginBottom: 40)
-  // to leave 100px clear head room for the Plan Data Table & Meridian
-  const gridMarginX = 60;
-  const gridMarginTop = 100;
-  const gridMarginBottom = 40;
-  const gridInnerWidth = mapBoxWidth - gridMarginX * 2; // 400
-  const gridInnerHeight = mapBoxHeight - gridMarginTop - gridMarginBottom; // 420
+  // Movable / adjustable Grid Box layout framing
+  // Allows user to move layout up/down/left/right to create room at top/bottom/left/right
+  // without changing the coordinates of the plot or shifting plot relative to grid lines.
+  const layoutShiftX = config.layoutShiftX || 0;
+  const layoutShiftY = config.layoutShiftY || 0;
+
+  const baseMarginTop = config.gridMarginTop !== undefined ? config.gridMarginTop : 100;
+  const baseMarginBottom = config.gridMarginBottom !== undefined ? config.gridMarginBottom : 40;
+  const baseMarginLeft = config.gridMarginLeft !== undefined ? config.gridMarginLeft : 60;
+  const baseMarginRight = config.gridMarginRight !== undefined ? config.gridMarginRight : 60;
+
+  // Effective Margins after layout shift
+  const gridMarginLeft = Math.max(10, baseMarginLeft + layoutShiftX);
+  const gridMarginRight = Math.max(10, baseMarginRight - layoutShiftX);
+  const gridMarginTop = Math.max(15, baseMarginTop + layoutShiftY);
+  const gridMarginBottom = Math.max(15, baseMarginBottom - layoutShiftY);
+
+  const gridInnerWidth = Math.max(120, mapBoxWidth - gridMarginLeft - gridMarginRight);
+  const gridInnerHeight = Math.max(120, mapBoxHeight - gridMarginTop - gridMarginBottom);
 
   const toSvgX = (eastingFt: number) => {
     const eMin = config.eastingMin;
     const eMax = config.eastingMax;
     const ratio = (eastingFt - eMin) / (eMax - eMin);
-    return gridMarginX + ratio * gridInnerWidth;
+    return gridMarginLeft + ratio * gridInnerWidth;
   };
 
   const toSvgY = (northingFt: number) => {
@@ -73,6 +87,19 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
 
   return (
     <div className="relative flex-1 flex flex-col items-center justify-center min-h-[500px] w-full overflow-visible">
+      {/* Interactive Layout Drag Bar & Notice (Hidden in Print) */}
+      <div className="no-print absolute top-1 right-2 z-30 flex items-center gap-1.5 opacity-80 hover:opacity-100 transition-opacity">
+        <button
+          type="button"
+          onMouseDown={onLayoutMouseDown}
+          className="px-2 py-0.5 rounded bg-slate-800/80 hover:bg-slate-900 text-amber-300 text-[9px] font-mono font-bold border border-amber-500/40 cursor-move flex items-center gap-1 shadow-sm select-none"
+          title="Click and drag to move grid layout frame up/down/left/right on the sheet (preserves coordinates)"
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+          Drag Layout Frame
+        </button>
+      </div>
+
       {/* SVG Map Rendering with Exact Intersecting Grid Lines & Crosshairs */}
       <svg
         ref={svgMapRef}
@@ -86,13 +113,15 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
       >
         {/* Grid Outer Neatlines (Transparent fill so map background and moved elements are never obscured) */}
         <rect
-          x={gridMarginX}
+          x={gridMarginLeft}
           y={gridMarginTop}
           width={gridInnerWidth}
           height={gridInnerHeight}
           fill="none"
           stroke="#000000"
           strokeWidth="1.5"
+          className="cursor-move group-hover:stroke-amber-600"
+          onMouseDown={onLayoutMouseDown}
         />
 
         {/* 4 Intersecting Grid Lines with Full Neatline Crossing & Outer Ticks */}
@@ -117,18 +146,18 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
 
         {/* Horizontal Top Line (Northing Max) */}
         <line
-          x1={gridMarginX - 14}
+          x1={gridMarginLeft - 14}
           y1={toSvgY(config.northingMax)}
-          x2={mapBoxWidth - gridMarginX + 14}
+          x2={mapBoxWidth - gridMarginRight + 14}
           y2={toSvgY(config.northingMax)}
           stroke="#000000"
           strokeWidth="0.8"
         />
         {/* Horizontal Bottom Line (Northing Min) */}
         <line
-          x1={gridMarginX - 14}
+          x1={gridMarginLeft - 14}
           y1={toSvgY(config.northingMin)}
-          x2={mapBoxWidth - gridMarginX + 14}
+          x2={mapBoxWidth - gridMarginRight + 14}
           y2={toSvgY(config.northingMin)}
           stroke="#000000"
           strokeWidth="0.8"
@@ -189,7 +218,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
 
         {/* Left Grid Labels */}
         <text
-          x={gridMarginX - 18}
+          x={gridMarginLeft - 18}
           y={toSvgY(config.northingMax) + 4}
           textAnchor="end"
           className="text-[11px] font-mono font-bold"
@@ -198,7 +227,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           {config.northingMax}
         </text>
         <text
-          x={gridMarginX - 18}
+          x={gridMarginLeft - 18}
           y={toSvgY(config.northingMin) + 4}
           textAnchor="end"
           className="text-[11px] font-mono font-bold"
@@ -209,7 +238,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
 
         {/* Right Grid Labels */}
         <text
-          x={mapBoxWidth - gridMarginX + 18}
+          x={mapBoxWidth - gridMarginRight + 18}
           y={toSvgY(config.northingMax) + 4}
           textAnchor="start"
           className="text-[11px] font-mono font-bold"
@@ -218,7 +247,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           {config.northingMax}
         </text>
         <text
-          x={mapBoxWidth - gridMarginX + 18}
+          x={mapBoxWidth - gridMarginRight + 18}
           y={toSvgY(config.northingMin) + 4}
           textAnchor="start"
           className="text-[11px] font-mono font-bold"
