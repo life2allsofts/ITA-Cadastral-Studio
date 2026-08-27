@@ -1,4 +1,4 @@
-import React, { useRef, useState, useMemo } from 'react';
+import React, { useRef, useState, useMemo, useCallback, useEffect } from 'react';
 import {
   CadastralPlanConfig,
   BeaconEntry,
@@ -18,6 +18,8 @@ import {
   Settings2,
   ChevronDown,
   ChevronUp,
+  Crosshair,
+  Check,
 } from 'lucide-react';
 
 interface CadastralMapCanvasProps {
@@ -60,6 +62,15 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
   const svgMapRef = useRef<SVGSVGElement>(null);
   const [showLayoutPopup, setShowLayoutPopup] = useState(false);
   const [stepDistance, setStepDistance] = useState<number>(10);
+
+  // Active Grid Text Dragging & Reference Selection State
+  const [draggingGridTextKey, setDraggingGridTextKey] = useState<string | null>(null);
+  const [gridTextDragStart, setGridTextDragStart] = useState<{ x: number; y: number } | null>(null);
+  const [gridTextInitialOffset, setGridTextInitialOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  // Mobile Long-press state for beacon labels
+  const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const [touchStartPos, setTouchStartPos] = useState<{ x: number; y: number } | null>(null);
 
   // SVG Coordinate Conversion for Canvas Rendering inside the 4-grid intersection box
   // mapBoxWidth: 520, mapBoxHeight: 560
@@ -114,6 +125,107 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
   const polygonPointsSvg = config.beacons
     .map((b) => `${toSvgX(b.eastingFt)},${toSvgY(b.northingFt)}`)
     .join(' ');
+
+  // Grid Text Drag Handler (Mouse & Touch)
+  const handleGridTextMouseDown = (key: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const currentOffset = config.gridTextOffsets?.[key] || { x: 0, y: 0 };
+    setDraggingGridTextKey(key);
+    setGridTextDragStart({ x: e.clientX, y: e.clientY });
+    setGridTextInitialOffset(currentOffset);
+    onUpdateConfig({ selectedGridTextRef: key });
+  };
+
+  const handleGridTextTouchStart = (key: string, e: React.TouchEvent) => {
+    e.stopPropagation();
+    const touch = e.touches[0];
+    if (!touch) return;
+    const currentOffset = config.gridTextOffsets?.[key] || { x: 0, y: 0 };
+    setDraggingGridTextKey(key);
+    setGridTextDragStart({ x: touch.clientX, y: touch.clientY });
+    setGridTextInitialOffset(currentOffset);
+    onUpdateConfig({ selectedGridTextRef: key });
+  };
+
+  // Window listeners for moving grid text
+  const handleGridTextMouseMove = useCallback(
+    (e: MouseEvent | TouchEvent) => {
+      if (!draggingGridTextKey || !gridTextDragStart) return;
+      const clientX = 'touches' in e ? e.touches[0].clientX : (e as MouseEvent).clientX;
+      const clientY = 'touches' in e ? e.touches[0].clientY : (e as MouseEvent).clientY;
+
+      const dx = clientX - gridTextDragStart.x;
+      const dy = clientY - gridTextDragStart.y;
+
+      const newOffsets = {
+        ...(config.gridTextOffsets || {}),
+        [draggingGridTextKey]: {
+          x: Math.round(gridTextInitialOffset.x + dx),
+          y: Math.round(gridTextInitialOffset.y + dy),
+        },
+      };
+
+      onUpdateConfig({ gridTextOffsets: newOffsets });
+    },
+    [draggingGridTextKey, gridTextDragStart, gridTextInitialOffset, config.gridTextOffsets, onUpdateConfig]
+  );
+
+  const handleGridTextMouseUp = useCallback(() => {
+    setDraggingGridTextKey(null);
+    setGridTextDragStart(null);
+  }, []);
+
+  useEffect(() => {
+    if (draggingGridTextKey) {
+      window.addEventListener('mousemove', handleGridTextMouseMove);
+      window.addEventListener('mouseup', handleGridTextMouseUp);
+      window.addEventListener('touchmove', handleGridTextMouseMove, { passive: false });
+      window.addEventListener('touchend', handleGridTextMouseUp);
+      return () => {
+        window.removeEventListener('mousemove', handleGridTextMouseMove);
+        window.removeEventListener('mouseup', handleGridTextMouseUp);
+        window.removeEventListener('touchmove', handleGridTextMouseMove);
+        window.removeEventListener('touchend', handleGridTextMouseUp);
+      };
+    }
+  }, [draggingGridTextKey, handleGridTextMouseMove, handleGridTextMouseUp]);
+
+  // Mobile Long-Press on Beacon Labels
+  const handleBeaconTouchStart = (beaconId: string, e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    if (!touch) return;
+    setTouchStartPos({ x: touch.clientX, y: touch.clientY });
+
+    if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+    longPressTimerRef.current = setTimeout(() => {
+      if (typeof navigator !== 'undefined' && navigator.vibrate) {
+        navigator.vibrate(45);
+      }
+      setEditingBeaconId(beaconId);
+    }, 450);
+  };
+
+  const handleBeaconTouchMove = (e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    if (touch && touchStartPos) {
+      const dist = Math.hypot(touch.clientX - touchStartPos.x, touch.clientY - touchStartPos.y);
+      if (dist > 8 && longPressTimerRef.current) {
+        clearTimeout(longPressTimerRef.current);
+        longPressTimerRef.current = null;
+      }
+    }
+  };
+
+  const handleBeaconTouchEnd = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  const extendLines = config.extendGridLinesToText ?? true;
+  const lineExtensionExtra = config.gridLineExtension || 0;
+  const selectedRef = config.selectedGridTextRef;
 
   return (
     <div className="relative flex-1 flex flex-col items-center justify-center min-h-[500px] w-full overflow-visible">
@@ -395,36 +507,125 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
         {/* Dynamic Vertical Grid Lines (Eastings) */}
         {gridInfo.eastings.map((e) => {
           const x = toSvgX(e);
+          const topKey = `e_top_${e}`;
+          const botKey = `e_bot_${e}`;
+          const topOffset = config.gridTextOffsets?.[topKey] || { x: 0, y: 0 };
+          const botOffset = config.gridTextOffsets?.[botKey] || { x: 0, y: 0 };
+
+          const topLabelX = x + topOffset.x;
+          const topLabelY = gridMarginTop - 18 + topOffset.y;
+
+          const botLabelX = x + botOffset.x;
+          const botLabelY = mapBoxHeight - gridMarginBottom + 26 + botOffset.y;
+
+          // Extend ends of grid lines to hit the grid text when requested
+          let lineY1 = gridMarginTop - 14 - lineExtensionExtra;
+          let lineY2 = mapBoxHeight - gridMarginBottom + 14 + lineExtensionExtra;
+
+          if (extendLines) {
+            if (topOffset.y < 0) {
+              lineY1 = Math.min(lineY1, topLabelY + 4);
+            }
+            if (botOffset.y > 0) {
+              lineY2 = Math.max(lineY2, botLabelY - 14);
+            }
+          }
+
+          const isTopSelected = selectedRef === topKey;
+          const isBotSelected = selectedRef === botKey;
+
           return (
             <React.Fragment key={`e_line_${e}`}>
               <line
                 x1={x}
-                y1={gridMarginTop - 14}
+                y1={lineY1}
                 x2={x}
-                y2={mapBoxHeight - gridMarginBottom + 14}
+                y2={lineY2}
                 stroke="#000000"
                 strokeWidth="0.8"
               />
-              {/* Top Grid Label */}
-              <text
-                x={x}
-                y={gridMarginTop - 18}
-                textAnchor="middle"
-                className="text-[10px] font-mono font-bold"
-                fill="#000"
+
+              {/* Connecting leader lines if grid text is moved horizontally */}
+              {Math.abs(topOffset.x) > 6 && (
+                <line
+                  x1={x}
+                  y1={lineY1}
+                  x2={topLabelX}
+                  y2={topLabelY}
+                  stroke="#94a3b8"
+                  strokeWidth="0.6"
+                  strokeDasharray="2,2"
+                />
+              )}
+              {Math.abs(botOffset.x) > 6 && (
+                <line
+                  x1={x}
+                  y1={lineY2}
+                  x2={botLabelX}
+                  y2={botLabelY}
+                  stroke="#94a3b8"
+                  strokeWidth="0.6"
+                  strokeDasharray="2,2"
+                />
+              )}
+
+              {/* Top Grid Label (Movable & Selectable) */}
+              <g
+                onMouseDown={(ev) => handleGridTextMouseDown(topKey, ev)}
+                onTouchStart={(ev) => handleGridTextTouchStart(topKey, ev)}
+                className="cursor-move group/gtext"
               >
-                {e}
-              </text>
-              {/* Bottom Grid Label */}
-              <text
-                x={x}
-                y={mapBoxHeight - gridMarginBottom + 26}
-                textAnchor="middle"
-                className="text-[10px] font-mono font-bold"
-                fill="#000"
+                <rect
+                  x={topLabelX - 28}
+                  y={topLabelY - 12}
+                  width="56"
+                  height="16"
+                  fill={isTopSelected ? '#fef3c7' : 'transparent'}
+                  stroke={isTopSelected ? '#f59e0b' : 'transparent'}
+                  strokeWidth="1"
+                  strokeDasharray={isTopSelected ? '2,2' : undefined}
+                  rx="3"
+                  className="group-hover/gtext:stroke-amber-400 group-hover/gtext:stroke-[1px] group-hover/gtext:stroke-dashed"
+                />
+                <text
+                  x={topLabelX}
+                  y={topLabelY}
+                  textAnchor="middle"
+                  className="text-[10px] font-mono font-bold select-none pointer-events-none"
+                  fill="#000"
+                >
+                  {e}
+                </text>
+              </g>
+
+              {/* Bottom Grid Label (Movable & Selectable) */}
+              <g
+                onMouseDown={(ev) => handleGridTextMouseDown(botKey, ev)}
+                onTouchStart={(ev) => handleGridTextTouchStart(botKey, ev)}
+                className="cursor-move group/gtext"
               >
-                {e}
-              </text>
+                <rect
+                  x={botLabelX - 28}
+                  y={botLabelY - 12}
+                  width="56"
+                  height="16"
+                  fill={isBotSelected ? '#fef3c7' : 'transparent'}
+                  stroke={isBotSelected ? '#f59e0b' : 'transparent'}
+                  strokeWidth="1"
+                  strokeDasharray={isBotSelected ? '2,2' : undefined}
+                  rx="3"
+                  className="group-hover/gtext:stroke-amber-400 group-hover/gtext:stroke-[1px] group-hover/gtext:stroke-dashed"
+                />
+                <text
+                  x={botLabelX}
+                  y={botLabelY}
+                  textAnchor="middle"
+                  className="text-[10px] font-mono font-bold select-none pointer-events-none"
+                  fill="#000"
+                >
+                  {e}
+                </text>
+              </g>
             </React.Fragment>
           );
         })}
@@ -432,36 +633,125 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
         {/* Dynamic Horizontal Grid Lines (Northings) */}
         {gridInfo.northings.map((n) => {
           const y = toSvgY(n);
+          const leftKey = `n_left_${n}`;
+          const rightKey = `n_right_${n}`;
+          const leftOffset = config.gridTextOffsets?.[leftKey] || { x: 0, y: 0 };
+          const rightOffset = config.gridTextOffsets?.[rightKey] || { x: 0, y: 0 };
+
+          const leftLabelX = gridMarginLeft - 18 + leftOffset.x;
+          const leftLabelY = y + 4 + leftOffset.y;
+
+          const rightLabelX = mapBoxWidth - gridMarginRight + 18 + rightOffset.x;
+          const rightLabelY = y + 4 + rightOffset.y;
+
+          // Extend ends of grid lines to hit the grid text when requested
+          let lineX1 = gridMarginLeft - 14 - lineExtensionExtra;
+          let lineX2 = mapBoxWidth - gridMarginRight + 14 + lineExtensionExtra;
+
+          if (extendLines) {
+            if (leftOffset.x < 0) {
+              lineX1 = Math.min(lineX1, leftLabelX + 6);
+            }
+            if (rightOffset.x > 0) {
+              lineX2 = Math.max(lineX2, rightLabelX - 6);
+            }
+          }
+
+          const isLeftSelected = selectedRef === leftKey;
+          const isRightSelected = selectedRef === rightKey;
+
           return (
             <React.Fragment key={`n_line_${n}`}>
               <line
-                x1={gridMarginLeft - 14}
+                x1={lineX1}
                 y1={y}
-                x2={mapBoxWidth - gridMarginRight + 14}
+                x2={lineX2}
                 y2={y}
                 stroke="#000000"
                 strokeWidth="0.8"
               />
-              {/* Left Grid Label */}
-              <text
-                x={gridMarginLeft - 18}
-                y={y + 4}
-                textAnchor="end"
-                className="text-[10px] font-mono font-bold"
-                fill="#000"
+
+              {/* Connecting leader lines if northing text moved vertically */}
+              {Math.abs(leftOffset.y) > 6 && (
+                <line
+                  x1={lineX1}
+                  y1={y}
+                  x2={leftLabelX}
+                  y2={leftLabelY}
+                  stroke="#94a3b8"
+                  strokeWidth="0.6"
+                  strokeDasharray="2,2"
+                />
+              )}
+              {Math.abs(rightOffset.y) > 6 && (
+                <line
+                  x1={lineX2}
+                  y1={y}
+                  x2={rightLabelX}
+                  y2={rightLabelY}
+                  stroke="#94a3b8"
+                  strokeWidth="0.6"
+                  strokeDasharray="2,2"
+                />
+              )}
+
+              {/* Left Grid Label (Movable & Selectable) */}
+              <g
+                onMouseDown={(ev) => handleGridTextMouseDown(leftKey, ev)}
+                onTouchStart={(ev) => handleGridTextTouchStart(leftKey, ev)}
+                className="cursor-move group/gtext"
               >
-                {n}
-              </text>
-              {/* Right Grid Label */}
-              <text
-                x={mapBoxWidth - gridMarginRight + 18}
-                y={y + 4}
-                textAnchor="start"
-                className="text-[10px] font-mono font-bold"
-                fill="#000"
+                <rect
+                  x={leftLabelX - 48}
+                  y={leftLabelY - 12}
+                  width="50"
+                  height="16"
+                  fill={isLeftSelected ? '#fef3c7' : 'transparent'}
+                  stroke={isLeftSelected ? '#f59e0b' : 'transparent'}
+                  strokeWidth="1"
+                  strokeDasharray={isLeftSelected ? '2,2' : undefined}
+                  rx="3"
+                  className="group-hover/gtext:stroke-amber-400 group-hover/gtext:stroke-[1px] group-hover/gtext:stroke-dashed"
+                />
+                <text
+                  x={leftLabelX}
+                  y={leftLabelY}
+                  textAnchor="end"
+                  className="text-[10px] font-mono font-bold select-none pointer-events-none"
+                  fill="#000"
+                >
+                  {n}
+                </text>
+              </g>
+
+              {/* Right Grid Label (Movable & Selectable) */}
+              <g
+                onMouseDown={(ev) => handleGridTextMouseDown(rightKey, ev)}
+                onTouchStart={(ev) => handleGridTextTouchStart(rightKey, ev)}
+                className="cursor-move group/gtext"
               >
-                {n}
-              </text>
+                <rect
+                  x={rightLabelX - 2}
+                  y={rightLabelY - 12}
+                  width="50"
+                  height="16"
+                  fill={isRightSelected ? '#fef3c7' : 'transparent'}
+                  stroke={isRightSelected ? '#f59e0b' : 'transparent'}
+                  strokeWidth="1"
+                  strokeDasharray={isRightSelected ? '2,2' : undefined}
+                  rx="3"
+                  className="group-hover/gtext:stroke-amber-400 group-hover/gtext:stroke-[1px] group-hover/gtext:stroke-dashed"
+                />
+                <text
+                  x={rightLabelX}
+                  y={rightLabelY}
+                  textAnchor="start"
+                  className="text-[10px] font-mono font-bold select-none pointer-events-none"
+                  fill="#000"
+                >
+                  {n}
+                </text>
+              </g>
             </React.Fragment>
           );
         })}
@@ -566,6 +856,9 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
               ) : (
                 <g
                   onMouseDown={(e) => onLabelMouseDown(b.id, e)}
+                  onTouchStart={(e) => handleBeaconTouchStart(b.id, e)}
+                  onTouchMove={handleBeaconTouchMove}
+                  onTouchEnd={handleBeaconTouchEnd}
                   onDoubleClick={(e) => {
                     e.stopPropagation();
                     setEditingBeaconId(b.id);

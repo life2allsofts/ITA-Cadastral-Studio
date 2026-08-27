@@ -3,7 +3,7 @@
 **The Professional Web GIS & Cadastral Surveying CAD Studio — with Seamless Ghana Grid (EPSG:2136), Surveyor COGO Suite, Bowditch Traverse Adjustment, AutoCAD DXF Interoperability, Advanced CAD OSNAP Tools, and Statutory Lands Commission Site Plan Generator**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-3.1.4-emerald.svg)](https://github.com/life2allsofts/MapForge)
+[![Version](https://img.shields.io/badge/Version-3.1.5-emerald.svg)](https://github.com/life2allsofts/MapForge)
 [![Tests](https://img.shields.io/badge/Tests-38%20Passing-brightgreen.svg)](https://github.com/life2allsofts/MapForge)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -46,6 +46,25 @@
 - ⛰️ **Elevation Profile Generator**: Cross-sectional terrain profiles along boundary transects with chainage stations (`0+00`, `1+50`), slope gradients (%), and min/max elevation deltas.
 - 📜 **Lands Commission Statutory Site Plan Studio (A4–A0)**: Standard site plans with scale selector ($1:1,250$ to $1:100,000$), dynamic grid interval calculation ($2,000\text{ ft}$, $1,000\text{ ft}$, $500\text{ ft}$, $250\text{ ft}$, $100\text{ ft}$), custom starting/ending Eastings and Northings, auto-centralization, movable True North arrow, movable boundary data table, scale bar, and editable surveyor marginalia.
 - 💻 **Surveyor CLI Terminal**: Resizable, floating command console for radiating points, executing traverse adjustments, and computing inverse bearings.
+
+---
+
+## 🚀 What's New in Version 3.1.5
+
+1. **Default OpenStreetMap & High-Resolution Satellite Views**:
+   - OpenStreetMap (OSM) configured as the crisp, instantaneous default map style.
+   - Robust zoom handling and `maxNativeZoom` limits for Esri World Imagery to prevent blank tile artifacts when zooming past resolution limits.
+2. **3-Step Plot Auto-Centralization Logic**:
+   - Algorithm calculates exact plot bounding extents ($E_{\min}, E_{\max}, N_{\min}, N_{\max}$).
+   - Computes parcel geometric centroid and maps it to the nearest standard Ghana Grid intersection lines for the active paper size (A4–A0) and scale ($1:1,250$ to $1:100,000$).
+3. **Canvas Mouse Wheel Zooming & Mobile Responsive Auto-Fit**:
+   - Smooth mouse scroll zooming directly inside the Cadastral Plan Generator canvas (matching Cadastral Studio).
+   - Dynamic mobile responsive view: the site plan defaults to a complete, unclipped minimum view with zoom buttons (`+`, `-`, `Fit Plan`, `100%`) for inspecting fine details.
+4. **Mobile Long-Tap Label Editing & Pillar Repositioning**:
+   - Long-press touch gesture (450ms with haptic vibration feedback) on beacon labels and texts to rename or move pillar IDs away from overlapping features on phones and tablets.
+5. **Movable Grid Text & Dynamic Grid Line Extensions**:
+   - Drag Easting and Northing coordinate annotations on the map canvas to prevent collisions with plot boundaries.
+   - Select grid text as a reference and extend the ends of grid lines to directly meet relocated grid text numbers.
 
 ---
 

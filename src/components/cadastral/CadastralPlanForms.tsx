@@ -262,12 +262,12 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
 
     return (
       <div className="no-print max-w-4xl mx-auto space-y-6 animate-in fade-in duration-150">
-        {/* Section 1: Cadastral Scale & Auto Grid Interval (v3.1.4) */}
+        {/* Section 1: Cadastral Scale & Auto Grid Interval (v3.1.5) */}
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
               <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
-                <Scale className="w-4 h-4" /> Cadastral Scale & Grid Interval (v3.1.4)
+                <Scale className="w-4 h-4" /> Cadastral Scale & Grid Interval (v3.1.5)
               </h3>
               <p className="text-xs text-slate-400 mt-1">
                 Select standard scale (1:1,250 to 1:100,000). Grid intervals automatically calculate from scale (Default: 1:2,500 with 1,000 ft grid).
@@ -354,12 +354,12 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
           </div>
         </div>
 
-        {/* Section 2: Starting and Ending Easting & Northing Grid Values (v3.1.4) */}
+        {/* Section 2: Starting and Ending Easting & Northing Grid Values (v3.1.5) */}
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
               <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
-                <Building className="w-4 h-4" /> Starting & Ending Grid Values (v3.1.4)
+                <Building className="w-4 h-4" /> Starting & Ending Grid Values (v3.1.5)
               </h3>
               <p className="text-xs text-slate-400 mt-1">
                 Directly specify the starting and ending Easting and Northing grid lines to centralize your plot inside the sheet format.
@@ -819,6 +819,60 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
                     className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 font-mono"
                   />
                 </div>
+              </div>
+            </div>
+
+            {/* Grid Text Movement & Line Extension Controls (v3.1.5) */}
+            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+              <div className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center justify-between">
+                <span>Movable Grid Text & Line Extension</span>
+                <Move className="w-3.5 h-3.5 text-amber-400" />
+              </div>
+              <p className="text-[11px] text-slate-400">
+                You can directly drag any Easting or Northing number on the map canvas to reposition it.
+              </p>
+
+              <div className="space-y-3 pt-1">
+                <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={config.extendGridLinesToText ?? true}
+                    onChange={(e) => onUpdateConfig({ extendGridLinesToText: e.target.checked })}
+                    className="accent-amber-500 rounded"
+                  />
+                  <span>Extend grid lines to meet moved grid text</span>
+                </label>
+
+                <div>
+                  <div className="flex items-center justify-between text-[11px] mb-1">
+                    <span className="text-slate-400">Grid Line Outer Extension</span>
+                    <span className="font-mono text-amber-400 font-bold">{config.gridLineExtension || 0}px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={50}
+                    step={2}
+                    value={config.gridLineExtension || 0}
+                    onChange={(e) => onUpdateConfig({ gridLineExtension: Number(e.target.value) })}
+                    className="w-full accent-amber-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
+                  />
+                </div>
+
+                {config.gridTextOffsets && Object.keys(config.gridTextOffsets).length > 0 && (
+                  <div className="pt-2 flex items-center justify-between border-t border-slate-800">
+                    <span className="text-[11px] text-slate-400">
+                      {Object.keys(config.gridTextOffsets).length} grid label(s) customized
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateConfig({ gridTextOffsets: {}, selectedGridTextRef: undefined })}
+                      className="px-2 py-1 rounded bg-slate-850 hover:bg-slate-800 text-rose-400 text-[10px] font-medium border border-rose-900/40"
+                    >
+                      Reset Grid Text Positions
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>

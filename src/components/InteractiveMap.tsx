@@ -36,30 +36,40 @@ interface InteractiveMapProps {
   onRegisterMapActions?: (actions: MapActions) => void;
 }
 
-const BASEMAP_TILES: Record<BasemapStyle, { url: string; attribution: string; subdomains?: string[] }> = {
-  'carto-dark': {
-    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
-    subdomains: ['a', 'b', 'c', 'd'],
+const BASEMAP_TILES: Record<BasemapStyle, { url: string; attribution: string; subdomains?: string[]; maxZoom?: number; maxNativeZoom?: number }> = {
+  osm: {
+    url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    subdomains: ['a', 'b', 'c'],
+    maxZoom: 22,
+    maxNativeZoom: 19,
+  },
+  satellite: {
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
+    maxZoom: 22,
+    maxNativeZoom: 18,
   },
   'carto-light': {
     url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png',
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
     subdomains: ['a', 'b', 'c', 'd'],
+    maxZoom: 22,
+    maxNativeZoom: 19,
   },
-  osm: {
-    url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    subdomains: ['a', 'b', 'c'],
-  },
-  satellite: {
-    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    attribution: 'Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community',
+  'carto-dark': {
+    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+    subdomains: ['a', 'b', 'c', 'd'],
+    maxZoom: 22,
+    maxNativeZoom: 19,
   },
   topo: {
     url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
     attribution: 'Map data: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, SRTM | Map style: &copy; <a href="https://opentopomap.org">OpenTopoMap</a>',
     subdomains: ['a', 'b', 'c'],
+    maxZoom: 22,
+    maxNativeZoom: 17,
   },
 };
 
@@ -448,7 +458,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   } | null>(null);
 
   // Active basemap selection & dropdown menu toggle state
-  const [currentBasemap, setCurrentBasemap] = useState<BasemapStyle>(settings.defaultBasemap || 'carto-light');
+  const [currentBasemap, setCurrentBasemap] = useState<BasemapStyle>(settings.defaultBasemap || 'osm');
   const [isBasemapMenuOpen, setIsBasemapMenuOpen] = useState(false);
   const [legendOpen, setLegendOpen] = useState(false);
   const [renderError, setRenderError] = useState<string | null>(null);
@@ -509,11 +519,11 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   };
 
   const MAP_STYLES = [
-    { id: 'carto-dark' as BasemapStyle, label: 'Dark Mode', icon: '🌙' },
-    { id: 'carto-light' as BasemapStyle, label: 'Light Mode', icon: '☀️' },
-    { id: 'satellite' as BasemapStyle, label: 'Satellite', icon: '🛰️' },
-    { id: 'osm' as BasemapStyle, label: 'Streets (OSM)', icon: '🗺️' },
-    { id: 'topo' as BasemapStyle, label: 'Topographic', icon: '🏔️' },
+    { id: 'osm' as BasemapStyle, label: 'Streets (OSM)', icon: '🗺️', desc: 'OpenStreetMap Default' },
+    { id: 'satellite' as BasemapStyle, label: 'Satellite View', icon: '🛰️', desc: 'High-Res Aerial Imagery' },
+    { id: 'carto-dark' as BasemapStyle, label: 'Dark Mode', icon: '🌙', desc: 'Sleek Dark Canvas' },
+    { id: 'carto-light' as BasemapStyle, label: 'Light Mode', icon: '☀️', desc: 'Clean Minimalist' },
+    { id: 'topo' as BasemapStyle, label: 'Topographic', icon: '🏔️', desc: 'Terrain & Elevation' },
   ];
 
   const activeStyleConfig = MAP_STYLES.find((s) => s.id === currentBasemap) || MAP_STYLES[0];
@@ -742,9 +752,10 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         });
 
         // Add Tile Layer
-        const basemapConfig = BASEMAP_TILES[currentBasemap] || BASEMAP_TILES['carto-light'];
+        const basemapConfig = BASEMAP_TILES[currentBasemap] || BASEMAP_TILES['osm'];
         const tileLayer = L.tileLayer(basemapConfig.url, {
-          maxZoom: 19,
+          maxZoom: basemapConfig.maxZoom || 22,
+          maxNativeZoom: basemapConfig.maxNativeZoom || 19,
           subdomains: basemapConfig.subdomains || ['a', 'b', 'c'],
           attribution: basemapConfig.attribution,
           crossOrigin: 'anonymous',
@@ -1159,9 +1170,10 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         mapInstanceRef.current.removeLayer(tileLayerRef.current);
       }
 
-      const config = BASEMAP_TILES[currentBasemap] || BASEMAP_TILES['carto-dark'];
+      const config = BASEMAP_TILES[currentBasemap] || BASEMAP_TILES['osm'];
       const newTileLayer = L.tileLayer(config.url, {
-        maxZoom: 19,
+        maxZoom: config.maxZoom || 22,
+        maxNativeZoom: config.maxNativeZoom || 19,
         subdomains: config.subdomains || ['a', 'b', 'c'],
         attribution: config.attribution,
         crossOrigin: 'anonymous',

@@ -1,4 +1,4 @@
-# MapForge & Cadastral Studio (v3.1.4) — Technical Design, Architecture & Testing Guide
+# MapForge & Cadastral Studio (v3.1.5) — Technical Design, Architecture & Testing Guide
 
 ---
 
@@ -8,14 +8,15 @@
 
 Historically, geomatics engineers and licensed surveyors across Ghana and West Africa relied on heavyweight desktop CAD suites (AutoCAD, Civil 3D, Carlson Survey) or desktop GIS (ArcGIS, QGIS) alongside standalone coordinate transformation utilities to draft statutory site plans for the **Lands Commission (Survey and Mapping Division)**. 
 
-MapForge v3.1.4 transforms this landscape by integrating:
+MapForge v3.1.5 transforms this landscape by integrating:
 1. **Full-Featured Surveying CAD Canvas:** Complete with grid snapping (1,000 ft / 500 ft / 100 ft), vertex snapping, live distance measurements, boundary polylines, movable beacons, and pan/zoom navigation.
 2. **Advanced CAD Modification & OSNAP Suite:** Move, Copy, Rotate around base points, Trim lines at intersecting boundaries, Extend lines to targets, Offset / Setbacks, Split lines with intermediate beacons, Join connected segments, plus visual Object Snaps (Endpoints 🟩, Midpoints 🔺, Intersections ❌, Polar Tracking 🔶 at $15^\circ/30^\circ/45^\circ/90^\circ$).
 3. **COGO & Traverse Surveying Engine:** Forward traverse radiation ($dE = \text{Dist} \cdot \sin(\theta)$, $dN = \text{Dist} \cdot \cos(\theta)$), inverse bearing and distance calculations with back-bearings, Bowditch (Compass) Rule traverse closure adjustment, 50 ft statutory road setbacks, and proportional parcel subdivisions.
 4. **AutoCAD DXF Interoperability:** Full bidirectional export and import of standard AutoCAD R12 ASCII DXF files with structured survey layers (`SURVEY_BOUNDARY`, `BEACONS`, `BEACON_LABELS`, `BEARINGS_DISTANCES`, `GRID_NET`, `SETBACKS_BUFFERS`).
-5. **Statutory Cadastral Site Plan Studio (A4–A0 with Scale Grid Controls):** Standard site plans featuring dynamic scale selector ($1:1,250$ to $1:100,000$), automatic grid interval calibration ($2,000\text{ ft}$, $1,000\text{ ft}$, $500\text{ ft}$, $250\text{ ft}$, $100\text{ ft}$), custom starting/ending Eastings and Northings ($E_{\min}, E_{\max}, N_{\min}, N_{\max}$), paper size auto-centralization, movable True North arrow, movable boundary data table, and editable licensed surveyor marginalia.
-6. **Dual Mode Architecture:** Seamless toggle between **Web GIS Mode** (Leaflet satellite imagery and spatial overlays) and **Cadastral Studio (CAD)**.
-7. **Empirically Validated EPSG:2136 Engine:** Based on published research by **Isaac Tetteh-Apotey** (*"Bridging the Desktop-Mobile Divide: Regional Optimization of Ghana's National Grid for Mobile and Web Applications"*, **DOI: [10.5281/zenodo.18133088](https://zenodo.org/doi/10.5281/zenodo.18133088)**).
+5. **Statutory Cadastral Site Plan Studio (A4–A0 with Scale Grid Controls):** Standard site plans featuring dynamic scale selector ($1:1,250$ to $1:100,000$), automatic grid interval calibration ($2,000\text{ ft}$, $1,000\text{ ft}$, $500\text{ ft}$, $250\text{ ft}$, $100\text{ ft}$), custom starting/ending Eastings and Northings ($E_{\min}, E_{\max}, N_{\min}, N_{\max}$), paper size auto-centralization (3-step extent, centroid, and grid intersection math), movable True North arrow, movable boundary data table, movable grid text annotations with grid line extensions, and editable licensed surveyor marginalia.
+6. **Cadastral Canvas Mouse Scroll Zoom & Mobile Auto-Fit:** Smooth scroll wheel zooming on the plan preview canvas, responsive minimum complete view on mobile with 0 clipping, and touch long-press (450ms with haptics) for on-the-fly beacon label editing and repositioning.
+7. **Dual Mode Architecture & High-Resolution Tile Management:** Seamless toggle between **Web GIS Mode** (OpenStreetMap default, satellite imagery with zoom/resolution limit guards) and **Cadastral Studio (CAD)**.
+8. **Empirically Validated EPSG:2136 Engine:** Based on published research by **Isaac Tetteh-Apotey** (*"Bridging the Desktop-Mobile Divide: Regional Optimization of Ghana's National Grid for Mobile and Web Applications"*, **DOI: [10.5281/zenodo.18133088](https://zenodo.org/doi/10.5281/zenodo.18133088)**).
 
 ---
 
@@ -393,7 +394,7 @@ CMD ["nginx", "-g", "daemon off;"]
 
 ---
 
-## 8. Evolutionary Project History (v1.0.0 to v3.1.4)
+## 8. Evolutionary Project History (v1.0.0 to v3.1.5)
 
 | Version | Release Focus | Key Capabilities Introduced |
 | :--- | :--- | :--- |
@@ -402,7 +403,8 @@ CMD ["nginx", "-g", "daemon off;"]
 | **v2.1.0 – v2.1.1** | *Cadastral Site Plan Studio* | - Lands Commission (Survey & Mapping Division) A4/A3 standard site plans.<br/>- Movable True North arrow and movable boundary schedule table.<br/>- 4-grid line intersection neatlines (1,000 ft / 500 ft multiples).<br/>- Dynamic footer column resizing and universal text editing. |
 | **v3.0.0** | *CAD & COGO Foundation* | - Dual Mode Switcher (Web GIS & Cadastral CAD Studio).<br/>- Vector CAD drafting canvas with grid & vertex snaps.<br/>- Surveyor COGO calculations (radiation, inverse, Bowditch adjustment, setbacks, subdivision).<br/>- AutoCAD R12 DXF export/import & elevation profiles. |
 | **v3.1.0 – v3.1.3** | *Advanced CAD Editing & OSNAP Suite* | - **Advanced CAD Editing Engine**: Move, Copy, Rotate around base points, Trim lines at intersecting boundaries, Extend lines to targets, Offset / Setbacks, Split lines with intermediate beacons, and Join connected segments.<br/>- **Multi-Mode Snap Engine (OSNAP)**: Visual indicators for Endpoints (🟩), Midpoints (🔺), Intersections (❌), Polar Angle Tracking (🔶) at $15^\circ/30^\circ/45^\circ/90^\circ$, and Ghana Grid snaps.<br/>- **Interactive Right-Click Context Menu**: Instant contextual menu for beacons, lines, parcels, and canvas with properties inspection, radiation, inverse, and geometric transforms.<br/>- **Movable & Resizable CAD Terminal**: Height dragging handle, floating undock window, command history traversal, and command pipeline. |
-| **v3.1.4** *(Current)* | *Scale Intervals & Grid Coordinate Control* | - **Cadastral Scale Selector**: 1:1,250 to 1:100,000 with automatic grid interval recalculation ($1:1,250 \rightarrow 2,000\text{ ft}$, $1:2,500 \rightarrow 1,000\text{ ft}$, $1:5,000 \rightarrow 500\text{ ft}$, $1:10,000 \rightarrow 250\text{ ft}$, $1:25,000 \rightarrow 100\text{ ft}$).<br/>- **Starting & Ending Easting/Northing Controls**: Direct numeric inputs ($E_{\min}, E_{\max}, N_{\min}, N_{\max}$) for custom grid bounding and tightly wrapping plot boundaries.<br/>- **Paper Formats (A4–A0) Auto-Centralization**: Single-click auto-centering across sheet formats.<br/>- **Plot Extent & Centroid Diagnostic**: Live validation badge confirming parcel centralization. |
+| **v3.1.4** | *Scale Intervals & Grid Coordinate Control* | - **Cadastral Scale Selector**: 1:1,250 to 1:100,000 with automatic grid interval recalculation ($1:1,250 \rightarrow 2,000\text{ ft}$, $1:2,500 \rightarrow 1,000\text{ ft}$, $1:5,000 \rightarrow 500\text{ ft}$, $1:10,000 \rightarrow 250\text{ ft}$, $1:25,000 \rightarrow 100\text{ ft}$).<br/>- **Starting & Ending Easting/Northing Controls**: Direct numeric inputs ($E_{\min}, E_{\max}, N_{\min}, N_{\max}$) for custom grid bounding and tightly wrapping plot boundaries.<br/>- **Paper Formats (A4–A0) Auto-Centralization**: Single-click auto-centering across sheet formats.<br/>- **Plot Extent & Centroid Diagnostic**: Live validation badge confirming parcel centralization. |
+| **v3.1.5** *(Current)* | *Canvas Zoom, Mobile Experience & Movable Grid Annotations* | - **Canvas Mouse Scroll Zoom & Mobile Auto-Fit**: Mouse wheel zooming inside the cadastral plan generator canvas with responsive auto-fit scaling on mobile guaranteeing zero plan clipping upon launch.<br/>- **Mobile Long-Tap Label Editing**: 450ms long-press with haptic vibration feedback for editing beacon names and dragging pillar positions away from dense geometry.<br/>- **Movable Grid Coordinate Text & Line Extension**: Freehand dragging of Easting/Northing grid numbers with automatic grid line extension to meet moved labels.<br/>- **3-Step Centroid & Grid Centralization**: Extent-centroid-grid mapping algorithm.<br/>- **Default OpenStreetMap Basemap**: Defaulting to OSM and protecting against Esri World Imagery maxZoom/resolution limits. |
 
 ---
 

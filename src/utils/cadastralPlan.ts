@@ -127,6 +127,12 @@ export interface CadastralPlanConfig {
   gridMarginLeft?: number; // Custom left margin (px, default: 60)
   gridMarginRight?: number; // Custom right margin (px, default: 60)
 
+  // Movable Grid Coordinate Text & Extension Controls (v3.1.5)
+  gridTextOffsets?: Record<string, { x: number; y: number }>; // Custom px offsets for specific grid labels (e.g. top_1311000, left_390000)
+  gridLineExtension?: number; // Custom extension/overshoot of grid lines beyond neatline (px, default: 14)
+  extendGridLinesToText?: boolean; // When true, grid line ends automatically extend to touch/hit the grid coordinate texts
+  selectedGridTextRef?: string | null; // Selected grid text reference identifier
+
   // Footer Column Widths & Editable Bottom Section Elements
   footerColumnWidths?: [number, number, number]; // e.g. [38, 36, 26] (Column 2 expanded to the right)
   surveyorDeclarationPrefix?: string; // "I,"
@@ -342,43 +348,73 @@ export function getGridLinesForPaperSize(config: CadastralPlanConfig): GridLines
   };
 }
 
+export interface AutoCentralizationResult {
+  eastingMin: number;
+  eastingMax: number;
+  northingMin: number;
+  northingMax: number;
+  interval: number;
+  plotExtents: {
+    minE: number;
+    maxE: number;
+    minN: number;
+    maxN: number;
+  };
+  plotCenter: {
+    easting: number;
+    northing: number;
+  };
+  nearestGridIntersection: {
+    easting: number;
+    northing: number;
+  };
+  cellsX: number;
+  cellsY: number;
+}
+
 /**
  * Given beacons, paper size, and scale, compute optimal starting and ending
- * Eastings and Northings so the plot is nicely centralized inside the layout frame.
+ * Eastings and Northings so the plot is accurately centralized inside the layout frame (v3.1.5).
+ * 
+ * Auto Centralization Logic:
+ * 1. Find plot extents (min/max Easting and Northing)
+ * 2. Calculate plot center
+ * 3. Determine nearest grid intersection
+ * 4. Symmetric multi-cell framing around nearest grid intersection
  */
 export function computeGridBoundsForPaperAndScale(
   beacons: { eastingFt: number; northingFt: number }[],
   paperSize: CadastralPaperSize = 'A4',
   scaleRatio: number = 2500,
   customInterval?: number
-): {
-  eastingMin: number;
-  eastingMax: number;
-  northingMin: number;
-  northingMax: number;
-  interval: number;
-} {
+): AutoCentralizationResult {
   const interval = customInterval || getGridIntervalForScale(scaleRatio);
   const { cellsX, cellsY } = getGridCellCountForPaperSize(paperSize);
 
   if (beacons.length === 0) {
     const defaultCenterE = 1311500;
     const defaultCenterN = 390500;
-    const baseE = Math.floor(defaultCenterE / interval) * interval;
-    const baseN = Math.floor(defaultCenterN / interval) * interval;
+    const nearestE = Math.round(defaultCenterE / interval) * interval;
+    const nearestN = Math.round(defaultCenterN / interval) * interval;
     const extraLeft = Math.floor((cellsX - 1) / 2);
     const extraBottom = Math.floor((cellsY - 1) / 2);
-    const startE = baseE - extraLeft * interval;
-    const startN = baseN - extraBottom * interval;
+    const startE = Math.floor(defaultCenterE / interval) * interval - extraLeft * interval;
+    const startN = Math.floor(defaultCenterN / interval) * interval - extraBottom * interval;
     return {
       eastingMin: startE,
       eastingMax: startE + cellsX * interval,
       northingMin: startN,
       northingMax: startN + cellsY * interval,
       interval,
+      plotExtents: { minE: defaultCenterE, maxE: defaultCenterE, minN: defaultCenterN, maxN: defaultCenterN },
+      plotCenter: { easting: defaultCenterE, northing: defaultCenterN },
+      nearestGridIntersection: { easting: nearestE, northing: nearestN },
+      cellsX,
+      cellsY,
     };
   }
 
+  // 1. Find plot extents (min/max Easting and Northing)
   const eastings = beacons.map((b) => b.eastingFt);
   const northings = beacons.map((b) => b.northingFt);
 
@@ -387,38 +423,65 @@ export function computeGridBoundsForPaperAndScale(
   const minN = Math.min(...northings);
   const maxN = Math.max(...northings);
 
+  // 2. Calculate plot center
   const centerE = (minE + maxE) / 2;
   const centerN = (minN + maxN) / 2;
 
-  // Find nearest grid anchor to center
-  const anchorE = Math.floor(centerE / interval) * interval;
-  const anchorN = Math.floor(centerN / interval) * interval;
+  // 3. Determine nearest grid intersection
+  const nearestIntersectionE = Math.round(centerE / interval) * interval;
+  const nearestIntersectionN = Math.round(centerN / interval) * interval;
 
-  // Determine span in grid units
-  const extraLeft = Math.floor((cellsX - 1) / 2);
-  const extraBottom = Math.floor((cellsY - 1) / 2);
+  // 4. Position grid boundaries symmetrically based on paper cell count (A4=1x1, A3=2x2, A2=3x3, A1=5x5, A0=7x7)
+  let eastingMin: number;
+  let eastingMax: number;
+  let northingMin: number;
+  let northingMax: number;
 
-  let eastingMin = anchorE - extraLeft * interval;
-  let eastingMax = eastingMin + cellsX * interval;
-  let northingMin = anchorN - extraBottom * interval;
-  let northingMax = northingMin + cellsY * interval;
+  if (cellsX === 1) {
+    // Single 1x1 cell (Standard A4): Place containing cell so plot center is inside
+    const baseE = Math.floor(centerE / interval) * interval;
+    eastingMin = baseE;
+    eastingMax = baseE + interval;
+  } else if (cellsX % 2 === 0) {
+    // Even cells (e.g. A3: 2x2): Center the nearest grid intersection exactly at the layout's center crosshair
+    const halfSpanX = (cellsX / 2) * interval;
+    eastingMin = nearestIntersectionE - halfSpanX;
+    eastingMax = nearestIntersectionE + halfSpanX;
+  } else {
+    // Odd multi-cell (e.g. A2: 3x3, A1: 5x5, A0: 7x7): Center symmetrically around nearest grid line
+    const extraLeft = Math.floor((cellsX - 1) / 2);
+    const baseE = Math.floor(centerE / interval) * interval;
+    eastingMin = baseE - extraLeft * interval;
+    eastingMax = eastingMin + cellsX * interval;
+  }
 
-  // If plot bounds exceed current grid, adjust start/end
+  if (cellsY === 1) {
+    const baseN = Math.floor(centerN / interval) * interval;
+    northingMin = baseN;
+    northingMax = baseN + interval;
+  } else if (cellsY % 2 === 0) {
+    const halfSpanY = (cellsY / 2) * interval;
+    northingMin = nearestIntersectionN - halfSpanY;
+    northingMax = nearestIntersectionN + halfSpanY;
+  } else {
+    const extraBottom = Math.floor((cellsY - 1) / 2);
+    const baseN = Math.floor(centerN / interval) * interval;
+    northingMin = baseN - extraBottom * interval;
+    northingMax = northingMin + cellsY * interval;
+  }
+
+  // Expand boundaries if plot extents extend outside current grid boundaries
   while (minE < eastingMin) {
     eastingMin -= interval;
-    eastingMax -= interval;
   }
   while (maxE > eastingMax) {
-    eastingMin += interval;
     eastingMax += interval;
   }
 
   while (minN < northingMin) {
     northingMin -= interval;
-    northingMax -= interval;
   }
   while (maxN > northingMax) {
-    northingMin += interval;
     northingMax += interval;
   }
 
@@ -428,6 +491,11 @@ export function computeGridBoundsForPaperAndScale(
     northingMin,
     northingMax,
     interval,
+    plotExtents: { minE, maxE, minN, maxN },
+    plotCenter: { easting: centerE, northing: centerN },
+    nearestGridIntersection: { easting: nearestIntersectionE, northing: nearestIntersectionN },
+    cellsX: Math.max(1, Math.round((eastingMax - eastingMin) / interval)),
+    cellsY: Math.max(1, Math.round((northingMax - northingMin) / interval)),
   };
 }
 
@@ -468,7 +536,7 @@ export function calculateParcelArea(beacons: { eastingFt: number; northingFt: nu
 /**
  * Given a set of parcel points, compute the ideal standard 4-grid intersection box.
  * Standard intervals: 1000 ft (Primary) or 500 ft (Intermediate).
- * The plot will be approximately centered inside the square formed by the 4 intersecting grid lines.
+ * The plot will be accurately centered inside the square formed by the 4 intersecting grid lines (v3.1.5).
  */
 export function computeAutoGridIntersection(
   beacons: { eastingFt: number; northingFt: number }[],
@@ -480,69 +548,13 @@ export function computeAutoGridIntersection(
   northingMax: number;
   interval: number;
 } {
-  if (beacons.length === 0) {
-    return {
-      eastingMin: 1311000,
-      eastingMax: 1312000,
-      northingMin: 390000,
-      northingMax: 391000,
-      interval: 1000,
-    };
-  }
-
-  const eastings = beacons.map((b) => b.eastingFt);
-  const northings = beacons.map((b) => b.northingFt);
-
-  const minE = Math.min(...eastings);
-  const maxE = Math.max(...eastings);
-  const minN = Math.min(...northings);
-  const maxN = Math.max(...northings);
-
-  const centerE = (minE + maxE) / 2;
-  const centerN = (minN + maxN) / 2;
-
-  const spanE = maxE - minE;
-  const spanN = maxN - minN;
-
-  // If span is large, choose interval that encloses it with 4 grid lines
-  let usedInterval = interval;
-  if (spanE > 900 || spanN > 900) {
-    if (interval === 500) usedInterval = 1000;
-    else if (interval === 1000 && (spanE > 1800 || spanN > 1800)) usedInterval = 2000;
-  }
-
-  // Anchor to standard grid multiples (e.g., multiples of 1000 or 500)
-  const baseE = Math.floor(centerE / usedInterval) * usedInterval;
-  const baseN = Math.floor(centerN / usedInterval) * usedInterval;
-
-  let eastingMin = baseE;
-  let eastingMax = baseE + usedInterval;
-  let northingMin = baseN;
-  let northingMax = baseN + usedInterval;
-
-  // Verify plot is within this single 4-line cell. If center is biased, adjust
-  if (minE < eastingMin) {
-    eastingMin -= usedInterval;
-    eastingMax -= usedInterval;
-  } else if (maxE > eastingMax) {
-    eastingMin += usedInterval;
-    eastingMax += usedInterval;
-  }
-
-  if (minN < northingMin) {
-    northingMin -= usedInterval;
-    northingMax -= usedInterval;
-  } else if (maxN > northingMax) {
-    northingMin += usedInterval;
-    northingMax += usedInterval;
-  }
-
+  const res = computeGridBoundsForPaperAndScale(beacons, 'A4', 2500, interval);
   return {
-    eastingMin,
-    eastingMax,
-    northingMin,
-    northingMax,
-    interval: usedInterval,
+    eastingMin: res.eastingMin,
+    eastingMax: res.eastingMax,
+    northingMin: res.northingMin,
+    northingMax: res.northingMax,
+    interval: res.interval,
   };
 }
 

@@ -19,12 +19,12 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
 
   const steps = [
     {
-      title: '1. Dual Workspace Modes (v3.1.4)',
+      title: '1. Dual Workspace Modes (v3.1.5)',
       icon: <Compass className="w-5 h-5 text-amber-400" />,
       content: (
         <div className="space-y-2.5 text-xs leading-relaxed text-slate-300">
           <p>
-            MapForge v3.1.4 introduces a dedicated <strong className="text-amber-300">Dual Mode Switcher</strong> in the top header:
+            MapForge v3.1.5 introduces a dedicated <strong className="text-amber-300">Dual Mode Switcher</strong> in the top header:
           </p>
           <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-[11px]">
             <div className="flex items-center justify-between text-slate-200">
@@ -140,7 +140,13 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
           </p>
           <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
             <li>
-              <strong className="text-emerald-400">Scale & Grid Interval Auto-Adjustment (v3.1.4):</strong> Choose scales from 1:1,250 (2,000 ft grid), 1:2,500 (1,000 ft grid), 1:5,000 (500 ft grid), 1:10,000 (250 ft grid) up to 1:100,000 with automatic recalculation.
+              <strong className="text-emerald-400">Scale & Grid Interval Auto-Adjustment (v3.1.5):</strong> Choose scales from 1:1,250 (2,000 ft grid), 1:2,500 (1,000 ft grid), 1:5,000 (500 ft grid), 1:10,000 (250 ft grid) up to 1:100,000 with automatic recalculation.
+            </li>
+            <li>
+              <strong className="text-cyan-400">Movable Grid Text & Line Extension (v3.1.5):</strong> Drag Easting and Northing coordinate labels freely, with automated leader/extension lines connecting to shifted annotations.
+            </li>
+            <li>
+              <strong className="text-purple-400">Canvas Scroll Zoom & Mobile Auto-Fit (v3.1.5):</strong> Mouse wheel zoom, mobile unclipped responsive preview, and long-press (450ms) beacon label renaming.
             </li>
             <li>
               <strong className="text-amber-400">Custom Starting & Ending Eastings/Northings:</strong> Specify exact start/end grid coordinates in the Grid Setup tab to customize layout grid boundaries, centralize plots on large sheets (A3 to A0), or let the system auto-center.
