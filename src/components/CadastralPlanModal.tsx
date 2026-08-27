@@ -25,12 +25,14 @@ import {
   BeaconEntry,
   calculateParcelArea,
   computeAutoGridIntersection,
+  computeGridBoundsForPaperAndScale,
   generateBoundarySchedule,
   CadastralTableColumn,
   CustomTableRow,
   CadastralBoundaryScheduleRow,
   calculateBearingAndDistance,
   getGridLinesForPaperSize,
+  getGridIntervalForScale,
   formatBearingDMS,
   formatDistanceFt,
 } from '../utils/cadastralPlan';
@@ -407,16 +409,29 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     setConfig((prev) => ({ ...prev, ...updated }));
   };
 
-  // Auto-center 4 Grid Lines calculations
-  const handleAutoCenterGrid = (interval: number) => {
-    const autoGrid = computeAutoGridIntersection(config.beacons, interval);
+  // Auto-center Grid Lines calculations with paper format and scale support (v3.1.4)
+  const handleAutoCenterGrid = (interval?: number, scaleRatio?: number, paperSize?: CadastralPaperSize) => {
+    const targetPaper = paperSize || config.paperSize || 'A4';
+    const targetScale = scaleRatio || config.scaleRatio || 2500;
+    const targetInterval = interval || config.gridInterval || getGridIntervalForScale(targetScale);
+
+    const autoGrid = computeGridBoundsForPaperAndScale(
+      config.beacons,
+      targetPaper,
+      targetScale,
+      targetInterval
+    );
+
     setConfig((prev) => ({
       ...prev,
+      paperSize: targetPaper,
+      scaleRatio: targetScale,
+      scaleText: `Scale 1 : ${targetScale.toLocaleString()}`,
       eastingMin: autoGrid.eastingMin,
       eastingMax: autoGrid.eastingMax,
       northingMin: autoGrid.northingMin,
       northingMax: autoGrid.northingMax,
-      gridInterval: interval,
+      gridInterval: targetInterval,
     }));
   };
 
@@ -881,7 +896,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                           key={paper.id}
                           type="button"
                           onClick={() => {
-                            handleUpdateConfig({ paperSize: paper.id });
+                            handleAutoCenterGrid(config.gridInterval, config.scaleRatio, paper.id);
                             setShowPaperMenu(false);
                           }}
                           className={`w-full px-2.5 py-1.5 rounded-xl text-xs flex items-center justify-between font-mono transition-colors cursor-pointer ${

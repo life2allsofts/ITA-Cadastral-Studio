@@ -19,12 +19,12 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
 
   const steps = [
     {
-      title: '1. Dual Workspace Modes (v3.1.3)',
+      title: '1. Dual Workspace Modes (v3.1.4)',
       icon: <Compass className="w-5 h-5 text-amber-400" />,
       content: (
         <div className="space-y-2.5 text-xs leading-relaxed text-slate-300">
           <p>
-            MapForge v3.1.3 introduces a dedicated <strong className="text-amber-300">Dual Mode Switcher</strong> in the top header:
+            MapForge v3.1.4 introduces a dedicated <strong className="text-amber-300">Dual Mode Switcher</strong> in the top header:
           </p>
           <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-[11px]">
             <div className="flex items-center justify-between text-slate-200">
@@ -131,7 +131,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       ),
     },
     {
-      title: '6. Cadastral Site Plan Studio (A4/A3 Standard)',
+      title: '6. Cadastral Site Plan Studio (A4–A0 Standard & Custom Grid Setup)',
       icon: <FileText className="w-5 h-5 text-pink-400" />,
       content: (
         <div className="space-y-2 text-xs leading-relaxed text-slate-300">
@@ -140,16 +140,16 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
           </p>
           <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
             <li>
-              <strong className="text-pink-400">Adjustable Footer Columns & Expanded Seal:</strong> Drag the vertical borders between footer columns to dynamically adjust column widths. The Approved Seal column is cleanly expanded to the right and left completely empty for official physical stamping.
+              <strong className="text-emerald-400">Scale & Grid Interval Auto-Adjustment (v3.1.4):</strong> Choose scales from 1:1,250 (2,000 ft grid), 1:2,500 (1,000 ft grid), 1:5,000 (500 ft grid), 1:10,000 (250 ft grid) up to 1:100,000 with automatic recalculation.
             </li>
             <li>
-              <strong className="text-amber-400">Universal Bottom Section Editing:</strong> Every text element in the footer—licensed surveyor declaration, dates, license numbers, signature lines, approval titles, and regional surveyor codes—is fully editable on double-click.
+              <strong className="text-amber-400">Custom Starting & Ending Eastings/Northings:</strong> Specify exact start/end grid coordinates in the Grid Setup tab to customize layout grid boundaries, centralize plots on large sheets (A3 to A0), or let the system auto-center.
+            </li>
+            <li>
+              <strong className="text-pink-400">Adjustable Footer Columns & Expanded Seal:</strong> Drag vertical borders between footer columns to dynamically adjust widths. Approved Seal column is cleanly formatted for official physical stamping.
             </li>
             <li>
               <strong className="text-cyan-400">Movable Table & North Arrow:</strong> Lift and drag both the Plan Data table and the True North arrow anywhere on the cadastral canvas without clipping.
-            </li>
-            <li>
-              <strong className="text-emerald-400">Intersecting Grid Lines:</strong> 4-grid line intersection geometry centered on standard 1,000 ft or 500 ft multiples.
             </li>
           </ul>
         </div>

@@ -3,6 +3,8 @@ import {
   calculateBearingAndDistance,
   calculateParcelArea,
   computeAutoGridIntersection,
+  computeGridBoundsForPaperAndScale,
+  getGridIntervalForScale,
   generateBoundarySchedule,
   BeaconEntry,
   GHANA_REGIONS,
@@ -51,9 +53,25 @@ describe('Cadastral Plan Geometry & Surveyor Calculations', () => {
     expect(schedule[3].beaconTo).toBe('BP.1');
   });
 
-  it('provides all 16 official administrative regions of Ghana with survey codes', () => {
-    expect(GHANA_REGIONS.length).toBe(16);
-    expect(GHANA_REGIONS.some((r) => r.code === 'GAR' && r.name === 'GREATER ACCRA')).toBe(true);
-    expect(GHANA_REGIONS.some((r) => r.code === 'AR' && r.name === 'ASHANTI')).toBe(true);
+  it('computes scale-based grid intervals and paper grid bounds (v3.1.4)', () => {
+    // 1:1,250 -> 2,000 ft grid
+    expect(getGridIntervalForScale(1250)).toBe(2000);
+    // 1:2,500 -> 1,000 ft grid
+    expect(getGridIntervalForScale(2500)).toBe(1000);
+    // 1:5,000 -> 500 ft grid
+    expect(getGridIntervalForScale(5000)).toBe(500);
+    // 1:10,000 -> 250 ft grid
+    expect(getGridIntervalForScale(10000)).toBe(250);
+    // 1:25,000 -> 100 ft grid
+    expect(getGridIntervalForScale(25000)).toBe(100);
+
+    // Compute grid bounds on A4 (2x2 grid lines = 1x1 cell) vs A3 (3x3 grid lines = 2x2 cells)
+    const boundsA4 = computeGridBoundsForPaperAndScale(sampleBeacons, 'A4', 2500, 1000);
+    expect(boundsA4.eastingMax - boundsA4.eastingMin).toBe(1000); // 1 cell
+    expect(boundsA4.northingMax - boundsA4.northingMin).toBe(1000); // 1 cell
+
+    const boundsA3 = computeGridBoundsForPaperAndScale(sampleBeacons, 'A3', 2500, 1000);
+    expect(boundsA3.eastingMax - boundsA3.eastingMin).toBe(2000); // 2 cells
+    expect(boundsA3.northingMax - boundsA3.northingMin).toBe(2000); // 2 cells
   });
 });

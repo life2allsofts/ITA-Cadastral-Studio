@@ -1,10 +1,10 @@
 # MapForge & Cadastral Studio 🗺️📐
 
-**The Professional Web GIS & Cadastral Surveying CAD Studio — with Seamless Ghana Grid (EPSG:2136), Surveyor COGO Suite, Bowditch Traverse Adjustment, AutoCAD DXF Interoperability, and Statutory Lands Commission Site Plan Generator**
+**The Professional Web GIS & Cadastral Surveying CAD Studio — with Seamless Ghana Grid (EPSG:2136), Surveyor COGO Suite, Bowditch Traverse Adjustment, AutoCAD DXF Interoperability, Advanced CAD OSNAP Tools, and Statutory Lands Commission Site Plan Generator**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-3.0.0-emerald.svg)](https://github.com/life2allsofts/MapForge)
-[![Tests](https://img.shields.io/badge/Tests-24%20Passing-brightgreen.svg)](https://github.com/life2allsofts/MapForge)
+[![Version](https://img.shields.io/badge/Version-3.1.4-emerald.svg)](https://github.com/life2allsofts/MapForge)
+[![Tests](https://img.shields.io/badge/Tests-38%20Passing-brightgreen.svg)](https://github.com/life2allsofts/MapForge)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Leaflet](https://img.shields.io/badge/Leaflet-GIS_Mapping-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com/)
@@ -19,12 +19,13 @@
 ## 📋 Table of Contents
 
 - [Overview](#-overview)
-- [What's New in Version 3.0.0](#-whats-new-in-version-300)
+- [What's New in Version 3.1.4](#-whats-new-in-version-314)
 - [Workspace Modes: GIS vs CAD Studio](#-workspace-modes-gis-vs-cad-studio)
 - [Cadastral Studio CAD Capabilities](#-cadastral-studio-cad-capabilities)
+- [Advanced CAD Modification & OSNAP Engine](#-advanced-cad-modification--osnap-engine)
 - [Surveyor COGO & Traverse Calculations](#-surveyor-cogo--traverse-calculations)
 - [AutoCAD DXF & Elevation Profiles](#-autocad-dxf--elevation-profiles)
-- [Statutory Cadastral Site Plan Studio (A4/A3)](#-statutory-cadastral-site-plan-studio-a4a3)
+- [Statutory Cadastral Site Plan Studio (A4–A0 & Scale Grid Controls)](#-statutory-cadastral-site-plan-studio-a4a0--scale-grid-controls)
 - [Dual Grid Overlays (EPSG:2136 & WGS84)](#-dual-grid-overlays-epsg2136--wgs84)
 - [Research & Standards](#-research--standards)
 - [How to Run Locally & Execute Tests](#-how-to-run-locally--execute-tests)
@@ -38,35 +39,32 @@
 **MapForge** bridges the desktop-mobile and GIS-CAD divide for geomatics engineers, licensed surveyors, cartographers, and land administrators. It brings desktop-caliber CAD surveying workflows directly into a fast, modern browser interface while preserving statutory compliance with the **Survey and Mapping Division of the Lands Commission (Ghana)** and standard CAD tools (AutoCAD, Civil 3D, QGIS, Carlson Survey).
 
 ### Key Highlights
-- 📐 **Dedicated Cadastral Studio CAD Workspace (v3.0.0)**: Vector CAD stage with grid snaps (1,000 ft / 500 ft / 100 ft), vertex snapping, distance measuring, movable beacons, rubber-band polylines, and pan/zoom navigation.
+- 📐 **Dedicated Cadastral Studio CAD Workspace**: Vector CAD stage with grid snaps (1,000 ft / 500 ft / 100 ft), vertex snapping, distance measuring, movable beacons, rubber-band polylines, and pan/zoom navigation.
+- 🧰 **Advanced CAD Tooling & OSNAP**: Move, Copy, Rotate, Trim, Extend, Offset/Setbacks, Split, Join, plus Object Snaps (Endpoint 🟩, Midpoint 🔺, Intersection ❌, Polar Tracking 🔶 at $15^\circ/30^\circ/45^\circ/90^\circ$).
 - 🧭 **Surveyor COGO Suite**: Forward traverse radiation ($dE = \text{Dist} \cdot \sin(\theta)$, $dN = \text{Dist} \cdot \cos(\theta)$), inverse bearing and distance with back-bearings, Bowditch compass rule traverse adjustment, 50 ft statutory road setbacks, and parcel subdivisions.
 - 💾 **Bidirectional AutoCAD DXF Interoperability**: Export and import standard AutoCAD R12 ASCII DXF files with structured layers (`SURVEY_BOUNDARY`, `BEACONS`, `BEACON_LABELS`, `BEARINGS_DISTANCES`, `GRID_NET`, `SETBACKS_BUFFERS`).
 - ⛰️ **Elevation Profile Generator**: Cross-sectional terrain profiles along boundary transects with chainage stations (`0+00`, `1+50`), slope gradients (%), and min/max elevation deltas.
-- 📜 **Lands Commission Statutory Site Plan Studio**: Standard A4/A3 site plans with 4-grid line intersections, movable True North arrow, movable boundary data table, scale bar, and editable surveyor marginalia.
-- 💻 **Surveyor CLI Terminal**: Fast, keyboard-driven command prompt for radiating points, executing traverse adjustments, and computing inverse bearings.
+- 📜 **Lands Commission Statutory Site Plan Studio (A4–A0)**: Standard site plans with scale selector ($1:1,250$ to $1:100,000$), dynamic grid interval calculation ($2,000\text{ ft}$, $1,000\text{ ft}$, $500\text{ ft}$, $250\text{ ft}$, $100\text{ ft}$), custom starting/ending Eastings and Northings, auto-centralization, movable True North arrow, movable boundary data table, scale bar, and editable surveyor marginalia.
+- 💻 **Surveyor CLI Terminal**: Resizable, floating command console for radiating points, executing traverse adjustments, and computing inverse bearings.
 
 ---
 
-## 🚀 What's New in Version 3.0.0
+## 🚀 What's New in Version 3.1.4
 
-1. **Dual Workspace Architecture (Web GIS + CAD Studio)**:
-   - Compact, space-efficient header with a dedicated **Mode Switcher** to toggle seamlessly between **Web GIS Mode** (Leaflet satellite basemaps) and **Cadastral Studio (CAD)**.
-2. **Interactive Vector CAD Drafting Canvas**:
-   - High-precision SVG drafting environment with pan, zoom, grid snaps (1,000 ft, 500 ft, 100 ft), vertex snapping, distance measuring, and multi-beacon drag-and-drop.
-3. **Surveyor COGO Engine**:
-   - **Traverse Radiation**: Radiate new boundary pillars from any base point using Whole Circle Bearing (`D° M' S"`) and horizontal distance.
-   - **Bowditch Compass Rule Adjustment**: Calculate linear misclosure, angular closure, precision ratios (e.g., `1:15,000`), and automatically distribute corrections.
-   - **Inverse Bearing & Distance**: Instant forward bearing, back bearing ($+180^\circ$), $\Delta E$, $\Delta N$, and distance between any two stations.
-   - **Statutory Road Setbacks**: Generate 50 ft road reservation buffer lines along centerlines.
-   - **Parcel Subdivision**: Proportionally split plots into equal parcels.
-4. **AutoCAD DXF R12 Export & Ingestion**:
-   - Export and import CAD drawings with dedicated layers and clean typography for AutoCAD, Civil 3D, and QGIS.
-5. **Elevation Profile Generator**:
-   - Compute engineering chainage stations, elevation changes, and terrain slope percentages along boundary lines.
-6. **Surveyor CLI Terminal**:
-   - Interactive bottom console supporting commands like `RAD 124-30-15 450 BP.2`, `INV BP.1 BP.2`, `BOWDITCH`, `SETBACK 50`, `SUBDIV 2`, `DXF`, and `HELP`.
-7. **Automated Vitest Test Suite**:
-   - 24 automated unit tests verifying Ghana Grid transformations, cadastral geometry, COGO math, DXF parsing, elevation profiling, and file parsers.
+1. **Cadastral Scale Selector & Automatic Grid Interval Calibration**:
+   - Select standard cadastral scales from **1:1,250**, **1:2,500** (statutory default), **1:5,000**, **1:10,000**, **1:25,000**, **1:50,000**, to **1:100,000**.
+   - Grid intervals automatically adapt ($1:1,250 \rightarrow 2,000\text{ ft}$, $1:2,500 \rightarrow 1,000\text{ ft}$, $1:5,000 \rightarrow 500\text{ ft}$, $1:10,000 \rightarrow 250\text{ ft}$, $1:25,000 \rightarrow 100\text{ ft}$).
+2. **Custom Starting & Ending Eastings and Northings ($E_{\min}, E_{\max}, N_{\min}, N_{\max}$)**:
+   - Dedicated numerical coordinate inputs in the Grid Setup tab allowing surveyors to set exact starting and ending grid coordinates to tightly bound plots or center parcels across large formats (A3–A0).
+3. **Paper Size Support (A4, A3, A2, A1, A0) & Auto-Centralize Calculation**:
+   - Single-click Auto-Centralize button that calculates beacon centroid and adjusts grid lines across paper formats.
+   - Diagnostic plot extent indicator confirming whether the parcel is properly centered inside the neatline grid.
+4. **Interactive Shift & Range Expanders**:
+   - Quick step buttons to shift grid lines East/West/North/South by 1 interval, or expand cells in X and Y dimensions.
+5. **Advanced CAD Modification Engine & OSNAP (v3.1.0 – v3.1.3)**:
+   - Precision CAD editing (Move, Copy, Rotate, Trim, Extend, Offset, Split, Join) with visual OSNAP glyphs and right-click context menus.
+6. **Automated Vitest Test Suite (38 Passing Tests)**:
+   - 38 unit tests verifying Ghana Grid transformations, cadastral geometry, scale-based grid intervals, paper bounds, COGO math, CAD editing tools, snap engine, DXF parsing, elevation profiling, and file parsers.
 
 ---
 
@@ -88,6 +86,33 @@
 
 ---
 
+## 🧰 Advanced CAD Modification & OSNAP Engine
+
+MapForge v3.1.4 features full geometric editing tools and precision Object Snaps (OSNAP):
+
+### 1. Interactive CAD Modification Suite
+- **Move**: Translate selected beacons, lines, or boundary parcels using a base point.
+- **Copy**: Duplicate entities with interactive displacement vectors.
+- **Rotate**: Rotate survey geometries around any chosen base station or centroid at arbitrary angles.
+- **Trim**: Trim boundary lines or polylines back to intersecting cut boundaries.
+- **Extend**: Extend survey lines cleanly to target boundary neatlines or control segments.
+- **Offset / Setbacks**: Generate statutory parallel buffer lines (e.g., 50 ft road reservations, 30 ft drainage offsets).
+- **Split**: Bisect lines and insert intermediate traverse pillars with automatic bearing/distance recomputation.
+- **Join**: Merge collinear or contiguous line segments into single continuous polylines.
+
+### 2. Multi-Mode Snap Engine (OSNAP)
+- **Endpoint Snap (🟩)**: Snaps cursor to beacon pillars and vertex endpoints.
+- **Midpoint Snap (🔺)**: Snaps to exact geometric centers of boundary legs.
+- **Intersection Snap (❌)**: Snaps to true mathematical intersections of boundary and construction lines.
+- **Polar Tracking (🔶)**: Guides drafting along $15^\circ, 30^\circ, 45^\circ, 60^\circ, 90^\circ$ radial increments.
+- **Ghana Grid Snaps**: Snaps to 1,000 ft, 500 ft, and 100 ft grid coordinates.
+
+### 3. Right-Click Context Menu & Movable Terminal
+- Right-click any entity (beacon, line, parcel) or the canvas background to trigger contextual menus (Properties, Radiation, Inverse, Delete, Zoom to Fit).
+- Resizable and undockable Surveyor CLI Terminal supporting drag-to-resize, floating windows, and command histories.
+
+---
+
 ## ⚡ Surveyor COGO & Traverse Calculations
 
 ### Forward Radiation Formula
@@ -102,14 +127,38 @@ $$\text{Linear Misclosure} = \sqrt{\Delta E_{\text{total}}^2 + \Delta N_{\text{t
 
 ---
 
-## 📜 Statutory Cadastral Site Plan Studio (A4/A3)
+## 📜 Statutory Cadastral Site Plan Studio (A4–A0 & Scale Grid Controls)
 
 MapForge produces official Cadastral Site Plans matching the guidelines of the **Survey and Mapping Division of the Lands Commission (Ghana)**:
-- **4-Grid Line Intersection Geometry**: Mathematically centers parcels within a 4-grid line square on standard 1,000 ft (or 500 ft) Ghana Grid multiples.
+
+### 1. Scale Selector & Grid Interval Auto-Adjustment (v3.1.4)
+- **Comprehensive Cadastral Scales**: Select standard ratios from **1:1,250**, **1:2,500** (statutory standard), **1:5,000**, **1:10,000**, **1:25,000**, **1:50,000**, to **1:100,000**.
+- **Automatic Interval Calibration**: Switching scales automatically adjusts grid line intervals:
+  - $1:1,250 \rightarrow 2,000\text{ ft grid}$
+  - $1:2,500 \rightarrow 1,000\text{ ft statutory default}$
+  - $1:5,000 \rightarrow 500\text{ ft grid}$
+  - $1:10,000 \rightarrow 250\text{ ft grid}$
+  - $1:25,000 \rightarrow 100\text{ ft grid}$
+  - $1:50,000 \rightarrow 50\text{ ft grid}$
+  - $1:100,000 \rightarrow 25\text{ ft grid}$
+
+### 2. Custom Starting & Ending Eastings/Northings
+- **Direct Grid Coordinate Control**: Directly enter exact values for **Starting Easting** ($E_{\min}$), **Ending Easting** ($E_{\max}$), **Starting Northing** ($N_{\min}$), and **Ending Northing** ($N_{\max}$).
+- **Tightly Bound Boundaries**: Ensure grid lines sit snugly around parcels and centralize plots on large paper sheets without manual math.
+- **Incremental Shift & Cell Steppers**: Step East/West/North/South by 1 interval, or add/subtract grid cells with single-click buttons.
+- **Plot Extents & Centroid Diagnostic**: Live validation badge indicating whether the parcel is properly centered inside the neatline grid.
+
+### 3. Multi-Paper Format Support (A4, A3, A2, A1, A0)
+- **A4 Sheets**: Standard 2x2 grid lines (1x1 central intersection cell).
+- **A3 Sheets**: 3x3 grid lines (2x2 cells) for large subdivisions.
+- **A2 to A0 Formats**: 4x4 to 7x7 grid networks for regional cadastral surveys.
+- **Auto-Centralize Calculation**: Single-click auto-centering computes beacon centroid and sets optimal grid bounds for any selected paper format and scale.
+
+### 4. Interactive Movable Elements & Live Marginalia
 - **Movable North Arrow & Data Table**: Drag and position the True North arrow and Plan Data table anywhere on the sheet without clipping.
 - **Adjustable Footer Columns**: Interactively resize footer column widths; Approved Seal column is expanded and completely clear for physical stamping.
 - **Universal Text Editing**: Double-click any text in the plan marginalia (surveyor declaration, license number, dates, regional surveyor codes) to edit in place.
-- **Isolated A4 Printing**: Clean print stylesheet isolating the official site plan sheet with zero browser artifacts.
+- **Isolated A4/A3 Printing**: Clean `@media print` stylesheet isolating the official site plan sheet with zero browser artifacts.
 
 ---
 
@@ -364,40 +413,57 @@ MapForge/
 ├── .gitignore                  # Git ignore directives
 ├── index.html                  # HTML entry point with Leaflet CSS and Google Fonts
 ├── metadata.json               # Application name, description, and capabilities
-├── package.json                # Dependencies, scripts, and version (2.0.2)
+├── package.json                # Dependencies, scripts, and version (v3.1.4)
 ├── README.md                   # Comprehensive platform documentation & guide
 ├── tsconfig.json               # TypeScript compiler configuration
 ├── vite.config.ts              # Vite bundler setup and aliases
+├── tests/                      # Automated Vitest Test Suite (38 passing tests)
+│   ├── ghanaGrid.test.ts       # EPSG:2136 War Office TM conversions & validation
+│   ├── cadastralPlan.test.ts   # Bearings, area, grid bounds, scale intervals, regions
+│   ├── cogoTraverse.test.ts    # Forward radiation, Bowditch adjustment, setbacks, subdivision
+│   ├── cadEditingTools.test.ts # Move, copy, rotate, trim, extend, offset, split, join
+│   ├── cadSnapEngine.test.ts   # Endpoint, midpoint, intersection, polar tracking, grid snaps
+│   ├── dxfCad.test.ts          # AutoCAD R12 DXF export structure and entity parser
+│   ├── elevationProfile.test.ts# Chainage stationing and terrain slope cross-sections
+│   └── parsers.test.ts         # Python code, CSV, GeoJSON, and KML parsers
 └── src/
     ├── main.tsx                # React root renderer
     ├── App.tsx                 # Main application state and workspace layout
     ├── index.css               # Global CSS styles with Tailwind CSS directives & @media print
     ├── types.ts                # Central TypeScript definitions and interfaces
-    │
+    ├── types/
+    │   └── cadSurveyTypes.ts   # CAD, COGO, Beacon, Layer, Snap, and Traverse types
     ├── data/
     │   └── sampleDatasets.ts   # Preloaded Python code, CSV, KML, and GeoJSON samples
-    │
     ├── utils/
     │   ├── ghanaGrid.ts        # EPSG:2136 War Office Transverse Mercator proj4 engine
-    │   ├── cadastralPlan.ts    # Lands Commission 4-grid line geometry, WCB bearings & acreage calculation
+    │   ├── cadastralPlan.ts    # 4-grid line geometry, scale intervals, paper bounds, WCB bearings
+    │   ├── cogoTraverse.ts     # Forward radiation, Bowditch adjustment, setbacks, parcel slicing
+    │   ├── cadEditingTools.ts  # Geometry transformation & topology algorithms
+    │   ├── cadSnapEngine.ts    # Precision Object Snap (OSNAP) and polar tracking math
+    │   ├── dxfCad.ts           # AutoCAD R12 ASCII DXF generator and entity parser
+    │   ├── elevationProfile.ts # Terrain transects and chainage station calculations
     │   ├── parsers.ts          # Python, CSV, KML, and GeoJSON text parsers
     │   └── exportMap.ts        # GeoJSON, KML, CSV, TS Code, SVG, and BibTeX generators
-    │
     └── components/
-        ├── Header.tsx             # Top navigation header with badges & menu bar trigger
-        ├── TopMenuBar.tsx         # Extensible top navigation bar with dropdown menus
+        ├── Header.tsx             # Top navigation header with Mode Switcher (GIS / CAD)
         ├── LeftMenuDrawer.tsx     # Left hamburger drawer for workspace tools
         ├── RightMenuDrawer.tsx    # Right hamburger drawer with all-tools directory
-        ├── InteractiveMap.tsx     # Leaflet map with Spatial Drawing Suite, Cadastral Box & Grid Overlay
-        ├── CadastralPlanModal.tsx # Lands Commission Standard A4 Site Plan Generator & Print Studio
-        ├── CodeToMapEditor.tsx    # Python Matplotlib code editor & parser UI
-        ├── CSVUploader.tsx        # CSV dropzone and header mapping UI
-        ├── KMLUploader.tsx        # KML/KMZ Google Earth parser UI
-        ├── GeoJSONUploader.tsx    # GeoJSON FeatureCollection manager UI
-        ├── GhanaGridConverter.tsx # Interactive EPSG:2136 coordinate calculator
-        ├── DataPreviewTable.tsx   # Searchable, editable spatial data inspector table
-        ├── UserGuideModal.tsx     # 6-step interactive onboarding modal guide
-        └── ExportModal.tsx        # Multi-format export dialog (GeoJSON, KML, CSV, SVG, PNG)
+        ├── InteractiveMap.tsx     # Leaflet map with Spatial Drawing Suite & Grid Overlay
+        ├── UserGuideModal.tsx     # Step-by-step interactive onboarding modal guide
+        ├── ExportModal.tsx        # Multi-format export dialog (GeoJSON, KML, CSV, SVG, PNG)
+        ├── cad/                   # CAD Surveying Studio Workspace
+        │   ├── CadastralStudioWorkspace.tsx # Master CAD layout & interaction controller
+        │   ├── CadCanvas.tsx      # High-precision vector SVG drafting stage
+        │   ├── CadTopMenu.tsx     # CAD pull-down menu bar (File, Draw, COGO, Tools)
+        │   ├── CadLeftPanel.tsx   # Context-sensitive CAD toolbox & COGO forms
+        │   ├── CadRightSchedule.tsx# Live boundary schedule table & multi-unit area inspector
+        │   └── CadTerminal.tsx    # Resizable Surveyor CLI terminal console
+        └── cadastral/             # Statutory Lands Commission Site Plan Studio
+            ├── CadastralPlanModal.tsx # Full-screen site plan generator & print studio
+            ├── CadastralMapCanvas.tsx # High-resolution SVG site plan renderer
+            ├── CadastralPlanForms.tsx # Grid Setup, Locality, Scale, and Marginalia controls
+            └── CadastralPlanHeader.tsx# Site plan top action bar and paper selector
 ```
 
 ---

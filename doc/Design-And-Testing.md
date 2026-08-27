@@ -1,4 +1,4 @@
-# MapForge & Cadastral Studio (v3.0.0) — Technical Design, Architecture & Testing Guide
+# MapForge & Cadastral Studio (v3.1.4) — Technical Design, Architecture & Testing Guide
 
 ---
 
@@ -8,12 +8,12 @@
 
 Historically, geomatics engineers and licensed surveyors across Ghana and West Africa relied on heavyweight desktop CAD suites (AutoCAD, Civil 3D, Carlson Survey) or desktop GIS (ArcGIS, QGIS) alongside standalone coordinate transformation utilities to draft statutory site plans for the **Lands Commission (Survey and Mapping Division)**. 
 
-MapForge v3.0.0 transforms this landscape by integrating:
+MapForge v3.1.4 transforms this landscape by integrating:
 1. **Full-Featured Surveying CAD Canvas:** Complete with grid snapping (1,000 ft / 500 ft / 100 ft), vertex snapping, live distance measurements, boundary polylines, movable beacons, and pan/zoom navigation.
-2. **COGO & Traverse Surveying Engine:** Forward traverse radiation ($dE = \text{Dist} \cdot \sin(\theta)$, $dN = \text{Dist} \cdot \cos(\theta)$), inverse bearing and distance calculations with back-bearings, Bowditch (Compass) Rule traverse closure adjustment, 50 ft statutory road setbacks, and proportional parcel subdivisions.
-3. **AutoCAD DXF Interoperability:** Full bidirectional export and import of standard AutoCAD R12 ASCII DXF files with structured survey layers (`SURVEY_BOUNDARY`, `BEACONS`, `BEACON_LABELS`, `BEARINGS_DISTANCES`, `GRID_NET`, `SETBACKS_BUFFERS`).
-4. **Terrain Elevation Profiling:** Generates engineering chainage stations (`0+00`, `1+50`), slope percentage gradients, and elevation transect cross-sections.
-5. **Statutory Cadastral Site Plan Generator:** Complies with Ghana Lands Commission survey standards (4-grid intersection neatlines, movable north arrow, dynamic boundary schedule tables, and fully customizable licensed surveyor marginalia).
+2. **Advanced CAD Modification & OSNAP Suite:** Move, Copy, Rotate around base points, Trim lines at intersecting boundaries, Extend lines to targets, Offset / Setbacks, Split lines with intermediate beacons, Join connected segments, plus visual Object Snaps (Endpoints 🟩, Midpoints 🔺, Intersections ❌, Polar Tracking 🔶 at $15^\circ/30^\circ/45^\circ/90^\circ$).
+3. **COGO & Traverse Surveying Engine:** Forward traverse radiation ($dE = \text{Dist} \cdot \sin(\theta)$, $dN = \text{Dist} \cdot \cos(\theta)$), inverse bearing and distance calculations with back-bearings, Bowditch (Compass) Rule traverse closure adjustment, 50 ft statutory road setbacks, and proportional parcel subdivisions.
+4. **AutoCAD DXF Interoperability:** Full bidirectional export and import of standard AutoCAD R12 ASCII DXF files with structured survey layers (`SURVEY_BOUNDARY`, `BEACONS`, `BEACON_LABELS`, `BEARINGS_DISTANCES`, `GRID_NET`, `SETBACKS_BUFFERS`).
+5. **Statutory Cadastral Site Plan Studio (A4–A0 with Scale Grid Controls):** Standard site plans featuring dynamic scale selector ($1:1,250$ to $1:100,000$), automatic grid interval calibration ($2,000\text{ ft}$, $1,000\text{ ft}$, $500\text{ ft}$, $250\text{ ft}$, $100\text{ ft}$), custom starting/ending Eastings and Northings ($E_{\min}, E_{\max}, N_{\min}, N_{\max}$), paper size auto-centralization, movable True North arrow, movable boundary data table, and editable licensed surveyor marginalia.
 6. **Dual Mode Architecture:** Seamless toggle between **Web GIS Mode** (Leaflet satellite imagery and spatial overlays) and **Cadastral Studio (CAD)**.
 7. **Empirically Validated EPSG:2136 Engine:** Based on published research by **Isaac Tetteh-Apotey** (*"Bridging the Desktop-Mobile Divide: Regional Optimization of Ghana's National Grid for Mobile and Web Applications"*, **DOI: [10.5281/zenodo.18133088](https://zenodo.org/doi/10.5281/zenodo.18133088)**).
 
@@ -251,12 +251,13 @@ flowchart TD
   - Registers the official EPSG:2136 War Office Transverse Mercator projection definition with `proj4`.
   - Provides `ghanaGridToWGS84()` and `wgs84ToGhanaGrid()` using the exact Gold Coast Survey Foot ratio ($1\text{ ft} = 0.3047997101815088\text{ m}$).
   - Automatically identifies whether numeric inputs represent latitude/longitude or high-magnitude Ghana Grid foot/meter values via `detectCoordinateType()`.
-  - Embeds the formal research metadata and DOI reference.
+  - Embeds formal research metadata and DOI reference.
 - **`src/utils/cadastralPlan.ts`**:
   - `calculateBearingAndDistance()`: Calculates Whole Circle Bearing (WCB) in Degrees, Minutes, Seconds ($\text{D}^\circ\text{ M}'\text{ S}''$) and Euclidean distance in survey feet.
   - `calculateParcelArea()`: Implements the Shoelace polygon algorithm on Eastings and Northings to produce precise square footage, acreage, hectares, and square meters.
-  - `computeAutoGridIntersection()`: Determines the optimal 4-grid line intersection bounding box (at 1,000 ft or 500 ft intervals) to center any cadastral parcel.
-  - `generateBoundarySchedule()`: Assembles the boundary traverse schedule rows for statutory site plans.
+  - `computeAutoGridIntersection()` & `computeGridBoundsForPaperAndScale()`: Calculates optimal starting/ending Eastings and Northings and grid line dimensions across all paper sheet sizes (A4–A0).
+  - `getGridIntervalForScale()`: Maps scale ratios (1:1,250 $\rightarrow$ 2,000 ft, 1:2,500 $\rightarrow$ 1,000 ft, 1:5,000 $\rightarrow$ 500 ft, 1:10,000 $\rightarrow$ 250 ft, 1:25,000 $\rightarrow$ 100 ft) to appropriate interval geometry.
+  - `generateBoundarySchedule()`: Assembles boundary traverse schedule rows for statutory site plans.
   - `GHANA_REGIONS`: Official dictionary of all 16 Ghanaian regions with regional surveyor codes and capitals.
 - **`src/utils/cogoTraverse.ts`**:
   - `calculateTraverseRadiation()`: Computes forward target coordinates given base point, bearing (DMS), and horizontal distance.
@@ -265,6 +266,10 @@ flowchart TD
   - `getAreaMultiUnits()`: Deconstructs area into Acres, Hectares, Perches/Poles, Square Feet, and Square Meters.
   - `calculateBoundarySetbackPolygon()`: Generates internal or external boundary buffer lines (e.g., 50 ft road reservations).
   - `calculateParcelSubdivision()`: Proportionally splits a cadastral parcel into $N$ equal lots.
+- **`src/utils/cadEditingTools.ts`**:
+  - Geometry algorithms for translating, duplicating, rotating around base points, calculating ray/segment line intersections, trimming lines, extending segments, parallel buffering/offsets, bisecting/splitting lines with intermediate beacons, and joining lines.
+- **`src/utils/cadSnapEngine.ts`**:
+  - Object Snap (OSNAP) detection engine identifying closest endpoints, midpoints, intersections, polar tracking rays ($15^\circ, 30^\circ, 45^\circ, 60^\circ, 90^\circ$), and Ghana Grid snaps within customizable pixel tolerances.
 - **`src/utils/dxfCad.ts`**:
   - `exportProjectToDXF()`: Formats active CAD projects into industry-compliant AutoCAD R12 ASCII DXF files with layer definitions.
   - `parseDXFFile()`: Reads uploaded `.dxf` files, extracting `POINT`, `LINE`, and `TEXT` entities back into interactive survey elements.
@@ -279,21 +284,19 @@ flowchart TD
 
 ### 5.4 CAD Studio Components (`src/components/cad/`)
 - **`CadastralStudioWorkspace.tsx`**: The master container for CAD mode. Manages active tool selection, snap settings, zoom levels, crosshair cursor coordinates, and coordinates state synchronization between the canvas, left panel, right schedule, and bottom terminal.
-- **`CadTopMenu.tsx`**: Top CAD navigation bar featuring pull-down menus:
-  - *File*: New Project, Open DXF, Save DXF, Export Site Plan, Export GeoJSON.
-  - *Draw*: Select, Add Beacon, Polyline Boundary, Radiation Point, Road Centerline.
-  - *COGO*: Forward Radiation, Inverse Calculation, Bowditch Traverse Adjustment, Road Setback Buffer (50 ft), Parcel Subdivision.
-  - *Tools*: Measure Distance, Elevation Profile, Snap Options (Grid, Vertex, Midpoint), Grid Intervals (1000 ft / 500 ft / 100 ft).
-  - *Help*: Interactive User Guide, Keyboard Shortcuts, Research Citation.
-- **`CadCanvas.tsx`**: High-performance SVG drafting stage. Supports infinite pan, smooth mouse wheel zooming, dynamic grid generation with intersecting tick marks and coordinate labels, vertex snapping, rubber-band polyline drafting, distance measuring previews, beacon dragging, and parcel rendering.
-- **`CadLeftPanel.tsx`**: Context-sensitive sidebar. Offers quick tool buttons and dedicated parameter forms for Radiation (Bearing DMS + Distance), Bowditch Adjustment, Road Setbacks, and Lot Subdivisions.
+- **`CadTopMenu.tsx`**: Top CAD navigation bar featuring pull-down menus (File, Draw, Modify, COGO, Tools, Help).
+- **`CadCanvas.tsx`**: High-performance SVG drafting stage. Supports infinite pan, smooth mouse wheel zooming, dynamic grid generation with intersecting tick marks and coordinate labels, vertex/OSNAP snapping, rubber-band polyline drafting, distance measuring previews, beacon dragging, parcel rendering, and right-click context menu.
+- **`CadLeftPanel.tsx`**: Context-sensitive sidebar. Offers quick tool buttons and dedicated parameter forms for Radiation (Bearing DMS + Distance), Bowditch Adjustment, Road Setbacks, Lot Subdivisions, and Transformation Tools.
 - **`CadRightSchedule.tsx`**: Live inspector showing parcel metadata, total perimeter, multi-unit area breakdown (Acres, Hectares, Perches, Sq Ft), and auto-calculated boundary schedule table with Whole Circle Bearings and distances.
-- **`CadTerminal.tsx`**: Surveyor CLI prompt. Supports typing rapid commands (`RAD 124-30-15 450 BP.2`, `INV BP.1 BP.2`, `BOWDITCH`, `SETBACK 50`, `SUBDIV 2`, `DXF`, `CLEAR`, `HELP`) with interactive feedback.
+- **`CadTerminal.tsx`**: Resizable & undockable Surveyor CLI prompt. Supports typing rapid commands (`RAD 124-30-15 450 BP.2`, `INV BP.1 BP.2`, `BOWDITCH`, `SETBACK 50`, `SUBDIV 2`, `MOVE`, `ROTATE`, `TRIM`, `EXTEND`, `DXF`, `CLEAR`, `HELP`) with interactive feedback.
 
 ### 5.5 Statutory Cadastral Site Plan Components (`src/components/cadastral/`)
-- **`CadastralPlanModal.tsx`**: Full-screen modal housing the A4/A3 Lands Commission Site Plan generator with print controls.
-- **`CadastralPlanCanvas.tsx`**: Renders the formal site plan SVG with 4-grid line intersections, movable True North arrow, movable boundary data schedule table, scale bar, locality/district title block, and editable footer marginalia.
-- **`CadastralPlanHeader.tsx`** & **`CadastralPlanSidebar.tsx`**: Controls for client names, plan titles, scale ratios ($1:2500, 1:1250, 1:5000$), paper sizes, regional surveyor offices, tie lines, and beacon coordinates.
+- **`CadastralPlanModal.tsx`**: Full-screen modal housing the A4–A0 Lands Commission Site Plan generator with print controls and export actions.
+- **`CadastralMapCanvas.tsx`**: High-resolution SVG renderer for statutory site plans (neatlines, 4-grid line intersections, multi-grid networks for A3–A0, movable True North arrow, movable boundary schedule table, scale bar, locality/district title block, and editable footer marginalia).
+- **`CadastralPlanForms.tsx`**: Tabbed parameter control drawer housing:
+  - *Grid Setup Tab*: Direct starting & ending Eastings/Northings numeric inputs ($E_{\min}, E_{\max}, N_{\min}, N_{\max}$), scale selector ($1:1,250$ to $1:100,000$) with auto-adjusted grid interval calculation, Auto-Centralize button, incremental step shifters, cell count expanders, and plot extent diagnostic status badge.
+  - *General & Marginalia Tabs*: Client names, plan titles, locality, district, regional surveyor offices, license numbers, survey dates, and tie lines.
+- **`CadastralPlanHeader.tsx`**: Site plan top action bar with paper size selector (A4, A3, A2, A1, A0), orientation toggle (Portrait / Landscape), scale shortcut, and print/export actions.
 - **`CadastralInquiryModal.tsx`**: On-canvas spatial measurement, area calculation, coordinate generation, and volume computation tool.
 - **`CadastralCsvImportModal.tsx`**: Interactive wizard for mapping CSV columns (`Northing, Easting, Beacon`) into boundary corners and tie line control stations.
 
@@ -390,7 +393,7 @@ CMD ["nginx", "-g", "daemon off;"]
 
 ---
 
-## 8. Evolutionary Project History (v1.0.0 to v3.1.0)
+## 8. Evolutionary Project History (v1.0.0 to v3.1.4)
 
 | Version | Release Focus | Key Capabilities Introduced |
 | :--- | :--- | :--- |
@@ -398,7 +401,8 @@ CMD ["nginx", "-g", "daemon off;"]
 | **v2.0.0** | *Web GIS & Spatial Overlays* | - Dual Grid Overlay (WGS84 Lat/Lon + Ghana Grid survey feet).<br/>- Floating drawing suite (Point, Line, Polygon, Cadastral Box, Freehand).<br/>- Top Navigation Menu bar and slide-out data drawers.<br/>- Multi-format exports (GeoJSON, KML, CSV, TS code, BibTeX). |
 | **v2.1.0 – v2.1.1** | *Cadastral Site Plan Studio* | - Lands Commission (Survey & Mapping Division) A4/A3 standard site plans.<br/>- Movable True North arrow and movable boundary schedule table.<br/>- 4-grid line intersection neatlines (1,000 ft / 500 ft multiples).<br/>- Dynamic footer column resizing and universal text editing. |
 | **v3.0.0** | *CAD & COGO Foundation* | - Dual Mode Switcher (Web GIS & Cadastral CAD Studio).<br/>- Vector CAD drafting canvas with grid & vertex snaps.<br/>- Surveyor COGO calculations (radiation, inverse, Bowditch adjustment, setbacks, subdivision).<br/>- AutoCAD R12 DXF export/import & elevation profiles. |
-| **v3.1.0** *(Current)* | *Advanced CAD Editing & OSNAP Suite* | - **Advanced CAD Editing Engine**: Move, Copy, Rotate around base points, Trim lines at intersecting boundaries, Extend lines to targets, Offset / Setbacks, Split lines with intermediate beacons, and Join connected segments.<br/>- **Multi-Mode Snap Engine (OSNAP)**: Visual indicators for Endpoints (🟩), Midpoints (🔺), Intersections (❌), Polar Angle Tracking (🔶) at $15^\circ/30^\circ/45^\circ/90^\circ$, and Ghana Grid snaps.<br/>- **Interactive Right-Click Context Menu**: Instant contextual menu for beacons, lines, parcels, and canvas with properties inspection, radiation, inverse, and geometric transforms.<br/>- **Movable & Resizable CAD Terminal**: Height dragging handle, floating undock window, command history traversal, and command pipeline. |
+| **v3.1.0 – v3.1.3** | *Advanced CAD Editing & OSNAP Suite* | - **Advanced CAD Editing Engine**: Move, Copy, Rotate around base points, Trim lines at intersecting boundaries, Extend lines to targets, Offset / Setbacks, Split lines with intermediate beacons, and Join connected segments.<br/>- **Multi-Mode Snap Engine (OSNAP)**: Visual indicators for Endpoints (🟩), Midpoints (🔺), Intersections (❌), Polar Angle Tracking (🔶) at $15^\circ/30^\circ/45^\circ/90^\circ$, and Ghana Grid snaps.<br/>- **Interactive Right-Click Context Menu**: Instant contextual menu for beacons, lines, parcels, and canvas with properties inspection, radiation, inverse, and geometric transforms.<br/>- **Movable & Resizable CAD Terminal**: Height dragging handle, floating undock window, command history traversal, and command pipeline. |
+| **v3.1.4** *(Current)* | *Scale Intervals & Grid Coordinate Control* | - **Cadastral Scale Selector**: 1:1,250 to 1:100,000 with automatic grid interval recalculation ($1:1,250 \rightarrow 2,000\text{ ft}$, $1:2,500 \rightarrow 1,000\text{ ft}$, $1:5,000 \rightarrow 500\text{ ft}$, $1:10,000 \rightarrow 250\text{ ft}$, $1:25,000 \rightarrow 100\text{ ft}$).<br/>- **Starting & Ending Easting/Northing Controls**: Direct numeric inputs ($E_{\min}, E_{\max}, N_{\min}, N_{\max}$) for custom grid bounding and tightly wrapping plot boundaries.<br/>- **Paper Formats (A4–A0) Auto-Centralization**: Single-click auto-centering across sheet formats.<br/>- **Plot Extent & Centroid Diagnostic**: Live validation badge confirming parcel centralization. |
 
 ---
 
@@ -440,14 +444,14 @@ MapForge incorporates a comprehensive automated unit and regression test suite p
 | Test File | Test Suite Focus | Test Cases |
 | :--- | :--- | :--- |
 | `tests/ghanaGrid.test.ts` | EPSG:2136 transformations, Gold Coast Foot ratio, WGS84 round-trip, coordinate type detection | 4 |
-| `tests/cadastralPlan.test.ts` | Whole Circle Bearing (WCB), distance, Shoelace area, 4-grid intersection box, boundary schedules, Ghanaian regions | 5 |
+| `tests/cadastralPlan.test.ts` | Bearing & distance, Shoelace area, 4-grid intersection box, scale-based grid intervals, paper bounds, Ghanaian regions | 5 |
 | `tests/cogoTraverse.test.ts` | Forward radiation, inverse calculations, Bowditch compass rule adjustment, multi-unit area, setback buffers, parcel subdivision | 7 |
-| `tests/cadEditingTools.test.ts` | Line-line intersections, element movement, copy/duplication, rotation, parallel offsets, line splits, line joins, trims, extends | 8 |
+| `tests/cadEditingTools.test.ts` | Line-line intersections, element movement, copy/duplication, rotation, parallel offsets, line splits, line joins, trims, extends | 9 |
 | `tests/cadSnapEngine.test.ts` | Object Snaps (endpoint, midpoint, intersection), Polar tracking angles, Ghana Grid interval snapping | 5 |
 | `tests/dxfCad.test.ts` | AutoCAD R12 ASCII DXF export structure (HEADER, TABLES, ENTITIES) and DXF entity parser | 2 |
 | `tests/elevationProfile.test.ts` | Elevation transects, chainage stationing ($0+00$), slope gradient percentages, elevation extrema | 1 |
 | `tests/parsers.test.ts` | Python cluster parsing, CSV northing/easting/beacon inspector, GeoJSON FeatureCollections, KML placemarks | 5 |
-| **Total** | **All Core Modules Covered** | **37 Tests Passing** |
+| **Total** | **All Core Modules Covered** | **38 Tests Passing** |
 
 ### Executing the Tests
 ```bash
@@ -459,14 +463,14 @@ npx vitest run
  ✓ tests/parsers.test.ts (5 tests)
  ✓ tests/cogoTraverse.test.ts (7 tests)
  ✓ tests/cadastralPlan.test.ts (5 tests)
- ✓ tests/cadEditingTools.test.ts (8 tests)
+ ✓ tests/cadEditingTools.test.ts (9 tests)
  ✓ tests/cadSnapEngine.test.ts (5 tests)
  ✓ tests/dxfCad.test.ts (2 tests)
  ✓ tests/elevationProfile.test.ts (1 test)
 
  Test Files  8 passed (8)
-      Tests  37 passed (37)
-   Duration  2.10s
+      Tests  38 passed (38)
+   Duration  2.24s
 ```
 
 ---

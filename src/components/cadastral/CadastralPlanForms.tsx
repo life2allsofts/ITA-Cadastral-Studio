@@ -12,14 +12,27 @@ import {
   ArrowRight,
   RotateCcw,
   Sliders,
+  Scale,
+  Compass,
+  Crosshair,
+  Maximize2,
+  Minimize2,
+  Check,
 } from 'lucide-react';
-import { CadastralPlanConfig, GHANA_REGIONS } from '../../utils/cadastralPlan';
+import {
+  CadastralPlanConfig,
+  CadastralPaperSize,
+  GHANA_REGIONS,
+  CADASTRAL_SCALES,
+  getGridIntervalForScale,
+  getGridLinesForPaperSize,
+} from '../../utils/cadastralPlan';
 
 interface CadastralPlanFormsProps {
   activeTab: 'details' | 'grid' | 'table';
   config: CadastralPlanConfig;
   onUpdateConfig: (updated: Partial<CadastralPlanConfig>) => void;
-  onAutoCenterGrid: (interval: number) => void;
+  onAutoCenterGrid: (interval?: number, scaleRatio?: number, paperSize?: CadastralPaperSize) => void;
   onAddTableColumn: () => void;
   onRemoveTableColumn: (colId: string) => void;
   onAddTableRow: () => void;
@@ -221,30 +234,90 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
   if (activeTab === 'grid') {
     const shiftX = config.layoutShiftX || 0;
     const shiftY = config.layoutShiftY || 0;
-    const mTop = config.gridMarginTop !== undefined ? config.gridMarginTop : 100;
-    const mBottom = config.gridMarginBottom !== undefined ? config.gridMarginBottom : 40;
-    const mLeft = config.gridMarginLeft !== undefined ? config.gridMarginLeft : 60;
-    const mRight = config.gridMarginRight !== undefined ? config.gridMarginRight : 60;
+    const mTop = config.gridMarginTop ?? 100;
+    const mBottom = config.gridMarginBottom ?? 40;
+    const mLeft = config.gridMarginLeft ?? 60;
+    const mRight = config.gridMarginRight ?? 60;
+    const interval = config.gridInterval || getGridIntervalForScale(config.scaleRatio || 2500);
+    const activeScaleRatio = config.scaleRatio || 2500;
+    const paper = config.paperSize || 'A4';
+
+    const gridInfo = getGridLinesForPaperSize(config);
+
+    // Calculate plot boundaries for diagnostics
+    const eastings = config.beacons.map((b) => b.eastingFt);
+    const northings = config.beacons.map((b) => b.northingFt);
+    const plotMinE = eastings.length ? Math.min(...eastings) : 0;
+    const plotMaxE = eastings.length ? Math.max(...eastings) : 0;
+    const plotMinN = northings.length ? Math.min(...northings) : 0;
+    const plotMaxN = northings.length ? Math.max(...northings) : 0;
+    const plotCenterE = (plotMinE + plotMaxE) / 2;
+    const plotCenterN = (plotMinN + plotMaxN) / 2;
+
+    const isPlotInside =
+      plotMinE >= gridInfo.gridEastingMin &&
+      plotMaxE <= gridInfo.gridEastingMax &&
+      plotMinN >= gridInfo.gridNorthingMin &&
+      plotMaxN <= gridInfo.gridNorthingMax;
 
     return (
       <div className="no-print max-w-4xl mx-auto space-y-6 animate-in fade-in duration-150">
-        {/* Section 1: 4-Grid Coordinate Values */}
+        {/* Section 1: Cadastral Scale & Auto Grid Interval (v3.1.4) */}
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
-          <div>
-            <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
-              <Building className="w-4 h-4" /> Grid Lines & Paper Format Configuration
-            </h3>
-            <p className="text-xs text-slate-400 mt-1">
-              Select paper canvas size (A4 to A0). The larger the paper size, the more grid lines will fill the layout.
-            </p>
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
+                <Scale className="w-4 h-4" /> Cadastral Scale & Grid Interval (v3.1.4)
+              </h3>
+              <p className="text-xs text-slate-400 mt-1">
+                Select standard scale (1:1,250 to 1:100,000). Grid intervals automatically calculate from scale (Default: 1:2,500 with 1,000 ft grid).
+              </p>
+            </div>
+            <div className="px-2.5 py-1 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 font-mono text-xs font-bold">
+              1 : {activeScaleRatio.toLocaleString()} • {interval.toLocaleString()} ft Grid
+            </div>
           </div>
 
-          {/* Paper Size selector */}
+          {/* Scale Selector Grid */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+            {CADASTRAL_SCALES.map((s) => {
+              const isSelected = activeScaleRatio === s.ratio;
+              return (
+                <button
+                  key={s.ratio}
+                  type="button"
+                  onClick={() => {
+                    const newInterval = s.interval;
+                    onUpdateConfig({
+                      scaleRatio: s.ratio,
+                      scaleText: `Scale 1 : ${s.ratio.toLocaleString()}`,
+                      gridInterval: newInterval,
+                    });
+                    onAutoCenterGrid(newInterval, s.ratio, paper);
+                  }}
+                  className={`p-2.5 rounded-xl text-center border transition-all cursor-pointer flex flex-col items-center justify-between ${
+                    isSelected
+                      ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold shadow-md shadow-amber-500/20'
+                      : 'bg-slate-950 hover:bg-slate-800 text-slate-300 border-slate-800 font-medium'
+                  }`}
+                >
+                  <div className="text-xs font-mono font-bold">{s.label}</div>
+                  <div className={`text-[10px] mt-1 font-mono ${isSelected ? 'text-slate-900 font-bold' : 'text-amber-400'}`}>
+                    {s.interval.toLocaleString()} ft
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Canvas Paper Format Selector */}
           <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-slate-200">Canvas Paper Format</span>
+              <span className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                <Compass className="w-3.5 h-3.5 text-amber-400" /> Canvas Paper Format (A4 to A0)
+              </span>
               <span className="text-[11px] font-mono text-amber-400">
-                Active: {config.paperSize || 'A4'}
+                Active: {paper} Sheet
               </span>
             </div>
             <div className="grid grid-cols-5 gap-2">
@@ -255,12 +328,15 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
                 { id: 'A1', label: 'A1', desc: '5×5 (36 ticks)' },
                 { id: 'A0', label: 'A0', desc: '7×7 (64 ticks)' },
               ].map((p) => {
-                const isSelected = (config.paperSize || 'A4') === p.id;
+                const isSelected = paper === p.id;
                 return (
                   <button
                     key={p.id}
                     type="button"
-                    onClick={() => onUpdateConfig({ paperSize: p.id as any })}
+                    onClick={() => {
+                      onUpdateConfig({ paperSize: p.id as any });
+                      onAutoCenterGrid(interval, activeScaleRatio, p.id as any);
+                    }}
                     className={`py-2 px-2 rounded-xl text-center border transition-all cursor-pointer ${
                       isSelected
                         ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold shadow-md shadow-amber-500/20'
@@ -276,68 +352,221 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
               })}
             </div>
           </div>
+        </div>
 
-          <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        {/* Section 2: Starting and Ending Easting & Northing Grid Values (v3.1.4) */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
+          <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
-              <div className="text-xs font-semibold text-slate-200">Auto-Compute Grid Lines</div>
-              <div className="text-[11px] text-slate-400">Calculate 1000 ft or 500 ft bounding box automatically.</div>
+              <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
+                <Building className="w-4 h-4" /> Starting & Ending Grid Values (v3.1.4)
+              </h3>
+              <p className="text-xs text-slate-400 mt-1">
+                Directly specify the starting and ending Easting and Northing grid lines to centralize your plot inside the sheet format.
+              </p>
             </div>
-            <div className="flex gap-2">
-              <button
-                onClick={() => onAutoCenterGrid(1000)}
-                className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-colors cursor-pointer"
-              >
-                Set 1,000 ft Grid
-              </button>
-              <button
-                onClick={() => onAutoCenterGrid(500)}
-                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-bold border border-slate-700 transition-colors cursor-pointer"
-              >
-                Set 500 ft Grid
-              </button>
+
+            <button
+              type="button"
+              onClick={() => onAutoCenterGrid(interval, activeScaleRatio, paper)}
+              className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 shadow-sm"
+              title="Calculate starting & ending Eastings and Northings to center the plot perfectly inside the layout"
+            >
+              <Crosshair className="w-3.5 h-3.5" /> Auto-Centralize Plot in Grid
+            </button>
+          </div>
+
+          {/* Easting Bounds Card */}
+          <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
+                <span>Easting Grid Range (X-Axis)</span>
+                <span className="text-[10px] text-slate-400 font-mono font-normal">
+                  ({gridInfo.eastings.length} lines • {gridInfo.totalCellsX} cells • Interval: {interval} ft)
+                </span>
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateConfig({
+                      eastingMin: config.eastingMin - interval,
+                      eastingMax: config.eastingMax - interval,
+                    })
+                  }
+                  className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 text-[10px] font-mono border border-slate-700 cursor-pointer"
+                  title="Shift Easting Window Left by 1 Interval"
+                >
+                  Shift -{interval}ft
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateConfig({
+                      eastingMin: config.eastingMin + interval,
+                      eastingMax: config.eastingMax + interval,
+                    })
+                  }
+                  className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 text-[10px] font-mono border border-slate-700 cursor-pointer"
+                  title="Shift Easting Window Right by 1 Interval"
+                >
+                  Shift +{interval}ft
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateConfig({
+                      eastingMax: config.eastingMax + interval,
+                    })
+                  }
+                  className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-emerald-300 text-[10px] font-mono border border-slate-700 cursor-pointer"
+                  title="Expand Easting Span by 1 Cell"
+                >
+                  +1 Cell
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">
+                  Starting Easting (Min ft)
+                </label>
+                <input
+                  type="number"
+                  step={interval}
+                  value={config.eastingMin}
+                  onChange={(e) => onUpdateConfig({ eastingMin: Number(e.target.value) })}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono font-bold focus:border-amber-400"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">
+                  Ending Easting (Max ft)
+                </label>
+                <input
+                  type="number"
+                  step={interval}
+                  value={config.eastingMax}
+                  onChange={(e) => onUpdateConfig({ eastingMax: Number(e.target.value) })}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono font-bold focus:border-amber-400"
+                />
+              </div>
+            </div>
+            <div className="text-[10px] font-mono text-slate-400">
+              Active Easting Lines: {gridInfo.eastings.join(', ')}
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Easting Min (ft)</label>
-              <input
-                type="number"
-                step={500}
-                value={config.eastingMin}
-                onChange={(e) => onUpdateConfig({ eastingMin: Number(e.target.value) })}
-                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono font-bold"
-              />
+          {/* Northing Bounds Card */}
+          <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-cyan-300 flex items-center gap-1.5">
+                <span>Northing Grid Range (Y-Axis)</span>
+                <span className="text-[10px] text-slate-400 font-mono font-normal">
+                  ({gridInfo.northings.length} lines • {gridInfo.totalCellsY} cells • Interval: {interval} ft)
+                </span>
+              </span>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateConfig({
+                      northingMin: config.northingMin - interval,
+                      northingMax: config.northingMax - interval,
+                    })
+                  }
+                  className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 text-[10px] font-mono border border-slate-700 cursor-pointer"
+                  title="Shift Northing Window Down by 1 Interval"
+                >
+                  Shift -{interval}ft
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateConfig({
+                      northingMin: config.northingMin + interval,
+                      northingMax: config.northingMax + interval,
+                    })
+                  }
+                  className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 text-[10px] font-mono border border-slate-700 cursor-pointer"
+                  title="Shift Northing Window Up by 1 Interval"
+                >
+                  Shift +{interval}ft
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onUpdateConfig({
+                      northingMax: config.northingMax + interval,
+                    })
+                  }
+                  className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-emerald-300 text-[10px] font-mono border border-slate-700 cursor-pointer"
+                  title="Expand Northing Span by 1 Cell"
+                >
+                  +1 Cell
+                </button>
+              </div>
             </div>
-            <div>
-              <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Easting Max (ft)</label>
-              <input
-                type="number"
-                step={500}
-                value={config.eastingMax}
-                onChange={(e) => onUpdateConfig({ eastingMax: Number(e.target.value) })}
-                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono font-bold"
-              />
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">
+                  Starting Northing (Min ft)
+                </label>
+                <input
+                  type="number"
+                  step={interval}
+                  value={config.northingMin}
+                  onChange={(e) => onUpdateConfig({ northingMin: Number(e.target.value) })}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 font-mono font-bold focus:border-cyan-400"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">
+                  Ending Northing (Max ft)
+                </label>
+                <input
+                  type="number"
+                  step={interval}
+                  value={config.northingMax}
+                  onChange={(e) => onUpdateConfig({ northingMax: Number(e.target.value) })}
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 font-mono font-bold focus:border-cyan-400"
+                />
+              </div>
             </div>
-            <div>
-              <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Northing Min (ft)</label>
-              <input
-                type="number"
-                step={500}
-                value={config.northingMin}
-                onChange={(e) => onUpdateConfig({ northingMin: Number(e.target.value) })}
-                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 font-mono font-bold"
-              />
+            <div className="text-[10px] font-mono text-slate-400">
+              Active Northing Lines: {gridInfo.northings.join(', ')}
             </div>
-            <div>
-              <label className="block text-slate-400 text-[10px] uppercase font-bold mb-1">Northing Max (ft)</label>
-              <input
-                type="number"
-                step={500}
-                value={config.northingMax}
-                onChange={(e) => onUpdateConfig({ northingMax: Number(e.target.value) })}
-                className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 font-mono font-bold"
-              />
+          </div>
+
+          {/* Plot vs Grid Centralization Diagnostics */}
+          <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1 text-xs">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-slate-200">Plot Extent:</span>
+                <span className="font-mono text-slate-400 text-[11px]">
+                  E: [{plotMinE.toFixed(1)}, {plotMaxE.toFixed(1)}] • N: [{plotMinN.toFixed(1)}, {plotMaxN.toFixed(1)}]
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-slate-200">Plot Centroid:</span>
+                <span className="font-mono text-amber-300 text-[11px]">
+                  E {plotCenterE.toFixed(1)} ft, N {plotCenterN.toFixed(1)} ft
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span
+                className={`px-2.5 py-1 rounded-full text-xs font-bold font-mono border ${
+                  isPlotInside
+                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                    : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                }`}
+              >
+                {isPlotInside ? '✓ Plot Centered Inside Grid' : '⚠ Plot Extends Outside Grid'}
+              </span>
             </div>
           </div>
         </div>

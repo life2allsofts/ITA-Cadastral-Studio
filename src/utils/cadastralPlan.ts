@@ -211,61 +211,112 @@ export interface GridLinesResult {
   gridEastingMax: number;
   gridNorthingMin: number;
   gridNorthingMax: number;
+  totalCellsX: number;
+  totalCellsY: number;
+}
+
+export interface CadastralScaleOption {
+  ratio: number;
+  label: string;
+  interval: number;
+  desc: string;
+}
+
+export const CADASTRAL_SCALES: CadastralScaleOption[] = [
+  { ratio: 1250, label: '1 : 1,250', interval: 2000, desc: 'Large Detail • 2,000 ft Grid' },
+  { ratio: 2500, label: '1 : 2,500', interval: 1000, desc: 'Standard Cadastral • 1,000 ft Grid (Default)' },
+  { ratio: 5000, label: '1 : 5,000', interval: 500, desc: 'Medium Scale • 500 ft Grid' },
+  { ratio: 10000, label: '1 : 10,000', interval: 250, desc: 'Town / Sector • 250 ft Grid' },
+  { ratio: 25000, label: '1 : 25,000', interval: 100, desc: 'District Map • 100 ft Grid' },
+  { ratio: 50000, label: '1 : 50,000', interval: 50, desc: 'Regional Sheet • 50 ft Grid' },
+  { ratio: 100000, label: '1 : 100,000', interval: 25, desc: 'Territory Overview • 25 ft Grid' },
+];
+
+/**
+ * Automatically calculate grid interval based on scale ratio.
+ * Formula: 1:1,250 -> 2,000 ft, 1:2,500 -> 1,000 ft, 1:5,000 -> 500 ft, 1:10,000 -> 250 ft, etc.
+ */
+export function getGridIntervalForScale(scaleRatio: number): number {
+  switch (scaleRatio) {
+    case 1250:
+      return 2000;
+    case 2500:
+      return 1000;
+    case 5000:
+      return 500;
+    case 10000:
+      return 250;
+    case 25000:
+      return 100;
+    case 50000:
+      return 50;
+    case 100000:
+      return 25;
+    default: {
+      const computed = Math.round(2500000 / scaleRatio);
+      return Math.max(10, computed);
+    }
+  }
 }
 
 /**
- * Compute all grid lines and crosshairs based on selected paper size (A4 to A0).
- * The larger the canvas, the more grid lines fill the layout frame.
+ * Grid cell dimension multipliers for standard paper formats
+ */
+export function getGridCellCountForPaperSize(paperSize: CadastralPaperSize = 'A4'): { cellsX: number; cellsY: number } {
+  switch (paperSize) {
+    case 'A3':
+      return { cellsX: 2, cellsY: 2 };
+    case 'A2':
+      return { cellsX: 3, cellsY: 3 };
+    case 'A1':
+      return { cellsX: 5, cellsY: 5 };
+    case 'A0':
+      return { cellsX: 7, cellsY: 7 };
+    case 'A4':
+    default:
+      return { cellsX: 1, cellsY: 1 };
+  }
+}
+
+/**
+ * Compute all grid lines and crosshairs based on specified starting/ending eastings & northings.
+ * Allows full manual control or automatic calculation.
  */
 export function getGridLinesForPaperSize(config: CadastralPlanConfig): GridLinesResult {
-  const paper = config.paperSize || 'A4';
-  const interval = config.gridInterval || 1000;
+  const interval = config.gridInterval || getGridIntervalForScale(config.scaleRatio || 2500);
+  const safeInterval = Math.max(5, interval);
 
-  const baseEMin = config.eastingMin;
-  const baseEMax = config.eastingMax;
-  const baseNMin = config.northingMin;
-  const baseNMax = config.northingMax;
+  let startE = Math.min(config.eastingMin, config.eastingMax);
+  let endE = Math.max(config.eastingMin, config.eastingMax);
+  let startN = Math.min(config.northingMin, config.northingMax);
+  let endN = Math.max(config.northingMin, config.northingMax);
 
-  // Grid spans for standard sheet formats:
-  // A4: 1x1 grid cell (2 Easting lines, 2 Northing lines = 4 crosshairs)
-  // A3: 2x2 grid cells (3 Easting lines, 3 Northing lines = 9 crosshairs)
-  // A2: 3x3 grid cells (4 Easting lines, 4 Northing lines = 16 crosshairs)
-  // A1: 5x5 grid cells (6 Easting lines, 6 Northing lines = 36 crosshairs)
-  // A0: 7x7 grid cells (8 Easting lines, 8 Northing lines = 64 crosshairs)
-  let cellsX = 1;
-  let cellsY = 1;
-  if (paper === 'A3') {
-    cellsX = 2;
-    cellsY = 2;
-  } else if (paper === 'A2') {
-    cellsX = 3;
-    cellsY = 3;
-  } else if (paper === 'A1') {
-    cellsX = 5;
-    cellsY = 5;
-  } else if (paper === 'A0') {
-    cellsX = 7;
-    cellsY = 7;
+  // Guarantee at least 1 full grid interval if start and end are equal
+  if (endE <= startE) {
+    endE = startE + safeInterval;
+  }
+  if (endN <= startN) {
+    endN = startN + safeInterval;
   }
 
-  const extraLeft = Math.floor((cellsX - 1) / 2);
-  const extraRight = cellsX - 1 - extraLeft;
-  const extraBottom = Math.floor((cellsY - 1) / 2);
-  const extraTop = cellsY - 1 - extraBottom;
-
-  const startE = baseEMin - extraLeft * interval;
-  const endE = baseEMax + extraRight * interval;
-  const startN = baseNMin - extraBottom * interval;
-  const endN = baseNMax + extraTop * interval;
-
   const eastings: number[] = [];
-  for (let e = startE; e <= endE + 0.1; e += interval) {
+  for (let e = startE; e <= endE + 0.1; e += safeInterval) {
     eastings.push(Math.round(e));
+  }
+  // Ensure at least 2 easting lines
+  if (eastings.length === 1) {
+    eastings.push(Math.round(startE + safeInterval));
+    endE = startE + safeInterval;
   }
 
   const northings: number[] = [];
-  for (let n = startN; n <= endN + 0.1; n += interval) {
+  for (let n = startN; n <= endN + 0.1; n += safeInterval) {
     northings.push(Math.round(n));
+  }
+  // Ensure at least 2 northing lines
+  if (northings.length === 1) {
+    northings.push(Math.round(startN + safeInterval));
+    endN = startN + safeInterval;
   }
 
   const crosshairs: { easting: number; northing: number }[] = [];
@@ -275,14 +326,108 @@ export function getGridLinesForPaperSize(config: CadastralPlanConfig): GridLines
     }
   }
 
+  const totalCellsX = Math.max(1, eastings.length - 1);
+  const totalCellsY = Math.max(1, northings.length - 1);
+
   return {
     eastings,
     northings,
     crosshairs,
-    gridEastingMin: startE,
-    gridEastingMax: endE,
-    gridNorthingMin: startN,
-    gridNorthingMax: endN,
+    gridEastingMin: eastings[0],
+    gridEastingMax: eastings[eastings.length - 1],
+    gridNorthingMin: northings[0],
+    gridNorthingMax: northings[northings.length - 1],
+    totalCellsX,
+    totalCellsY,
+  };
+}
+
+/**
+ * Given beacons, paper size, and scale, compute optimal starting and ending
+ * Eastings and Northings so the plot is nicely centralized inside the layout frame.
+ */
+export function computeGridBoundsForPaperAndScale(
+  beacons: { eastingFt: number; northingFt: number }[],
+  paperSize: CadastralPaperSize = 'A4',
+  scaleRatio: number = 2500,
+  customInterval?: number
+): {
+  eastingMin: number;
+  eastingMax: number;
+  northingMin: number;
+  northingMax: number;
+  interval: number;
+} {
+  const interval = customInterval || getGridIntervalForScale(scaleRatio);
+  const { cellsX, cellsY } = getGridCellCountForPaperSize(paperSize);
+
+  if (beacons.length === 0) {
+    const defaultCenterE = 1311500;
+    const defaultCenterN = 390500;
+    const baseE = Math.floor(defaultCenterE / interval) * interval;
+    const baseN = Math.floor(defaultCenterN / interval) * interval;
+    const extraLeft = Math.floor((cellsX - 1) / 2);
+    const extraBottom = Math.floor((cellsY - 1) / 2);
+    const startE = baseE - extraLeft * interval;
+    const startN = baseN - extraBottom * interval;
+    return {
+      eastingMin: startE,
+      eastingMax: startE + cellsX * interval,
+      northingMin: startN,
+      northingMax: startN + cellsY * interval,
+      interval,
+    };
+  }
+
+  const eastings = beacons.map((b) => b.eastingFt);
+  const northings = beacons.map((b) => b.northingFt);
+
+  const minE = Math.min(...eastings);
+  const maxE = Math.max(...eastings);
+  const minN = Math.min(...northings);
+  const maxN = Math.max(...northings);
+
+  const centerE = (minE + maxE) / 2;
+  const centerN = (minN + maxN) / 2;
+
+  // Find nearest grid anchor to center
+  const anchorE = Math.floor(centerE / interval) * interval;
+  const anchorN = Math.floor(centerN / interval) * interval;
+
+  // Determine span in grid units
+  const extraLeft = Math.floor((cellsX - 1) / 2);
+  const extraBottom = Math.floor((cellsY - 1) / 2);
+
+  let eastingMin = anchorE - extraLeft * interval;
+  let eastingMax = eastingMin + cellsX * interval;
+  let northingMin = anchorN - extraBottom * interval;
+  let northingMax = northingMin + cellsY * interval;
+
+  // If plot bounds exceed current grid, adjust start/end
+  while (minE < eastingMin) {
+    eastingMin -= interval;
+    eastingMax -= interval;
+  }
+  while (maxE > eastingMax) {
+    eastingMin += interval;
+    eastingMax += interval;
+  }
+
+  while (minN < northingMin) {
+    northingMin -= interval;
+    northingMax -= interval;
+  }
+  while (maxN > northingMax) {
+    northingMin += interval;
+    northingMax += interval;
+  }
+
+  return {
+    eastingMin,
+    eastingMax,
+    northingMin,
+    northingMax,
+    interval,
   };
 }
 
