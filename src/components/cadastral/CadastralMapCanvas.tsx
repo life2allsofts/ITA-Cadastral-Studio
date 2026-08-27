@@ -88,14 +88,15 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
   const baseMarginLeft = config.gridMarginLeft !== undefined ? config.gridMarginLeft : 60;
   const baseMarginRight = config.gridMarginRight !== undefined ? config.gridMarginRight : 60;
 
-  // Effective Margins after layout shift
-  const gridMarginLeft = Math.max(10, baseMarginLeft + layoutShiftX);
-  const gridMarginRight = Math.max(10, baseMarginRight - layoutShiftX);
-  const gridMarginTop = Math.max(15, baseMarginTop + layoutShiftY);
-  const gridMarginBottom = Math.max(15, baseMarginBottom - layoutShiftY);
+  // Fixed, un-distorted inner dimensions of the grid frame
+  const gridInnerWidth = Math.max(120, mapBoxWidth - baseMarginLeft - baseMarginRight);
+  const gridInnerHeight = Math.max(120, mapBoxHeight - baseMarginTop - baseMarginBottom);
 
-  const gridInnerWidth = Math.max(120, mapBoxWidth - gridMarginLeft - gridMarginRight);
-  const gridInnerHeight = Math.max(120, mapBoxHeight - gridMarginTop - gridMarginBottom);
+  // Rigidly translated 4 neatline boundary positions on canvas
+  const gridLeft = baseMarginLeft + layoutShiftX;
+  const gridRight = gridLeft + gridInnerWidth;
+  const gridTop = baseMarginTop + layoutShiftY;
+  const gridBottom = gridTop + gridInnerHeight;
 
   const gridInfo = useMemo(() => getGridLinesForPaperSize(config), [
     config.paperSize,
@@ -110,7 +111,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
     const eMin = gridInfo.gridEastingMin;
     const eMax = gridInfo.gridEastingMax;
     const ratio = (eastingFt - eMin) / (eMax - eMin || 1000);
-    return gridMarginLeft + ratio * gridInnerWidth;
+    return gridLeft + ratio * gridInnerWidth;
   };
 
   const toSvgY = (northingFt: number) => {
@@ -118,7 +119,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
     const nMax = gridInfo.gridNorthingMax;
     // Y-axis inverted in SVG (North goes up)
     const ratio = (northingFt - nMin) / (nMax - nMin || 1000);
-    return mapBoxHeight - gridMarginBottom - ratio * gridInnerHeight;
+    return gridBottom - ratio * gridInnerHeight;
   };
 
   // Polygon Path for parcel boundary
@@ -492,8 +493,8 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
       >
         {/* Grid Outer Neatlines (Interactive drag target) */}
         <rect
-          x={gridMarginLeft}
-          y={gridMarginTop}
+          x={gridLeft}
+          y={gridTop}
           width={gridInnerWidth}
           height={gridInnerHeight}
           fill="none"
@@ -513,14 +514,14 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           const botOffset = config.gridTextOffsets?.[botKey] || { x: 0, y: 0 };
 
           const topLabelX = x + topOffset.x;
-          const topLabelY = gridMarginTop - 18 + topOffset.y;
+          const topLabelY = gridTop - 18 + topOffset.y;
 
           const botLabelX = x + botOffset.x;
-          const botLabelY = mapBoxHeight - gridMarginBottom + 26 + botOffset.y;
+          const botLabelY = gridBottom + 26 + botOffset.y;
 
           // Extend ends of grid lines to hit the grid text when requested
-          let lineY1 = gridMarginTop - 14 - lineExtensionExtra;
-          let lineY2 = mapBoxHeight - gridMarginBottom + 14 + lineExtensionExtra;
+          let lineY1 = gridTop - 14 - lineExtensionExtra;
+          let lineY2 = gridBottom + 14 + lineExtensionExtra;
 
           if (extendLines) {
             if (topOffset.y < 0) {
@@ -638,15 +639,15 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           const leftOffset = config.gridTextOffsets?.[leftKey] || { x: 0, y: 0 };
           const rightOffset = config.gridTextOffsets?.[rightKey] || { x: 0, y: 0 };
 
-          const leftLabelX = gridMarginLeft - 18 + leftOffset.x;
+          const leftLabelX = gridLeft - 18 + leftOffset.x;
           const leftLabelY = y + 4 + leftOffset.y;
 
-          const rightLabelX = mapBoxWidth - gridMarginRight + 18 + rightOffset.x;
+          const rightLabelX = gridRight + 18 + rightOffset.x;
           const rightLabelY = y + 4 + rightOffset.y;
 
           // Extend ends of grid lines to hit the grid text when requested
-          let lineX1 = gridMarginLeft - 14 - lineExtensionExtra;
-          let lineX2 = mapBoxWidth - gridMarginRight + 14 + lineExtensionExtra;
+          let lineX1 = gridLeft - 14 - lineExtensionExtra;
+          let lineX2 = gridRight + 14 + lineExtensionExtra;
 
           if (extendLines) {
             if (leftOffset.x < 0) {
