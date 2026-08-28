@@ -328,9 +328,14 @@ export default function App() {
             }}
             onOpenUserGuide={() => setIsUserGuideOpen(true)}
             onOpenExportModal={() => setIsExportModalOpen(true)}
+            onOpenCadastralPlan={() => handleOpenCadastralPlan()}
             onNewProject={() => setIsConfirmClearOpen(true)}
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
+            onOpenInquirySuite={handleOpenInquirySuite}
+            onSelectDrawTool={(tool) => setActiveDrawTool(tool)}
+            isTopMenuBarVisible={isTopMenuBarVisible}
+            onToggleTopMenuBar={() => setIsTopMenuBarVisible(!isTopMenuBarVisible)}
           />
 
           {/* Top-Right Hamburger Drawer (Version, Developed By, Settings & Support) */}
@@ -346,6 +351,10 @@ export default function App() {
             }}
             onOpenExportModal={() => setIsExportModalOpen(true)}
             onOpenCadastralPlan={() => handleOpenCadastralPlan()}
+            onOpenInquirySuite={handleOpenInquirySuite}
+            onSelectDrawTool={(tool) => setActiveDrawTool(tool)}
+            isTopMenuBarVisible={isTopMenuBarVisible}
+            onToggleTopMenuBar={() => setIsTopMenuBarVisible(!isTopMenuBarVisible)}
           />
 
           {/* Main GIS App Body Workspace */}

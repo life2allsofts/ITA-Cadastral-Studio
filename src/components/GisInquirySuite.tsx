@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Compass,
   Ruler,
@@ -64,6 +64,12 @@ export const GisInquirySuite: React.FC<GisInquirySuiteProps> = ({
   const [activeMode, setActiveMode] = useState<InquiryToolMode>(initialMode);
   const [isMinimized, setIsMinimized] = useState(false);
   const [copiedText, setCopiedText] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialMode) {
+      setActiveMode(initialMode);
+    }
+  }, [initialMode, isOpen]);
 
   // 1. Distance & Bearing (Inverse Inquiry) State
   const [ptAIndex, setPtAIndex] = useState<number>(0);

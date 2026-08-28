@@ -1,5 +1,32 @@
 import React, { useState } from 'react';
-import { X, BookOpen, Code, Compass, FileSpreadsheet, MapPin, Download, ChevronRight, ChevronLeft, Sparkles, Minimize2, Maximize2, Pencil, Grid, Layers, FileText, BoxSelect, Terminal, Sliders, Ruler, Split, Mountain } from 'lucide-react';
+import {
+  X,
+  BookOpen,
+  Code,
+  Compass,
+  FileSpreadsheet,
+  MapPin,
+  Download,
+  ChevronRight,
+  ChevronLeft,
+  Sparkles,
+  Minimize2,
+  Maximize2,
+  Pencil,
+  Grid,
+  Layers,
+  FileText,
+  BoxSelect,
+  Terminal,
+  Sliders,
+  Ruler,
+  Split,
+  Mountain,
+  Crosshair,
+  MousePointer,
+  ZoomIn,
+  CheckCircle,
+} from 'lucide-react';
 
 interface UserGuideModalProps {
   isOpen: boolean;
@@ -19,12 +46,12 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
 
   const steps = [
     {
-      title: '1. Dual Workspace Modes (v3.1.6)',
+      title: '1. Dual Workspace Modes (v3.1.7)',
       icon: <Compass className="w-5 h-5 text-amber-400" />,
       content: (
         <div className="space-y-2.5 text-xs leading-relaxed text-slate-300">
           <p>
-            MapForge v3.1.6 introduces a dedicated <strong className="text-amber-300">Dual Mode Switcher</strong> in the top header:
+            MapForge v3.1.7 provides an optimized dual-engine spatial drafting suite with a dedicated <strong className="text-amber-300">Workspace Switcher</strong> in the top header:
           </p>
           <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-[11px]">
             <div className="flex items-center justify-between text-slate-200">
@@ -33,17 +60,83 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
             </div>
             <div className="flex items-center justify-between text-slate-200">
               <span className="text-pink-400 font-bold">📐 Cadastral Studio (CAD):</span>
-              <span className="text-slate-400">Full-fledged professional surveying CAD canvas</span>
+              <span className="text-slate-400">Full-fledged survey CAD drafting canvas</span>
             </div>
           </div>
           <p>
-            Toggle effortlessly between geographic context and precision vector survey drafting at any point in your workflow.
+            Switch seamlessly between real-world satellite imagery and precision vector engineering at any time.
           </p>
         </div>
       ),
     },
     {
-      title: '2. Cadastral Studio CAD Workspace',
+      title: '2. Spatial Inquiry & Precision Drawing (New in v3.1.7)',
+      icon: <Crosshair className="w-5 h-5 text-cyan-400" />,
+      content: (
+        <div className="space-y-2 text-xs leading-relaxed text-slate-300">
+          <p>
+            The new <strong className="text-cyan-300">Inquiry & Drawing Suite</strong> gives you instant spatial measurements on the map:
+          </p>
+          <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
+            <li>
+              <strong className="text-cyan-300">Coordinate Extraction Tool:</strong> Click any building corner, beacon, or parcel boundary on the map to inspect Ghana National Grid (EPSG:2136 Easting & Northing in feet) and WGS84 (Lat/Lon).
+            </li>
+            <li>
+              <strong className="text-pink-300">Live Area Calculation Tool:</strong> Point-and-click polygon vertices with live arrow precision. A dynamic floating HUD calculates area in Acres, Sq Ft, Sq Meters, Hectares, and Perimeter.
+            </li>
+            <li>
+              <strong className="text-amber-300">Undo & Redo Engine:</strong> Full keyboard and on-screen history controls (<kbd className="px-1 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">Ctrl+Z</kbd> / <kbd className="px-1 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">Ctrl+Y</kbd>) while drawing.
+            </li>
+          </ul>
+        </div>
+      ),
+    },
+    {
+      title: '3. Mobile Pinch-to-Zoom & Touch Gestures (v3.1.7)',
+      icon: <ZoomIn className="w-5 h-5 text-emerald-400" />,
+      content: (
+        <div className="space-y-2 text-xs leading-relaxed text-slate-300">
+          <p>
+            MapForge now delivers full mobile touch gesture parity across all viewports:
+          </p>
+          <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
+            <li>
+              <strong className="text-emerald-300">Cadastral Plan Sheet Pinch-to-Zoom:</strong> Use two fingers to pinch-in and pinch-out on the official cadastral plan sheet preview on any smartphone or tablet.
+            </li>
+            <li>
+              <strong className="text-cyan-300">CAD Studio Touch Panning & Pinching:</strong> Smooth two-finger zoom and drag navigation across vector survey canvases.
+            </li>
+            <li>
+              <strong className="text-amber-300">Long-Press Touch Editing:</strong> Long press (450ms) on any beacon marker to open the quick rename and coordinate editor.
+            </li>
+          </ul>
+        </div>
+      ),
+    },
+    {
+      title: '4. Surveyor Precision & Bearing Formatting',
+      icon: <Ruler className="w-5 h-5 text-amber-400" />,
+      content: (
+        <div className="space-y-2 text-xs leading-relaxed text-slate-300">
+          <p>
+            Statutory surveying options in the <strong className="text-amber-300">Settings Drawer</strong>:
+          </p>
+          <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
+            <li>
+              <strong className="text-amber-400">Whole Circle Bearing (WCB):</strong> Toggle between DMS (<code className="text-amber-300 font-mono">DDD° MM' SS"</code>) and DM (<code className="text-amber-300 font-mono">DDD° MM'</code>) azimuth formats.
+            </li>
+            <li>
+              <strong className="text-emerald-400">Distance Decimal Precision:</strong> Choose between 0 to 4 decimal places for statutory surveyor plans.
+            </li>
+            <li>
+              <strong className="text-blue-400">Top Bar Live Inspector:</strong> Real-time Ghana Grid Easting/Northing & Lat/Lon cursor tracker with 1-click clipboard copying.
+            </li>
+          </ul>
+        </div>
+      ),
+    },
+    {
+      title: '5. Cadastral Studio CAD Workspace',
       icon: <Sliders className="w-5 h-5 text-pink-400" />,
       content: (
         <div className="space-y-2 text-xs leading-relaxed text-slate-300">
@@ -52,7 +145,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
           </p>
           <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
             <li>
-              <strong className="text-amber-300">Top Navigation CAD Bar:</strong> Categorized pull-down menus for <em>File</em>, <em>Draw</em>, <em>COGO</em>, <em>Tools</em>, and <em>Help</em>.
+              <strong className="text-amber-300">Categorized Navigation:</strong> Instant pull-down menus for <em>File</em>, <em>Draw</em>, <em>COGO</em>, <em>Tools</em>, and <em>Help</em>.
             </li>
             <li>
               <strong className="text-emerald-300">Interactive Precision Canvas:</strong> Smooth pan, zoom, grid snaps (1,000 ft / 500 ft / 100 ft), vertex snapping, distance measuring, and multi-beacon drag positioning.
@@ -61,14 +154,14 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               <strong className="text-cyan-300">Left CAD Toolbox:</strong> Quick-select modes for Select, Beacon, Boundary Polyline, Radiation, Distance Measure, Road Setback, Lot Subdivision, and Profile Transects.
             </li>
             <li>
-              <strong className="text-yellow-300">Right Boundary Schedule & Area Inspector:</strong> Live auto-computed Whole Circle Bearings (WCB), distances, multi-unit acreage, hectares, and perches.
+              <strong className="text-yellow-300">Right Boundary Schedule:</strong> Live auto-computed Whole Circle Bearings (WCB), distances, multi-unit acreage, hectares, and perches.
             </li>
           </ul>
         </div>
       ),
     },
     {
-      title: '3. Surveyor COGO & Traverse Engine',
+      title: '6. Surveyor COGO & Traverse Engine',
       icon: <Ruler className="w-5 h-5 text-emerald-400" />,
       content: (
         <div className="space-y-2 text-xs leading-relaxed text-slate-300">
@@ -94,7 +187,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       ),
     },
     {
-      title: '4. AutoCAD DXF & Elevation Profiles',
+      title: '7. AutoCAD DXF & Elevation Profiles',
       icon: <Mountain className="w-5 h-5 text-indigo-400" />,
       content: (
         <div className="space-y-2 text-xs leading-relaxed text-slate-300">
@@ -111,27 +204,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       ),
     },
     {
-      title: '5. Surveyor CLI Command Terminal',
-      icon: <Terminal className="w-5 h-5 text-cyan-400" />,
-      content: (
-        <div className="space-y-2 text-xs leading-relaxed text-slate-300">
-          <p>Power-user command-line interface with keyboard hotkeys:</p>
-          <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 font-mono text-[10px] space-y-1 text-slate-300">
-            <p><span className="text-cyan-400 font-bold">RAD &lt;bearing&gt; &lt;dist&gt; [name]</span> : Radiate point (e.g. <span className="text-amber-300">RAD 124-30-15 450 BP.2</span>)</p>
-            <p><span className="text-cyan-400 font-bold">INV &lt;pt1&gt; &lt;pt2&gt;</span> : Compute inverse bearing & distance</p>
-            <p><span className="text-cyan-400 font-bold">BOWDITCH</span> : Execute traverse closure adjustment</p>
-            <p><span className="text-cyan-400 font-bold">SETBACK &lt;dist&gt;</span> : Generate road buffer setback</p>
-            <p><span className="text-cyan-400 font-bold">SUBDIV &lt;lots&gt;</span> : Subdivide active parcel into N plots</p>
-            <p><span className="text-cyan-400 font-bold">DXF</span> : Export DXF drawing file</p>
-          </div>
-          <p className="text-[11px] text-slate-400">
-            Hotkeys: <kbd className="px-1 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">S</kbd> Select | <kbd className="px-1 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">B</kbd> Beacon | <kbd className="px-1 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">L</kbd> Line | <kbd className="px-1 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">R</kbd> Radiation | <kbd className="px-1 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">M</kbd> Measure.
-          </p>
-        </div>
-      ),
-    },
-    {
-      title: '6. Cadastral Site Plan Studio (A4–A0 Standard & Custom Grid Setup)',
+      title: '8. Cadastral Site Plan Studio (A4–A0 Standard & Custom Grid)',
       icon: <FileText className="w-5 h-5 text-pink-400" />,
       content: (
         <div className="space-y-2 text-xs leading-relaxed text-slate-300">
@@ -140,19 +213,16 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
           </p>
           <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
             <li>
-              <strong className="text-emerald-400">Scale & Grid Interval Auto-Adjustment (v3.1.5):</strong> Choose scales from 1:1,250 (2,000 ft grid), 1:2,500 (1,000 ft grid), 1:5,000 (500 ft grid), 1:10,000 (250 ft grid) up to 1:100,000 with automatic recalculation.
+              <strong className="text-emerald-400">Scale & Grid Interval Auto-Adjustment:</strong> Scales from 1:1,250 (2,000 ft grid), 1:2,500 (1,000 ft grid), 1:5,000 (500 ft grid), 1:10,000 (250 ft grid) up to 1:100,000 with automatic recalculation.
             </li>
             <li>
-              <strong className="text-cyan-400">Movable Grid Text & Line Extension (v3.1.5):</strong> Drag Easting and Northing coordinate labels freely, with automated leader/extension lines connecting to shifted annotations.
+              <strong className="text-cyan-400">Movable Grid Text & Line Extension:</strong> Drag Easting and Northing coordinate labels freely, with automated leader lines connecting to shifted annotations.
             </li>
             <li>
-              <strong className="text-purple-400">Canvas Scroll Zoom & Mobile Auto-Fit (v3.1.5):</strong> Mouse wheel zoom, mobile unclipped responsive preview, and long-press (450ms) beacon label renaming.
+              <strong className="text-purple-400">Custom Starting & Ending Eastings/Northings:</strong> Specify exact start/end grid coordinates in the Grid Setup tab to customize layout grid boundaries.
             </li>
             <li>
-              <strong className="text-amber-400">Custom Starting & Ending Eastings/Northings:</strong> Specify exact start/end grid coordinates in the Grid Setup tab to customize layout grid boundaries, centralize plots on large sheets (A3 to A0), or let the system auto-center.
-            </li>
-            <li>
-              <strong className="text-pink-400">Adjustable Footer Columns & Expanded Seal:</strong> Drag vertical borders between footer columns to dynamically adjust widths. Approved Seal column is cleanly formatted for official physical stamping.
+              <strong className="text-pink-400">Adjustable Footer Columns & Approved Seal:</strong> Drag vertical borders between footer columns to dynamically adjust widths. Approved Seal column is cleanly formatted for official physical stamping.
             </li>
             <li>
               <strong className="text-cyan-400">Movable Table & North Arrow:</strong> Lift and drag both the Plan Data table and the True North arrow anywhere on the cadastral canvas without clipping.
@@ -162,7 +232,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       ),
     },
     {
-      title: "7. Code to Map & Ghana Grid EPSG:2136",
+      title: "9. Code to Map & Ghana Grid EPSG:2136",
       icon: <Code className="w-5 h-5 text-amber-400" />,
       content: (
         <div className="space-y-2 text-xs leading-relaxed text-slate-300">
@@ -262,7 +332,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       <div className="p-4 overflow-y-auto max-h-[50vh] flex-1">
         {steps[currentStep].content}
 
-        {currentStep === 6 && (
+        {currentStep === 8 && (
           <div className="mt-3 pt-3 border-t border-slate-800 flex justify-end">
             <button
               onClick={() => {
@@ -320,4 +390,5 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
     </div>
   );
 };
+
 

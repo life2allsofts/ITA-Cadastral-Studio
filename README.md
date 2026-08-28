@@ -3,7 +3,7 @@
 **The Professional Web GIS & Cadastral Surveying CAD Studio — with Seamless Ghana Grid (EPSG:2136), Surveyor COGO Suite, Bowditch Traverse Adjustment, AutoCAD DXF Interoperability, Advanced CAD OSNAP Tools, and Statutory Lands Commission Site Plan Generator**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-3.1.6-emerald.svg)](https://github.com/life2allsofts/MapForge)
+[![Version](https://img.shields.io/badge/Version-3.1.7-emerald.svg)](https://github.com/life2allsofts/MapForge)
 [![Tests](https://img.shields.io/badge/Tests-39%20Passing-brightgreen.svg)](https://github.com/life2allsofts/MapForge)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
@@ -19,6 +19,7 @@
 ## 📋 Table of Contents
 
 - [Overview](#-overview)
+- [What's New in Version 3.1.7](#-whats-new-in-version-317)
 - [What's New in Version 3.1.6](#-whats-new-in-version-316)
 - [What's New in Version 3.1.5](#-whats-new-in-version-315)
 - [What's New in Version 3.1.4](#-whats-new-in-version-314)
@@ -50,6 +51,26 @@
 - 🎯 **Interactive Building Corner Coordinate Extraction**: Instant point-and-click probing of building corners on the map to extract high-precision Ghana National Grid (EPSG:2136) Eastings/Northings (in survey feet and meters) and WGS84 coordinates, with 1-click clipboard copying and direct `+ Add to Dataset` point integration.
 - 📏 **Live Building & Parcel Area Measurement Tool**: Point-to-point corner placement with real-time HUD computing Acres, Sq Ft, Sq Meters, Hectares, Perches, and Perimeter in Feet & Meters with complete Undo/Redo (`Ctrl+Z` / `Ctrl+Y`) and Save Polygon actions.
 - 💻 **Surveyor CLI Terminal**: Resizable, floating command console for radiating points, executing traverse adjustments, and computing inverse bearings.
+
+---
+
+## 🚀 What's New in Version 3.1.7
+
+1. **Z-Index & Stacking Layer Hierarchy Fix (Enquiry Menu)**:
+   - Fixed the issue where clicking the Inquiry dropdown menu caused the list to hide underneath the secondary navigation bar.
+   - Assigned an explicit stacking context hierarchy (`Header z-50` > `Top Navigation Bar z-30` > `Dropdown z-[100]`), ensuring the first and all subsequent menu list items always float unobstructed on top of the navigation bar and map canvas.
+2. **Mobile Header & Navigation Bar Redesign**:
+   - Eliminated header overcrowding on mobile screens by removing redundant duplicate buttons (Export, User Guide, Dark Mode, Forge, and duplicate Inquiry triggers) that previously caused horizontal clipping and pushed the top-right Settings menu off-screen.
+   - The top-right Settings & Version hamburger menu is now firmly anchored and 100% visible across all mobile device screen widths.
+3. **Consolidated Drawer Menu Lists (Left & Right Drawers)**:
+   - Relocated tools and view controls into organized drawer lists to keep the main header and navigation bars clean and lightweight.
+   - **Left Menu Drawer (`LeftMenuDrawer`)**: Includes the complete **Spatial Inquiry & COGO Suite** (Coordinate Extraction Tool, Area Calculation Tool, Distance & Bearing Inverse, COGO Radiation, Ghana Grid Converter), Data Sources & Import Formats, and Workspace Actions (New Project, Top Menu Bar Toggle, Theme Switcher).
+   - **Right Menu Drawer (`RightMenuDrawer`)**: Houses comprehensive Application Specs (v3.1.7 Cadastral Edition, Isaac Tetteh-Apotey attribution, Gold Coast foot constant, DOI citation copy), the full Tools Directory, and Platform Settings (Basemaps, Color Palette, Dark/Light Mode, HUD Inspectors, Grid Overlays).
+4. **Responsive Top Menu Bar with Smooth Horizontal Scrolling**:
+   - Integrated `overflow-x-auto scrollbar-none` on the secondary navigation bar to allow natural horizontal touch panning on narrow tablet viewports without affecting dropdown positioning.
+   - Removed redundant standalone buttons while providing quick categorized dropdown access to Data Imports, Drawing Suite, Spatial Inquiry & Tools, Overlays & HUD, Data Table, and Map Styles.
+5. **Universal v3.1.7 Version Synchronization**:
+   - Updated package manifests, headers, modals, CAD workspace logs, test suites, and documentation to version `v3.1.7`.
 
 ---
 
@@ -457,7 +478,7 @@ MapForge/
 ├── .gitignore                  # Git ignore directives
 ├── index.html                  # HTML entry point with Leaflet CSS and Google Fonts
 ├── metadata.json               # Application name, description, and capabilities
-├── package.json                # Dependencies, scripts, and version (v3.1.6)
+├── package.json                # Dependencies, scripts, and version (v3.1.7)
 ├── README.md                   # Comprehensive platform documentation & guide
 ├── tsconfig.json               # TypeScript compiler configuration
 ├── vite.config.ts              # Vite bundler setup and aliases

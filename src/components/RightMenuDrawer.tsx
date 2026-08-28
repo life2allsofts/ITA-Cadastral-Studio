@@ -20,8 +20,14 @@ import {
   Table,
   Download,
   FileText,
+  Eye,
+  EyeOff,
+  Crosshair,
+  MousePointer,
+  Ruler,
+  Calculator,
 } from 'lucide-react';
-import { AppSettings, AppTheme, BasemapStyle, CoordinateDisplayMode, SourceFormat } from '../types';
+import { AppSettings, AppTheme, BasemapStyle, CoordinateDisplayMode, DrawToolType, SourceFormat } from '../types';
 import { RESEARCH_METADATA } from '../utils/ghanaGrid';
 
 interface RightMenuDrawerProps {
@@ -33,6 +39,10 @@ interface RightMenuDrawerProps {
   onSelectTab?: (tab: SourceFormat | 'inspector' | 'converter' | 'styling') => void;
   onOpenExportModal?: () => void;
   onOpenCadastralPlan?: () => void;
+  onOpenInquirySuite?: (mode?: string) => void;
+  onSelectDrawTool?: (tool: DrawToolType) => void;
+  isTopMenuBarVisible?: boolean;
+  onToggleTopMenuBar?: () => void;
 }
 
 export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
@@ -44,6 +54,10 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
   onSelectTab,
   onOpenExportModal,
   onOpenCadastralPlan,
+  onOpenInquirySuite,
+  onSelectDrawTool,
+  isTopMenuBarVisible = true,
+  onToggleTopMenuBar,
 }) => {
   const [copiedBib, setCopiedBib] = useState(false);
 
@@ -72,17 +86,20 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[100000] flex justify-end">
+    <div className="fixed inset-0 z-[100000] flex justify-end select-none">
       {/* Backdrop without blur */}
-      <div className="fixed inset-0 bg-slate-950/40 transition-opacity" onClick={onClose} />
+      <div className="fixed inset-0 bg-slate-950/50 transition-opacity" onClick={onClose} />
 
       {/* Drawer content panel */}
       <div className="relative w-96 max-w-[90vw] bg-slate-900 border-l border-slate-800 h-full flex flex-col z-10 shadow-2xl animate-in slide-in-from-right duration-200">
         {/* Drawer Header */}
-        <div className="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
+        <div className="p-3.5 border-b border-slate-800 flex items-center justify-between bg-slate-950/70">
           <div className="flex items-center gap-2">
             <Info className="w-5 h-5 text-cyan-400" />
-            <h2 className="font-bold text-base text-white tracking-tight">Version, Tools & Settings</h2>
+            <div>
+              <h2 className="font-bold text-sm text-white tracking-tight">Version, Tools & Settings</h2>
+              <p className="text-[10px] text-slate-400 font-mono">MapForge v3.1.7</p>
+            </div>
           </div>
           <button
             onClick={onClose}
@@ -93,27 +110,27 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
         </div>
 
         {/* Scrollable Body */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-6">
+        <div className="flex-1 overflow-y-auto p-4 space-y-5">
           {/* Section 1: Version & Author Info */}
-          <div className="p-4 rounded-2xl bg-gradient-to-br from-slate-800/80 via-slate-800/40 to-slate-900 border border-slate-700/80 shadow-inner space-y-3">
+          <div className="p-3.5 rounded-2xl bg-gradient-to-br from-slate-800/80 via-slate-800/40 to-slate-900 border border-slate-700/80 shadow-inner space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
                 <Award className="w-4 h-4" /> Application Specs
               </span>
               <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                v3.1.6 Cadastral Edition
+                v3.1.7 Cadastral Edition
               </span>
             </div>
 
             <div>
-              <h3 className="text-base font-extrabold text-white">MapForge GIS Platform</h3>
+              <h3 className="text-sm font-extrabold text-white">MapForge GIS Platform</h3>
               <p className="text-xs text-slate-300 mt-0.5">
                 Developed by <span className="text-amber-300 font-semibold">{RESEARCH_METADATA.author}</span>
               </p>
               <p className="text-[11px] text-slate-400">{RESEARCH_METADATA.role}</p>
             </div>
 
-            <div className="pt-2 border-t border-slate-700/60 space-y-1.5 text-xs">
+            <div className="pt-2 border-t border-slate-700/60 space-y-1 text-xs">
               <div className="flex items-center justify-between text-slate-300">
                 <span className="text-slate-400">Projection standard:</span>
                 <span className="font-mono font-semibold text-emerald-400">{RESEARCH_METADATA.epsgCode}</span>
@@ -137,12 +154,43 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
           </div>
 
           {/* Section 2: Full Tools & Features Directory Launcher */}
-          <div className="space-y-3">
-            <p className="text-xs font-bold uppercase tracking-wider text-purple-400 flex items-center gap-1.5 border-b border-slate-800 pb-2">
+          <div className="space-y-2.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-purple-400 flex items-center gap-1.5 border-b border-slate-800 pb-1.5">
               <Layers className="w-4 h-4 text-purple-400" /> Tools & Features Directory
             </p>
 
             <div className="grid grid-cols-2 gap-2">
+              {/* Coordinate Extraction */}
+              <button
+                onClick={() => {
+                  onSelectDrawTool?.('coord_extract');
+                  onOpenInquirySuite?.('coordinate_probe');
+                  onClose();
+                }}
+                className="p-2.5 rounded-xl bg-cyan-950/40 hover:bg-cyan-900/40 border border-cyan-800/60 text-left transition-colors cursor-pointer group"
+              >
+                <div className="flex items-center gap-1.5 text-cyan-300 font-bold text-xs">
+                  <Crosshair className="w-4 h-4 text-cyan-400" /> Coord Extraction
+                </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">Map probe EPSG:2136</div>
+              </button>
+
+              {/* Area Calculation */}
+              <button
+                onClick={() => {
+                  onSelectDrawTool?.('measure_area');
+                  onOpenInquirySuite?.('area_perimeter');
+                  onClose();
+                }}
+                className="p-2.5 rounded-xl bg-pink-950/40 hover:bg-pink-900/40 border border-pink-800/60 text-left transition-colors cursor-pointer group"
+              >
+                <div className="flex items-center gap-1.5 text-pink-300 font-bold text-xs">
+                  <MousePointer className="w-4 h-4 text-pink-400" /> Area Calculator
+                </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">Precision polygon acres</div>
+              </button>
+
+              {/* Code to Map */}
               <button
                 onClick={() => handleLaunchTool('code')}
                 className="p-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/80 text-left transition-colors cursor-pointer group"
@@ -153,6 +201,7 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
                 <div className="text-[10px] text-slate-400 mt-0.5">Python script parser</div>
               </button>
 
+              {/* CSV Importer */}
               <button
                 onClick={() => handleLaunchTool('csv')}
                 className="p-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/80 text-left transition-colors cursor-pointer group"
@@ -163,6 +212,7 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
                 <div className="text-[10px] text-slate-400 mt-0.5">Lat/Lon & Ghana Grid</div>
               </button>
 
+              {/* KML/KMZ */}
               <button
                 onClick={() => handleLaunchTool('kml')}
                 className="p-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/80 text-left transition-colors cursor-pointer group"
@@ -173,6 +223,7 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
                 <div className="text-[10px] text-slate-400 mt-0.5">Google Earth layers</div>
               </button>
 
+              {/* GeoJSON */}
               <button
                 onClick={() => handleLaunchTool('geojson')}
                 className="p-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/80 text-left transition-colors cursor-pointer group"
@@ -180,9 +231,10 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
                 <div className="flex items-center gap-1.5 text-cyan-400 font-bold text-xs">
                   <Globe className="w-4 h-4" /> GeoJSON Manager
                 </div>
-                <div className="text-[10px] text-slate-400 mt-0.5">Geometries & FeatureCollections</div>
+                <div className="text-[10px] text-slate-400 mt-0.5">FeatureCollections</div>
               </button>
 
+              {/* Ghana Grid */}
               <button
                 onClick={() => handleLaunchTool('ghana_grid')}
                 className="p-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/80 text-left transition-colors cursor-pointer group"
@@ -193,12 +245,13 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
                 <div className="text-[10px] text-slate-400 mt-0.5">War Office calculator</div>
               </button>
 
+              {/* Data Table */}
               <button
                 onClick={() => handleLaunchTool('inspector')}
                 className="p-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/80 text-left transition-colors cursor-pointer group"
               >
                 <div className="flex items-center gap-1.5 text-blue-400 font-bold text-xs">
-                  <Table className="w-4 h-4" /> Data Table Inspector
+                  <Table className="w-4 h-4" /> Data Inspector
                 </div>
                 <div className="text-[10px] text-slate-400 mt-0.5">Search & edit dataset</div>
               </button>
@@ -236,8 +289,8 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
           </div>
 
           {/* Section 3: Settings */}
-          <div className="space-y-4">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5 border-b border-slate-800 pb-2">
+          <div className="space-y-3.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5 border-b border-slate-800 pb-1.5">
               <Settings className="w-4 h-4 text-amber-400" /> Platform Settings
             </p>
 
@@ -248,16 +301,16 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
                 {[
                   { id: 'slate', name: 'Default Slate', color: 'bg-slate-700' },
                   { id: 'emerald', name: 'Ghana Emerald 🇬🇭', color: 'bg-emerald-600' },
-                  { id: 'amber', name: 'Survey Gold 📐', color: 'bg-amber-600' },
-                  { id: 'dark', name: 'Cyber GIS ⚡', color: 'bg-cyan-700' },
+                  { id: 'indigo', name: 'Royal Indigo', color: 'bg-indigo-600' },
+                  { id: 'amber', name: 'Gold Coast Amber', color: 'bg-amber-600' },
                 ].map((t) => (
                   <button
                     key={t.id}
                     onClick={() => onUpdateSettings({ theme: t.id as AppTheme })}
-                    className={`p-2.5 rounded-xl border text-xs font-medium flex items-center gap-2 transition-all cursor-pointer ${
+                    className={`p-2 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
                       settings.theme === t.id
-                        ? 'bg-slate-800 border-amber-500 text-white shadow-md'
-                        : 'bg-slate-800/40 border-slate-800 text-slate-400 hover:text-slate-200'
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/60 shadow-sm'
+                        : 'bg-slate-800/60 border-slate-700/80 text-slate-300 hover:bg-slate-800'
                     }`}
                   >
                     <span className={`w-3 h-3 rounded-full ${t.color}`} />
@@ -267,223 +320,132 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
               </div>
             </div>
 
-            {/* Dark Mode Toggle */}
-            <div className="p-3 rounded-xl bg-slate-800/50 border border-slate-800 flex items-center justify-between">
-              <div>
-                <p className="text-xs font-semibold text-slate-200">Dark Mode Theme</p>
-                <p className="text-[11px] text-slate-400">High contrast dark canvas for low-light GIS research</p>
+            {/* Basemap Selection */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-300">Default Map Basemap</label>
+              <div className="grid grid-cols-2 gap-1.5">
+                {[
+                  { id: 'carto-dark', name: 'Dark Matter' },
+                  { id: 'carto-light', name: 'Positron Light' },
+                  { id: 'osm', name: 'OpenStreetMap' },
+                  { id: 'satellite', name: 'Esri Satellite' },
+                  { id: 'topo', name: 'OpenTopoMap' },
+                ].map((bm) => (
+                  <button
+                    key={bm.id}
+                    onClick={() => onUpdateSettings({ defaultBasemap: bm.id as BasemapStyle })}
+                    className={`p-2 rounded-xl border text-xs font-medium text-left transition-colors cursor-pointer ${
+                      settings.defaultBasemap === bm.id
+                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/60 font-bold'
+                        : 'bg-slate-800/60 border-slate-700/80 text-slate-300 hover:bg-slate-800'
+                    }`}
+                  >
+                    {bm.name}
+                  </button>
+                ))}
               </div>
+            </div>
+
+            {/* Dark Mode & Top Menu Bar Toggles */}
+            <div className="pt-2 border-t border-slate-800 space-y-2">
               <button
                 onClick={() => onUpdateSettings({ darkMode: !settings.darkMode })}
-                className={`p-2 rounded-lg border transition-colors cursor-pointer ${
-                  settings.darkMode
-                    ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
-                    : 'bg-slate-700 border-slate-600 text-slate-300'
-                }`}
+                className="w-full p-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/80 flex items-center justify-between text-xs font-medium text-slate-200 transition-colors cursor-pointer"
               >
-                {settings.darkMode ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+                <span className="flex items-center gap-2">
+                  {settings.darkMode ? <Moon className="w-4 h-4 text-amber-400" /> : <Sun className="w-4 h-4 text-amber-400" />}
+                  <span>Dark Mode Theme</span>
+                </span>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                  settings.darkMode ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-700 text-slate-400'
+                }`}>
+                  {settings.darkMode ? 'ENABLED' : 'DISABLED'}
+                </span>
               </button>
-            </div>
 
-            {/* Default Basemap */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Default Map Basemap Layer</label>
-              <select
-                value={settings.defaultBasemap}
-                onChange={(e) => onUpdateSettings({ defaultBasemap: e.target.value as BasemapStyle })}
-                className="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-slate-200 focus:ring-2 focus:ring-amber-500/50 outline-none"
-              >
-                <option value="carto-dark">CARTO Dark Matter (Night GIS)</option>
-                <option value="carto-light">CARTO Positron (High Contrast Light)</option>
-                <option value="osm">OpenStreetMap Standard</option>
-                <option value="satellite">Esri World Imagery (Satellite)</option>
-                <option value="topo">OpenTopoMap (Topographic)</option>
-              </select>
-            </div>
-
-            {/* Coordinate Display Mode */}
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-300">Coordinate Inspector Display Format</label>
-              <select
-                value={settings.coordDisplayMode}
-                onChange={(e) => onUpdateSettings({ coordDisplayMode: e.target.value as CoordinateDisplayMode })}
-                className="w-full p-2.5 rounded-xl bg-slate-800 border border-slate-700 text-xs text-slate-200 focus:ring-2 focus:ring-amber-500/50 outline-none"
-              >
-                <option value="both">Both WGS84 Lat/Lon & Ghana Grid (Recommended)</option>
-                <option value="ghana_grid_ft">Ghana Grid Survey Feet (EPSG:2136)</option>
-                <option value="ghana_grid_m">Ghana Grid Meters</option>
-                <option value="wgs84">WGS84 Degrees (EPSG:4326)</option>
-              </select>
-            </div>
-
-            {/* Toggles */}
-            <div className="space-y-2 pt-1">
-              <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
-                <span>Connect Transect Pathways automatically</span>
-                <input
-                  type="checkbox"
-                  checked={settings.autoConnectTransect}
-                  onChange={(e) => onUpdateSettings({ autoConnectTransect: e.target.checked })}
-                  className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500/50 w-4 h-4"
-                />
-              </label>
-
-              <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-sky-400"></span>
-                  Show Geo Grid Lines (Lat/Lon)
-                </span>
-                <input
-                  type="checkbox"
-                  checked={settings.showGeoGrid ?? (settings.showGridOverlay ?? true)}
-                  onChange={(e) => {
-                    const nextVal = e.target.checked;
-                    const ghanaVal = settings.showGhanaGrid ?? (settings.showGridOverlay ?? true);
-                    onUpdateSettings({
-                      showGeoGrid: nextVal,
-                      showGridOverlay: nextVal || ghanaVal,
-                      gridOverlayMode: nextVal ? (ghanaVal ? 'both' : 'geo') : (ghanaVal ? 'ghana_grid' : 'none'),
-                    });
-                  }}
-                  className="rounded border-slate-700 bg-slate-800 text-sky-500 focus:ring-sky-500/50 w-4 h-4 cursor-pointer"
-                />
-              </label>
-
-              <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-amber-400"></span>
-                  Show Ghana National Grid Lines (EPSG:2136)
-                </span>
-                <input
-                  type="checkbox"
-                  checked={settings.showGhanaGrid ?? (settings.showGridOverlay ?? true)}
-                  onChange={(e) => {
-                    const nextVal = e.target.checked;
-                    const geoVal = settings.showGeoGrid ?? (settings.showGridOverlay ?? true);
-                    onUpdateSettings({
-                      showGhanaGrid: nextVal,
-                      showGridOverlay: geoVal || nextVal,
-                      gridOverlayMode: geoVal ? (nextVal ? 'both' : 'geo') : (nextVal ? 'ghana_grid' : 'none'),
-                    });
-                  }}
-                  className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500/50 w-4 h-4 cursor-pointer"
-                />
-              </label>
-
-              <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
-                <span>Display Permanent Point Labels</span>
-                <input
-                  type="checkbox"
-                  checked={settings.showPointLabels}
-                  onChange={(e) => onUpdateSettings({ showPointLabels: e.target.checked })}
-                  className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500/50 w-4 h-4"
-                />
-              </label>
-
-              <div className="pt-2 border-t border-slate-800 space-y-2">
-                <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">HUD & Controls Visibility</p>
-
-                <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
-                  <span>Show Top Bar Live Coordinates Inspector</span>
-                  <input
-                    type="checkbox"
-                    checked={settings.showNavInspector !== false}
-                    onChange={(e) => onUpdateSettings({ showNavInspector: e.target.checked })}
-                    className="rounded border-slate-700 bg-slate-800 text-emerald-500 focus:ring-emerald-500/50 w-4 h-4 cursor-pointer"
-                  />
-                </label>
-
-                <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
-                  <span>Show Canvas Inspector HUD (Bottom-Left)</span>
-                  <input
-                    type="checkbox"
-                    checked={settings.showCanvasInspector}
-                    onChange={(e) => onUpdateSettings({ showCanvasInspector: e.target.checked })}
-                    className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-amber-500/50 w-4 h-4 cursor-pointer"
-                  />
-                </label>
-
-                <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
-                  <span>Show Canvas Zoom Controls (Top-Right)</span>
-                  <input
-                    type="checkbox"
-                    checked={settings.showCanvasControls}
-                    onChange={(e) => onUpdateSettings({ showCanvasControls: e.target.checked })}
-                    className="rounded border-slate-700 bg-slate-800 text-blue-500 focus:ring-blue-500/50 w-4 h-4 cursor-pointer"
-                  />
-                </label>
-
-                <label className="flex items-center justify-between text-xs text-slate-300 cursor-pointer">
-                  <span>Show Canvas Legend (Bottom-Right)</span>
-                  <input
-                    type="checkbox"
-                    checked={settings.showCanvasLegend !== false}
-                    onChange={(e) => onUpdateSettings({ showCanvasLegend: e.target.checked })}
-                    className="rounded border-slate-700 bg-slate-800 text-emerald-500 focus:ring-emerald-500/50 w-4 h-4 cursor-pointer"
-                  />
-                </label>
-              </div>
-            </div>
-          </div>
-
-          {/* Section 4: Research & Support Links */}
-          <div className="space-y-3 pt-2 border-t border-slate-800">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-              <BookOpen className="w-4 h-4 text-emerald-400" /> Research & Support Links
-            </p>
-
-            <div className="space-y-2 text-xs">
-              <a
-                href={RESEARCH_METADATA.zenodoUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full p-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/80 text-slate-200 flex items-center justify-between group transition-colors"
-              >
-                <span className="font-medium group-hover:text-amber-400">Zenodo Research Publication</span>
-                <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-400" />
-              </a>
-
-              <a
-                href={RESEARCH_METADATA.githubUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full p-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/80 text-slate-200 flex items-center justify-between group transition-colors"
-              >
-                <span className="font-medium group-hover:text-amber-400">GitHub Repository & Source</span>
-                <ExternalLink className="w-3.5 h-3.5 text-slate-400 group-hover:text-amber-400" />
-              </a>
-
-              <button
-                onClick={() => {
-                  onOpenUserGuide();
-                  onClose();
-                }}
-                className="w-full p-2.5 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 font-medium flex items-center justify-between transition-colors cursor-pointer"
-              >
-                <span className="flex items-center gap-1.5">
-                  <HelpCircle className="w-3.5 h-3.5" /> Interactive User Guide
-                </span>
-                <span className="text-[10px] font-bold bg-cyan-500/20 px-1.5 py-0.5 rounded">Launch</span>
-              </button>
-            </div>
-
-            {/* BibTeX copy box */}
-            <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-semibold text-slate-400">Manuscript BibTeX Citation</span>
+              {onToggleTopMenuBar && (
                 <button
-                  onClick={handleCopyBib}
-                  className="text-[10px] font-medium text-amber-400 hover:underline flex items-center gap-1 cursor-pointer"
+                  onClick={onToggleTopMenuBar}
+                  className="w-full p-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/80 flex items-center justify-between text-xs font-medium text-slate-200 transition-colors cursor-pointer"
                 >
-                  {copiedBib ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                  <span>{copiedBib ? 'Copied!' : 'Copy'}</span>
+                  <span className="flex items-center gap-2">
+                    {isTopMenuBarVisible ? <Eye className="w-4 h-4 text-purple-400" /> : <EyeOff className="w-4 h-4 text-slate-500" />}
+                    <span>Top Navigation Menu Bar</span>
+                  </span>
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                    isTopMenuBarVisible ? 'bg-purple-500/20 text-purple-300' : 'bg-slate-700 text-slate-400'
+                  }`}>
+                    {isTopMenuBarVisible ? 'VISIBLE' : 'HIDDEN'}
+                  </span>
                 </button>
-              </div>
-              <pre className="text-[10px] font-mono text-slate-400 overflow-x-auto p-2 bg-slate-900 rounded border border-slate-800/80 leading-relaxed">
-                {bibtexText}
-              </pre>
+              )}
+
+              {/* Nav Bar Live Inspector */}
+              <button
+                onClick={() => onUpdateSettings({ showNavInspector: settings.showNavInspector === false })}
+                className="w-full p-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/80 flex items-center justify-between text-xs font-medium text-slate-200 transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <Crosshair className="w-4 h-4 text-emerald-400" />
+                  <span>Nav Bar Live Inspector</span>
+                </span>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                  settings.showNavInspector !== false ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-700 text-slate-400'
+                }`}>
+                  {settings.showNavInspector !== false ? 'ON' : 'OFF'}
+                </span>
+              </button>
+
+              {/* Canvas HUD Inspector */}
+              <button
+                onClick={() => onUpdateSettings({ showCanvasInspector: !settings.showCanvasInspector })}
+                className="w-full p-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/80 flex items-center justify-between text-xs font-medium text-slate-200 transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <Info className="w-4 h-4 text-amber-400" />
+                  <span>Canvas Inspector HUD</span>
+                </span>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                  settings.showCanvasInspector ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-700 text-slate-400'
+                }`}>
+                  {settings.showCanvasInspector ? 'ON' : 'OFF'}
+                </span>
+              </button>
             </div>
           </div>
+
+          {/* Section 4: Citation & BibTeX */}
+          <div className="p-3.5 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <BookOpen className="w-4 h-4 text-emerald-400" /> Academic Citation
+              </span>
+              <button
+                onClick={handleCopyBib}
+                className="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 flex items-center gap-1 transition-colors cursor-pointer"
+              >
+                {copiedBib ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedBib ? 'Copied' : 'Copy BibTeX'}</span>
+              </button>
+            </div>
+            <p className="text-xs text-slate-300 font-serif leading-relaxed">
+              Tetteh, Kwame Apotey. ({RESEARCH_METADATA.year}). <em>{RESEARCH_METADATA.title}</em> (Version 3.1.7). {RESEARCH_METADATA.publisher}. DOI: {RESEARCH_METADATA.doi}.
+            </p>
+          </div>
+        </div>
+
+        {/* Bottom Drawer Actions */}
+        <div className="p-3.5 border-t border-slate-800 bg-slate-950/70 space-y-2">
+          <button
+            onClick={() => {
+              onOpenUserGuide();
+              onClose();
+            }}
+            className="w-full py-2 px-3 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          >
+            <HelpCircle className="w-4 h-4 text-cyan-400" />
+            <span>Open Interactive User Guide (v3.1.7)</span>
+          </button>
         </div>
       </div>
     </div>

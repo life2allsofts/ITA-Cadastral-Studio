@@ -97,6 +97,8 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   const [previewZoom, setPreviewZoom] = useState<number>(1);
   const [previewFitScale, setPreviewFitScale] = useState<number>(1);
   const previewViewportRef = useRef<HTMLDivElement>(null);
+  const touchStartDistRef = useRef<number | null>(null);
+  const touchStartZoomRef = useRef<number>(1);
 
   useEffect(() => {
     const updateFitScale = () => {
@@ -122,6 +124,56 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     const factor = e.deltaY < 0 ? 1.12 : 0.88;
     setPreviewZoom((prev) => Math.min(Math.max(prev * factor, 0.25), 3.0));
   };
+
+  // Mobile 2-Finger Pinch-to-Zoom Handler for Cadastral Plan Sheet
+  useEffect(() => {
+    const el = previewViewportRef.current;
+    if (!el) return;
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        const dist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        touchStartDistRef.current = dist;
+        touchStartZoomRef.current = previewZoom;
+      }
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 2 && touchStartDistRef.current !== null) {
+        e.preventDefault();
+        const currentDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        if (touchStartDistRef.current > 10) {
+          const factor = currentDist / touchStartDistRef.current;
+          const newZoom = Math.min(Math.max(touchStartZoomRef.current * factor, 0.2), 3.5);
+          setPreviewZoom(newZoom);
+        }
+      }
+    };
+
+    const handleTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) {
+        touchStartDistRef.current = null;
+      }
+    };
+
+    el.addEventListener('touchstart', handleTouchStart, { passive: true });
+    el.addEventListener('touchmove', handleTouchMove, { passive: false });
+    el.addEventListener('touchend', handleTouchEnd);
+    el.addEventListener('touchcancel', handleTouchEnd);
+
+    return () => {
+      el.removeEventListener('touchstart', handleTouchStart);
+      el.removeEventListener('touchmove', handleTouchMove);
+      el.removeEventListener('touchend', handleTouchEnd);
+      el.removeEventListener('touchcancel', handleTouchEnd);
+    };
+  }, [previewZoom]);
 
   // State for dragging beacon labels
   const [draggingBeaconId, setDraggingBeaconId] = useState<string | null>(null);
@@ -1066,7 +1118,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
               <div className="flex items-center gap-2">
                 <Move className="w-4 h-4 text-amber-400 flex-shrink-0" />
                 <span className="text-[11px] sm:text-xs">
-                  <strong>Movable Plan Canvas (v3.1.6):</strong> Scroll mouse wheel to zoom in/out. Drag layout, table, or grid text freely.
+                  <strong>Movable Plan Canvas (v3.1.7):</strong> Scroll mouse wheel to zoom in/out. Drag layout, table, or grid text freely.
                 </span>
               </div>
               <div className="flex items-center gap-2">

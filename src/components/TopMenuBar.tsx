@@ -10,7 +10,6 @@ import {
   CircleDot,
   Waypoints,
   Pentagon,
-  Grid,
   Download,
   HelpCircle,
   Award,
@@ -35,6 +34,9 @@ import {
   Sliders,
   FileCheck,
   BoxSelect,
+  Calculator,
+  Ruler,
+  MousePointer,
 } from 'lucide-react';
 import { AppSettings, BasemapStyle, DrawToolType, SourceFormat } from '../types';
 
@@ -53,6 +55,7 @@ interface TopMenuBarProps {
   onNewProject: () => void;
   activeDrawTool?: DrawToolType;
   onSelectDrawTool?: (tool: DrawToolType) => void;
+  onOpenInquirySuite?: (mode?: string) => void;
   isCoordToolOpen?: boolean;
   onToggleCoordTool?: () => void;
   isFullscreen?: boolean;
@@ -78,6 +81,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   onNewProject,
   activeDrawTool = 'none',
   onSelectDrawTool,
+  onOpenInquirySuite,
   isCoordToolOpen = false,
   onToggleCoordTool,
   isFullscreen = false,
@@ -129,15 +133,15 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   return (
     <div
       ref={menuRef}
-      className="no-print bg-slate-900 border-b border-slate-800 px-3 py-1.5 z-30 flex items-center justify-between shadow-md text-xs select-none relative overflow-visible transition-all"
+      className="no-print bg-slate-900 border-b border-slate-800 px-2 sm:px-3 py-1.5 z-40 flex items-center justify-between shadow-md text-xs select-none relative transition-all gap-2 overflow-visible"
     >
       {/* Horizontal List of Categorized Dropdown Menus */}
-      <div className="flex items-center gap-1.5 shrink-0 overflow-visible flex-wrap sm:flex-nowrap">
+      <div className="flex items-center gap-1.5 shrink-0 py-0.5 overflow-visible">
         {/* 1. Data & Import Menu */}
         <div className="relative">
           <button
             onClick={() => toggleDropdown('data')}
-            className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+            className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
               openDropdown === 'data'
                 ? 'bg-slate-800 text-amber-400 border-amber-500/50 shadow-sm'
                 : 'bg-slate-950/80 hover:bg-slate-800 text-slate-200 border-slate-800'
@@ -149,7 +153,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
           </button>
 
           {openDropdown === 'data' && (
-            <div className="absolute top-full left-0 mt-1 w-56 bg-slate-900 border border-slate-800 rounded-xl shadow-2xl p-1.5 z-50 space-y-0.5 animate-in fade-in zoom-in-95 duration-150">
+            <div className="absolute top-full left-0 mt-1 w-56 bg-slate-900/98 border border-slate-700/90 rounded-xl shadow-2xl p-1.5 z-[100] space-y-0.5 animate-in fade-in zoom-in-95 duration-150 backdrop-blur-md">
               <button
                 onClick={() => {
                   onSelectTab('code');
@@ -221,7 +225,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
         <div className="relative">
           <button
             onClick={() => toggleDropdown('drawing')}
-            className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+            className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
               activeDrawTool !== 'none'
                 ? 'bg-purple-500/20 text-purple-300 border-purple-500/50 shadow-sm font-bold'
                 : openDropdown === 'drawing'
@@ -238,7 +242,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
           </button>
 
           {openDropdown === 'drawing' && (
-            <div className="absolute top-full left-0 mt-1 w-64 bg-slate-900 border border-slate-800 rounded-xl shadow-2xl p-1.5 z-50 space-y-0.5 animate-in fade-in zoom-in-95 duration-150">
+            <div className="absolute top-full left-0 mt-1 w-64 bg-slate-900/98 border border-slate-700/90 rounded-xl shadow-2xl p-1.5 z-[100] space-y-0.5 animate-in fade-in zoom-in-95 duration-150 backdrop-blur-md">
               <button
                 onClick={() => {
                   onSelectDrawTool?.(activeDrawTool === 'point' ? 'none' : 'point');
@@ -372,11 +376,125 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
           )}
         </div>
 
-        {/* 3. Overlays & HUD Visibility Dropdown */}
+        {/* 3. Spatial Inquiry & Measurement Suite Menu */}
+        <div className="relative">
+          <button
+            onClick={() => toggleDropdown('inquiry')}
+            className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+              openDropdown === 'inquiry' || activeDrawTool === 'coord_extract' || activeDrawTool === 'measure_area'
+                ? 'bg-slate-800 text-amber-300 border-amber-500/50 shadow-sm font-bold'
+                : 'bg-slate-950/80 hover:bg-slate-800 text-slate-200 border-slate-800'
+            }`}
+          >
+            <Calculator className="w-3.5 h-3.5 text-amber-400" />
+            <span>Inquiry & Tools</span>
+            <ChevronDown className="w-3 h-3 text-slate-400" />
+          </button>
+
+          {openDropdown === 'inquiry' && (
+            <div className="absolute top-full left-0 mt-1 w-72 bg-slate-900/98 border border-slate-700/90 rounded-xl shadow-2xl p-1.5 z-[100] space-y-0.5 animate-in fade-in zoom-in-95 duration-150 backdrop-blur-md">
+              <div className="px-2.5 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
+                <span>Spatial Tools & COGO</span>
+                <span className="text-[9px] text-amber-400 font-mono">v3.1.7</span>
+              </div>
+
+              {/* 1. Coordinate Extraction Tool */}
+              <button
+                onClick={() => {
+                  onSelectDrawTool?.('coord_extract');
+                  onOpenInquirySuite?.('coordinate_probe');
+                  setOpenDropdown(null);
+                }}
+                className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-2.5 transition-colors cursor-pointer ${
+                  activeDrawTool === 'coord_extract' ? 'bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/40' : 'text-slate-200 hover:bg-slate-800'
+                }`}
+              >
+                <Crosshair className="w-4 h-4 text-cyan-400 shrink-0" />
+                <div>
+                  <div className="font-semibold text-cyan-300 flex items-center gap-1.5">
+                    Coordinate Extraction Tool
+                    <span className="text-[8px] px-1 py-0.2 rounded bg-cyan-900/60 text-cyan-300 font-mono">Click Map</span>
+                  </div>
+                  <div className="text-[10px] text-slate-400">Probe building corners for Ghana Grid & Lat/Lon</div>
+                </div>
+              </button>
+
+              {/* 2. Interactive Area Measurement Tool */}
+              <button
+                onClick={() => {
+                  onSelectDrawTool?.('measure_area');
+                  onOpenInquirySuite?.('area_perimeter');
+                  setOpenDropdown(null);
+                }}
+                className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-2.5 transition-colors cursor-pointer ${
+                  activeDrawTool === 'measure_area' ? 'bg-pink-500/20 text-pink-300 font-bold border border-pink-500/40' : 'text-slate-200 hover:bg-slate-800'
+                }`}
+              >
+                <MousePointer className="w-4 h-4 text-pink-400 shrink-0" />
+                <div>
+                  <div className="font-semibold text-pink-300 flex items-center gap-1.5">
+                    Area Calculation Tool
+                    <span className="text-[8px] px-1 py-0.2 rounded bg-pink-900/60 text-pink-300 font-mono">Arrow Precision</span>
+                  </div>
+                  <div className="text-[10px] text-slate-400">Point building corners, live area, Undo & Redo</div>
+                </div>
+              </button>
+
+              <div className="border-t border-slate-800 my-1" />
+
+              {/* 3. Distance & Bearing (Inverse) */}
+              <button
+                onClick={() => {
+                  onOpenInquirySuite?.('distance_bearing');
+                  setOpenDropdown(null);
+                }}
+                className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 transition-colors cursor-pointer"
+              >
+                <Ruler className="w-4 h-4 text-amber-400 shrink-0" />
+                <div>
+                  <div className="font-semibold">Distance & Bearing (Inverse)</div>
+                  <div className="text-[10px] text-slate-400">Forward/back azimuth, feet, meters, chains</div>
+                </div>
+              </button>
+
+              {/* 4. COGO Radiation */}
+              <button
+                onClick={() => {
+                  onOpenInquirySuite?.('cogo_radiation');
+                  setOpenDropdown(null);
+                }}
+                className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 transition-colors cursor-pointer"
+              >
+                <Compass className="w-4 h-4 text-emerald-400 shrink-0" />
+                <div>
+                  <div className="font-semibold">COGO Radiation (DMS)</div>
+                  <div className="text-[10px] text-slate-400">Station coordinates from bearing & dist</div>
+                </div>
+              </button>
+
+              {/* 5. Coordinate Converter */}
+              <button
+                onClick={() => {
+                  onOpenInquirySuite?.('converter');
+                  setOpenDropdown(null);
+                }}
+                className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 transition-colors cursor-pointer"
+              >
+                <Globe className="w-4 h-4 text-purple-400 shrink-0" />
+                <div>
+                  <div className="font-semibold">Coordinate System Converter</div>
+                  <div className="text-[10px] text-slate-400">EPSG:2136 Ghana Grid ↔ WGS84</div>
+                </div>
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* 4. Overlays & HUD Visibility Dropdown */}
         <div className="relative">
           <button
             onClick={() => toggleDropdown('overlays')}
-            className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+            className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
               openDropdown === 'overlays'
                 ? 'bg-slate-800 text-cyan-400 border-cyan-500/50 shadow-sm'
                 : 'bg-slate-950/80 hover:bg-slate-800 text-slate-200 border-slate-800'
@@ -389,7 +507,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
           </button>
 
           {openDropdown === 'overlays' && (
-            <div className="absolute top-full left-0 mt-1 w-72 bg-slate-900 border border-slate-800 rounded-xl shadow-2xl p-2 z-50 space-y-1 animate-in fade-in zoom-in-95 duration-150">
+            <div className="absolute top-full left-0 mt-1 w-72 bg-slate-900/98 border border-slate-700/90 rounded-xl shadow-2xl p-2 z-[100] space-y-1 animate-in fade-in zoom-in-95 duration-150 backdrop-blur-md">
               <div className="px-2 py-0.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">HUD & Inspector Visibility</div>
 
               {/* Nav Bar Inspector Toggle */}
@@ -511,20 +629,6 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
           )}
         </div>
 
-        {/* 4. Enter Coordinates Standalone Button */}
-        <button
-          onClick={onToggleCoordTool}
-          className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
-            isCoordToolOpen
-              ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 shadow-sm font-bold'
-              : 'bg-slate-950/80 hover:bg-slate-800 text-slate-200 border-slate-800'
-          }`}
-          title="Enter Point / Line / Polygon by Coordinates"
-        >
-          <Crosshair className="w-3.5 h-3.5 text-amber-400" />
-          <span>Enter Coordinates</span>
-        </button>
-
         {/* 5. Table Inspector Menu */}
         <button
           onClick={() => {
@@ -534,7 +638,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
               onSelectTab('inspector');
             }
           }}
-          className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+          className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
             isSidePanelOpen && activeTab === 'inspector'
               ? 'bg-blue-500/20 text-blue-300 border-blue-500/50 shadow-sm font-bold ring-1 ring-blue-500/30'
               : 'bg-slate-950/80 hover:bg-slate-800 text-slate-200 border-slate-800'
@@ -549,7 +653,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
         <div className="relative">
           <button
             onClick={() => toggleDropdown('style')}
-            className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
+            className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
               openDropdown === 'style'
                 ? 'bg-slate-800 text-emerald-300 border-emerald-500/50 shadow-sm'
                 : 'bg-slate-950/80 hover:bg-slate-800 text-slate-200 border-slate-800'
@@ -561,7 +665,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
           </button>
 
           {openDropdown === 'style' && (
-            <div className="absolute top-full left-0 mt-1 w-56 bg-slate-900 border border-slate-800 rounded-xl shadow-2xl p-1.5 z-50 space-y-0.5 animate-in fade-in zoom-in-95 duration-150">
+            <div className="absolute top-full left-0 mt-1 w-56 bg-slate-900/98 border border-slate-700/90 rounded-xl shadow-2xl p-1.5 z-[100] space-y-0.5 animate-in fade-in zoom-in-95 duration-150 backdrop-blur-md">
               <div className="px-2 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Select Basemap Layer</div>
               {basemaps.map((bm) => (
                 <button
@@ -598,7 +702,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
         </div>
 
         {/* 7. Map Navigation Control Buttons (Zoom In, Zoom Out, Recenter, Fullscreen) */}
-        <div className="flex items-center bg-slate-950/80 border border-slate-800 rounded-lg p-0.5 gap-0.5">
+        <div className="flex items-center bg-slate-950/80 border border-slate-800 rounded-lg p-0.5 gap-0.5 shrink-0">
           <button
             onClick={onZoomIn}
             className="p-1.5 rounded-md hover:bg-slate-800 text-slate-300 hover:text-white transition-colors cursor-pointer"
@@ -634,15 +738,6 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
             </button>
           )}
         </div>
-
-        {/* 8. Export Menu */}
-        <button
-          onClick={onOpenExportModal}
-          className="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-        >
-          <Download className="w-3.5 h-3.5 text-emerald-400" />
-          <span>Export</span>
-        </button>
       </div>
 
       {/* Center/Right: Live Coordinates Inspector on Top Navigation Bar */}
@@ -697,4 +792,3 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
     </div>
   );
 };
-
