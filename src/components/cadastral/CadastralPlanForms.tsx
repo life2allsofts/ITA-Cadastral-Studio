@@ -18,6 +18,7 @@ import {
   Maximize2,
   Minimize2,
   Check,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
   CadastralPlanConfig,
@@ -262,12 +263,12 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
 
     return (
       <div className="no-print max-w-4xl mx-auto space-y-6 animate-in fade-in duration-150">
-        {/* Section 1: Cadastral Scale & Auto Grid Interval (v3.1.5) */}
+        {/* Section 1: Cadastral Scale & Auto Grid Interval (v3.1.6) */}
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
               <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
-                <Scale className="w-4 h-4" /> Cadastral Scale & Grid Interval (v3.1.5)
+                <Scale className="w-4 h-4" /> Cadastral Scale & Grid Interval (v3.1.6)
               </h3>
               <p className="text-xs text-slate-400 mt-1">
                 Select standard scale (1:1,250 to 1:100,000). Grid intervals automatically calculate from scale (Default: 1:2,500 with 1,000 ft grid).
@@ -354,12 +355,12 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
           </div>
         </div>
 
-        {/* Section 2: Starting and Ending Easting & Northing Grid Values (v3.1.5) */}
+        {/* Section 2: Starting and Ending Easting & Northing Grid Values (v3.1.6) */}
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
               <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
-                <Building className="w-4 h-4" /> Starting & Ending Grid Values (v3.1.5)
+                <Building className="w-4 h-4" /> Starting & Ending Grid Values (v3.1.6)
               </h3>
               <p className="text-xs text-slate-400 mt-1">
                 Directly specify the starting and ending Easting and Northing grid lines to centralize your plot inside the sheet format.
@@ -822,7 +823,7 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
               </div>
             </div>
 
-            {/* Grid Text Movement & Line Extension Controls (v3.1.5) */}
+            {/* Grid Text Movement & Line Extension Controls (v3.1.6) */}
             <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
               <div className="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center justify-between">
                 <span>Movable Grid Text & Line Extension</span>
@@ -884,10 +885,95 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
   if (activeTab === 'table') {
     const tableX = config.tablePosition?.x ?? 25;
     const tableY = config.tablePosition?.y ?? 6;
+    const distanceDecimals = config.tableDistanceDecimals !== undefined ? config.tableDistanceDecimals : 2;
+    const bearingFormat = config.tableBearingFormat || 'dms';
 
     return (
       <div className="no-print max-w-4xl mx-auto space-y-6 animate-in fade-in duration-150">
-        {/* Table Placement Controls (v3.1.2) */}
+        {/* Table Formatting: Distance Decimals & Bearing Format (v3.1.6) */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-sm font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-2">
+                <SlidersHorizontal className="w-4 h-4" /> Plan Data Table Formatting (v3.1.6)
+              </h3>
+              <p className="text-xs text-slate-400 mt-1">
+                Customize precision: Specify the number of decimal places for distances and format for bearings (DMS or DM).
+              </p>
+            </div>
+            <div className="px-2.5 py-1 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 font-mono text-xs font-bold">
+              {bearingFormat.toUpperCase()} • {distanceDecimals} Decimal Places
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Distance Decimal Places */}
+            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-200">Distance Decimal Places</span>
+                <span className="text-xs font-mono font-bold text-amber-400">{distanceDecimals} dp</span>
+              </div>
+              <div className="grid grid-cols-5 gap-1.5">
+                {[0, 1, 2, 3, 4].map((dp) => (
+                  <button
+                    key={dp}
+                    type="button"
+                    onClick={() => onUpdateConfig({ tableDistanceDecimals: dp })}
+                    className={`py-2 rounded-lg text-center font-bold text-xs transition-colors cursor-pointer ${
+                      distanceDecimals === dp
+                        ? 'bg-amber-500 text-slate-950 shadow-md ring-2 ring-amber-400/50'
+                        : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800'
+                    }`}
+                  >
+                    {dp} dp
+                  </button>
+                ))}
+              </div>
+              <div className="text-[11px] text-slate-400 font-mono">
+                Preview: 148.53 ft → <span className="text-amber-300 font-bold">{(148.527).toFixed(distanceDecimals)} ft</span>
+              </div>
+            </div>
+
+            {/* Bearing Angle Format */}
+            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-200">Bearing Angle Format</span>
+                <span className="text-xs font-mono font-bold text-cyan-400">{bearingFormat.toUpperCase()}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ tableBearingFormat: 'dms' })}
+                  className={`p-2.5 rounded-lg text-left transition-colors cursor-pointer ${
+                    bearingFormat === 'dms'
+                      ? 'bg-cyan-500 text-slate-950 font-bold shadow-md ring-2 ring-cyan-400/50'
+                      : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800'
+                  }`}
+                >
+                  <div className="text-xs font-bold">DMS Format</div>
+                  <div className="text-[10px] opacity-80 font-mono">057° 36' 15"</div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ tableBearingFormat: 'dm' })}
+                  className={`p-2.5 rounded-lg text-left transition-colors cursor-pointer ${
+                    bearingFormat === 'dm'
+                      ? 'bg-cyan-500 text-slate-950 font-bold shadow-md ring-2 ring-cyan-400/50'
+                      : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800'
+                  }`}
+                >
+                  <div className="text-xs font-bold">DM Format</div>
+                  <div className="text-[10px] opacity-80 font-mono">057° 36.3'</div>
+                </button>
+              </div>
+              <div className="text-[11px] text-slate-400 font-mono">
+                Column Header: <span className="text-cyan-300 font-bold">{bearingFormat === 'dm' ? 'BEARING DEG. MIN.' : 'BEARING DEG. MIN. SEC.'}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Table Placement Controls (v3.1.6) */}
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
           <div className="flex items-center justify-between">
             <div>

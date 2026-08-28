@@ -2,7 +2,40 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet';
 import { MapDataset, AppSettings, BasemapStyle, MapPoint, MapLine, DrawToolType } from '../types';
 import { wgs84ToGhanaGrid, ghanaGridToWGS84 } from '../utils/ghanaGrid';
-import { Layers, Compass, Crosshair, MapPin, Maximize2, Minimize2, Download, Plus, Minus, RefreshCw, AlertTriangle, ChevronDown, ChevronUp, Check, Grid, Pencil, Spline, Hexagon, CheckCircle2, Undo2, Redo2, CircleDot, Waypoints, Pentagon, RotateCcw, Sparkles, BoxSelect, FileCheck } from 'lucide-react';
+import { calculateParcelArea } from '../utils/cadastralPlan';
+import {
+  Layers,
+  Compass,
+  Crosshair,
+  MapPin,
+  Maximize2,
+  Minimize2,
+  Download,
+  Plus,
+  Minus,
+  RefreshCw,
+  AlertTriangle,
+  ChevronDown,
+  ChevronUp,
+  Check,
+  Grid,
+  Pencil,
+  Spline,
+  Hexagon,
+  CheckCircle2,
+  Undo2,
+  Redo2,
+  CircleDot,
+  Waypoints,
+  Pentagon,
+  RotateCcw,
+  Sparkles,
+  BoxSelect,
+  FileCheck,
+  MousePointer,
+  Copy,
+  Calculator,
+} from 'lucide-react';
 import { CoordinateEntryTool, EntryMode } from './CoordinateEntryTool';
 
 export interface MapActions {
@@ -148,8 +181,18 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   const [drawWidth, setDrawWidth] = useState(3);
   const [drawLabel, setDrawLabel] = useState('');
 
-  // Active vertices for Point-to-Point drawing (Line / Polygon)
+  // Active vertices for Point-to-Point drawing (Line / Polygon / Measure Area)
   const [activeVertices, setActiveVertices] = useState<[number, number][]>([]);
+
+  // Coordinate Extraction state (v3.1.6)
+  const [extractedCoordinate, setExtractedCoordinate] = useState<{
+    lat: number;
+    lng: number;
+    eastingFt: number;
+    northingFt: number;
+    eastingM: number;
+    northingM: number;
+  } | null>(null);
 
   // History stacks for Undo / Redo
   const [vertexRedoStack, setVertexRedoStack] = useState<[number, number][][]>([]);
@@ -190,12 +233,12 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
   // Undo & Redo Handlers
   const handleUndo = useCallback(() => {
-    if (activeDrawTool === 'line' || activeDrawTool === 'polygon') {
+    if (activeDrawTool === 'line' || activeDrawTool === 'polygon' || activeDrawTool === 'measure_area' || activeDrawTool === 'cadastral_box') {
       if (activeVertices.length > 0) {
         const nextVertices = activeVertices.slice(0, -1);
         setActiveVertices(nextVertices);
         setVertexRedoStack((prev) => [...prev, activeVertices]);
-        setLastDrawnNotice(`Undid vertex #${activeVertices.length}`);
+        setLastDrawnNotice(`Undid corner/vertex #${activeVertices.length}`);
         return;
       }
       if (addedLineHistory.length > 0 && onDeleteLine) {
@@ -221,16 +264,21 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         setUndoneLineStack((prev) => [...prev, lastLine]);
         setLastDrawnNotice(`Undid freehand feature "${lastLine.name}"`);
       }
+    } else if (activeDrawTool === 'coord_extract') {
+      if (extractedCoordinate) {
+        setExtractedCoordinate(null);
+        setLastDrawnNotice('Cleared extracted coordinates');
+      }
     }
-  }, [activeDrawTool, activeVertices, addedLineHistory, addedPointHistory, onDeleteLine, onDeletePoint]);
+  }, [activeDrawTool, activeVertices, addedLineHistory, addedPointHistory, onDeleteLine, onDeletePoint, extractedCoordinate]);
 
   const handleRedo = useCallback(() => {
-    if (activeDrawTool === 'line' || activeDrawTool === 'polygon') {
+    if (activeDrawTool === 'line' || activeDrawTool === 'polygon' || activeDrawTool === 'measure_area' || activeDrawTool === 'cadastral_box') {
       if (vertexRedoStack.length > 0) {
         const restored = vertexRedoStack[vertexRedoStack.length - 1];
         setVertexRedoStack((prev) => prev.slice(0, -1));
         setActiveVertices(restored);
-        setLastDrawnNotice(`Redid vertex (#${restored.length})`);
+        setLastDrawnNotice(`Redid corner/vertex (#${restored.length})`);
         return;
       }
       if (undoneLineStack.length > 0 && onAddLine) {
@@ -260,16 +308,18 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   }, [activeDrawTool, vertexRedoStack, undoneLineStack, undonePointStack, onAddLine, onAddPoint]);
 
   const canUndo =
-    (activeDrawTool === 'line' || activeDrawTool === 'polygon')
+    (activeDrawTool === 'line' || activeDrawTool === 'polygon' || activeDrawTool === 'measure_area' || activeDrawTool === 'cadastral_box')
       ? activeVertices.length > 0 || addedLineHistory.length > 0
       : activeDrawTool === 'point'
       ? addedPointHistory.length > 0
       : activeDrawTool === 'freehand'
       ? addedLineHistory.length > 0
+      : activeDrawTool === 'coord_extract'
+      ? !!extractedCoordinate
       : false;
 
   const canRedo =
-    (activeDrawTool === 'line' || activeDrawTool === 'polygon')
+    (activeDrawTool === 'line' || activeDrawTool === 'polygon' || activeDrawTool === 'measure_area' || activeDrawTool === 'cadastral_box')
       ? vertexRedoStack.length > 0 || undoneLineStack.length > 0
       : activeDrawTool === 'point'
       ? undonePointStack.length > 0
@@ -366,6 +416,33 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     setVertexRedoStack([]);
     setIsClosePolyConfirmOpen(false);
   };
+
+  // Calculated live area and perimeter for interactive measure_area tool & polygon drafting (v3.1.6)
+  const measuredArea = useMemo(() => {
+    if ((activeDrawTool !== 'measure_area' && activeDrawTool !== 'polygon') || activeVertices.length < 3) return null;
+    const beacons = activeVertices.map((v) => {
+      const g = wgs84ToGhanaGrid(v[0], v[1]);
+      return { eastingFt: g.eastingFt, northingFt: g.northingFt };
+    });
+    const area = calculateParcelArea(beacons);
+
+    // Calculate perimeter
+    let perimeterFt = 0;
+    for (let i = 0; i < activeVertices.length; i++) {
+      const j = (i + 1) % activeVertices.length;
+      const p1 = L.latLng(activeVertices[i][0], activeVertices[i][1]);
+      const p2 = L.latLng(activeVertices[j][0], activeVertices[j][1]);
+      perimeterFt += p1.distanceTo(p2) * 3.28084;
+    }
+    const perimeterM = perimeterFt * 0.3048;
+
+    return {
+      ...area,
+      perches: Math.round(area.acres * 160 * 100) / 100,
+      perimeterFt: Math.round(perimeterFt * 10) / 10,
+      perimeterM: Math.round(perimeterM * 10) / 10,
+    };
+  }, [activeDrawTool, activeVertices]);
 
   useEffect(() => {
     if (editingPoint) {
@@ -1688,7 +1765,13 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
     if (activeDrawTool === 'none' || activeDrawTool === 'freehand') return;
 
-    map.getContainer().style.cursor = 'crosshair';
+    if (activeDrawTool === 'coord_extract') {
+      map.getContainer().style.cursor = 'crosshair';
+    } else if (activeDrawTool === 'measure_area') {
+      map.getContainer().style.cursor = 'crosshair';
+    } else {
+      map.getContainer().style.cursor = 'crosshair';
+    }
 
     const handleMapClick = (e: L.LeafletMouseEvent) => {
       const origEvent = e.originalEvent as MouseEvent;
@@ -1701,7 +1784,37 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
       const { lat, lng } = e.latlng;
 
-      if (activeDrawTool === 'point') {
+      if (activeDrawTool === 'coord_extract') {
+        const ghana = wgs84ToGhanaGrid(lat, lng);
+        setExtractedCoordinate({
+          lat,
+          lng,
+          eastingFt: ghana.eastingFt,
+          northingFt: ghana.northingFt,
+          eastingM: ghana.eastingM,
+          northingM: ghana.northingM,
+        });
+        setLastDrawnNotice(`Corner Probed: E: ${ghana.eastingFt.toLocaleString()} ft, N: ${ghana.northingFt.toLocaleString()} ft`);
+      } else if (activeDrawTool === 'measure_area') {
+        if (activeVertices.length >= 3) {
+          const first = activeVertices[0];
+          const firstLatLng = L.latLng(first[0], first[1]);
+          const clickPt = map.latLngToContainerPoint(e.latlng);
+          const firstPt = map.latLngToContainerPoint(firstLatLng);
+          const pixelDist = clickPt.distanceTo(firstPt);
+
+          if (pixelDist < 25) {
+            setIsClosePolyConfirmOpen(true);
+            return;
+          }
+        }
+
+        setActiveVertices((prev) => {
+          const next = [...prev, [lat, lng] as [number, number]];
+          setVertexRedoStack([]);
+          return next;
+        });
+      } else if (activeDrawTool === 'point') {
         const ghanaRes = wgs84ToGhanaGrid(lat, lng);
         const autoNum = (dataset.points?.length || 0) + 1;
         const ptName = drawLabel.trim() || `Point #${autoNum}`;
@@ -1793,11 +1906,17 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     };
   }, [activeDrawTool, activeVertices, drawLabel, drawColor, onAddPoint, dataset.points]);
 
-  // Render Active Vertices for Point-to-Point Drawing
+  // Render Active Vertices for Point-to-Point Drawing & Area Measurement
   useEffect(() => {
     if (!draftGroupRef.current || !mapInstanceRef.current) return;
 
-    if (activeVertices.length === 0 || (activeDrawTool !== 'line' && activeDrawTool !== 'polygon' && activeDrawTool !== 'cadastral_box')) {
+    if (
+      activeVertices.length === 0 ||
+      (activeDrawTool !== 'line' &&
+        activeDrawTool !== 'polygon' &&
+        activeDrawTool !== 'cadastral_box' &&
+        activeDrawTool !== 'measure_area')
+    ) {
       if (draftPoints.length === 0) {
         draftGroupRef.current.clearLayers();
       }
@@ -1806,8 +1925,9 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
     draftGroupRef.current.clearLayers();
     const map = mapInstanceRef.current;
-    const isPoly = activeDrawTool === 'polygon';
+    const isPoly = activeDrawTool === 'polygon' || activeDrawTool === 'measure_area';
     const isCadastralBox = activeDrawTool === 'cadastral_box';
+    const isMeasureArea = activeDrawTool === 'measure_area';
 
     // 1. Render Vertices Badges
     activeVertices.forEach((coord, idx) => {
@@ -1819,20 +1939,26 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
           <div class="w-7 h-7 rounded-full flex items-center justify-center font-black text-[11px] shadow-2xl transition-transform ${
             isCadastralBox
               ? 'bg-pink-900 text-pink-300 border-2 border-pink-400'
+              : isMeasureArea
+              ? 'bg-pink-600 text-white border-2 border-pink-300 ring-2 ring-pink-500/50'
               : isTarget
               ? 'bg-purple-500 text-white ring-4 ring-cyan-400 scale-125 animate-bounce'
               : 'bg-slate-900 text-amber-300 border-2 border-amber-400'
-          }" style="border-color: ${isCadastralBox ? '#ec4899' : drawColor}">
-            ${isCadastralBox ? `C${idx + 1}` : idx + 1}
+          }" style="border-color: ${isCadastralBox ? '#ec4899' : isMeasureArea ? '#f43f5e' : drawColor}">
+            ${isCadastralBox ? `C${idx + 1}` : isMeasureArea ? `P${idx + 1}` : idx + 1}
           </div>
           ${
             isTarget
               ? `<div class="absolute left-8 whitespace-nowrap bg-purple-950 text-cyan-300 text-[10px] font-bold px-2 py-0.5 rounded-md border border-cyan-400 shadow-2xl animate-pulse">
-                  Click to Close Polygon
+                  Click to Close Shape
                 </div>`
               : isCadastralBox
               ? `<div class="absolute left-8 whitespace-nowrap bg-slate-950 text-pink-300 text-[10px] font-bold px-2 py-0.5 rounded-md border border-pink-400 shadow-2xl">
                   Corner ${idx + 1} of 4
+                </div>`
+              : isMeasureArea
+              ? `<div class="absolute left-8 whitespace-nowrap bg-slate-950 text-pink-200 text-[10px] font-bold px-2 py-0.5 rounded-md border border-pink-500/50 shadow-2xl">
+                  Corner #${idx + 1}
                 </div>`
               : ''
           }
@@ -1861,9 +1987,9 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     // 2. Render Connecting Lines & Segment Length Labels
     if (activeVertices.length >= 2) {
       const polyline = L.polyline(activeVertices, {
-        color: isCadastralBox ? '#ec4899' : drawColor,
+        color: isCadastralBox ? '#ec4899' : isMeasureArea ? '#f43f5e' : drawColor,
         weight: drawWidth,
-        dashArray: isCadastralBox ? '4, 4' : '6, 6',
+        dashArray: isCadastralBox ? '4, 4' : isMeasureArea ? '5, 5' : '6, 6',
       });
       draftGroupRef.current.addLayer(polyline);
 
@@ -1902,7 +2028,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       const p1 = activeVertices[0];
 
       const closingLine = L.polyline([pN, p1], {
-        color: isCadastralBox ? '#ec4899' : '#06b6d4',
+        color: isCadastralBox ? '#ec4899' : isMeasureArea ? '#f43f5e' : '#06b6d4',
         weight: 2,
         dashArray: '3, 6',
       });
@@ -1910,9 +2036,9 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
       if (activeVertices.length >= 3) {
         const polygonPreview = L.polygon(activeVertices, {
-          color: isCadastralBox ? '#ec4899' : drawColor,
-          fillColor: isCadastralBox ? '#f43f5e' : drawColor,
-          fillOpacity: isCadastralBox ? 0.15 : 0.25,
+          color: isCadastralBox ? '#ec4899' : isMeasureArea ? '#f43f5e' : drawColor,
+          fillColor: isCadastralBox ? '#f43f5e' : isMeasureArea ? '#ec4899' : drawColor,
+          fillOpacity: isCadastralBox ? 0.15 : isMeasureArea ? 0.25 : 0.25,
           weight: drawWidth,
           dashArray: '4, 4',
         });
@@ -2138,6 +2264,40 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
             <button
               type="button"
               onClick={() => {
+                setActiveDrawTool('measure_area');
+                setActiveVertices([]);
+              }}
+              className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer flex items-center gap-1.5 ${
+                activeDrawTool === 'measure_area'
+                  ? 'bg-pink-600 text-white shadow-md font-black ring-2 ring-pink-400/50'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+              title="Point at building corners/features to measure live area in Acres, Sq Ft & Hectares with Undo/Redo"
+            >
+              <MousePointer className="w-3.5 h-3.5 text-pink-300" />
+              <span>Area Tool</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveDrawTool('coord_extract');
+                setActiveVertices([]);
+              }}
+              className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer flex items-center gap-1.5 ${
+                activeDrawTool === 'coord_extract'
+                  ? 'bg-cyan-500 text-slate-950 shadow-md font-black ring-2 ring-cyan-400/50'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+              title="Probe map to extract exact Ghana National Grid (EPSG:2136) & WGS84 Coordinates"
+            >
+              <Crosshair className="w-3.5 h-3.5 text-cyan-300" />
+              <span>Extract Coords</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
                 setActiveDrawTool('cadastral_box');
                 setActiveVertices([]);
               }}
@@ -2318,6 +2478,247 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         <div data-export-hide="true" className="absolute top-20 left-1/2 -translate-x-1/2 z-30 bg-emerald-950/90 border border-emerald-500/60 backdrop-blur-md rounded-xl px-4 py-2 shadow-2xl flex items-center gap-2 text-xs font-bold text-emerald-300 animate-in fade-in zoom-in duration-200">
           <CheckCircle2 className="w-4 h-4 text-emerald-400" />
           <span>{lastDrawnNotice}</span>
+        </div>
+      )}
+
+      {/* Floating HUD: Interactive Area Measurement Tool (v3.1.6) */}
+      {activeDrawTool === 'measure_area' && (
+        <div
+          data-export-hide="true"
+          className="absolute bottom-16 left-4 z-30 w-84 sm:w-96 bg-slate-950/95 backdrop-blur-xl border border-pink-500/50 rounded-2xl p-4 shadow-2xl text-slate-100 animate-in fade-in slide-in-from-bottom-4 duration-200"
+        >
+          <div className="flex items-center justify-between pb-2 border-b border-pink-500/30">
+            <div className="flex items-center gap-2 font-black text-xs text-pink-300 uppercase tracking-wider">
+              <MousePointer className="w-4 h-4 text-pink-400 animate-pulse" />
+              <span>Building & Parcel Area Measurement</span>
+            </div>
+            <button
+              onClick={() => {
+                setActiveDrawTool('none');
+                setActiveVertices([]);
+              }}
+              className="text-slate-400 hover:text-white text-xs cursor-pointer p-1"
+              title="Close Area Tool"
+            >
+              ✕
+            </button>
+          </div>
+
+          <p className="text-[11px] text-slate-400 mt-2 mb-3">
+            Click on exact corners of any building, object, or parcel on the map to calculate live area.
+          </p>
+
+          {/* Area Metrics */}
+          {measuredArea ? (
+            <div className="space-y-2 mb-3">
+              <div className="grid grid-cols-2 gap-2 bg-slate-900/90 border border-pink-500/20 p-2.5 rounded-xl">
+                <div>
+                  <div className="text-[9px] uppercase tracking-wider font-bold text-slate-400">Total Area</div>
+                  <div className="text-sm font-black text-pink-300 font-mono">
+                    {measuredArea.acres.toFixed(4)} <span className="text-[10px] text-pink-400">Acres</span>
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[9px] uppercase tracking-wider font-bold text-slate-400">Square Feet</div>
+                  <div className="text-xs font-bold text-slate-200 font-mono">
+                    {measuredArea.sqFt.toLocaleString()} ft²
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[9px] uppercase tracking-wider font-bold text-slate-400">Metric Area</div>
+                  <div className="text-xs font-bold text-cyan-300 font-mono">
+                    {measuredArea.sqMeters.toLocaleString()} m² ({measuredArea.hectares.toFixed(4)} ha)
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[9px] uppercase tracking-wider font-bold text-slate-400">Perimeter</div>
+                  <div className="text-xs font-bold text-amber-300 font-mono">
+                    {measuredArea.perimeterFt} ft ({measuredArea.perimeterM} m)
+                  </div>
+                </div>
+              </div>
+              <div className="text-[10px] text-slate-400 font-mono flex items-center justify-between px-1">
+                <span>Corners Placed: <strong className="text-pink-300">{activeVertices.length}</strong></span>
+                <span>Perches: <strong className="text-pink-300">{measuredArea.perches}</strong></span>
+              </div>
+            </div>
+          ) : (
+            <div className="bg-slate-900/60 border border-dashed border-slate-800 p-3 rounded-xl text-center mb-3">
+              <span className="text-xs text-slate-400 font-semibold">
+                {activeVertices.length === 0
+                  ? 'Click first corner to start'
+                  : activeVertices.length === 1
+                  ? 'Click second corner to form edge'
+                  : 'Click 3rd corner to compute enclosed area'}
+              </span>
+              <div className="text-[10px] text-slate-500 mt-1 font-mono">
+                {activeVertices.length} corner(s) selected
+              </div>
+            </div>
+          )}
+
+          {/* Action Toolbar */}
+          <div className="flex items-center gap-1.5 pt-1 flex-wrap">
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={!canUndo}
+              className={`px-2.5 py-1.5 rounded-lg border font-bold text-xs flex items-center gap-1 transition-all ${
+                canUndo
+                  ? 'bg-slate-900 hover:bg-slate-800 text-amber-300 border-slate-700 cursor-pointer'
+                  : 'bg-slate-950 text-slate-600 border-slate-900 cursor-not-allowed opacity-50'
+              }`}
+              title="Undo last corner (Ctrl+Z)"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+              <span>Undo</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleRedo}
+              disabled={!canRedo}
+              className={`px-2.5 py-1.5 rounded-lg border font-bold text-xs flex items-center gap-1 transition-all ${
+                canRedo
+                  ? 'bg-slate-900 hover:bg-slate-800 text-cyan-300 border-slate-700 cursor-pointer'
+                  : 'bg-slate-950 text-slate-600 border-slate-900 cursor-not-allowed opacity-50'
+              }`}
+              title="Redo corner (Ctrl+Y)"
+            >
+              <Redo2 className="w-3.5 h-3.5" />
+              <span>Redo</span>
+            </button>
+
+            {activeVertices.length >= 3 && (
+              <button
+                type="button"
+                onClick={handleClosePolygon}
+                className="px-3 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-white font-black text-xs shadow-lg flex items-center gap-1 transition-all cursor-pointer animate-pulse ml-auto"
+              >
+                <Check className="w-3.5 h-3.5" />
+                <span>Save Polygon</span>
+              </button>
+            )}
+
+            {activeVertices.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setActiveVertices([])}
+                className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-red-500/20 text-slate-400 hover:text-red-300 text-xs font-bold transition-colors cursor-pointer"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Floating HUD: Coordinate Extraction Tool (v3.1.6) */}
+      {activeDrawTool === 'coord_extract' && (
+        <div
+          data-export-hide="true"
+          className="absolute bottom-16 left-4 z-30 w-84 sm:w-96 bg-slate-950/95 backdrop-blur-xl border border-cyan-500/50 rounded-2xl p-4 shadow-2xl text-slate-100 animate-in fade-in slide-in-from-bottom-4 duration-200"
+        >
+          <div className="flex items-center justify-between pb-2 border-b border-cyan-500/30">
+            <div className="flex items-center gap-2 font-black text-xs text-cyan-300 uppercase tracking-wider">
+              <Crosshair className="w-4 h-4 text-cyan-400 animate-pulse" />
+              <span>Building Corner Coordinate Extraction</span>
+            </div>
+            <button
+              onClick={() => {
+                setActiveDrawTool('none');
+                setExtractedCoordinate(null);
+              }}
+              className="text-slate-400 hover:text-white text-xs cursor-pointer p-1"
+              title="Close Extraction Tool"
+            >
+              ✕
+            </button>
+          </div>
+
+          <p className="text-[11px] text-slate-400 mt-2 mb-3">
+            Click on any building corner or map feature to probe exact Ghana National Grid (EPSG:2136) and WGS84 coordinates.
+          </p>
+
+          {extractedCoordinate ? (
+            <div className="space-y-2 mb-3">
+              <div className="bg-slate-900/90 border border-cyan-500/30 p-3 rounded-xl space-y-2">
+                <div>
+                  <div className="text-[9px] uppercase tracking-wider font-bold text-slate-400">Ghana National Grid (EPSG:2136)</div>
+                  <div className="grid grid-cols-2 gap-2 mt-1">
+                    <div className="bg-slate-950 p-2 rounded-lg border border-slate-800">
+                      <div className="text-[9px] text-slate-400 font-semibold">EASTING (Y)</div>
+                      <div className="text-xs font-black text-cyan-300 font-mono">
+                        {extractedCoordinate.eastingFt.toLocaleString()} <span className="text-[9px] text-slate-400 font-normal">ft</span>
+                      </div>
+                      <div className="text-[10px] text-slate-400 font-mono">{extractedCoordinate.eastingM.toFixed(3)} m</div>
+                    </div>
+                    <div className="bg-slate-950 p-2 rounded-lg border border-slate-800">
+                      <div className="text-[9px] text-slate-400 font-semibold">NORTHING (X)</div>
+                      <div className="text-xs font-black text-cyan-300 font-mono">
+                        {extractedCoordinate.northingFt.toLocaleString()} <span className="text-[9px] text-slate-400 font-normal">ft</span>
+                      </div>
+                      <div className="text-[10px] text-slate-400 font-mono">{extractedCoordinate.northingM.toFixed(3)} m</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-1 border-t border-slate-800">
+                  <div className="text-[9px] uppercase tracking-wider font-bold text-slate-400">WGS84 Geographic Coordinates</div>
+                  <div className="text-[11px] font-mono text-slate-200 mt-0.5">
+                    Lat: <strong className="text-emerald-400">{extractedCoordinate.lat.toFixed(6)}°</strong> | Lon: <strong className="text-emerald-400">{extractedCoordinate.lng.toFixed(6)}°</strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Action Buttons */}
+              <div className="flex items-center gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const text = `Easting: ${extractedCoordinate.eastingFt.toFixed(2)} ft (${extractedCoordinate.eastingM.toFixed(3)} m)\nNorthing: ${extractedCoordinate.northingFt.toFixed(2)} ft (${extractedCoordinate.northingM.toFixed(3)} m)\nLat/Lon: ${extractedCoordinate.lat.toFixed(6)}, ${extractedCoordinate.lng.toFixed(6)}`;
+                    navigator.clipboard.writeText(text);
+                    setLastDrawnNotice('Copied Coordinates to Clipboard!');
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Copy</span>
+                </button>
+
+                {onAddPoint && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const autoNum = (dataset.points?.length || 0) + 1;
+                      const ptName = `Corner #${autoNum}`;
+                      const newPt: MapPoint = {
+                        id: `pt_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+                        name: ptName,
+                        lat: Math.round(extractedCoordinate.lat * 1000000) / 1000000,
+                        lon: Math.round(extractedCoordinate.lng * 1000000) / 1000000,
+                        eastingFt: extractedCoordinate.eastingFt,
+                        northingFt: extractedCoordinate.northingFt,
+                        color: '#06b6d4',
+                      };
+                      onAddPoint(newPt);
+                      setAddedPointHistory((prev) => [...prev, newPt]);
+                      setLastDrawnNotice(`Saved "${ptName}" to Points dataset!`);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs flex items-center gap-1.5 transition-colors cursor-pointer ml-auto shadow-md"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add to Dataset</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="bg-slate-900/60 border border-dashed border-slate-800 p-4 rounded-xl text-center">
+              <Crosshair className="w-6 h-6 text-cyan-400 mx-auto mb-1 animate-spin" />
+              <span className="text-xs text-slate-300 font-semibold">Click on any building corner or map feature to probe</span>
+            </div>
+          )}
         </div>
       )}
 

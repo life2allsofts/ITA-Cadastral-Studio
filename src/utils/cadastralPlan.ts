@@ -119,6 +119,10 @@ export interface CadastralPlanConfig {
   tablePosition?: { x: number; y: number };
   northArrowPosition?: { x: number; y: number };
 
+  // Plan Data Table Formatting Options (v3.1.6)
+  tableDistanceDecimals?: number; // 0, 1, 2, 3, 4 (default: 2)
+  tableBearingFormat?: 'dms' | 'dm'; // 'dms' (057° 36' 15" or 057° 36') vs 'dm' (057° 36.3' or 057° 36')
+
   // Movable Layout & Sheet Margin Framing (Moves layout frame/margins without altering ground coordinates or shifting the plot relative to grid lines)
   layoutShiftX?: number; // Shifts entire grid layout horizontally (px)
   layoutShiftY?: number; // Shifts entire grid layout vertically (px)
@@ -127,7 +131,7 @@ export interface CadastralPlanConfig {
   gridMarginLeft?: number; // Custom left margin (px, default: 60)
   gridMarginRight?: number; // Custom right margin (px, default: 60)
 
-  // Movable Grid Coordinate Text & Extension Controls (v3.1.5)
+  // Movable Grid Coordinate Text & Extension Controls (v3.1.6)
   gridTextOffsets?: Record<string, { x: number; y: number }>; // Custom px offsets for specific grid labels (e.g. top_1311000, left_390000)
   gridLineExtension?: number; // Custom extension/overshoot of grid lines beyond neatline (px, default: 14)
   extendGridLinesToText?: boolean; // When true, grid line ends automatically extend to touch/hit the grid coordinate texts
@@ -164,6 +168,46 @@ export function formatBearingDMS(deg: number, min: number, sec?: number): string
     return `${padDeg(deg)}° ${padMin(min)}' ${padSec(sec)}"`;
   }
   return `${padDeg(deg)}° ${padMin(min)}'`;
+}
+
+/**
+ * Format bearing according to configuration: DMS (057° 36' 15" or 057° 36') vs DM (057° 36.3' or 057° 36')
+ */
+export function formatBearingCustom(
+  deg: number,
+  min: number,
+  sec?: number,
+  format: 'dms' | 'dm' = 'dms'
+): string {
+  const padDeg = (n: number) => Math.abs(Math.floor(n)).toString().padStart(3, '0');
+  const d = padDeg(deg);
+
+  if (format === 'dm') {
+    if (sec !== undefined && sec > 0) {
+      const minDecimal = (min + sec / 60).toFixed(1);
+      const parts = minDecimal.split('.');
+      const paddedMin = parts[0].padStart(2, '0') + '.' + parts[1];
+      return `${d}° ${paddedMin}'`;
+    }
+    const padMin = (n: number) => Math.abs(Math.floor(n)).toString().padStart(2, '0');
+    return `${d}° ${padMin(min)}'`;
+  }
+
+  // Standard DMS
+  const padMin = (n: number) => Math.abs(Math.floor(n)).toString().padStart(2, '0');
+  const padSec = (n: number) => Math.abs(Math.round(n)).toString().padStart(2, '0');
+  if (sec !== undefined && sec > 0) {
+    return `${d}° ${padMin(min)}' ${padSec(sec)}"`;
+  }
+  return `${d}° ${padMin(min)}'`;
+}
+
+/**
+ * Format distance according to custom decimal places (e.g. 0, 1, 2, 3, 4)
+ */
+export function formatDistanceCustom(dist: number, decimals: number = 2): string {
+  if (isNaN(dist)) return '0.00';
+  return dist.toFixed(Math.max(0, Math.min(6, decimals)));
 }
 
 /**

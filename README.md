@@ -3,8 +3,8 @@
 **The Professional Web GIS & Cadastral Surveying CAD Studio — with Seamless Ghana Grid (EPSG:2136), Surveyor COGO Suite, Bowditch Traverse Adjustment, AutoCAD DXF Interoperability, Advanced CAD OSNAP Tools, and Statutory Lands Commission Site Plan Generator**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-3.1.5-emerald.svg)](https://github.com/life2allsofts/MapForge)
-[![Tests](https://img.shields.io/badge/Tests-38%20Passing-brightgreen.svg)](https://github.com/life2allsofts/MapForge)
+[![Version](https://img.shields.io/badge/Version-3.1.6-emerald.svg)](https://github.com/life2allsofts/MapForge)
+[![Tests](https://img.shields.io/badge/Tests-39%20Passing-brightgreen.svg)](https://github.com/life2allsofts/MapForge)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Leaflet](https://img.shields.io/badge/Leaflet-GIS_Mapping-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com/)
@@ -19,6 +19,8 @@
 ## 📋 Table of Contents
 
 - [Overview](#-overview)
+- [What's New in Version 3.1.6](#-whats-new-in-version-316)
+- [What's New in Version 3.1.5](#-whats-new-in-version-315)
 - [What's New in Version 3.1.4](#-whats-new-in-version-314)
 - [Workspace Modes: GIS vs CAD Studio](#-workspace-modes-gis-vs-cad-studio)
 - [Cadastral Studio CAD Capabilities](#-cadastral-studio-cad-capabilities)
@@ -44,8 +46,31 @@
 - 🧭 **Surveyor COGO Suite**: Forward traverse radiation ($dE = \text{Dist} \cdot \sin(\theta)$, $dN = \text{Dist} \cdot \cos(\theta)$), inverse bearing and distance with back-bearings, Bowditch compass rule traverse adjustment, 50 ft statutory road setbacks, and parcel subdivisions.
 - 💾 **Bidirectional AutoCAD DXF Interoperability**: Export and import standard AutoCAD R12 ASCII DXF files with structured layers (`SURVEY_BOUNDARY`, `BEACONS`, `BEACON_LABELS`, `BEARINGS_DISTANCES`, `GRID_NET`, `SETBACKS_BUFFERS`).
 - ⛰️ **Elevation Profile Generator**: Cross-sectional terrain profiles along boundary transects with chainage stations (`0+00`, `1+50`), slope gradients (%), and min/max elevation deltas.
-- 📜 **Lands Commission Statutory Site Plan Studio (A4–A0)**: Standard site plans with scale selector ($1:1,250$ to $1:100,000$), dynamic grid interval calculation ($2,000\text{ ft}$, $1,000\text{ ft}$, $500\text{ ft}$, $250\text{ ft}$, $100\text{ ft}$), custom starting/ending Eastings and Northings, auto-centralization, movable True North arrow, movable boundary data table, scale bar, and editable surveyor marginalia.
+- 📜 **Lands Commission Statutory Site Plan Studio (A4–A0)**: Standard site plans with scale selector ($1:1,250$ to $1:100,000$), dynamic grid interval calculation ($2,000\text{ ft}$, $1,000\text{ ft}$, $500\text{ ft}$, $250\text{ ft}$, $100\text{ ft}$), custom starting/ending Eastings and Northings, auto-centralization, movable True North arrow, movable boundary data table with custom distance/bearing precision, scale bar, and editable surveyor marginalia.
+- 🎯 **Interactive Building Corner Coordinate Extraction**: Instant point-and-click probing of building corners on the map to extract high-precision Ghana National Grid (EPSG:2136) Eastings/Northings (in survey feet and meters) and WGS84 coordinates, with 1-click clipboard copying and direct `+ Add to Dataset` point integration.
+- 📏 **Live Building & Parcel Area Measurement Tool**: Point-to-point corner placement with real-time HUD computing Acres, Sq Ft, Sq Meters, Hectares, Perches, and Perimeter in Feet & Meters with complete Undo/Redo (`Ctrl+Z` / `Ctrl+Y`) and Save Polygon actions.
 - 💻 **Surveyor CLI Terminal**: Resizable, floating command console for radiating points, executing traverse adjustments, and computing inverse bearings.
+
+---
+
+## 🚀 What's New in Version 3.1.6
+
+1. **Interactive Building/Corner Coordinate Extraction Tool (`coord_extract`)**:
+   - Probe any building corner or map feature with crosshair cursor precision.
+   - Instantly extracts and computes dual coordinates: **Ghana National Grid (EPSG:2136)** Eastings ($Y$) & Northings ($X$) in survey feet and meters alongside **WGS84** Latitude and Longitude (6 decimal precision).
+   - Features a floating interactive HUD with 1-click clipboard copying, Undo clearing (`Ctrl+Z`), and direct **`+ Add to Dataset`** point generator.
+2. **Interactive Precision Building & Parcel Area Measurement Tool (`measure_area`)**:
+   - Point-to-point corner placement directly on the satellite or vector map canvas.
+   - Real-time floating HUD metrics displaying: **Acres** (4-decimal precision), **Square Feet**, **Square Meters**, **Hectares**, **Perimeter (ft / m)**, and **Perches**.
+   - Built-in **Undo** (`Ctrl+Z`) and **Redo** (`Ctrl+Y`) vertex history stack, clear controls, and 1-click **Save Polygon** into the active dataset.
+3. **Plan Data Table Custom Distance Precision & Bearing Formatting**:
+   - Surveyor controls to customize distance decimal precision (**0 to 4 decimal places**, e.g., `60113.4 ft` vs `60113.4567 ft`).
+   - Customizable Whole Circle Bearing format options: standard **DMS** (`057° 36' 15"`) vs decimal minutes **DM** (`057° 36.3'`).
+   - Accessible directly in the table header formatting dropdown and the Plan Customizer sidebar.
+4. **Streamlined Compact Header Layout**:
+   - Clean, icon-badged header navigation with optimized touch and click targets preventing layout wrapping on laptops and mobile devices.
+5. **Vitest Automated Test Suite Expansion (39 Passing Tests)**:
+   - Added unit tests for custom distance precision formatting and bearing DMS vs DM conversions.
 
 ---
 
@@ -432,13 +457,13 @@ MapForge/
 ├── .gitignore                  # Git ignore directives
 ├── index.html                  # HTML entry point with Leaflet CSS and Google Fonts
 ├── metadata.json               # Application name, description, and capabilities
-├── package.json                # Dependencies, scripts, and version (v3.1.4)
+├── package.json                # Dependencies, scripts, and version (v3.1.6)
 ├── README.md                   # Comprehensive platform documentation & guide
 ├── tsconfig.json               # TypeScript compiler configuration
 ├── vite.config.ts              # Vite bundler setup and aliases
-├── tests/                      # Automated Vitest Test Suite (38 passing tests)
+├── tests/                      # Automated Vitest Test Suite (39 passing tests)
 │   ├── ghanaGrid.test.ts       # EPSG:2136 War Office TM conversions & validation
-│   ├── cadastralPlan.test.ts   # Bearings, area, grid bounds, scale intervals, regions
+│   ├── cadastralPlan.test.ts   # Bearings, area, grid bounds, scale intervals, regions, custom precision
 │   ├── cogoTraverse.test.ts    # Forward radiation, Bowditch adjustment, setbacks, subdivision
 │   ├── cadEditingTools.test.ts # Move, copy, rotate, trim, extend, offset, split, join
 │   ├── cadSnapEngine.test.ts   # Endpoint, midpoint, intersection, polar tracking, grid snaps

@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, GripHorizontal, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, RotateCcw, LayoutGrid } from 'lucide-react';
+import { Plus, GripHorizontal, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, RotateCcw, LayoutGrid, SlidersHorizontal } from 'lucide-react';
 import { InlineText } from './InlineText';
 import {
   CadastralPlanConfig,
   CadastralBoundaryScheduleRow,
+  formatBearingCustom,
+  formatDistanceCustom,
   formatBearingDMS,
   formatDistanceFt,
 } from '../../utils/cadastralPlan';
@@ -38,7 +40,11 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
   onUpdateConfig,
 }) => {
   const [showPlacementMenu, setShowPlacementMenu] = useState(false);
+  const [showFormatMenu, setShowFormatMenu] = useState(false);
   const [isCompactWidth, setIsCompactWidth] = useState(false);
+
+  const distanceDecimals = config.tableDistanceDecimals !== undefined ? config.tableDistanceDecimals : 2;
+  const bearingFormat = config.tableBearingFormat || 'dms';
 
   // Total column count including base 6 columns plus any user-added custom columns
   const customColsCount = config.customColumns?.length || 0;
@@ -115,14 +121,113 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
           </span>
         </div>
 
-        {/* Quick Position Presets & Nudgers */}
+        {/* Quick Position Presets, Format Customizers & Nudgers */}
         <div className="flex items-center gap-1 text-[8px]">
+          {/* Format Settings Dropdown */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowFormatMenu(!showFormatMenu);
+                setShowPlacementMenu(false);
+              }}
+              className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-cyan-100 text-slate-700 hover:text-cyan-900 font-bold border border-slate-300 flex items-center gap-0.5 transition-colors cursor-pointer"
+              title="Configure Distance Decimal Places and Bearing Format"
+            >
+              <SlidersHorizontal className="w-2.5 h-2.5" />
+              <span>{bearingFormat.toUpperCase()} • {distanceDecimals}dp</span>
+            </button>
+
+            {showFormatMenu && (
+              <div
+                className="absolute left-0 top-full mt-1 bg-slate-900 border border-slate-700 text-slate-200 rounded-lg shadow-2xl p-2 z-50 w-52 space-y-2 font-sans text-[9px]"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="text-[8px] font-bold uppercase text-cyan-400 border-b border-slate-800 pb-1">
+                  Table Formatting Options (v3.1.6)
+                </div>
+
+                {/* Distance Decimals */}
+                <div>
+                  <div className="text-[8px] font-bold text-slate-400 mb-1 flex items-center justify-between">
+                    <span>Distance Decimal Places:</span>
+                    <span className="text-amber-400 font-mono">{distanceDecimals} dp</span>
+                  </div>
+                  <div className="grid grid-cols-5 gap-1">
+                    {[0, 1, 2, 3, 4].map((dp) => (
+                      <button
+                        key={dp}
+                        type="button"
+                        onClick={() => onUpdateConfig?.({ tableDistanceDecimals: dp })}
+                        className={`py-1 rounded text-center font-bold text-[9px] transition-colors ${
+                          distanceDecimals === dp
+                            ? 'bg-amber-500 text-slate-950 shadow'
+                            : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
+                        }`}
+                      >
+                        {dp}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="text-[7.5px] text-slate-400 font-mono mt-0.5">
+                    Example: {(148.527).toFixed(distanceDecimals)} ft
+                  </div>
+                </div>
+
+                {/* Bearing Format */}
+                <div>
+                  <div className="text-[8px] font-bold text-slate-400 mb-1">
+                    Bearing Angle Format:
+                  </div>
+                  <div className="grid grid-cols-2 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => onUpdateConfig?.({ tableBearingFormat: 'dms' })}
+                      className={`py-1 px-1.5 rounded text-left font-semibold text-[8px] transition-colors ${
+                        bearingFormat === 'dms'
+                          ? 'bg-cyan-500 text-slate-950 font-bold shadow'
+                          : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
+                      }`}
+                    >
+                      <div>DMS (Deg Min Sec)</div>
+                      <div className="text-[7px] opacity-80 font-mono">057° 36' 15"</div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateConfig?.({ tableBearingFormat: 'dm' })}
+                      className={`py-1 px-1.5 rounded text-left font-semibold text-[8px] transition-colors ${
+                        bearingFormat === 'dm'
+                          ? 'bg-cyan-500 text-slate-950 font-bold shadow'
+                          : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
+                      }`}
+                    >
+                      <div>DM (Deg Min)</div>
+                      <div className="text-[7px] opacity-80 font-mono">057° 36.3'</div>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="pt-1 border-t border-slate-800 flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setShowFormatMenu(false)}
+                    className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[8px] font-bold text-slate-200"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
           <div className="relative">
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
                 setShowPlacementMenu(!showPlacementMenu);
+                setShowFormatMenu(false);
               }}
               className="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-900 font-bold border border-slate-300 flex items-center gap-0.5 transition-colors cursor-pointer"
               title="Position Presets"
@@ -282,7 +387,11 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
               <InlineText value="EASTINGS (Y) (FEET)" onChange={() => {}} isEditingGlobal={showEditHints} />
             </th>
             <th className="border-r border-black font-bold" style={{ padding: fontSizeStyle.padding, textAlign: 'center' }}>
-              <InlineText value="BEARING DEG. MIN." onChange={() => {}} isEditingGlobal={showEditHints} />
+              <InlineText
+                value={bearingFormat === 'dm' ? "BEARING DEG. MIN." : "BEARING DEG. MIN. SEC."}
+                onChange={() => {}}
+                isEditingGlobal={showEditHints}
+              />
             </th>
             <th className="border-r border-black font-bold" style={{ padding: fontSizeStyle.padding, textAlign: 'right' }}>
               <InlineText value="DISTANCE (FEET)" onChange={() => {}} isEditingGlobal={showEditHints} />
@@ -346,7 +455,7 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
               </td>
               <td className="border-r border-black text-center" style={{ padding: fontSizeStyle.padding }}>
                 <InlineText
-                  value={formatBearingDMS(tl.bearingDeg, tl.bearingMin)}
+                  value={formatBearingCustom(tl.bearingDeg, tl.bearingMin, undefined, bearingFormat)}
                   onChange={(val) => {
                     const parts = val.replace(/[^0-9\s]/g, ' ').trim().split(/\s+/);
                     if (parts.length >= 1) tl.bearingDeg = parseInt(parts[0], 10) || 0;
@@ -357,7 +466,7 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
               </td>
               <td className="border-r border-black text-right" style={{ padding: fontSizeStyle.padding }}>
                 <InlineText
-                  value={tl.distanceFt.toFixed(1)}
+                  value={formatDistanceCustom(tl.distanceFt, distanceDecimals)}
                   onChange={(val) => {
                     const parsed = parseFloat(val);
                     if (!isNaN(parsed)) tl.distanceFt = parsed;
@@ -437,14 +546,14 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                 </td>
                 <td className="border-r border-black text-center font-medium" style={{ padding: fontSizeStyle.padding }}>
                   <InlineText
-                    value={formatBearingDMS(row.bearingDeg, row.bearingMin, row.bearingSec)}
+                    value={formatBearingCustom(row.bearingDeg, row.bearingMin, row.bearingSec, bearingFormat)}
                     onChange={() => {}}
                     isEditingGlobal={showEditHints}
                   />
                 </td>
                 <td className="border-r border-black text-right" style={{ padding: fontSizeStyle.padding }}>
                   <InlineText
-                    value={row.distanceFt.toFixed(1)}
+                    value={formatDistanceCustom(row.distanceFt, distanceDecimals)}
                     onChange={() => {}}
                     isEditingGlobal={showEditHints}
                   />

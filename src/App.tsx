@@ -272,6 +272,8 @@ export default function App() {
         onToggleAppMode={setAppMode}
         onOpenInquirySuite={handleOpenInquirySuite}
         isInquiryOpen={isInquiryOpen}
+        activeDrawTool={activeDrawTool}
+        onSelectDrawTool={(tool) => setActiveDrawTool(tool)}
       />
 
       {/* Conditionally Render Cadastral Studio CAD Environment or GIS Map Workspace */}

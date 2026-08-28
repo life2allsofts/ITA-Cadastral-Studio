@@ -6,6 +6,8 @@ import {
   computeGridBoundsForPaperAndScale,
   getGridIntervalForScale,
   generateBoundarySchedule,
+  formatBearingCustom,
+  formatDistanceCustom,
   BeaconEntry,
   GHANA_REGIONS,
 } from '../src/utils/cadastralPlan';
@@ -73,5 +75,19 @@ describe('Cadastral Plan Geometry & Surveyor Calculations', () => {
     const boundsA3 = computeGridBoundsForPaperAndScale(sampleBeacons, 'A3', 2500, 1000);
     expect(boundsA3.eastingMax - boundsA3.eastingMin).toBe(2000); // 2 cells
     expect(boundsA3.northingMax - boundsA3.northingMin).toBe(2000); // 2 cells
+  });
+
+  it('formats custom distance precision and bearing DMS vs DM formats (v3.1.6)', () => {
+    // Distance decimal precision
+    expect(formatDistanceCustom(60113.4567, 0)).toBe('60113');
+    expect(formatDistanceCustom(60113.4567, 1)).toBe('60113.5');
+    expect(formatDistanceCustom(60113.4567, 2)).toBe('60113.46');
+    expect(formatDistanceCustom(60113.4567, 4)).toBe('60113.4567');
+
+    // Bearing format: DMS vs DM
+    expect(formatBearingCustom(57, 36, 15, 'dms')).toBe("057° 36' 15\"");
+    expect(formatBearingCustom(57, 36, 0, 'dms')).toBe("057° 36'");
+    expect(formatBearingCustom(57, 36, 30, 'dm')).toBe("057° 36.5'");
+    expect(formatBearingCustom(57, 36, 0, 'dm')).toBe("057° 36'");
   });
 });
