@@ -20,6 +20,10 @@ import {
   ZoomOut,
   Maximize2,
   Minimize2,
+  Undo2,
+  Redo2,
+  Lock,
+  Unlock,
 } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import { MapPoint, MapLine } from '../types';
@@ -41,6 +45,7 @@ import {
   formatDistanceFt,
   computeCadastralCanvasLayout,
   SnapTarget,
+  getPaperDimensions,
 } from '../utils/cadastralPlan';
 import { wgs84ToGhanaGrid, ghanaGridToWGS84 } from '../utils/ghanaGrid';
 import { CadastralPlanHeader } from './cadastral/CadastralPlanHeader';
@@ -101,22 +106,6 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   const previewViewportRef = useRef<HTMLDivElement>(null);
   const touchStartDistRef = useRef<number | null>(null);
   const touchStartZoomRef = useRef<number>(1);
-
-  useEffect(() => {
-    const updateFitScale = () => {
-      if (typeof window !== 'undefined') {
-        const availableW = previewViewportRef.current ? previewViewportRef.current.clientWidth - 20 : window.innerWidth - 32;
-        const fit = Math.min(1, Math.max(0.2, (availableW || 380) / 814));
-        setPreviewFitScale(fit);
-        if (window.innerWidth < 850) {
-          setPreviewZoom(fit);
-        }
-      }
-    };
-    updateFitScale();
-    window.addEventListener('resize', updateFitScale);
-    return () => window.removeEventListener('resize', updateFitScale);
-  }, []);
 
   // Mouse wheel zoom on preview canvas
   const handlePreviewWheel = (e: React.WheelEvent) => {
@@ -493,9 +482,79 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   const area = calculateParcelArea(config.beacons);
   const boundarySchedule = generateBoundarySchedule(config.beacons);
 
-  const handleUpdateConfig = (updated: Partial<CadastralPlanConfig>) => {
-    setConfig((prev) => ({ ...prev, ...updated }));
-  };
+  // Undo / Redo History Stacks
+  const [history, setHistory] = useState<CadastralPlanConfig[]>([]);
+  const [future, setFuture] = useState<CadastralPlanConfig[]>([]);
+
+  const paperDim = useMemo(() => getPaperDimensions(config.paperSize), [config.paperSize]);
+
+  useEffect(() => {
+    const updateFitScale = () => {
+      if (typeof window !== 'undefined') {
+        const availableW = previewViewportRef.current ? previewViewportRef.current.clientWidth - 20 : window.innerWidth - 32;
+        const targetW = paperDim.previewWidthPx || 794;
+        const fit = Math.min(1, Math.max(0.15, (availableW || 380) / targetW));
+        setPreviewFitScale(fit);
+        if (window.innerWidth < targetW + 40) {
+          setPreviewZoom(fit);
+        }
+      }
+    };
+    updateFitScale();
+    window.addEventListener('resize', updateFitScale);
+    return () => window.removeEventListener('resize', updateFitScale);
+  }, [paperDim]);
+
+  const handleUpdateConfig = useCallback((updated: Partial<CadastralPlanConfig>, recordHistory = true) => {
+    setConfig((prev) => {
+      if (recordHistory) {
+        setHistory((h) => [...h.slice(-35), prev]);
+        setFuture([]);
+      }
+      return { ...prev, ...updated };
+    });
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    if (history.length === 0) return;
+    const previous = history[history.length - 1];
+    setHistory((h) => h.slice(0, h.length - 1));
+    setFuture((f) => [config, ...f]);
+    setConfig(previous);
+  }, [history, config]);
+
+  const handleRedo = useCallback(() => {
+    if (future.length === 0) return;
+    const next = future[0];
+    setFuture((f) => f.slice(1));
+    setHistory((h) => [...h, config]);
+    setConfig(next);
+  }, [future, config]);
+
+  // Global Keyboard Shortcuts for Cadastral Studio: Undo (Ctrl+Z / Cmd+Z) and Redo (Ctrl+Y / Ctrl+Shift+Z / Cmd+Shift+Z)
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // If user is actively typing in an input or textarea, let default text editing handle it unless outside
+      const target = e.target as HTMLElement;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        handleUndo();
+      } else if (
+        ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') ||
+        ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'z')
+      ) {
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, handleUndo, handleRedo]);
 
   // Auto-center Grid Lines calculations with paper format and scale support (v3.1.4)
   const handleAutoCenterGrid = (interval?: number, scaleRatio?: number, paperSize?: CadastralPaperSize) => {
@@ -877,6 +936,38 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
 
   // Export handlers
   const handlePrint = () => {
+    const currentPaper = config.paperSize || 'A4';
+    const paperInfo = getPaperDimensions(currentPaper);
+
+    // Inject dynamic @page style for browser print dialog matching exact paper size
+    const printStyleId = 'cadastral-dynamic-print-style';
+    let styleEl = document.getElementById(printStyleId) as HTMLStyleElement | null;
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = printStyleId;
+      document.head.appendChild(styleEl);
+    }
+    styleEl.innerHTML = `
+      @page {
+        size: ${currentPaper} portrait;
+        margin: 0;
+      }
+      @media print {
+        html, body {
+          width: ${paperInfo.widthMm}mm !important;
+          height: ${paperInfo.heightMm}mm !important;
+        }
+        #cadastral-print-sheet {
+          width: ${paperInfo.widthMm}mm !important;
+          height: ${paperInfo.heightMm}mm !important;
+          min-width: ${paperInfo.widthMm}mm !important;
+          min-height: ${paperInfo.heightMm}mm !important;
+          max-width: ${paperInfo.widthMm}mm !important;
+          max-height: ${paperInfo.heightMm}mm !important;
+        }
+      }
+    `;
+
     window.print();
   };
 
@@ -903,7 +994,10 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="cadastral-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200">
+    <div
+      data-paper={config.paperSize || 'A4'}
+      className="cadastral-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200"
+    >
       <div className="cadastral-modal-container bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-6xl max-h-[96vh] flex flex-col shadow-2xl overflow-hidden">
         {/* Cute Compact Top Navigation Bar (Hidden during print) */}
         <div className="no-print px-3 sm:px-4 py-2 bg-slate-950/95 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 flex-shrink-0">
@@ -929,6 +1023,44 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
 
           {/* Center: Canvas Size Dropdown Menu + Cute Tab Navigation */}
           <div className="flex items-center gap-2 flex-wrap">
+            {/* Undo / Redo & Lock Buttons */}
+            <div className="flex items-center bg-slate-900/90 rounded-xl p-0.5 border border-slate-800 gap-0.5">
+              <button
+                type="button"
+                onClick={handleUndo}
+                disabled={history.length === 0}
+                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                title={`Undo last change (${history.length} available) [Ctrl+Z]`}
+              >
+                <Undo2 className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={handleRedo}
+                disabled={future.length === 0}
+                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                title={`Redo change (${future.length} available) [Ctrl+Y]`}
+              >
+                <Redo2 className="w-3.5 h-3.5" />
+              </button>
+
+              <div className="w-[1px] h-4 bg-slate-800 mx-0.5" />
+
+              <button
+                type="button"
+                onClick={() => handleUpdateConfig({ isGridLocked: !config.isGridLocked })}
+                className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold flex items-center gap-1 transition-all cursor-pointer ${
+                  config.isGridLocked
+                    ? 'bg-amber-500 text-slate-950 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+                title={config.isGridLocked ? 'Grid values & frame are LOCKED' : 'Grid values & frame unlocked'}
+              >
+                {config.isGridLocked ? <Lock className="w-3 h-3 text-slate-950" /> : <Unlock className="w-3 h-3 text-slate-400" />}
+                <span className="hidden xl:inline">{config.isGridLocked ? 'Locked' : 'Lock'}</span>
+              </button>
+            </div>
+
             {/* Canvas Paper Size Selection Menu (A4 to A0) */}
             <div className="relative">
               <button
@@ -1047,7 +1179,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
               type="button"
               onClick={handlePrint}
               className="px-2.5 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-white border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-              title="Print Cadastral Plan"
+              title="Print Cadastral Plan (dynamically fitted to paper size)"
             >
               <Printer className="w-3.5 h-3.5 text-amber-400" />
               <span className="hidden sm:inline">Print</span>
@@ -1105,7 +1237,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                 <div className="flex items-center bg-slate-900 border border-slate-700 rounded-lg p-0.5 gap-1">
                   <button
                     type="button"
-                    onClick={() => setPreviewZoom((prev) => Math.max(0.2, prev - 0.1))}
+                    onClick={() => setPreviewZoom((prev) => Math.max(0.15, prev - 0.1))}
                     className="p-1 hover:bg-slate-800 text-slate-300 hover:text-white rounded cursor-pointer"
                     title="Zoom Out"
                   >
@@ -1173,17 +1305,24 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                 style={{
                   transform: `scale(${previewZoom})`,
                   transformOrigin: 'top center',
-                  width: '794px',
-                  height: '1120px',
-                  marginBottom: previewZoom < 1 ? `${-(1120 * (1 - previewZoom))}px` : '16px',
+                  width: `${paperDim.previewWidthPx}px`,
+                  height: `${paperDim.previewHeightPx}px`,
+                  marginBottom:
+                    previewZoom < 1
+                      ? `${-(paperDim.previewHeightPx * (1 - previewZoom))}px`
+                      : '16px',
                 }}
                 className="transition-transform duration-75 print:transform-none print:m-0 flex-shrink-0"
               >
-                {/* Printable Standard A4 Cadastral Plan Sheet Container */}
+                {/* Printable Standard Cadastral Plan Sheet Container */}
                 <div
                   ref={printRef}
                   id="cadastral-print-sheet"
-                  style={{ width: '794px', height: '1120px' }}
+                  data-paper={config.paperSize || 'A4'}
+                  style={{
+                    width: `${paperDim.previewWidthPx}px`,
+                    height: `${paperDim.previewHeightPx}px`,
+                  }}
                   className="bg-white text-black font-serif p-6 shadow-2xl relative select-none border border-neutral-300 box-border flex flex-col justify-between"
                 >
                   {/* 1. Master Outer Border with Crisp 2.5px Neatline & Clean Intersecting Margins */}

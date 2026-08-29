@@ -171,6 +171,29 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     addLog('info', 'Redo completed.');
   };
 
+  // Global Keyboard Shortcuts for Cadastral CAD Studio (Ctrl+Z / Cmd+Z, Ctrl+Y / Ctrl+Shift+Z / Cmd+Shift+Z)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        handleUndo();
+      } else if (
+        ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') ||
+        ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'z')
+      ) {
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [history, future, project]);
+
   // UI Interactive States (hidden by default for maximum workspace canvas)
   const [activeTool, setActiveTool] = useState<CadToolType>('select');
   const [snapMode, setSnapMode] = useState<SnapMode>('all');

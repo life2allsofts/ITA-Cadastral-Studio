@@ -42,14 +42,9 @@
 
 /* ==========================================================================
    Cadastral Site Plan Print Isolation
-   Ensures ONLY the official A4 site plan sheet is printed with crisp borders
+   Ensures ONLY the official site plan sheet is printed with crisp borders for A4, A3, A2, A1, A0
    ========================================================================== */
 @media print {
-  @page {
-    size: A4 portrait;
-    margin: 0;
-  }
-
   *, *::before, *::after {
     box-sizing: border-box !important;
   }
@@ -59,8 +54,8 @@
     color: #000000 !important;
     margin: 0 !important;
     padding: 0 !important;
-    width: 210mm !important;
-    height: 297mm !important;
+    width: 100% !important;
+    height: 100% !important;
     overflow: hidden !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
@@ -93,8 +88,8 @@
     backdrop-filter: none !important;
     padding: 0 !important;
     margin: 0 !important;
-    width: 210mm !important;
-    height: 297mm !important;
+    width: 100% !important;
+    height: 100% !important;
     display: block !important;
     visibility: visible !important;
     z-index: 999999 !important;
@@ -108,10 +103,10 @@
     background: #ffffff !important;
     border: none !important;
     box-shadow: none !important;
-    width: 210mm !important;
-    height: 297mm !important;
-    max-width: 210mm !important;
-    max-height: 297mm !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
     overflow: hidden !important;
     display: block !important;
     visibility: visible !important;
@@ -128,8 +123,8 @@
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-    width: 210mm !important;
-    height: 297mm !important;
+    width: 100% !important;
+    height: 100% !important;
     visibility: visible !important;
   }
 
@@ -143,16 +138,47 @@
     position: relative !important;
     margin: 0 auto !important;
     padding: 8mm !important;
-    width: 210mm !important;
-    height: 297mm !important;
-    max-width: 210mm !important;
-    max-height: 297mm !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
     box-shadow: none !important;
     border: none !important;
     background: #ffffff !important;
     page-break-inside: avoid !important;
     break-inside: avoid !important;
     box-sizing: border-box !important;
+  }
+
+  /* Specific ISO Paper Formats */
+  .cadastral-modal-backdrop[data-paper="A4"],
+  .cadastral-modal-backdrop[data-paper="A4"] #cadastral-print-sheet {
+    width: 210mm !important;
+    height: 297mm !important;
+  }
+
+  .cadastral-modal-backdrop[data-paper="A3"],
+  .cadastral-modal-backdrop[data-paper="A3"] #cadastral-print-sheet {
+    width: 297mm !important;
+    height: 420mm !important;
+  }
+
+  .cadastral-modal-backdrop[data-paper="A2"],
+  .cadastral-modal-backdrop[data-paper="A2"] #cadastral-print-sheet {
+    width: 420mm !important;
+    height: 594mm !important;
+  }
+
+  .cadastral-modal-backdrop[data-paper="A1"],
+  .cadastral-modal-backdrop[data-paper="A1"] #cadastral-print-sheet {
+    width: 594mm !important;
+    height: 841mm !important;
+  }
+
+  .cadastral-modal-backdrop[data-paper="A0"],
+  .cadastral-modal-backdrop[data-paper="A0"] #cadastral-print-sheet {
+    width: 841mm !important;
+    height: 1189mm !important;
   }
 
   #cadastral-print-sheet * {

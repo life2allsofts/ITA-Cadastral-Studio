@@ -28,6 +28,8 @@ import {
   Magnet,
   Target,
   Eye,
+  Lock,
+  Unlock,
 } from 'lucide-react';
 
 interface CadastralMapCanvasProps {
@@ -94,9 +96,11 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
   const [gridTextDragStart, setGridTextDragStart] = useState<{ x: number; y: number } | null>(null);
   const [gridTextInitialOffset, setGridTextInitialOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
-  // Mobile Long-press state for beacon labels
-  const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const [touchStartPos, setTouchStartPos] = useState<{ x: number; y: number } | null>(null);
+  // Mobile Double-tap and touch drag state for beacon labels
+  const [activeMobileMoveBeaconId, setActiveMobileMoveBeaconId] = useState<string | null>(null);
+  const lastBeaconTapRef = useRef<{ id: string; time: number }>({ id: '', time: 0 });
+  const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
+  const touchInitialOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
 
   // Canvas bounds
   const mapBoxWidth = 520;
@@ -160,8 +164,9 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
     onCanvasClick(e, activeSnap);
   };
 
-  // Grid Text Drag Handler (Mouse & Touch)
+  // Grid Text Drag Handler (Mouse & Touch) - Disabled if Grid is Locked
   const handleGridTextMouseDown = (key: string, e: React.MouseEvent) => {
+    if (config.isGridLocked) return;
     e.stopPropagation();
     const currentOffset = config.gridTextOffsets?.[key] || { x: 0, y: 0 };
     setDraggingGridTextKey(key);
@@ -171,6 +176,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
   };
 
   const handleGridTextTouchStart = (key: string, e: React.TouchEvent) => {
+    if (config.isGridLocked) return;
     e.stopPropagation();
     const touch = e.touches[0];
     if (!touch) return;
@@ -184,7 +190,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
   // Window listeners for moving grid text
   const handleGridTextMouseMove = useCallback(
     (e: MouseEvent | TouchEvent) => {
-      if (!draggingGridTextKey || !gridTextDragStart) return;
+      if (config.isGridLocked || !draggingGridTextKey || !gridTextDragStart) return;
       const clientX = 'touches' in e ? e.touches[0].clientX : (e as MouseEvent).clientX;
       const clientY = 'touches' in e ? e.touches[0].clientY : (e as MouseEvent).clientY;
 
@@ -201,7 +207,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
 
       onUpdateConfig({ gridTextOffsets: newOffsets });
     },
-    [draggingGridTextKey, gridTextDragStart, gridTextInitialOffset, config.gridTextOffsets, onUpdateConfig]
+    [config.isGridLocked, draggingGridTextKey, gridTextDragStart, gridTextInitialOffset, config.gridTextOffsets, onUpdateConfig]
   );
 
   const handleGridTextMouseUp = useCallback(() => {
@@ -224,37 +230,53 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
     }
   }, [draggingGridTextKey, handleGridTextMouseMove, handleGridTextMouseUp]);
 
-  // Mobile Long-Press on Beacon Labels
+  // Mobile Touch & Double-Tap on Beacon Labels (Toggles Move Mode instead of editing)
   const handleBeaconTouchStart = (beaconId: string, e: React.TouchEvent) => {
     const touch = e.touches[0];
     if (!touch) return;
-    setTouchStartPos({ x: touch.clientX, y: touch.clientY });
+    const now = Date.now();
+    touchStartPosRef.current = { x: touch.clientX, y: touch.clientY };
+    const beacon = config.beacons.find((b) => b.id === beaconId);
+    touchInitialOffsetRef.current = { x: beacon?.offsetX || 0, y: beacon?.offsetY || 0 };
 
-    if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
-    longPressTimerRef.current = setTimeout(() => {
+    // Detect double-tap on mobile (< 350ms)
+    if (now - lastBeaconTapRef.current.time < 350 && lastBeaconTapRef.current.id === beaconId) {
+      e.preventDefault();
+      e.stopPropagation();
+      setActiveMobileMoveBeaconId((prev) => (prev === beaconId ? null : beaconId));
+      lastBeaconTapRef.current = { id: '', time: 0 };
       if (typeof navigator !== 'undefined' && navigator.vibrate) {
-        navigator.vibrate(45);
+        navigator.vibrate(30);
       }
-      setEditingBeaconId(beaconId);
-    }, 450);
+      return;
+    }
+    lastBeaconTapRef.current = { id: beaconId, time: now };
   };
 
-  const handleBeaconTouchMove = (e: React.TouchEvent) => {
+  const handleBeaconTouchMove = (beaconId: string, e: React.TouchEvent) => {
     const touch = e.touches[0];
-    if (touch && touchStartPos) {
-      const dist = Math.hypot(touch.clientX - touchStartPos.x, touch.clientY - touchStartPos.y);
-      if (dist > 8 && longPressTimerRef.current) {
-        clearTimeout(longPressTimerRef.current);
-        longPressTimerRef.current = null;
+    if (touch && touchStartPosRef.current) {
+      const dx = touch.clientX - touchStartPosRef.current.x;
+      const dy = touch.clientY - touchStartPosRef.current.y;
+      if (Math.hypot(dx, dy) > 5) {
+        e.preventDefault();
+        onUpdateConfig({
+          beacons: config.beacons.map((b) =>
+            b.id === beaconId
+              ? {
+                  ...b,
+                  offsetX: Math.round(touchInitialOffsetRef.current.x + dx),
+                  offsetY: Math.round(touchInitialOffsetRef.current.y + dy),
+                }
+              : b
+          ),
+        });
       }
     }
   };
 
   const handleBeaconTouchEnd = () => {
-    if (longPressTimerRef.current) {
-      clearTimeout(longPressTimerRef.current);
-      longPressTimerRef.current = null;
-    }
+    touchStartPosRef.current = null;
   };
 
   const extendLines = config.extendGridLinesToText ?? true;
@@ -293,19 +315,54 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           )}
         </div>
 
+        {/* Lock / Unlock Grid Values Toggle */}
+        <button
+          type="button"
+          onClick={() => onUpdateConfig({ isGridLocked: !config.isGridLocked })}
+          className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold border transition-all select-none flex items-center gap-1.5 shadow-sm cursor-pointer ${
+            config.isGridLocked
+              ? 'bg-amber-500 text-slate-950 border-amber-300 ring-2 ring-amber-400 font-bold'
+              : 'bg-slate-900/90 hover:bg-slate-800 text-slate-300 border-slate-700 hover:text-amber-300'
+          }`}
+          title={config.isGridLocked ? 'Grid values & layout frame are LOCKED (click to unlock)' : 'Lock grid values and layout frame'}
+        >
+          {config.isGridLocked ? (
+            <>
+              <Lock className="w-3.5 h-3.5 text-slate-950" />
+              <span>Grid: LOCKED</span>
+            </>
+          ) : (
+            <>
+              <Unlock className="w-3.5 h-3.5 text-slate-400" />
+              <span>Grid: Unlocked</span>
+            </>
+          )}
+        </button>
+
         {/* Manual Drag Button */}
         <button
           type="button"
-          onMouseDown={onLayoutMouseDown}
+          onMouseDown={config.isGridLocked ? undefined : onLayoutMouseDown}
+          disabled={config.isGridLocked}
           className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold border transition-all select-none flex items-center gap-1.5 shadow-sm ${
-            isDraggingLayout
+            config.isGridLocked
+              ? 'bg-slate-900/50 text-slate-500 border-slate-800 cursor-not-allowed opacity-60'
+              : isDraggingLayout
               ? 'bg-amber-500 text-slate-950 border-amber-300 ring-2 ring-amber-400 cursor-grabbing'
               : 'bg-slate-900/90 hover:bg-slate-800 text-amber-300 border-amber-500/40 cursor-grab'
           }`}
-          title="Click and drag to freely reposition the grid layout frame on the sheet (ground coordinates stay locked)"
+          title={
+            config.isGridLocked
+              ? 'Unlock grid values to drag or reposition layout frame'
+              : 'Click and drag to freely reposition the grid layout frame on the sheet (ground coordinates stay locked)'
+          }
         >
-          <Move className={`w-3.5 h-3.5 ${isDraggingLayout ? 'animate-bounce' : 'text-amber-400'}`} />
-          <span>{isDraggingLayout ? 'Dragging Frame...' : 'Drag Layout Frame'}</span>
+          {config.isGridLocked ? (
+            <Lock className="w-3.5 h-3.5 text-slate-500" />
+          ) : (
+            <Move className={`w-3.5 h-3.5 ${isDraggingLayout ? 'animate-bounce' : 'text-amber-400'}`} />
+          )}
+          <span>{config.isGridLocked ? 'Frame Locked' : isDraggingLayout ? 'Dragging Frame...' : 'Drag Layout Frame'}</span>
           {(layoutShiftX !== 0 || layoutShiftY !== 0) && (
             <span className="text-[9px] px-1 py-0.2 rounded bg-amber-400/20 text-amber-300 font-sans">
               X:{layoutShiftX} Y:{layoutShiftY}
@@ -1014,11 +1071,12 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                 <g
                   onMouseDown={(e) => onLabelMouseDown(b.id, e)}
                   onTouchStart={(e) => handleBeaconTouchStart(b.id, e)}
-                  onTouchMove={handleBeaconTouchMove}
+                  onTouchMove={(e) => handleBeaconTouchMove(b.id, e)}
                   onTouchEnd={handleBeaconTouchEnd}
                   onDoubleClick={(e) => {
                     e.stopPropagation();
-                    setEditingBeaconId(b.id);
+                    // On desktop/mobile, double-tap toggles move mode
+                    setActiveMobileMoveBeaconId((prev) => (prev === b.id ? null : b.id));
                   }}
                   className={`cursor-grab ${isDraggingThis ? 'cursor-grabbing' : ''}`}
                 >
@@ -1027,17 +1085,22 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                     y={textY - 12}
                     width="86"
                     height="16"
-                    fill="transparent"
+                    fill={activeMobileMoveBeaconId === b.id ? '#fef3c7' : 'transparent'}
+                    stroke={activeMobileMoveBeaconId === b.id ? '#f59e0b' : 'transparent'}
+                    strokeWidth={activeMobileMoveBeaconId === b.id ? '1.5' : '1'}
+                    strokeDasharray={activeMobileMoveBeaconId === b.id ? '2,2' : 'none'}
+                    rx="3"
                     className="hover:stroke-amber-400 hover:stroke-[1px] hover:stroke-dashed"
                   />
                   <text
                     x={textX}
                     y={textY}
                     textAnchor={isEven ? 'end' : 'start'}
-                    className="text-[9px] font-mono font-bold tracking-tight select-none pointer-events-none"
-                    fill="#000"
+                    className={`text-[9px] font-mono font-bold tracking-tight select-none pointer-events-none ${
+                      activeMobileMoveBeaconId === b.id ? 'fill-amber-900 font-extrabold' : 'fill-black'
+                    }`}
                   >
-                    {b.name}
+                    {b.name} {activeMobileMoveBeaconId === b.id ? '✥' : ''}
                   </text>
                 </g>
               )}

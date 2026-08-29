@@ -85,6 +85,27 @@ export interface CustomTableRow {
 
 export type CadastralPaperSize = 'A4' | 'A3' | 'A2' | 'A1' | 'A0';
 
+export interface PaperDimensions {
+  widthMm: number;
+  heightMm: number;
+  previewWidthPx: number;
+  previewHeightPx: number;
+  aspectRatio: number;
+  name: string;
+}
+
+export const PAPER_DIMENSIONS: Record<CadastralPaperSize, PaperDimensions> = {
+  A4: { widthMm: 210, heightMm: 297, previewWidthPx: 794, previewHeightPx: 1123, aspectRatio: 210 / 297, name: 'A4 (210 × 297 mm)' },
+  A3: { widthMm: 297, heightMm: 420, previewWidthPx: 1123, previewHeightPx: 1587, aspectRatio: 297 / 420, name: 'A3 (297 × 420 mm)' },
+  A2: { widthMm: 420, heightMm: 594, previewWidthPx: 1587, previewHeightPx: 2245, aspectRatio: 420 / 594, name: 'A2 (420 × 594 mm)' },
+  A1: { widthMm: 594, heightMm: 841, previewWidthPx: 2245, previewHeightPx: 3179, aspectRatio: 594 / 841, name: 'A1 (594 × 841 mm)' },
+  A0: { widthMm: 841, heightMm: 1189, previewWidthPx: 3179, previewHeightPx: 4494, aspectRatio: 841 / 1189, name: 'A0 (841 × 1189 mm)' },
+};
+
+export function getPaperDimensions(paperSize: CadastralPaperSize = 'A4'): PaperDimensions {
+  return PAPER_DIMENSIONS[paperSize] || PAPER_DIMENSIONS.A4;
+}
+
 export interface CadastralPlanConfig {
   title: string; // "PLAN OF LAND"
   clientNames: string; // "WILLIAM APPIAGYEI AND HANNAH ASIEDUAA BOATENG"
@@ -114,6 +135,9 @@ export interface CadastralPlanConfig {
   northingMin: number; // e.g. 390000
   northingMax: number; // e.g. 391000
   gridInterval: number; // 1000 or 500
+
+  // Grid Lock (Prevents accidental movement of layout and grid values)
+  isGridLocked?: boolean;
 
   // Movable Element Positions (px offsets or canvas coordinates)
   tablePosition?: { x: number; y: number };

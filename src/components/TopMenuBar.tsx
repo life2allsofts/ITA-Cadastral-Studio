@@ -25,6 +25,8 @@ import {
   MousePointer,
   Compass,
   Globe,
+  Undo2,
+  Redo2,
 } from 'lucide-react';
 import { AppSettings, BasemapStyle, DrawToolType, SourceFormat } from '../types';
 
@@ -52,6 +54,10 @@ interface TopMenuBarProps {
   onZoomIn?: () => void;
   onZoomOut?: () => void;
   onRecenter?: () => void;
+  onUndo?: () => void;
+  onRedo?: () => void;
+  canUndo?: boolean;
+  canRedo?: boolean;
 }
 
 export const TopMenuBar: React.FC<TopMenuBarProps> = ({
@@ -72,6 +78,10 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   onZoomIn,
   onZoomOut,
   onRecenter,
+  onUndo,
+  onRedo,
+  canUndo = false,
+  canRedo = false,
 }) => {
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [copiedCoords, setCopiedCoords] = useState(false);
@@ -581,8 +591,31 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
             )}
           </div>
 
-          {/* 5. Map Navigation Control Buttons (Zoom In, Zoom Out, Recenter, Fullscreen) */}
+          {/* 5. Map Navigation & History Control Buttons (Undo, Redo, Zoom In, Zoom Out, Recenter, Fullscreen) */}
           <div className="flex items-center bg-slate-950/80 border border-slate-800 rounded-lg p-0.5 gap-0.5 shrink-0">
+            {onUndo && (
+              <button
+                type="button"
+                onClick={onUndo}
+                disabled={!canUndo}
+                className="p-1.5 rounded-md hover:bg-slate-800 text-slate-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                title="Undo last map action [Ctrl+Z]"
+              >
+                <Undo2 className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {onRedo && (
+              <button
+                type="button"
+                onClick={onRedo}
+                disabled={!canRedo}
+                className="p-1.5 rounded-md hover:bg-slate-800 text-slate-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                title="Redo action [Ctrl+Y]"
+              >
+                <Redo2 className="w-3.5 h-3.5" />
+              </button>
+            )}
+            {(onUndo || onRedo) && <div className="w-[1px] h-3.5 bg-slate-800 mx-0.5" />}
             <button
               onClick={onZoomIn}
               className="p-1.5 rounded-md hover:bg-slate-800 text-slate-300 hover:text-white transition-colors cursor-pointer"

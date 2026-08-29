@@ -19,6 +19,8 @@ import {
   Minimize2,
   Check,
   SlidersHorizontal,
+  Lock,
+  Unlock,
 } from 'lucide-react';
 import {
   CadastralPlanConfig,
@@ -263,6 +265,60 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
 
     return (
       <div className="no-print max-w-4xl mx-auto space-y-6 animate-in fade-in duration-150">
+        {/* Grid Values Lock & Coordinate Protection Banner */}
+        <div className={`border rounded-2xl p-4 flex items-center justify-between gap-4 transition-all ${
+          config.isGridLocked
+            ? 'bg-amber-500/10 border-amber-500/40 text-amber-300'
+            : 'bg-slate-900 border-slate-800 text-slate-300'
+        }`}>
+          <div className="flex items-center gap-3">
+            <div className={`p-2.5 rounded-xl border ${
+              config.isGridLocked
+                ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold shadow-md'
+                : 'bg-slate-950 text-slate-400 border-slate-800'
+            }`}>
+              {config.isGridLocked ? <Lock className="w-5 h-5" /> : <Unlock className="w-5 h-5" />}
+            </div>
+            <div>
+              <div className="text-sm font-bold flex items-center gap-2">
+                <span>Lock Grid Values & Layout Frame</span>
+                <span className={`text-[10px] px-2 py-0.5 rounded-full font-mono font-bold ${
+                  config.isGridLocked ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-400'
+                }`}>
+                  {config.isGridLocked ? 'LOCKED' : 'UNLOCKED'}
+                </span>
+              </div>
+              <p className="text-xs text-slate-400 mt-0.5">
+                {config.isGridLocked
+                  ? 'Grid values, bounds, and layout frame position are locked to prevent accidental dragging or shifting.'
+                  : 'Grid lines and layout frame can be dragged and repositioned freely on canvas.'}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onUpdateConfig({ isGridLocked: !config.isGridLocked })}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 shadow-sm whitespace-nowrap ${
+              config.isGridLocked
+                ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 border border-amber-300 shadow-amber-500/20'
+                : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
+            }`}
+          >
+            {config.isGridLocked ? (
+              <>
+                <Unlock className="w-3.5 h-3.5" />
+                <span>Unlock Grid Values</span>
+              </>
+            ) : (
+              <>
+                <Lock className="w-3.5 h-3.5" />
+                <span>Lock Grid Values</span>
+              </>
+            )}
+          </button>
+        </div>
+
         {/* Section 1: Cadastral Scale & Auto Grid Interval (v3.1.6) */}
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
           <div className="flex items-center justify-between flex-wrap gap-2">

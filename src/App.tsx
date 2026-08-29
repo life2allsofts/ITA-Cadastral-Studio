@@ -41,7 +41,35 @@ export default function App() {
 
   // Application State
   const [dataset, setDataset] = useState<MapDataset>(EMPTY_DATASET);
+  const [datasetHistory, setDatasetHistory] = useState<MapDataset[]>([]);
+  const [datasetFuture, setDatasetFuture] = useState<MapDataset[]>([]);
   const [selectedPoint, setSelectedPoint] = useState<MapPoint | null>(null);
+
+  // Helper to push history when modifying dataset
+  const updateDatasetWithHistory = (updater: (prev: MapDataset) => MapDataset) => {
+    setDataset((prev) => {
+      const next = updater(prev);
+      setDatasetHistory((h) => [...h.slice(-30), prev]);
+      setDatasetFuture([]);
+      return next;
+    });
+  };
+
+  const handleUndo = () => {
+    if (datasetHistory.length === 0) return;
+    const previous = datasetHistory[datasetHistory.length - 1];
+    setDatasetHistory((h) => h.slice(0, h.length - 1));
+    setDatasetFuture((f) => [dataset, ...f]);
+    setDataset(previous);
+  };
+
+  const handleRedo = () => {
+    if (datasetFuture.length === 0) return;
+    const next = datasetFuture[0];
+    setDatasetFuture((f) => f.slice(1));
+    setDatasetHistory((h) => [...h, dataset]);
+    setDataset(next);
+  };
 
   // Active workspace tab & Side Panel toggle (closed by default so map is unobstructed, especially on mobile)
   const [activeTab, setActiveTab] = useState<SourceFormat | 'inspector' | 'converter' | 'styling'>('code');
@@ -107,6 +135,37 @@ export default function App() {
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [isConfirmClearOpen, setIsConfirmClearOpen] = useState(false);
 
+  // Global Keyboard Shortcuts for GIS Map (Ctrl+Z / Cmd+Z, Ctrl+Y / Ctrl+Shift+Z / Cmd+Shift+Z)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Avoid intercepting if typing in input, textarea, or if cadastral plan modal is open
+      const target = e.target as HTMLElement;
+      if (
+        target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+      ) {
+        return;
+      }
+      if (isCadastralPlanOpen || isExportModalOpen || isUserGuideOpen || isInquiryOpen) {
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        handleUndo();
+      } else if (
+        ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') ||
+        ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'z')
+      ) {
+        e.preventDefault();
+        handleRedo();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [datasetHistory, datasetFuture, dataset, isCadastralPlanOpen, isExportModalOpen, isUserGuideOpen, isInquiryOpen]);
+
   // Settings
   const [settings, setSettings] = useState<AppSettings>({
     theme: 'slate',
@@ -135,14 +194,14 @@ export default function App() {
   };
 
   const handleDatasetParsed = (newDataset: MapDataset) => {
-    setDataset(newDataset);
+    updateDatasetWithHistory(() => newDataset);
     if (newDataset.points.length > 0) {
       setSelectedPoint(newDataset.points[0]);
     }
   };
 
   const handleAddConvertedPoint = (pt: MapPoint) => {
-    setDataset((prev) => ({
+    updateDatasetWithHistory((prev) => ({
       ...prev,
       points: [...prev.points, pt],
     }));
@@ -150,7 +209,7 @@ export default function App() {
   };
 
   const handleAddPointFromMap = (pt: MapPoint) => {
-    setDataset((prev) => ({
+    updateDatasetWithHistory((prev) => ({
       ...prev,
       points: [...prev.points, pt],
     }));
@@ -158,7 +217,7 @@ export default function App() {
   };
 
   const handleUpdatePoint = (updatedPoint: MapPoint) => {
-    setDataset((prev) => ({
+    updateDatasetWithHistory((prev) => ({
       ...prev,
       points: prev.points.map((p) => (p.id === updatedPoint.id ? updatedPoint : p)),
     }));
@@ -166,7 +225,7 @@ export default function App() {
   };
 
   const handleDeletePoint = (pointId: string) => {
-    setDataset((prev) => ({
+    updateDatasetWithHistory((prev) => ({
       ...prev,
       points: prev.points.filter((p) => p.id !== pointId),
     }));
@@ -176,7 +235,7 @@ export default function App() {
   };
 
   const handleAddLineFromMap = (line: MapLine, points?: MapPoint[]) => {
-    setDataset((prev) => {
+    updateDatasetWithHistory((prev) => {
       const existingPointIds = new Set(prev.points.map((p) => p.id));
       const pointsToAdd = (points || []).filter((p) => !existingPointIds.has(p.id));
       return {
@@ -188,14 +247,14 @@ export default function App() {
   };
 
   const handleDeleteLineFromMap = (lineId: string) => {
-    setDataset((prev) => ({
+    updateDatasetWithHistory((prev) => ({
       ...prev,
       lines: (prev.lines || []).filter((l) => l.id !== lineId),
     }));
   };
 
   const handleConfirmClearCanvas = () => {
-    setDataset(EMPTY_DATASET);
+    updateDatasetWithHistory(() => EMPTY_DATASET);
     setSelectedPoint(null);
     setIsConfirmClearOpen(false);
   };
@@ -312,6 +371,10 @@ export default function App() {
             onZoomIn={() => mapActionsRef.current?.zoomIn()}
             onZoomOut={() => mapActionsRef.current?.zoomOut()}
             onRecenter={() => mapActionsRef.current?.recenter()}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            canUndo={datasetHistory.length > 0}
+            canRedo={datasetFuture.length > 0}
           />
 
           {/* Top-Left Hamburger Drawer (Workspace & Data Tools) */}
