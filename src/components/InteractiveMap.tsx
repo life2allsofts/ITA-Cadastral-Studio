@@ -1297,17 +1297,17 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
           // Create Custom DivIcon marker
           const markerHtml = `
-            <div class="relative flex items-center justify-center cursor-pointer">
-              <div class="w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs shadow-2xl transition-all ${
+            <div class="relative flex items-center justify-center cursor-pointer select-none group" title="Double-click or double-tap for full point details">
+              <div class="w-6 h-6 rounded-full flex items-center justify-center font-mono font-bold text-[10px] shadow-xl transition-all ${
                 isSelected
                   ? 'bg-amber-400 text-slate-950 ring-4 ring-amber-400/80 scale-125 z-50 font-black'
-                  : 'text-white border-2 border-white/90 shadow-lg'
+                  : 'text-white border-2 border-white/90 shadow-md hover:scale-110'
               }" style="background-color: ${isSelected ? '#f59e0b' : markerColor}">
-                ${index + 1}
+                <div class="w-1.5 h-1.5 rounded-full bg-white"></div>
               </div>
               ${
                 settings.showPointLabels
-                  ? `<div class="absolute left-8 whitespace-nowrap bg-slate-950/95 text-white text-[10px] font-bold px-2 py-0.5 rounded-md border border-slate-700 shadow-2xl pointer-events-none">
+                  ? `<div class="absolute left-7 whitespace-nowrap bg-slate-950/95 text-white text-[9px] font-mono font-bold px-1.5 py-0.5 rounded border border-slate-700 shadow-xl pointer-events-none">
                       ${pt.name}
                     </div>`
                   : ''
@@ -1318,8 +1318,8 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
           const customIcon = L.divIcon({
             html: markerHtml,
             className: 'custom-map-marker',
-            iconSize: [28, 28],
-            iconAnchor: [14, 14],
+            iconSize: [24, 24],
+            iconAnchor: [12, 12],
           });
 
           const marker = L.marker([pt.lat, pt.lon], { icon: customIcon });
@@ -1365,9 +1365,33 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
             </div>
           `;
 
-          marker.bindPopup(popupContent, {
+          const popup = L.popup({
             className: 'dark-leaflet-popup',
             closeButton: true,
+            autoPan: true,
+          }).setContent(popupContent);
+
+          let lastTap = 0;
+
+          // Double-click to open point details (keeps single click clean for extraction tool)
+          marker.on('dblclick', (e) => {
+            L.DomEvent.stopPropagation(e);
+            marker.bindPopup(popup).openPopup();
+          });
+
+          // Single-click selection & touch double-tap handler
+          marker.on('click', (e) => {
+            const currentTime = new Date().getTime();
+            const tapLength = currentTime - lastTap;
+            if (tapLength < 350 && tapLength > 0) {
+              // Double-tap on touch screen opens details
+              L.DomEvent.stopPropagation(e);
+              marker.bindPopup(popup).openPopup();
+            } else {
+              // Single click purely selects point and updates coordinate extraction
+              if (onSelectPoint) onSelectPoint(pt);
+            }
+            lastTap = currentTime;
           });
 
           marker.on('popupopen', () => {
@@ -1392,10 +1416,6 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
                 }
               });
             }
-          });
-
-          marker.on('click', () => {
-            if (onSelectPoint) onSelectPoint(pt);
           });
 
           if (isSelected) {

@@ -636,3 +636,272 @@ export function generateBoundarySchedule(beacons: BeaconEntry[]): CadastralBound
 
   return rows;
 }
+
+export interface CadastralCanvasLayout {
+  mapBoxWidth: number;
+  mapBoxHeight: number;
+  gridLeft: number;
+  gridTop: number;
+  gridRight: number;
+  gridBottom: number;
+  gridInnerWidth: number;
+  gridInnerHeight: number;
+  gridCellSize: number;
+  pxPerFoot: number;
+  toSvgX: (eastingFt: number) => number;
+  toSvgY: (northingFt: number) => number;
+  fromSvgX: (svgX: number) => number;
+  fromSvgY: (svgY: number) => number;
+}
+
+/**
+ * Compute square grid layout and isotropic coordinate conversion functions.
+ * Ensures that 1 foot in Easting equals 1 foot in Northing, maintaining a perfectly
+ * square grid across all paper sizes A4 through A0 and during layout translations.
+ */
+export function computeCadastralCanvasLayout(
+  config: CadastralPlanConfig,
+  gridInfo: GridLinesResult,
+  mapBoxWidth = 520,
+  mapBoxHeight = 560
+): CadastralCanvasLayout {
+  const layoutShiftX = config.layoutShiftX || 0;
+  const layoutShiftY = config.layoutShiftY || 0;
+
+  const baseMarginTop = config.gridMarginTop !== undefined ? config.gridMarginTop : 90;
+  const baseMarginBottom = config.gridMarginBottom !== undefined ? config.gridMarginBottom : 40;
+  const baseMarginLeft = config.gridMarginLeft !== undefined ? config.gridMarginLeft : 60;
+  const baseMarginRight = config.gridMarginRight !== undefined ? config.gridMarginRight : 60;
+
+  const availW = Math.max(120, mapBoxWidth - baseMarginLeft - baseMarginRight);
+  const availH = Math.max(120, mapBoxHeight - baseMarginTop - baseMarginBottom);
+
+  const totalCellsX = Math.max(1, gridInfo.totalCellsX);
+  const totalCellsY = Math.max(1, gridInfo.totalCellsY);
+
+  // Strictly isotropic square grid sizing: each cell is identical in width and height
+  const gridCellSize = Math.min(availW / totalCellsX, availH / totalCellsY);
+  const gridInnerWidth = totalCellsX * gridCellSize;
+  const gridInnerHeight = totalCellsY * gridCellSize;
+
+  // Center the square grid box in available margin space, then apply layout shift
+  const gridLeft = baseMarginLeft + (availW - gridInnerWidth) / 2 + layoutShiftX;
+  const gridTop = baseMarginTop + (availH - gridInnerHeight) / 2 + layoutShiftY;
+  const gridRight = gridLeft + gridInnerWidth;
+  const gridBottom = gridTop + gridInnerHeight;
+
+  const eMin = gridInfo.gridEastingMin;
+  const eMax = gridInfo.gridEastingMax;
+  const nMin = gridInfo.gridNorthingMin;
+  const nMax = gridInfo.gridNorthingMax;
+
+  const spanE = eMax - eMin || 1000;
+  const spanN = nMax - nMin || 1000;
+
+  const pxPerFoot = gridInnerWidth / spanE;
+
+  const toSvgX = (eastingFt: number) => {
+    return gridLeft + ((eastingFt - eMin) / spanE) * gridInnerWidth;
+  };
+
+  const toSvgY = (northingFt: number) => {
+    // Northing increases going UP (standard cartographic Y inversion)
+    return gridBottom - ((northingFt - nMin) / spanN) * gridInnerHeight;
+  };
+
+  const fromSvgX = (svgX: number) => {
+    return eMin + ((svgX - gridLeft) / gridInnerWidth) * spanE;
+  };
+
+  const fromSvgY = (svgY: number) => {
+    return nMin + ((gridBottom - svgY) / gridInnerHeight) * spanN;
+  };
+
+  return {
+    mapBoxWidth,
+    mapBoxHeight,
+    gridLeft,
+    gridTop,
+    gridRight,
+    gridBottom,
+    gridInnerWidth,
+    gridInnerHeight,
+    gridCellSize,
+    pxPerFoot,
+    toSvgX,
+    toSvgY,
+    fromSvgX,
+    fromSvgY,
+  };
+}
+
+export interface SnapTarget {
+  type: 'grid_intersection' | 'corner' | 'midpoint' | 'grid_line';
+  eastingFt: number;
+  northingFt: number;
+  svgX: number;
+  svgY: number;
+  label: string;
+  name: string;
+  distancePx: number;
+  beaconId?: string;
+}
+
+export interface SnapSettings {
+  enabled: boolean;
+  snapToGridIntersections: boolean;
+  snapToCorners: boolean;
+  snapToMidpoints: boolean;
+  snapToGridLines: boolean;
+  tolerance: number; // in screen SVG pixels
+}
+
+export const DEFAULT_SNAP_SETTINGS: SnapSettings = {
+  enabled: true,
+  snapToGridIntersections: true,
+  snapToCorners: true,
+  snapToMidpoints: true,
+  snapToGridLines: true,
+  tolerance: 18,
+};
+
+/**
+ * Finds the nearest magnetic snap target for the cursor on the cadastral canvas.
+ */
+export function findNearestSnapTarget(
+  svgX: number,
+  svgY: number,
+  config: CadastralPlanConfig,
+  gridInfo: GridLinesResult,
+  layout: CadastralCanvasLayout,
+  settings: SnapSettings = DEFAULT_SNAP_SETTINGS
+): SnapTarget | null {
+  if (!settings.enabled) return null;
+
+  const candidates: SnapTarget[] = [];
+  const { toSvgX, toSvgY, gridLeft, gridRight, gridTop, gridBottom } = layout;
+  const tol = settings.tolerance;
+
+  // 1. Snap to Grid Intersections (Crosshairs)
+  if (settings.snapToGridIntersections && gridInfo.crosshairs) {
+    for (const ch of gridInfo.crosshairs) {
+      const cx = toSvgX(ch.easting);
+      const cy = toSvgY(ch.northing);
+      const dist = Math.hypot(svgX - cx, svgY - cy);
+      if (dist <= tol) {
+        candidates.push({
+          type: 'grid_intersection',
+          eastingFt: ch.easting,
+          northingFt: ch.northing,
+          svgX: cx,
+          svgY: cy,
+          label: `Grid (${ch.easting.toLocaleString()} E, ${ch.northing.toLocaleString()} N)`,
+          name: `Grid Intersection`,
+          distancePx: dist,
+        });
+      }
+    }
+  }
+
+  // 2. Snap to Plot Corner Beacons / Nodes
+  if (settings.snapToCorners && config.beacons) {
+    for (const b of config.beacons) {
+      const bx = toSvgX(b.eastingFt);
+      const by = toSvgY(b.northingFt);
+      const dist = Math.hypot(svgX - bx, svgY - by);
+      if (dist <= tol) {
+        candidates.push({
+          type: 'corner',
+          eastingFt: b.eastingFt,
+          northingFt: b.northingFt,
+          svgX: bx,
+          svgY: by,
+          label: `Plot Corner ${b.name} (${b.eastingFt.toFixed(2)} E, ${b.northingFt.toFixed(2)} N)`,
+          name: b.name,
+          distancePx: dist,
+          beaconId: b.id,
+        });
+      }
+    }
+  }
+
+  // 3. Snap to Boundary Segment Midpoints
+  if (settings.snapToMidpoints && config.beacons && config.beacons.length >= 2) {
+    const count = config.beacons.length;
+    for (let i = 0; i < count; i++) {
+      const b1 = config.beacons[i];
+      const b2 = config.beacons[(i + 1) % count];
+      const midE = (b1.eastingFt + b2.eastingFt) / 2;
+      const midN = (b1.northingFt + b2.northingFt) / 2;
+      const mx = toSvgX(midE);
+      const my = toSvgY(midN);
+      const dist = Math.hypot(svgX - mx, svgY - my);
+      if (dist <= tol) {
+        const segDist = Math.hypot(b2.eastingFt - b1.eastingFt, b2.northingFt - b1.northingFt);
+        candidates.push({
+          type: 'midpoint',
+          eastingFt: midE,
+          northingFt: midN,
+          svgX: mx,
+          svgY: my,
+          label: `Midpoint (${b1.name} → ${b2.name}, Length: ${segDist.toFixed(1)} ft)`,
+          name: `Midpoint ${b1.name}-${b2.name}`,
+          distancePx: dist,
+        });
+      }
+    }
+  }
+
+  // 4. Snap to Grid Lines (along Easting / Northing lines)
+  if (settings.snapToGridLines && gridInfo.eastings && gridInfo.northings) {
+    // Vertical grid lines
+    if (svgY >= gridTop - 5 && svgY <= gridBottom + 5) {
+      for (const e of gridInfo.eastings) {
+        const lineX = toSvgX(e);
+        const dist = Math.abs(svgX - lineX);
+        if (dist <= tol * 0.75) {
+          const clampedY = Math.min(Math.max(svgY, gridTop), gridBottom);
+          const northingFt = layout.fromSvgY(clampedY);
+          candidates.push({
+            type: 'grid_line',
+            eastingFt: e,
+            northingFt: Math.round(northingFt * 10) / 10,
+            svgX: lineX,
+            svgY: clampedY,
+            label: `Grid Easting ${e.toLocaleString()} ft`,
+            name: `Grid Line E=${e}`,
+            distancePx: dist + 2, // slightly lower priority than vertex
+          });
+        }
+      }
+    }
+
+    // Horizontal grid lines
+    if (svgX >= gridLeft - 5 && svgX <= gridRight + 5) {
+      for (const n of gridInfo.northings) {
+        const lineY = toSvgY(n);
+        const dist = Math.abs(svgY - lineY);
+        if (dist <= tol * 0.75) {
+          const clampedX = Math.min(Math.max(svgX, gridLeft), gridRight);
+          const eastingFt = layout.fromSvgX(clampedX);
+          candidates.push({
+            type: 'grid_line',
+            eastingFt: Math.round(eastingFt * 10) / 10,
+            northingFt: n,
+            svgX: clampedX,
+            svgY: lineY,
+            label: `Grid Northing ${n.toLocaleString()} ft`,
+            name: `Grid Line N=${n}`,
+            distancePx: dist + 2,
+          });
+        }
+      }
+    }
+  }
+
+  if (candidates.length === 0) return null;
+
+  // Sort by distance (closest wins)
+  candidates.sort((a, b) => a.distancePx - b.distancePx);
+  return candidates[0];
+}

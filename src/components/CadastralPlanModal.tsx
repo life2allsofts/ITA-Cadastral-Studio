@@ -39,6 +39,8 @@ import {
   getGridIntervalForScale,
   formatBearingDMS,
   formatDistanceFt,
+  computeCadastralCanvasLayout,
+  SnapTarget,
 } from '../utils/cadastralPlan';
 import { wgs84ToGhanaGrid, ghanaGridToWGS84 } from '../utils/ghanaGrid';
 import { CadastralPlanHeader } from './cadastral/CadastralPlanHeader';
@@ -675,11 +677,6 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   const gridMarginLeft = Math.max(10, baseMarginLeft + layoutShiftX);
   const gridMarginRight = Math.max(10, baseMarginRight - layoutShiftX);
   const gridMarginTop = Math.max(15, baseMarginTop + layoutShiftY);
-  const gridMarginBottom = Math.max(15, baseMarginBottom - layoutShiftY);
-
-  const gridInnerWidth = Math.max(120, mapBoxWidth - gridMarginLeft - gridMarginRight);
-  const gridInnerHeight = Math.max(120, mapBoxHeight - gridMarginTop - gridMarginBottom);
-
   const gridInfo = useMemo(() => getGridLinesForPaperSize(config), [
     config.paperSize,
     config.eastingMin,
@@ -689,35 +686,28 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     config.gridInterval,
   ]);
 
-  const toSvgX = (eastingFt: number) => {
-    const eMin = gridInfo.gridEastingMin;
-    const eMax = gridInfo.gridEastingMax;
-    const ratio = (eastingFt - eMin) / (eMax - eMin || 1000);
-    return gridMarginLeft + ratio * gridInnerWidth;
-  };
+  // Isotropic square grid layout computation
+  const layout = useMemo(() => {
+    return computeCadastralCanvasLayout(config, gridInfo, mapBoxWidth, mapBoxHeight);
+  }, [config, gridInfo]);
 
-  const toSvgY = (northingFt: number) => {
-    const nMin = gridInfo.gridNorthingMin;
-    const nMax = gridInfo.gridNorthingMax;
-    const ratio = (northingFt - nMin) / (nMax - nMin || 1000);
-    return mapBoxHeight - gridMarginBottom - ratio * gridInnerHeight;
-  };
+  const {
+    gridLeft,
+    gridTop,
+    gridRight,
+    gridBottom,
+    gridInnerWidth,
+    gridInnerHeight,
+    toSvgX,
+    toSvgY,
+    fromSvgX,
+    fromSvgY,
+  } = layout;
 
   const fromSvgCoords = (svgX: number, svgY: number): { eastingFt: number; northingFt: number } => {
-    const eMin = gridInfo.gridEastingMin;
-    const eMax = gridInfo.gridEastingMax;
-    const nMin = gridInfo.gridNorthingMin;
-    const nMax = gridInfo.gridNorthingMax;
-
-    const ratioX = (svgX - gridMarginLeft) / gridInnerWidth;
-    const ratioY = (mapBoxHeight - gridMarginBottom - svgY) / gridInnerHeight;
-
-    const eastingFt = eMin + ratioX * (eMax - eMin);
-    const northingFt = nMin + ratioY * (nMax - nMin);
-
     return {
-      eastingFt: Math.round(eastingFt * 10) / 10,
-      northingFt: Math.round(northingFt * 10) / 10,
+      eastingFt: Math.round(fromSvgX(svgX) * 10) / 10,
+      northingFt: Math.round(fromSvgY(svgY) * 10) / 10,
     };
   };
 
@@ -840,37 +830,26 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     }
   };
 
-  const handleCanvasClick = (e: React.MouseEvent<SVGSVGElement>) => {
+  const handleCanvasClick = (e: React.MouseEvent<SVGSVGElement>, snapTarget?: SnapTarget | null) => {
     if (inquiryMode === 'none') return;
+
+    if (snapTarget) {
+      handleInquiryPointSelect({
+        id: `snap_${snapTarget.type}_${Date.now()}`,
+        label: snapTarget.label,
+        eastingFt: snapTarget.eastingFt,
+        northingFt: snapTarget.northingFt,
+        svgX: snapTarget.svgX,
+        svgY: snapTarget.svgY,
+      });
+      return;
+    }
+
     const rect = e.currentTarget.getBoundingClientRect();
     const scaleX = mapBoxWidth / rect.width;
     const scaleY = mapBoxHeight / rect.height;
     const svgX = (e.clientX - rect.left) * scaleX;
     const svgY = (e.clientY - rect.top) * scaleY;
-
-    // Check if clicked near grid intersections (crosshairs) and snap if close
-    const gridPoints = [
-      { name: 'Grid(EMin, NMax)', e: config.eastingMin, n: config.northingMax },
-      { name: 'Grid(EMax, NMax)', e: config.eastingMax, n: config.northingMax },
-      { name: 'Grid(EMin, NMin)', e: config.eastingMin, n: config.northingMin },
-      { name: 'Grid(EMax, NMin)', e: config.eastingMax, n: config.northingMin },
-    ];
-
-    for (const gp of gridPoints) {
-      const gX = toSvgX(gp.e);
-      const gY = toSvgY(gp.n);
-      if (Math.hypot(svgX - gX, svgY - gY) < 14) {
-        handleInquiryPointSelect({
-          id: `grid_${gp.e}_${gp.n}`,
-          label: gp.name,
-          eastingFt: gp.e,
-          northingFt: gp.n,
-          svgX: gX,
-          svgY: gY,
-        });
-        return;
-      }
-    }
 
     const { eastingFt, northingFt } = fromSvgCoords(svgX, svgY);
     handleInquiryPointSelect({

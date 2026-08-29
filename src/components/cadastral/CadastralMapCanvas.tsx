@@ -3,6 +3,11 @@ import {
   CadastralPlanConfig,
   BeaconEntry,
   getGridLinesForPaperSize,
+  computeCadastralCanvasLayout,
+  findNearestSnapTarget,
+  SnapTarget,
+  SnapSettings,
+  DEFAULT_SNAP_SETTINGS,
 } from '../../utils/cadastralPlan';
 import { InquiryMode, InquiryPoint } from './inquiryTypes';
 import { InlineText } from './InlineText';
@@ -20,6 +25,9 @@ import {
   ChevronUp,
   Crosshair,
   Check,
+  Magnet,
+  Target,
+  Eye,
 } from 'lucide-react';
 
 interface CadastralMapCanvasProps {
@@ -38,8 +46,10 @@ interface CadastralMapCanvasProps {
   // Inquiry tool props
   inquiryMode: InquiryMode;
   clickedInquiryPoints: InquiryPoint[];
-  onCanvasClick: (e: React.MouseEvent<SVGSVGElement>) => void;
+  onCanvasClick: (e: React.MouseEvent<SVGSVGElement>, snapTarget?: SnapTarget | null) => void;
   onBeaconClick: (beacon: BeaconEntry, e: React.MouseEvent) => void;
+  snapSettings?: SnapSettings;
+  onUpdateSnapSettings?: (updated: Partial<SnapSettings>) => void;
 }
 
 export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
@@ -58,10 +68,26 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
   clickedInquiryPoints,
   onCanvasClick,
   onBeaconClick,
+  snapSettings: propSnapSettings,
+  onUpdateSnapSettings,
 }) => {
   const svgMapRef = useRef<SVGSVGElement>(null);
   const [showLayoutPopup, setShowLayoutPopup] = useState(false);
+  const [showSnapToolbar, setShowSnapToolbar] = useState(true);
   const [stepDistance, setStepDistance] = useState<number>(10);
+
+  // Snapping state
+  const [localSnapSettings, setLocalSnapSettings] = useState<SnapSettings>(DEFAULT_SNAP_SETTINGS);
+  const activeSnapSettings = propSnapSettings || localSnapSettings;
+  const [activeSnap, setActiveSnap] = useState<SnapTarget | null>(null);
+
+  const updateSnap = (partial: Partial<SnapSettings>) => {
+    if (onUpdateSnapSettings) {
+      onUpdateSnapSettings(partial);
+    } else {
+      setLocalSnapSettings((prev) => ({ ...prev, ...partial }));
+    }
+  };
 
   // Active Grid Text Dragging & Reference Selection State
   const [draggingGridTextKey, setDraggingGridTextKey] = useState<string | null>(null);
@@ -72,31 +98,12 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
   const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
   const [touchStartPos, setTouchStartPos] = useState<{ x: number; y: number } | null>(null);
 
-  // SVG Coordinate Conversion for Canvas Rendering inside the 4-grid intersection box
-  // mapBoxWidth: 520, mapBoxHeight: 560
+  // Canvas bounds
   const mapBoxWidth = 520;
   const mapBoxHeight = 560;
 
-  // Movable / adjustable Grid Box layout framing
-  // Allows user to move layout up/down/left/right to create room at top/bottom/left/right
-  // without changing the coordinates of the plot or shifting plot relative to grid lines.
   const layoutShiftX = config.layoutShiftX || 0;
   const layoutShiftY = config.layoutShiftY || 0;
-
-  const baseMarginTop = config.gridMarginTop !== undefined ? config.gridMarginTop : 100;
-  const baseMarginBottom = config.gridMarginBottom !== undefined ? config.gridMarginBottom : 40;
-  const baseMarginLeft = config.gridMarginLeft !== undefined ? config.gridMarginLeft : 60;
-  const baseMarginRight = config.gridMarginRight !== undefined ? config.gridMarginRight : 60;
-
-  // Fixed, un-distorted inner dimensions of the grid frame
-  const gridInnerWidth = Math.max(120, mapBoxWidth - baseMarginLeft - baseMarginRight);
-  const gridInnerHeight = Math.max(120, mapBoxHeight - baseMarginTop - baseMarginBottom);
-
-  // Rigidly translated 4 neatline boundary positions on canvas
-  const gridLeft = baseMarginLeft + layoutShiftX;
-  const gridRight = gridLeft + gridInnerWidth;
-  const gridTop = baseMarginTop + layoutShiftY;
-  const gridBottom = gridTop + gridInnerHeight;
 
   const gridInfo = useMemo(() => getGridLinesForPaperSize(config), [
     config.paperSize,
@@ -107,25 +114,51 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
     config.gridInterval,
   ]);
 
-  const toSvgX = (eastingFt: number) => {
-    const eMin = gridInfo.gridEastingMin;
-    const eMax = gridInfo.gridEastingMax;
-    const ratio = (eastingFt - eMin) / (eMax - eMin || 1000);
-    return gridLeft + ratio * gridInnerWidth;
-  };
+  // Isotropic square grid layout computation: maintains 100% square aspect ratio and exact grid interval across A4-A0
+  const layout = useMemo(() => {
+    return computeCadastralCanvasLayout(config, gridInfo, mapBoxWidth, mapBoxHeight);
+  }, [config, gridInfo]);
 
-  const toSvgY = (northingFt: number) => {
-    const nMin = gridInfo.gridNorthingMin;
-    const nMax = gridInfo.gridNorthingMax;
-    // Y-axis inverted in SVG (North goes up)
-    const ratio = (northingFt - nMin) / (nMax - nMin || 1000);
-    return gridBottom - ratio * gridInnerHeight;
-  };
+  const {
+    gridLeft,
+    gridTop,
+    gridRight,
+    gridBottom,
+    gridInnerWidth,
+    gridInnerHeight,
+    toSvgX,
+    toSvgY,
+  } = layout;
 
   // Polygon Path for parcel boundary
   const polygonPointsSvg = config.beacons
     .map((b) => `${toSvgX(b.eastingFt)},${toSvgY(b.northingFt)}`)
     .join(' ');
+
+  // Mouse move handler on SVG canvas to detect magnetic snapping
+  const handleSvgMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (!svgMapRef.current) return;
+    const rect = svgMapRef.current.getBoundingClientRect();
+    const scaleX = mapBoxWidth / rect.width;
+    const scaleY = mapBoxHeight / rect.height;
+    const svgX = (e.clientX - rect.left) * scaleX;
+    const svgY = (e.clientY - rect.top) * scaleY;
+
+    if (activeSnapSettings.enabled) {
+      const snap = findNearestSnapTarget(svgX, svgY, config, gridInfo, layout, activeSnapSettings);
+      setActiveSnap(snap);
+    } else if (activeSnap) {
+      setActiveSnap(null);
+    }
+  };
+
+  const handleSvgMouseLeave = () => {
+    setActiveSnap(null);
+  };
+
+  const handleSvgClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    onCanvasClick(e, activeSnap);
+  };
 
   // Grid Text Drag Handler (Mouse & Touch)
   const handleGridTextMouseDown = (key: string, e: React.MouseEvent) => {
@@ -230,8 +263,36 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
 
   return (
     <div className="relative flex-1 flex flex-col items-center justify-center min-h-[500px] w-full overflow-visible">
-      {/* Interactive Layout Floating Bar & Quick Controls (Hidden in Print) */}
-      <div className="no-print absolute top-1 right-2 z-30 flex items-center gap-1.5 opacity-90 hover:opacity-100 transition-opacity">
+      {/* Interactive Layout Floating Bar & Snapping Quick Controls (Hidden in Print) */}
+      <div className="no-print absolute top-1 right-2 z-30 flex items-center gap-1.5 opacity-90 hover:opacity-100 transition-opacity flex-wrap justify-end">
+        {/* Snapping Engine Quick Toggle */}
+        <div className="flex items-center bg-slate-900/95 border border-slate-700 rounded-lg p-0.5 shadow-md">
+          <button
+            type="button"
+            onClick={() => updateSnap({ enabled: !activeSnapSettings.enabled })}
+            className={`px-2 py-1 rounded-md text-[10px] font-mono font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+              activeSnapSettings.enabled
+                ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+            title="Toggle Smart Magnetic Snapping (Grid intersections, plot corner nodes, boundary midpoints)"
+          >
+            <Magnet className={`w-3.5 h-3.5 ${activeSnapSettings.enabled ? 'text-slate-950' : 'text-slate-500'}`} />
+            <span>Snap: {activeSnapSettings.enabled ? 'ON' : 'OFF'}</span>
+          </button>
+
+          {activeSnapSettings.enabled && (
+            <button
+              type="button"
+              onClick={() => setShowSnapToolbar((prev) => !prev)}
+              className="p-1 text-slate-300 hover:text-amber-300 rounded cursor-pointer"
+              title="Configure Snapping Modes & Targets"
+            >
+              <Settings2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
         {/* Manual Drag Button */}
         <button
           type="button"
@@ -264,7 +325,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           title="Open Layout Sliders and Distance Pop-up tool"
         >
           <Sliders className="w-3.5 h-3.5" />
-          <span>{showLayoutPopup ? 'Hide Pop-up' : 'Move Bar & Pop-up'}</span>
+          <span>{showLayoutPopup ? 'Hide Pop-up' : 'Move Bar'}</span>
         </button>
 
         {/* Quick Reset if Shifted */}
@@ -279,6 +340,99 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           </button>
         )}
       </div>
+
+      {/* Floating Snapping Targets Config Toolbar (when enabled) */}
+      {activeSnapSettings.enabled && showSnapToolbar && (
+        <div className="no-print absolute top-10 right-2 z-40 bg-slate-900/95 backdrop-blur-md border border-emerald-500/40 rounded-xl p-2.5 shadow-2xl space-y-2 text-slate-200 text-xs animate-in fade-in duration-100 max-w-xs">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-1.5">
+            <div className="flex items-center gap-1.5 text-emerald-400 font-bold text-[11px]">
+              <Magnet className="w-3.5 h-3.5" />
+              <span>Smart Snapping Targets</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowSnapToolbar(false)}
+              className="text-slate-400 hover:text-slate-200 p-0.5 rounded"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => updateSnap({ snapToGridIntersections: !activeSnapSettings.snapToGridIntersections })}
+              className={`px-2 py-1 rounded text-[10px] font-mono flex items-center justify-between border cursor-pointer ${
+                activeSnapSettings.snapToGridIntersections
+                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 font-bold'
+                  : 'bg-slate-800 text-slate-400 border-slate-700'
+              }`}
+            >
+              <span>[+] Grid Cross</span>
+              {activeSnapSettings.snapToGridIntersections && <Check className="w-3 h-3 text-amber-400" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => updateSnap({ snapToCorners: !activeSnapSettings.snapToCorners })}
+              className={`px-2 py-1 rounded text-[10px] font-mono flex items-center justify-between border cursor-pointer ${
+                activeSnapSettings.snapToCorners
+                  ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40 font-bold'
+                  : 'bg-slate-800 text-slate-400 border-slate-700'
+              }`}
+            >
+              <span>[●] Plot Corner</span>
+              {activeSnapSettings.snapToCorners && <Check className="w-3 h-3 text-cyan-400" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => updateSnap({ snapToMidpoints: !activeSnapSettings.snapToMidpoints })}
+              className={`px-2 py-1 rounded text-[10px] font-mono flex items-center justify-between border cursor-pointer ${
+                activeSnapSettings.snapToMidpoints
+                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40 font-bold'
+                  : 'bg-slate-800 text-slate-400 border-slate-700'
+              }`}
+            >
+              <span>[▲] Midpoint</span>
+              {activeSnapSettings.snapToMidpoints && <Check className="w-3 h-3 text-emerald-400" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => updateSnap({ snapToGridLines: !activeSnapSettings.snapToGridLines })}
+              className={`px-2 py-1 rounded text-[10px] font-mono flex items-center justify-between border cursor-pointer ${
+                activeSnapSettings.snapToGridLines
+                  ? 'bg-sky-500/20 text-sky-300 border-sky-500/40 font-bold'
+                  : 'bg-slate-800 text-slate-400 border-slate-700'
+              }`}
+            >
+              <span>[—] Grid Line</span>
+              {activeSnapSettings.snapToGridLines && <Check className="w-3 h-3 text-sky-400" />}
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between pt-1 border-t border-slate-800 text-[10px] text-slate-400">
+            <span>Radius:</span>
+            <div className="flex gap-1">
+              {[12, 18, 25].map((tol) => (
+                <button
+                  key={tol}
+                  type="button"
+                  onClick={() => updateSnap({ tolerance: tol })}
+                  className={`px-1.5 py-0.5 rounded text-[9px] font-mono cursor-pointer ${
+                    activeSnapSettings.tolerance === tol
+                      ? 'bg-emerald-500 text-slate-950 font-bold'
+                      : 'bg-slate-800 text-slate-300'
+                  }`}
+                >
+                  {tol}px
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Floating Layout Positioning & Distance Adjustment Pop-up Dialog */}
       {showLayoutPopup && (
@@ -486,7 +640,9 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
         width={mapBoxWidth}
         height={mapBoxHeight}
         viewBox={`0 0 ${mapBoxWidth} ${mapBoxHeight}`}
-        onClick={onCanvasClick}
+        onClick={handleSvgClick}
+        onMouseMove={handleSvgMouseMove}
+        onMouseLeave={handleSvgMouseLeave}
         className={`overflow-visible ${
           inquiryMode !== 'none' ? 'cursor-crosshair' : isDraggingLayout ? 'cursor-grabbing' : 'cursor-default'
         }`}
@@ -888,6 +1044,114 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
             </g>
           );
         })}
+
+        {/* VISUAL MAGNETIC SNAP INDICATOR OVERLAY */}
+        {activeSnap && activeSnapSettings.enabled && (
+          <g className="snap-indicator pointer-events-none select-none">
+            {activeSnap.type === 'grid_intersection' && (
+              <g>
+                <circle
+                  cx={activeSnap.svgX}
+                  cy={activeSnap.svgY}
+                  r="10"
+                  fill="#f59e0b"
+                  fillOpacity="0.25"
+                  stroke="#d97706"
+                  strokeWidth="2"
+                  strokeDasharray="3,2"
+                />
+                <circle
+                  cx={activeSnap.svgX}
+                  cy={activeSnap.svgY}
+                  r="3.5"
+                  fill="#b45309"
+                />
+                <path
+                  d={`M ${activeSnap.svgX - 14} ${activeSnap.svgY} L ${activeSnap.svgX + 14} ${activeSnap.svgY} M ${activeSnap.svgX} ${activeSnap.svgY - 14} L ${activeSnap.svgX} ${activeSnap.svgY + 14}`}
+                  stroke="#b45309"
+                  strokeWidth="1.2"
+                />
+              </g>
+            )}
+
+            {activeSnap.type === 'corner' && (
+              <g>
+                <circle
+                  cx={activeSnap.svgX}
+                  cy={activeSnap.svgY}
+                  r="11"
+                  fill="#06b6d4"
+                  fillOpacity="0.3"
+                  stroke="#0891b2"
+                  strokeWidth="2.2"
+                />
+                <circle
+                  cx={activeSnap.svgX}
+                  cy={activeSnap.svgY}
+                  r="4"
+                  fill="#0e7490"
+                />
+              </g>
+            )}
+
+            {activeSnap.type === 'midpoint' && (
+              <g>
+                <polygon
+                  points={`${activeSnap.svgX},${activeSnap.svgY - 9} ${activeSnap.svgX + 8},${activeSnap.svgY + 7} ${activeSnap.svgX - 8},${activeSnap.svgY + 7}`}
+                  fill="#10b981"
+                  fillOpacity="0.35"
+                  stroke="#059669"
+                  strokeWidth="2"
+                />
+                <circle
+                  cx={activeSnap.svgX}
+                  cy={activeSnap.svgY}
+                  r="3"
+                  fill="#047857"
+                />
+              </g>
+            )}
+
+            {activeSnap.type === 'grid_line' && (
+              <g>
+                <circle
+                  cx={activeSnap.svgX}
+                  cy={activeSnap.svgY}
+                  r="7"
+                  fill="#38bdf8"
+                  fillOpacity="0.3"
+                  stroke="#0284c7"
+                  strokeWidth="1.8"
+                />
+              </g>
+            )}
+
+            {/* Snap floating badge */}
+            <g transform={`translate(${Math.min(activeSnap.svgX + 12, mapBoxWidth - 170)}, ${Math.max(activeSnap.svgY - 18, 16)})`}>
+              <rect
+                x="0"
+                y="0"
+                width={Math.max(140, activeSnap.label.length * 6 + 24)}
+                height="22"
+                rx="5"
+                fill="#020617"
+                fillOpacity="0.95"
+                stroke={activeSnap.type === 'grid_intersection' ? '#f59e0b' : activeSnap.type === 'corner' ? '#06b6d4' : '#10b981'}
+                strokeWidth="1.2"
+                className="drop-shadow-lg"
+              />
+              <text
+                x="8"
+                y="15"
+                className="text-[9px] font-mono font-bold"
+                fill={activeSnap.type === 'grid_intersection' ? '#fbbf24' : activeSnap.type === 'corner' ? '#67e8f9' : '#6ee7b7'}
+              >
+                {activeSnap.type === 'grid_intersection' ? '⌖ Grid ' : activeSnap.type === 'corner' ? '● Node ' : '▲ Mid '}
+                {activeSnap.label}
+              </text>
+            </g>
+          </g>
+        )}
 
         {/* INQUIRY TOOL OVERLAY: Clicked Points, Measurement Lines & Rubber-banding */}
         {clickedInquiryPoints.length > 0 && (
