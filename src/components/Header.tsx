@@ -1,19 +1,13 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React from 'react';
 import {
   Menu,
   MapPin,
   Compass,
   DraftingCompass,
   Map as MapIcon,
-  Calculator,
-  ChevronDown,
-  Globe,
-  Ruler,
-  Crosshair,
-  MousePointer,
   Settings as SettingsIcon,
 } from 'lucide-react';
-import { MapDataset, AppSettings, DrawToolType } from '../types';
+import { MapDataset, AppSettings } from '../types';
 
 interface HeaderProps {
   dataset: MapDataset;
@@ -30,8 +24,6 @@ interface HeaderProps {
   onToggleAppMode?: (mode: 'gis' | 'cad') => void;
   onOpenInquirySuite?: (mode?: string) => void;
   isInquiryOpen?: boolean;
-  activeDrawTool?: DrawToolType;
-  onSelectDrawTool?: (tool: DrawToolType) => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -47,24 +39,7 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleTopMenuBar,
   appMode = 'gis',
   onToggleAppMode,
-  onOpenInquirySuite,
-  isInquiryOpen = false,
-  activeDrawTool = 'none',
-  onSelectDrawTool,
 }) => {
-  const [isInquiryDropdownOpen, setIsInquiryDropdownOpen] = useState(false);
-  const inquiryMenuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (inquiryMenuRef.current && !inquiryMenuRef.current.contains(e.target as Node)) {
-        setIsInquiryDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
   return (
     <header className="sticky top-0 z-50 h-12 bg-slate-900/98 backdrop-blur border-b border-slate-800 px-2 sm:px-4 flex items-center justify-between text-slate-100 shadow-md select-none">
       {/* Left section: Features Menu + Brand Logo + Mode Switch */}
@@ -136,140 +111,13 @@ export const Header: React.FC<HeaderProps> = ({
         )}
       </div>
 
-      {/* Middle section: Active Dataset Badge + GIS Inquiry & Tools Quick Bar (Desktop) */}
+      {/* Middle section: Active Dataset Badge (Desktop) */}
       {appMode === 'gis' && (
-        <div className="hidden lg:flex items-center gap-2">
-          {/* Main Navigation Inquiry & Tools Dropdown / Launcher */}
-          {onOpenInquirySuite && (
-            <div ref={inquiryMenuRef} className="relative z-50">
-              <button
-                onClick={() => onOpenInquirySuite()}
-                id="btn-inquiry-tools-nav"
-                className={`px-2.5 py-1 rounded-lg font-bold text-xs flex items-center gap-1.5 transition-all shadow-sm cursor-pointer ${
-                  isInquiryOpen || activeDrawTool === 'coord_extract' || activeDrawTool === 'measure_area'
-                    ? 'bg-amber-500 text-slate-950 shadow-amber-500/20'
-                    : 'bg-slate-800/90 hover:bg-slate-700 text-amber-300 border border-amber-500/40 hover:text-amber-200'
-                }`}
-                title="Open GIS Spatial Inquiry & COGO Measurement Suite"
-              >
-                <Calculator className="w-3.5 h-3.5" />
-                <span className="text-[11px]">Inquiry & Tools</span>
-                <span
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setIsInquiryDropdownOpen(!isInquiryDropdownOpen);
-                  }}
-                  className="p-0.5 hover:bg-black/20 rounded"
-                >
-                  <ChevronDown className="w-3 h-3 opacity-75" />
-                </span>
-              </button>
-
-              {/* Inquiry Quick Tools Dropdown */}
-              {isInquiryDropdownOpen && (
-                <div className="absolute top-full left-0 mt-2 w-72 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-1.5 z-[100] animate-in fade-in zoom-in-95 space-y-0.5">
-                  <div className="px-2.5 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
-                    <span>GIS Spatial Tools</span>
-                    <span className="text-[9px] text-amber-400 font-mono">v3.1.7</span>
-                  </div>
-
-                  {/* 1. Coordinate Extraction Tool */}
-                  <button
-                    onClick={() => {
-                      onSelectDrawTool?.('coord_extract');
-                      onOpenInquirySuite?.('coordinate_probe');
-                      setIsInquiryDropdownOpen(false);
-                    }}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-2.5 transition-colors cursor-pointer ${
-                      activeDrawTool === 'coord_extract' ? 'bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/40' : 'text-slate-200 hover:bg-slate-800'
-                    }`}
-                  >
-                    <Crosshair className="w-4 h-4 text-cyan-400 shrink-0" />
-                    <div>
-                      <div className="font-semibold text-cyan-300 flex items-center gap-1.5">
-                        Coordinate Extraction Tool
-                        <span className="text-[8px] px-1 py-0.2 rounded bg-cyan-900/60 text-cyan-300 font-mono">Click Map</span>
-                      </div>
-                      <div className="text-[10px] text-slate-400">Click building corner to probe Ghana Grid & Lat/Lon</div>
-                    </div>
-                  </button>
-
-                  {/* 2. Interactive Area Measurement Tool */}
-                  <button
-                    onClick={() => {
-                      onSelectDrawTool?.('measure_area');
-                      onOpenInquirySuite?.('area_perimeter');
-                      setIsInquiryDropdownOpen(false);
-                    }}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-2.5 transition-colors cursor-pointer ${
-                      activeDrawTool === 'measure_area' ? 'bg-pink-500/20 text-pink-300 font-bold border border-pink-500/40' : 'text-slate-200 hover:bg-slate-800'
-                    }`}
-                  >
-                    <MousePointer className="w-4 h-4 text-pink-400 shrink-0" />
-                    <div>
-                      <div className="font-semibold text-pink-300 flex items-center gap-1.5">
-                        Area Calculation Tool
-                        <span className="text-[8px] px-1 py-0.2 rounded bg-pink-900/60 text-pink-300 font-mono">Arrow Precision</span>
-                      </div>
-                      <div className="text-[10px] text-slate-400">Point exact building corners, live area, Undo & Redo</div>
-                    </div>
-                  </button>
-
-                  <div className="border-t border-slate-800 my-1" />
-
-                  {/* 3. Distance & Bearing (Inverse) */}
-                  <button
-                    onClick={() => {
-                      onOpenInquirySuite('distance_bearing');
-                      setIsInquiryDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 transition-colors cursor-pointer"
-                  >
-                    <Ruler className="w-4 h-4 text-amber-400 shrink-0" />
-                    <div>
-                      <div className="font-semibold">Distance & Bearing (Inverse)</div>
-                      <div className="text-[10px] text-slate-400">Forward/back azimuth, feet, meters, chains</div>
-                    </div>
-                  </button>
-
-                  {/* 4. COGO Radiation */}
-                  <button
-                    onClick={() => {
-                      onOpenInquirySuite('cogo_radiation');
-                      setIsInquiryDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 transition-colors cursor-pointer"
-                  >
-                    <Compass className="w-4 h-4 text-emerald-400 shrink-0" />
-                    <div>
-                      <div className="font-semibold">COGO Radiation (DMS)</div>
-                      <div className="text-[10px] text-slate-400">Station coordinates from bearing & dist</div>
-                    </div>
-                  </button>
-
-                  {/* 5. Coordinate Converter */}
-                  <button
-                    onClick={() => {
-                      onOpenInquirySuite('converter');
-                      setIsInquiryDropdownOpen(false);
-                    }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2.5 transition-colors cursor-pointer"
-                  >
-                    <Globe className="w-4 h-4 text-purple-400 shrink-0" />
-                    <div>
-                      <div className="font-semibold">Coordinate System Converter</div>
-                      <div className="text-[10px] text-slate-400">EPSG:2136 Ghana Grid ↔ WGS84</div>
-                    </div>
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-
+        <div className="hidden md:flex items-center gap-2">
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800/70 border border-slate-700/60 text-[11px]">
             <MapPin className="w-3 h-3 text-emerald-400" />
             <span className="text-slate-400">Active:</span>
-            <span className="font-semibold text-slate-200 truncate max-w-[140px]">{dataset.title}</span>
+            <span className="font-semibold text-slate-200 truncate max-w-[180px]">{dataset.title}</span>
             <span className="px-1.5 py-0.2 rounded text-[9px] font-mono bg-slate-700/80 text-slate-300 uppercase">
               {dataset.points.length} pts
             </span>
@@ -277,17 +125,17 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       )}
 
-      {/* Right section: Top-Right Hamburger Menu Button (Firmly Anchored & Always Visible) */}
+      {/* Right section: Settings Hamburger Menu Button */}
       <div className="flex items-center gap-1.5 shrink-0">
         <button
           onClick={onToggleRightMenu}
           id="btn-toggle-right-menu"
-          aria-label="Version & Settings Menu"
-          title="Version v3.1.7, Author, Tools Directory & Settings (Right Menu)"
+          aria-label="Platform Settings & Preferences"
+          title="Platform & Survey Settings & Preferences (Right Menu)"
           className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-700/80 transition-all focus:outline-none focus:ring-1 focus:ring-amber-500/50 flex items-center gap-1.5 group cursor-pointer shadow-sm"
         >
           <span className="hidden sm:inline text-xs font-bold text-slate-200">Settings</span>
-          <Menu className="w-4 h-4 text-cyan-400 group-hover:scale-105 transition-transform" />
+          <SettingsIcon className="w-4 h-4 text-cyan-400 group-hover:rotate-45 transition-transform duration-200" />
         </button>
       </div>
     </header>

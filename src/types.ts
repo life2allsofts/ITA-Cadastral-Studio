@@ -77,11 +77,16 @@ export interface AppSettings {
   showGeoGrid?: boolean;
   showGhanaGrid?: boolean;
   showPointLabels: boolean;
+  showLabelsPermanent?: boolean;
   showCanvasInspector?: boolean;
   showCanvasLegend?: boolean;
   showCanvasControls?: boolean;
   showNavInspector?: boolean;
   exportDpi: number;
+  bearingFormat?: 'DMS' | 'DM';
+  distanceDecimals?: number;
+  distanceUnit?: 'ft' | 'm' | 'ch';
+  areaUnit?: 'acres' | 'sqft' | 'sqm' | 'ha' | 'perches';
 }
 
 export interface GhanaGridConversionResult {

@@ -270,10 +270,6 @@ export default function App() {
         onToggleTopMenuBar={() => setIsTopMenuBarVisible(!isTopMenuBarVisible)}
         appMode={appMode}
         onToggleAppMode={setAppMode}
-        onOpenInquirySuite={handleOpenInquirySuite}
-        isInquiryOpen={isInquiryOpen}
-        activeDrawTool={activeDrawTool}
-        onSelectDrawTool={(tool) => setActiveDrawTool(tool)}
       />
 
       {/* Conditionally Render Cadastral Studio CAD Environment or GIS Map Workspace */}
@@ -307,6 +303,7 @@ export default function App() {
             onNewProject={() => setIsConfirmClearOpen(true)}
             activeDrawTool={activeDrawTool}
             onSelectDrawTool={(tool) => setActiveDrawTool(tool)}
+            onOpenInquirySuite={handleOpenInquirySuite}
             isCoordToolOpen={isCoordToolOpen}
             onToggleCoordTool={() => setIsCoordToolOpen((prev) => !prev)}
             isFullscreen={isFullscreen}
@@ -345,14 +342,6 @@ export default function App() {
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
             onOpenUserGuide={() => setIsUserGuideOpen(true)}
-            onSelectTab={(tab) => {
-              setActiveTab(tab);
-              setIsSidePanelOpen(true);
-            }}
-            onOpenExportModal={() => setIsExportModalOpen(true)}
-            onOpenCadastralPlan={() => handleOpenCadastralPlan()}
-            onOpenInquirySuite={handleOpenInquirySuite}
-            onSelectDrawTool={(tool) => setActiveDrawTool(tool)}
             isTopMenuBarVisible={isTopMenuBarVisible}
             onToggleTopMenuBar={() => setIsTopMenuBarVisible(!isTopMenuBarVisible)}
           />
