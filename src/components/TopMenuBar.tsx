@@ -28,6 +28,7 @@ import {
   Undo2,
   Redo2,
   FileSpreadsheet,
+  BookOpen,
 } from 'lucide-react';
 import { AppSettings, BasemapStyle, DrawToolType, SourceFormat } from '../types';
 
@@ -70,6 +71,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   onToggleDataTable,
   settings,
   onUpdateSettings,
+  onOpenUserGuide,
   onOpenCadastralPlan,
   onNewProject,
   activeDrawTool = 'none',
@@ -716,6 +718,18 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                 <span className="text-slate-500 text-[10px] italic">Hover map for live coordinates</span>
               )}
             </div>
+          )}
+
+          {/* User Guide Button */}
+          {onOpenUserGuide && (
+            <button
+              onClick={onOpenUserGuide}
+              className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 hover:text-amber-200 transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 text-[11px] font-bold shadow-sm"
+              title="Open Interactive User Guide & Feature Tutorials"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+              <span>User Guide</span>
+            </button>
           )}
 
           {/* Hide Menu Bar Control */}

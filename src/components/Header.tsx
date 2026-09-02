@@ -6,6 +6,7 @@ import {
   DraftingCompass,
   Map as MapIcon,
   Settings as SettingsIcon,
+  BookOpen,
 } from 'lucide-react';
 import { MapDataset, AppSettings } from '../types';
 
@@ -125,8 +126,21 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       )}
 
-      {/* Right section: Settings Hamburger Menu Button */}
+      {/* Right section: User Guide + Settings Hamburger Menu Button */}
       <div className="flex items-center gap-1.5 shrink-0">
+        {onOpenUserGuide && (
+          <button
+            onClick={onOpenUserGuide}
+            id="btn-header-user-guide"
+            aria-label="Interactive User Guide"
+            title="Open Interactive User Guide & Feature Tutorials"
+            className="px-2 sm:px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 hover:text-amber-200 border border-amber-500/40 transition-all flex items-center gap-1.5 cursor-pointer shadow-sm text-xs font-bold focus:outline-none focus:ring-1 focus:ring-amber-500/50"
+          >
+            <BookOpen className="w-4 h-4 text-amber-400" />
+            <span className="text-xs font-bold">Guide</span>
+          </button>
+        )}
+
         <button
           onClick={onToggleRightMenu}
           id="btn-toggle-right-menu"

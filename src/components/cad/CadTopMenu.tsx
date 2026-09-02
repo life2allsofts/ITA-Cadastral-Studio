@@ -40,6 +40,7 @@ import {
   PanelLeft,
   PanelRight,
   Table,
+  BookOpen,
 } from 'lucide-react';
 import {
   CadToolType,
@@ -80,6 +81,7 @@ interface CadTopMenuProps {
   onSelectScaleRatio: (scale: number) => void;
   onStartFourCorner?: () => void;
   onFitExtents?: () => void;
+  onOpenUserGuide?: () => void;
 }
 
 export const CadTopMenu: React.FC<CadTopMenuProps> = ({
@@ -95,6 +97,7 @@ export const CadTopMenu: React.FC<CadTopMenuProps> = ({
   onExportDXF,
   onExportPDF,
   onOpenInstantSitePlan,
+  onOpenUserGuide,
   onUndo,
   onRedo,
   canUndo = false,
@@ -561,6 +564,18 @@ export const CadTopMenu: React.FC<CadTopMenuProps> = ({
             <Terminal className="w-3.5 h-3.5 text-emerald-400" />
             <span className="hidden sm:inline">Terminal</span>
           </button>
+
+          {/* User Guide Button in CAD Mode */}
+          {onOpenUserGuide && (
+            <button
+              onClick={onOpenUserGuide}
+              className="px-2.5 py-1 rounded-lg border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 hover:text-amber-200 flex items-center gap-1.5 font-bold transition-all cursor-pointer shadow-sm text-xs"
+              title="Open Interactive User Guide & Feature Tutorials"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+              <span className="hidden sm:inline">User Guide</span>
+            </button>
+          )}
         </div>
       </div>
 

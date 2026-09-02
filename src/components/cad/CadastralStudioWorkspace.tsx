@@ -41,6 +41,7 @@ interface CadastralStudioWorkspaceProps {
   initialLines?: MapLine[];
   onOpenInstantSitePlan: (box?: { eastingMin: number; eastingMax: number; northingMin: number; northingMax: number }) => void;
   onCloseStudio?: () => void;
+  onOpenUserGuide?: () => void;
 }
 
 const DEFAULT_SHEET: CadLayoutSheet = {
@@ -77,6 +78,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
   initialLines = [],
   onOpenInstantSitePlan,
   onCloseStudio,
+  onOpenUserGuide,
 }) => {
   // Initialize sample beacons from existing dataset or Ghana Grid default sample
   const createInitialBeacons = (): CadBeacon[] => {
@@ -742,6 +744,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
         onExportDXF={handleExportDXF}
         onExportPDF={() => onOpenInstantSitePlan()}
         onOpenInstantSitePlan={() => onOpenInstantSitePlan()}
+        onOpenUserGuide={onOpenUserGuide}
         onUndo={handleUndo}
         onRedo={handleRedo}
         canUndo={history.length > 0}

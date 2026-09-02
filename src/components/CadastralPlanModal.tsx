@@ -30,6 +30,7 @@ import {
   CheckCircle2,
   Sparkles,
   Scale,
+  BookOpen,
 } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import { MapPoint, MapLine, MapDataset } from '../types';
@@ -81,6 +82,7 @@ interface CadastralPlanModalProps {
   initialPaperSize?: CadastralPaperSize;
   initialScaleRatio?: number;
   onDatasetParsed?: (dataset: MapDataset) => void;
+  onOpenUserGuide?: () => void;
 }
 
 const PAPER_SIZES: { id: CadastralPaperSize; label: string; gridDesc: string; ticksDesc: string }[] = [
@@ -100,6 +102,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   initialPaperSize,
   initialScaleRatio,
   onDatasetParsed,
+  onOpenUserGuide,
 }) => {
   const printRef = useRef<HTMLDivElement>(null);
   const [activeTab, setActiveTab] = useState<'preview' | 'details' | 'grid' | 'table'>('preview');
@@ -1377,6 +1380,18 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
               <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
               <span>Import CSV</span>
             </button>
+
+            {onOpenUserGuide && (
+              <button
+                type="button"
+                onClick={onOpenUserGuide}
+                className="px-2.5 py-1 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 hover:text-amber-200 border border-amber-500/40 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+                title="Open Interactive User Guide (Cadastral Sheet Tips)"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+                <span className="hidden sm:inline">Guide</span>
+              </button>
+            )}
 
             <button
               type="button"

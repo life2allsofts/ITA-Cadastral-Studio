@@ -347,6 +347,7 @@ export default function App() {
             initialLines={dataset.lines}
             onOpenInstantSitePlan={handleOpenCadastralPlan}
             onCloseStudio={() => setAppMode('gis')}
+            onOpenUserGuide={() => setIsUserGuideOpen(true)}
           />
         </main>
       ) : (
@@ -541,6 +542,19 @@ export default function App() {
           setActiveTab('code');
           setIsSidePanelOpen(true);
         }}
+        onOpenCadastralPlan={() => {
+          setIsUserGuideOpen(false);
+          handleOpenCadastralPlan();
+        }}
+        onSwitchToCad={() => {
+          setAppMode('cad');
+        }}
+        onSwitchToGis={() => {
+          setAppMode('gis');
+        }}
+        onOpenCoordTool={() => {
+          setIsCoordToolOpen(true);
+        }}
       />
 
       {/* Export Modal */}
@@ -563,6 +577,7 @@ export default function App() {
         initialPaperSize={cadastralInitialPaperSize}
         initialScaleRatio={cadastralInitialScaleRatio}
         onDatasetParsed={(newDs) => updateDatasetWithHistory(() => newDs)}
+        onOpenUserGuide={() => setIsUserGuideOpen(true)}
       />
 
       {/* GIS Map Spatial Inquiry & Measurement Suite Drawer */}
