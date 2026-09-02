@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   X,
   BookOpen,
@@ -32,24 +32,41 @@ import {
   Printer,
   MousePointer,
   HelpCircle,
+  FileSpreadsheet,
+  Copy,
+  Check,
+  Monitor,
+  Smartphone,
+  ArrowUpRight,
+  Pin,
+  Layout,
+  Play,
+  RotateCcw,
 } from 'lucide-react';
+import { SAMPLE_GHANA_GRID_CSV } from '../data/sampleDatasets';
 
 interface UserGuideModalProps {
   isOpen: boolean;
   onClose: () => void;
   onTrySampleCode: () => void;
-  onOpenCadastralPlan?: () => void;
+  onOpenCadastralPlan?: (paperSize?: any, scaleRatio?: number, tab?: 'preview' | 'details' | 'grid' | 'table') => void;
   onSwitchToCad?: () => void;
   onSwitchToGis?: () => void;
   onOpenCoordTool?: () => void;
+  onOpenCSVImport?: () => void;
+  initialTopicId?: string;
 }
 
-type GuideCategory = 'all' | 'cadastral' | 'cad' | 'cogo' | 'gis' | 'data';
+export type GuideCategory = 'workflow' | 'all' | 'cadastral' | 'cad' | 'cogo' | 'gis' | 'data';
 
-interface GuideStep {
+export type GuideDisplayMode = 'popup' | 'modal' | 'minimized';
+
+export interface GuideStep {
   id: string;
   category: GuideCategory;
   categoryLabel: string;
+  stageNumber?: number;
+  totalStages?: number;
   title: string;
   icon: React.ReactNode;
   summary: string;
@@ -69,576 +86,854 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
   onSwitchToCad,
   onSwitchToGis,
   onOpenCoordTool,
+  onOpenCSVImport,
+  initialTopicId,
 }) => {
+  // Display mode: 'popup' (floating walkthrough window - workspace visible), 'modal' (full dialog), 'minimized' (corner pill)
+  const [displayMode, setDisplayMode] = useState<GuideDisplayMode>('popup');
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
-  const [isMinimized, setIsMinimized] = useState(false);
-  const [isMaximized, setIsMaximized] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<GuideCategory>('all');
+  const [selectedCategory, setSelectedCategory] = useState<GuideCategory>('workflow');
+  const [copiedSample, setCopiedSample] = useState(false);
+  const [desktopDockPosition, setDesktopDockPosition] = useState<'bottom-right' | 'top-right' | 'bottom-left' | 'top-left'>('bottom-right');
+  const [isMobileCollapsed, setIsMobileCollapsed] = useState(false);
 
-  const steps: GuideStep[] = useMemo(() => [
-    {
-      id: 'workspaces',
-      category: 'gis',
-      categoryLabel: 'Workspaces',
-      title: '1. Dual Workspace Modes (GIS vs Cadastral Studio)',
-      icon: <Compass className="w-5 h-5 text-amber-400" />,
-      summary: 'Toggle seamlessly between real-world satellite mapping and statutory CAD drafting.',
-      content: (
-        <div className="space-y-3 text-xs leading-relaxed text-slate-300">
-          <p>
-            MapForge provides an optimized dual-engine spatial drafting suite with an instant <strong className="text-amber-300">Workspace Switcher</strong> right in the top navigation header:
-          </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[11px]">
-            <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
-              <div className="text-emerald-400 font-bold flex items-center gap-1.5">
-                <span>🌍 Web GIS Mode</span>
+  const sampleCsvData = `398265.77\t1285606.78\tSGGA 101/03/34
+380331.76\t1294702.33\tSGGA G4250/24/1
+380343.89\t1294800.95\tSGGA G4250/24/2
+380273.25\t1294800.21\tSGGA G4250/24/3
+380257.88\t1294703.70\tSGGA G4250/24/4
+397904.20\t1285863.54\tSGGA 101 03 35`;
+
+  const handleCopySample = () => {
+    navigator.clipboard.writeText(sampleCsvData);
+    setCopiedSample(true);
+    setTimeout(() => setCopiedSample(false), 2500);
+  };
+
+  const steps: GuideStep[] = useMemo(
+    () => [
+      // ==========================================
+      // SECTION 1: CADASTRAL CSV PLAN PREPARATION WORKFLOW (7 STAGES)
+      // ==========================================
+      {
+        id: 'csv-stage-1',
+        category: 'workflow',
+        categoryLabel: 'Workflow Stage 1/7',
+        stageNumber: 1,
+        totalStages: 7,
+        title: 'Stage 1: CSV Import (Top-Left Menu & Format)',
+        icon: <FileSpreadsheet className="w-5 h-5 text-emerald-400" />,
+        summary: 'Click CSV to Map in the top-left menu. Import Northing, Easting, Label format (no headers).',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <div className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/40 space-y-2">
+              <div className="text-emerald-300 font-bold flex items-center gap-1.5 text-xs">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>Step 1: Open CSV Import in Top-Left Menu</span>
               </div>
-              <p className="text-slate-400 font-sans text-[11px]">
-                High-resolution Leaflet satellite imagery, street overlays, live GPS cursor tracker, and spatial boundary measurements.
+              <p className="text-slate-300 text-[11px] leading-relaxed">
+                Click on <strong className="text-emerald-300">CSV to Map</strong> in the top-left dropdown menu (or click the button below). This opens the survey coordinate processing panel.
               </p>
             </div>
-            <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
-              <div className="text-pink-400 font-bold flex items-center gap-1.5">
-                <span>📐 Cadastral Studio (CAD)</span>
+
+            <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+              <div className="text-amber-400 font-bold text-xs flex items-center justify-between">
+                <span>Statutory Survey Data Format:</span>
+                <span className="text-[10px] font-mono text-amber-300 bg-amber-500/20 px-1.5 py-0.5 rounded border border-amber-500/40">
+                  WITHOUT Column Headings
+                </span>
               </div>
-              <p className="text-slate-400 font-sans text-[11px]">
-                Statutory engineering CAD canvas with infinite coordinate grid, object snaps (OSNAP), command line terminal, and boundary schedules.
+              <p className="text-slate-300 text-[11px]">
+                Enter CSV data with three columns separated by tabs or commas:
+                <br />
+                <code className="text-amber-300 font-mono font-bold">northings, eastings, label</code> (or beacon name).
+              </p>
+
+              <div className="p-2.5 rounded-lg bg-slate-900 border border-slate-800 font-mono text-[11px] space-y-1 text-slate-200">
+                <div className="text-red-400 font-semibold flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-red-400"></span>
+                  <strong>1st Row:</strong> Reference Control Point (Base station / survey origin)
+                </div>
+                <div className="text-pink-300 font-semibold flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-pink-400"></span>
+                  <strong>In Between Rows:</strong> Plot Corners (Boundary beacons in perimeter sequence)
+                </div>
+                <div className="text-purple-400 font-semibold flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-purple-400"></span>
+                  <strong>Last Row:</strong> Closure Point (Closing back onto control or station)
+                </div>
+              </div>
+
+              {/* Sample Data Box */}
+              <div className="mt-2 pt-2 border-t border-slate-800 flex items-center justify-between">
+                <span className="text-[10px] font-mono text-slate-400">Sample Ghana Grid (EPSG:2136):</span>
+                <button
+                  onClick={handleCopySample}
+                  className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer border border-slate-700"
+                >
+                  {copiedSample ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                  <span>{copiedSample ? 'Copied!' : 'Copy Sample CSV'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        ),
+        actionButton: onOpenCSVImport
+          ? {
+              label: 'Open CSV to Map (Top-Left Menu)',
+              icon: <FileSpreadsheet className="w-3.5 h-3.5" />,
+              onClick: () => {
+                onOpenCSVImport();
+              },
+            }
+          : undefined,
+      },
+      {
+        id: 'csv-stage-2',
+        category: 'workflow',
+        categoryLabel: 'Workflow Stage 2/7',
+        stageNumber: 2,
+        totalStages: 7,
+        title: 'Stage 2: Point Role and Boundary Setup',
+        icon: <Sliders className="w-5 h-5 text-amber-400" />,
+        summary: 'Configure Control Point (Base Station), Closure Point, and Corner Beacons in the CSV form.',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-500/40 space-y-1.5">
+              <div className="text-amber-300 font-bold flex items-center gap-1.5 text-xs">
+                <Sliders className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>Step 2: Assign Survey Roles & Connect Boundary</span>
+              </div>
+              <p className="text-slate-300 text-[11px]">
+                Directly below the raw coordinates textarea, the <strong className="text-amber-300">Point Role & Boundary Setup</strong> card organizes your survey structure automatically:
+              </p>
+            </div>
+
+            <div className="space-y-2 text-[11px]">
+              <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex items-start gap-2.5">
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-red-500/20 text-red-300 border border-red-500/40 shrink-0 mt-0.5">
+                  CONTROL
+                </span>
+                <div>
+                  <strong className="text-slate-100">Control Point (Base Station):</strong>
+                  <p className="text-slate-400 text-[10px] mt-0.5">
+                    Automatically assigned to <strong>Row 1</strong>. This establishes the statutory dashed tie line from the geodetic pillar to Corner #1.
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex items-start gap-2.5">
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-500/20 text-purple-300 border border-purple-500/40 shrink-0 mt-0.5">
+                  CLOSURE
+                </span>
+                <div>
+                  <strong className="text-slate-100">Closure Control Point:</strong>
+                  <p className="text-slate-400 text-[10px] mt-0.5">
+                    Automatically assigned to the <strong>Last Row</strong>. It ensures closed survey verification while being cleanly omitted from the boundary schedule table to prevent duplicate beacon records.
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex items-start gap-2.5">
+                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-pink-500/20 text-pink-300 border border-pink-500/40 shrink-0 mt-0.5">
+                  CORNERS
+                </span>
+                <div>
+                  <strong className="text-slate-100">Plot Corners & Boundary Connection:</strong>
+                  <p className="text-slate-400 text-[10px] mt-0.5">
+                    Middle rows are checked as active boundary corners. Keep Boundary Connection set to <strong className="text-pink-300">"Closed Polygon"</strong> for legal cadastral site plans.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        ),
+        actionButton: onOpenCSVImport
+          ? {
+              label: 'Go to Point Role & Boundary Setup',
+              icon: <Sliders className="w-3.5 h-3.5" />,
+              onClick: () => {
+                onOpenCSVImport();
+              },
+            }
+          : undefined,
+      },
+      {
+        id: 'csv-stage-3',
+        category: 'workflow',
+        categoryLabel: 'Workflow Stage 3/7',
+        stageNumber: 3,
+        totalStages: 7,
+        title: 'Stage 3: Select Paper Size & Statutory Scale',
+        icon: <FileText className="w-5 h-5 text-pink-400" />,
+        summary: 'Choose target sheet size (A4–A0) with proportional multi-grid scaling, then click Generate & Open Plan.',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <div className="p-3 rounded-xl bg-pink-950/40 border border-pink-500/40 space-y-1.5">
+              <div className="text-pink-300 font-bold flex items-center gap-1.5 text-xs">
+                <FileText className="w-4 h-4 text-pink-400 shrink-0" />
+                <span>Step 3: Choose Cadastral Paper Canvas & Scale</span>
+              </div>
+              <p className="text-slate-300 text-[11px]">
+                In the <strong className="text-pink-300">Target Cadastral Paper Size</strong> section right below the corner checklist, select your official sheet canvas:
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 font-mono text-[11px]">
+              <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                <div className="text-amber-300 font-bold">A4 Canvas</div>
+                <div className="text-slate-400 text-[10px]">1×1 Grid (4 corner ticks)</div>
+                <div className="text-[9px] text-slate-500 font-sans mt-1">Residential single plots</div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                <div className="text-amber-300 font-bold">A3 Canvas</div>
+                <div className="text-slate-400 text-[10px]">2×2 Grid (9 grid ticks)</div>
+                <div className="text-[9px] text-slate-500 font-sans mt-1">Subdivisions & commercial</div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                <div className="text-amber-300 font-bold">A2 Canvas</div>
+                <div className="text-slate-400 text-[10px]">3×3 Grid (16 grid ticks)</div>
+                <div className="text-[9px] text-slate-500 font-sans mt-1">Medium residential estates</div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
+                <div className="text-amber-300 font-bold">A1 Canvas</div>
+                <div className="text-slate-400 text-[10px]">5×5 Grid (36 grid ticks)</div>
+                <div className="text-[9px] text-slate-500 font-sans mt-1">Large concessions & layouts</div>
+              </div>
+              <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 col-span-2 sm:col-span-2">
+                <div className="text-amber-300 font-bold">A0 Canvas</div>
+                <div className="text-slate-400 text-[10px]">7×7 Grid (64 grid ticks)</div>
+                <div className="text-[9px] text-slate-500 font-sans mt-1">Master regional & township survey plans</div>
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 space-y-1">
+              <strong className="text-amber-300 text-[11px]">Generate & Open Plan:</strong>
+              <p className="text-slate-400 text-[11px]">
+                Click <strong className="text-white">"Generate & Open Plan"</strong> at the bottom of the CSV panel. MapForge computes your polygon perimeter, calculates Whole Circle Bearings, and immediately launches the official Cadastral Plan Studio!
               </p>
             </div>
           </div>
-          <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60 space-y-1.5">
-            <div className="text-amber-300 font-bold text-[11px] flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
-              <span>How to Use:</span>
+        ),
+        actionButton: onOpenCadastralPlan
+          ? {
+              label: 'Open Cadastral Plan Sheet',
+              icon: <ArrowUpRight className="w-3.5 h-3.5" />,
+              onClick: () => {
+                onOpenCadastralPlan('A4', 2500, 'preview');
+              },
+            }
+          : undefined,
+      },
+      {
+        id: 'csv-stage-4',
+        category: 'workflow',
+        categoryLabel: 'Workflow Stage 4/7',
+        stageNumber: 4,
+        totalStages: 7,
+        title: 'Stage 4: Titles & Info',
+        icon: <Award className="w-5 h-5 text-yellow-400" />,
+        summary: 'Enter administrative metadata: Plan Title, Applicant/Owner, Locality, District, and Licensed Surveyor.',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <div className="p-3 rounded-xl bg-yellow-950/40 border border-yellow-500/40 space-y-1.5">
+              <div className="text-yellow-300 font-bold flex items-center gap-1.5 text-xs">
+                <Award className="w-4 h-4 text-yellow-400 shrink-0" />
+                <span>Step 4: Statutory Metadata & Institutional Attestation</span>
+              </div>
+              <p className="text-slate-300 text-[11px]">
+                Inside Cadastral Plan Studio, click on the <strong className="text-yellow-300">Titles & Info</strong> tab on the top navigation bar to edit the official administrative block:
+              </p>
             </div>
-            <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li>Click the <strong>GIS Map</strong> or <strong>Cadastral Studio</strong> button in the top header switcher at any time.</li>
-              <li>Data automatically synchronizes: beacons, points, and boundary lines drawn in one mode are immediately available in the other.</li>
+
+            <ul className="list-disc pl-4 space-y-1.5 text-slate-300 text-[11px]">
+              <li>
+                <strong className="text-slate-100">Plan Title:</strong> Official headline (e.g. <em>"PLAN OF LAND SITUATE AT ADENTA, ACCRA"</em>).
+              </li>
+              <li>
+                <strong className="text-slate-100">Applicant / Owner:</strong> Full legal name of client or stool family.
+              </li>
+              <li>
+                <strong className="text-slate-100">Locality, District & Region:</strong> Specific site locality, administrative municipal district, and Ghana region (e.g., Greater Accra, Ashanti, Western).
+              </li>
+              <li>
+                <strong className="text-slate-100">Licensed Surveyor Details:</strong> Official surveyor name, professional license number, and survey date.
+              </li>
+              <li>
+                <strong className="text-slate-100">Lands Commission Director:</strong> Regional Director of Survey approval details.
+              </li>
+            </ul>
+
+            <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-[10px] text-slate-400">
+              💡 <em>Tip: You can also double-click directly on any text on the plan canvas to edit inline in real-time!</em>
+            </div>
+          </div>
+        ),
+        actionButton: onOpenCadastralPlan
+          ? {
+              label: 'Open Titles & Info Tab',
+              icon: <Award className="w-3.5 h-3.5" />,
+              onClick: () => {
+                onOpenCadastralPlan(undefined, undefined, 'details');
+              },
+            }
+          : undefined,
+      },
+      {
+        id: 'csv-stage-5',
+        category: 'workflow',
+        categoryLabel: 'Workflow Stage 5/7',
+        stageNumber: 5,
+        totalStages: 7,
+        title: 'Stage 5: Plan Table',
+        icon: <Table className="w-5 h-5 text-blue-400" />,
+        summary: 'Configure Whole Circle Bearing (WCB DMS/DM), distance decimals, and drag table positioning.',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <div className="p-3 rounded-xl bg-blue-950/40 border border-blue-500/40 space-y-1.5">
+              <div className="text-blue-300 font-bold flex items-center gap-1.5 text-xs">
+                <Table className="w-4 h-4 text-blue-400 shrink-0" />
+                <span>Step 5: Boundary Schedule Table & Formatting</span>
+              </div>
+              <p className="text-slate-300 text-[11px]">
+                Click on the <strong className="text-blue-300">Plan Table</strong> tab to adjust the statutory schedule of coordinates, bearings, and boundary distances:
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+              <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
+                <strong className="text-amber-300">Whole Circle Bearing (WCB):</strong>
+                <p className="text-slate-400 text-[10px]">
+                  Toggle between <code className="text-slate-200">DMS (DDD° MM' SS")</code> and <code className="text-slate-200">DM (DDD° MM')</code> statutory formats.
+                </p>
+              </div>
+              <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
+                <strong className="text-cyan-300">Distance Precision:</strong>
+                <p className="text-slate-400 text-[10px]">
+                  Set decimal precision (0, 1, 2, 3, or 4 decimals) and toggle dual Feet / Metres display.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 space-y-1">
+              <strong className="text-emerald-300 text-[11px] flex items-center gap-1">
+                <Move className="w-3.5 h-3.5 text-emerald-400" /> Movable Table on Sheet:
+              </strong>
+              <p className="text-slate-300 text-[11px]">
+                On the plan canvas, simply <strong>click and drag the table</strong> to any clear corner of the sheet, or use the directional nudge pads to position it cleanly away from boundary lines.
+              </p>
+            </div>
+          </div>
+        ),
+        actionButton: onOpenCadastralPlan
+          ? {
+              label: 'Open Plan Table Tab',
+              icon: <Table className="w-3.5 h-3.5" />,
+              onClick: () => {
+                onOpenCadastralPlan(undefined, undefined, 'table');
+              },
+            }
+          : undefined,
+      },
+      {
+        id: 'csv-stage-6',
+        category: 'workflow',
+        categoryLabel: 'Workflow Stage 6/7',
+        stageNumber: 6,
+        totalStages: 7,
+        title: 'Stage 6: Grid Setup',
+        icon: <Grid className="w-5 h-5 text-cyan-400" />,
+        summary: 'Customize grid intervals (250–2,000 ft), custom start/end bounds, and leader line extensions.',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <div className="p-3 rounded-xl bg-cyan-950/40 border border-cyan-500/40 space-y-1.5">
+              <div className="text-cyan-300 font-bold flex items-center gap-1.5 text-xs">
+                <Grid className="w-4 h-4 text-cyan-400 shrink-0" />
+                <span>Step 6: Grid Interval, Custom Bounds & Leader Lines</span>
+              </div>
+              <p className="text-slate-300 text-[11px]">
+                Click on the <strong className="text-cyan-300">Grid Setup</strong> tab to configure the statutory coordinate grid and neatline annotations:
+              </p>
+            </div>
+
+            <ul className="list-disc pl-4 space-y-1.5 text-slate-300 text-[11px]">
+              <li>
+                <strong className="text-slate-100">Grid Interval:</strong> Select statutory spacing (<strong>250 ft</strong>, <strong>500 ft</strong>, <strong>1,000 ft</strong>, or <strong>2,000 ft</strong>) to fit survey density.
+              </li>
+              <li>
+                <strong className="text-slate-100">Auto-Center vs Custom Bounds:</strong> Click "Auto-Center on Boundary" for 1-click statutory centering, or override starting/ending Eastings and Northings to align with cadastral map sheets.
+              </li>
+              <li>
+                <strong className="text-slate-100">Movable Labels with Dynamic Leader Lines:</strong> Drag Easting and Northing coordinate annotations along the neatline; dynamic cyan dashed leader lines automatically anchor them to their grid ticks.
+              </li>
+              <li>
+                <strong className="text-slate-100">Tick Line Extensions:</strong> Extend internal grid tick lines across neatlines for high legibility.
+              </li>
             </ul>
           </div>
-        </div>
-      ),
-      actionButton: onSwitchToCad ? {
-        label: 'Switch to Cadastral Studio',
-        icon: <Compass className="w-3.5 h-3.5" />,
-        onClick: () => {
-          onSwitchToCad();
-          onClose();
-        },
-      } : undefined,
-    },
-    {
-      id: 'cadastral-generator',
-      category: 'cadastral',
-      categoryLabel: 'Cadastral Plan',
-      title: '2. Official Lands Commission Cadastral Plan (A4–A0 Standard)',
-      icon: <FileText className="w-5 h-5 text-pink-400" />,
-      summary: 'Produce statutory site plans complying with Ghana Lands Commission regulations.',
-      content: (
-        <div className="space-y-3 text-xs leading-relaxed text-slate-300">
-          <p>
-            The Cadastral Plan Studio produces authentic site plans complying strictly with the <strong className="text-pink-300">Ghana Lands Commission (Survey & Mapping Division)</strong> layout regulations.
-          </p>
-          <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2 font-mono text-[11px]">
-            <div className="text-slate-200 font-bold flex items-center justify-between">
-              <span className="text-amber-400">📄 Proportional Multi-Grid Scaling:</span>
-              <span className="text-slate-400 text-[10px]">Auto-scaled for each sheet size</span>
+        ),
+        actionButton: onOpenCadastralPlan
+          ? {
+              label: 'Open Grid Setup Tab',
+              icon: <Grid className="w-3.5 h-3.5" />,
+              onClick: () => {
+                onOpenCadastralPlan(undefined, undefined, 'grid');
+              },
+            }
+          : undefined,
+      },
+      {
+        id: 'csv-stage-7',
+        category: 'workflow',
+        categoryLabel: 'Workflow Stage 7/7',
+        stageNumber: 7,
+        totalStages: 7,
+        title: 'Stage 7: Plan Sheet (Preview, Print & Export)',
+        icon: <Printer className="w-5 h-5 text-emerald-400" />,
+        summary: 'Final inspection: drag True North arrow, check Approved Seal stamping box, print or export PNG.',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <div className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-500/40 space-y-1.5">
+              <div className="text-emerald-300 font-bold flex items-center gap-1.5 text-xs">
+                <Printer className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>Step 7: Final Sheet Review & Official Printing</span>
+              </div>
+              <p className="text-slate-300 text-[11px]">
+                Click on the <strong className="text-emerald-300">Plan Sheet</strong> tab to preview the finalized site plan before institutional printing:
+              </p>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[10px] text-slate-300">
-              <div className="p-1.5 rounded bg-slate-900 border border-slate-800">
-                <span className="text-pink-300 font-bold">A4 Canvas:</span> 1×1 grid (4 neatline corner ticks)
+
+            <div className="space-y-2 text-[11px]">
+              <div className="p-2 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between">
+                <span className="text-slate-300">⭐ <strong>True North Arrow:</strong></span>
+                <span className="text-amber-400">Click & drag star to clear space</span>
               </div>
-              <div className="p-1.5 rounded bg-slate-900 border border-slate-800">
-                <span className="text-pink-300 font-bold">A3 Canvas:</span> 2×2 grid (9 intersection ticks)
+              <div className="p-2 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between">
+                <span className="text-slate-300">🏛️ <strong>Approved Seal Box:</strong></span>
+                <span className="text-emerald-400">Clean box for official physical stamp</span>
               </div>
-              <div className="p-1.5 rounded bg-slate-900 border border-slate-800">
-                <span className="text-pink-300 font-bold">A2 Canvas:</span> 3×3 grid (16 intersection ticks)
+              <div className="p-2 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between">
+                <span className="text-slate-300">✍️ <strong>Surveyor Declaration:</strong></span>
+                <span className="text-slate-400">Statutory Lands Commission certificate</span>
               </div>
-              <div className="p-1.5 rounded bg-slate-900 border border-slate-800">
-                <span className="text-pink-300 font-bold">A1 Canvas:</span> 5×5 grid (36 intersection ticks)
+            </div>
+
+            <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
+              <div>
+                <strong className="text-white text-xs">Ready for Submission:</strong>
+                <p className="text-slate-400 text-[10px]">100% scale print CSS, vector PDF & high-res PNG export.</p>
               </div>
-              <div className="p-1.5 rounded bg-slate-900 border border-slate-800">
-                <span className="text-pink-300 font-bold">A0 Canvas:</span> 7×7 grid (64 intersection ticks)
-              </div>
-              <div className="p-1.5 rounded bg-slate-900 border border-slate-800">
-                <span className="text-pink-300 font-bold">Neatlines:</span> 2.5px crisp double border
+              <div className="flex items-center gap-1.5">
+                <span className="px-2 py-1 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-xs">
+                  A4–A0 Approved
+                </span>
               </div>
             </div>
           </div>
-          <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60 space-y-1.5">
-            <div className="text-amber-300 font-bold text-[11px] flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
-              <span>How to Use:</span>
-            </div>
-            <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li>Click <strong>Cadastral Plan</strong> from the top menu, left features menu, or from Cadastral Studio.</li>
-              <li>Click the <strong>Paper Size selector</strong> in the header to switch between A4, A3, A2, A1, or A0. The layout, text sizes, and grids scale dynamically.</li>
-              <li>Select your statutory scale (1:1,250, 1:2,500, 1:5,000, 1:10,000 up to 1:100,000) for automatic grid recalculation.</li>
-              <li>Click <strong>Print</strong> for 100% paper scale print output or <strong>PNG</strong> for digital distribution.</li>
-            </ul>
-          </div>
-        </div>
-      ),
-      actionButton: onOpenCadastralPlan ? {
-        label: 'Open Cadastral Site Plan',
-        icon: <FileText className="w-3.5 h-3.5" />,
-        onClick: () => {
-          onOpenCadastralPlan();
-          onClose();
-        },
-      } : undefined,
-    },
-    {
-      id: 'movable-grid-text',
-      category: 'cadastral',
-      categoryLabel: 'Cadastral Plan',
-      title: '3. Movable Grid Coordinate Text & Line Extensions',
-      icon: <Move className="w-5 h-5 text-cyan-400" />,
-      summary: 'Drag Easting and Northing coordinate annotations freely with automatic leader lines.',
-      content: (
-        <div className="space-y-3 text-xs leading-relaxed text-slate-300">
-          <p>
-            Never suffer from overlapping text! You can position Easting and Northing coordinate labels anywhere along sheet margins:
-          </p>
-          <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-[11px]">
-            <div className="flex items-center gap-2 text-cyan-300 font-bold">
-              <Move className="w-4 h-4 text-cyan-400" />
-              <span>Interactive Dragging & Dynamic Leader Lines</span>
-            </div>
-            <p className="text-slate-300 font-sans text-[11px]">
-              Click and drag any coordinate number (e.g. <code className="text-amber-300 font-mono">1,311,500 Ft</code> or <code className="text-amber-300 font-mono">390,500 Ft</code>) to shift it away from boundary lines or tables. An automatic dashed cyan leader line anchors the shifted label back to its neatline tick.
+        ),
+        actionButton: onOpenCadastralPlan
+          ? {
+              label: 'View Plan Sheet Preview',
+              icon: <Printer className="w-3.5 h-3.5" />,
+              onClick: () => {
+                onOpenCadastralPlan(undefined, undefined, 'preview');
+              },
+            }
+          : undefined,
+      },
+
+      // ==========================================
+      // SECTION 2: OTHER COMPLETE MAPFORGE FEATURES (8 TO 21)
+      // ==========================================
+      {
+        id: 'workspaces',
+        category: 'gis',
+        categoryLabel: 'Workspaces',
+        title: '8. Dual Workspace Modes (GIS vs Cadastral Studio)',
+        icon: <Compass className="w-5 h-5 text-amber-400" />,
+        summary: 'Toggle seamlessly between real-world satellite mapping and statutory CAD drafting.',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <p>
+              MapForge provides an optimized dual-engine spatial drafting suite with an instant <strong className="text-amber-300">Workspace Switcher</strong> right in the top navigation header:
             </p>
-          </div>
-          <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60 space-y-1.5">
-            <div className="text-amber-300 font-bold text-[11px] flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
-              <span>How to Use:</span>
-            </div>
-            <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li>Hover your cursor over any Easting (top/bottom) or Northing (left/right) number on the plan sheet preview.</li>
-              <li>Click and drag to slide the coordinate number. A leader line connects it automatically.</li>
-              <li>In the <strong>Grid Setup</strong> tab, toggle <strong>Extend Lines</strong> to stretch grid tick lines to hit shifted labels.</li>
-              <li>Click <strong>Reset Positions</strong> anytime to return coordinates to default alignment.</li>
-            </ul>
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: 'custom-grid-bounds',
-      category: 'cadastral',
-      categoryLabel: 'Cadastral Plan',
-      title: '4. Custom Starting & Ending Eastings and Northings',
-      icon: <Sliders className="w-5 h-5 text-purple-400" />,
-      summary: 'Specify exact statutory coordinate bounds and customized grid intervals.',
-      content: (
-        <div className="space-y-3 text-xs leading-relaxed text-slate-300">
-          <p>
-            Frame your boundary survey with exact statutory coordinate bounds matching municipal base sheets:
-          </p>
-          <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-[11px]">
-            <div className="flex justify-between items-center text-slate-200 font-bold">
-              <span className="text-purple-300">⚙️ Grid Setup Tab Controls:</span>
-            </div>
-            <ul className="list-disc pl-4 space-y-1 text-slate-400 font-sans text-[11px]">
-              <li><strong>Override Bounds:</strong> Enter exact minimum and maximum Easting/Northing coordinates in Gold Coast Feet.</li>
-              <li><strong>Grid Intervals:</strong> Choose 250 ft, 500 ft, 1,000 ft, 2,000 ft, or custom intervals.</li>
-              <li><strong>Auto-Center:</strong> One-click button computes the ideal isotropic bounding box around your boundary.</li>
-            </ul>
-          </div>
-          <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60 space-y-1.5">
-            <div className="text-amber-300 font-bold text-[11px] flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
-              <span>How to Use:</span>
-            </div>
-            <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li>In the Cadastral Plan generator, select the <strong>Grid Setup</strong> tab.</li>
-              <li>Check the <strong>Override Bounds</strong> toggle, then enter your desired boundary coordinates.</li>
-              <li>Click <strong>Auto-Center on Boundary</strong> at any point to automatically recalibrate margins.</li>
-            </ul>
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: 'movable-table-wcb',
-      category: 'cadastral',
-      categoryLabel: 'Cadastral Plan',
-      title: '5. Movable Plan Data Table & WCB Bearing Formatting',
-      icon: <Table className="w-5 h-5 text-amber-400" />,
-      summary: 'Draggable boundary schedule table with Whole Circle Bearing DMS/DM formatting.',
-      content: (
-        <div className="space-y-3 text-xs leading-relaxed text-slate-300">
-          <p>
-            The boundary schedule data table can be placed anywhere on the plan sheet and formatted to strict surveyor specifications:
-          </p>
-          <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-[11px]">
-            <div className="text-amber-300 font-bold">📐 Statutory Bearing & Distance Formatting:</div>
-            <div className="space-y-1 text-slate-300 font-sans text-[11px]">
-              <div>• <strong>Whole Circle Bearing (WCB):</strong> Toggle between <code className="text-amber-300 font-mono">DMS (DDD° MM' SS")</code> and <code className="text-amber-300 font-mono">DM (DDD° MM')</code>.</div>
-              <div>• <strong>Distance Precision:</strong> Configure 0, 1, 2, 3, or 4 decimal places for statutory surveyor plans.</div>
-              <div>• <strong>Multi-Unit Distance:</strong> Toggle dual display of Feet and Metres.</div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[11px]">
+              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
+                <div className="text-emerald-400 font-bold flex items-center gap-1.5">
+                  <span>🌍 Web GIS Mode</span>
+                </div>
+                <p className="text-slate-400 font-sans text-[11px]">
+                  High-resolution Leaflet satellite imagery, street overlays, live GPS cursor tracker, and spatial boundary measurements.
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
+                <div className="text-pink-400 font-bold flex items-center gap-1.5">
+                  <span>📐 Cadastral Studio (CAD)</span>
+                </div>
+                <p className="text-slate-400 font-sans text-[11px]">
+                  Statutory engineering CAD canvas with infinite coordinate grid, object snaps (OSNAP), command line terminal, and boundary schedules.
+                </p>
+              </div>
             </div>
           </div>
-          <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60 space-y-1.5">
-            <div className="text-amber-300 font-bold text-[11px] flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
-              <span>How to Use:</span>
-            </div>
-            <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li><strong>Click and drag the Data Table</strong> directly on the plan preview sheet to position it anywhere (top-left, top-right, or bottom).</li>
-              <li>On mobile, use the on-screen <strong>Nudge Controls</strong> (↑, ↓, ←, →) for single-pixel precision.</li>
-              <li>In the <strong>Plan Table</strong> tab, switch the <strong>Bearing Format</strong> button between DMS and DM.</li>
-            </ul>
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: 'north-arrow-typography',
-      category: 'cadastral',
-      categoryLabel: 'Cadastral Plan',
-      title: '6. Movable True North Arrow & Inline Typography Editing',
-      icon: <Compass className="w-5 h-5 text-emerald-400" />,
-      summary: 'Draggable Lands Commission fletched star north arrow and 1-click inline text editing.',
-      content: (
-        <div className="space-y-3 text-xs leading-relaxed text-slate-300">
-          <p>
-            Position the authentic Lands Commission True North arrow anywhere and edit plan text directly on the sheet:
-          </p>
-          <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-[11px]">
-            <div className="text-emerald-300 font-bold">✏️ 1-Click Inline Text Editing:</div>
-            <p className="text-slate-300 font-sans text-[11px]">
-              Click directly on any text block on the site plan sheet to edit inline: Plan Title, Client Names, Locality, District, Region, Scale, Reference Meridian, or Surveyor declaration.
+        ),
+        actionButton: onSwitchToCad
+          ? {
+              label: 'Switch to Cadastral Studio',
+              icon: <Compass className="w-3.5 h-3.5" />,
+              onClick: () => {
+                onSwitchToCad();
+              },
+            }
+          : undefined,
+      },
+      {
+        id: 'cadastral-generator',
+        category: 'cadastral',
+        categoryLabel: 'Cadastral Plan',
+        title: '9. Official Lands Commission Cadastral Plan (A4–A0 Standard)',
+        icon: <FileText className="w-5 h-5 text-pink-400" />,
+        summary: 'Produce statutory site plans complying with Ghana Lands Commission regulations.',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <p>
+              Generate print-ready, statutory cadastral site plans compliant with Survey Act regulations:
             </p>
-          </div>
-          <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60 space-y-1.5">
-            <div className="text-amber-300 font-bold text-[11px] flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
-              <span>How to Use:</span>
+            <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1 font-mono text-[11px]">
+              <div className="text-amber-300 font-bold">Proportional Multi-Grid Canvas:</div>
+              <ul className="list-disc pl-4 space-y-0.5 text-slate-300 font-sans text-[11px]">
+                <li><strong>A4 Sheet:</strong> 1×1 grid cell (4 corner neatline ticks).</li>
+                <li><strong>A3 Sheet:</strong> 2×2 grid cells (9 coordinate grid ticks).</li>
+                <li><strong>A2 Sheet:</strong> 3×3 grid cells (16 coordinate grid ticks).</li>
+                <li><strong>A1 Sheet:</strong> 5×5 grid cells (36 coordinate grid ticks).</li>
+                <li><strong>A0 Sheet:</strong> 7×7 grid cells (64 coordinate grid ticks).</li>
+              </ul>
             </div>
+          </div>
+        ),
+        actionButton: onOpenCadastralPlan
+          ? {
+              label: 'Open Cadastral Site Plan',
+              icon: <FileText className="w-3.5 h-3.5" />,
+              onClick: () => {
+                onOpenCadastralPlan();
+              },
+            }
+          : undefined,
+      },
+      {
+        id: 'movable-coords-leaders',
+        category: 'cadastral',
+        categoryLabel: 'Cadastral Plan',
+        title: '10. Movable Grid Coordinate Labels & Line Extensions',
+        icon: <Move className="w-5 h-5 text-cyan-400" />,
+        summary: 'Drag Easting and Northing coordinate annotations, dynamic leader lines, and neatline tick line stretching.',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <p>
+              Prevent overlapping text on dense cadastral plans with dynamic draggable coordinate labels:
+            </p>
             <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li><strong>Drag North Arrow:</strong> Click and drag the Lands Commission fletched star north arrow anywhere on the sheet to avoid parcel lines.</li>
-              <li><strong>Edit Text:</strong> Click on any heading, client name, or locality directly on the sheet to edit text in real time.</li>
-              <li>The <strong>Titles & Info</strong> tab is also available to edit all fields in a structured form.</li>
+              <li><strong className="text-cyan-300">Interactive Dragging:</strong> Hover over any Easting or Northing coordinate on the neatline, click and drag.</li>
+              <li><strong className="text-amber-300">Dynamic Cyan Leader Lines:</strong> Moving a label generates a high-contrast cyan dashed leader line anchoring it back to its statutory neatline tick.</li>
+              <li><strong className="text-emerald-300">Neatline Tick Line Extension:</strong> In the Grid Setup tab, extend tick lines outward or inward.</li>
             </ul>
           </div>
-        </div>
-      ),
-    },
-    {
-      id: 'footer-approved-seal',
-      category: 'cadastral',
-      categoryLabel: 'Cadastral Plan',
-      title: '7. Adjustable Footer Columns & Approved Seal Stamping Box',
-      icon: <Award className="w-5 h-5 text-yellow-400" />,
-      summary: 'Dynamic 3-column statutory footer with dedicated stamping area for official rubber seals.',
-      content: (
-        <div className="space-y-3 text-xs leading-relaxed text-slate-300">
-          <p>
-            The 3-column statutory footer satisfies all institutional requirements of the Ghana Lands Commission:
-          </p>
-          <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-[11px]">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10px]">
-              <div className="p-2 rounded bg-slate-900 border border-slate-800">
-                <span className="text-amber-300 font-bold">Col 1: Licensed Surveyor</span>
-                <p className="text-slate-400 font-sans mt-0.5">Statutory declaration, signature, license no., date, and address.</p>
+        ),
+      },
+      {
+        id: 'custom-grid-bounds',
+        category: 'cadastral',
+        categoryLabel: 'Cadastral Plan',
+        title: '11. Custom Starting & Ending Eastings and Northings',
+        icon: <Grid className="w-5 h-5 text-amber-400" />,
+        summary: 'Override automatic grid limits, set statutory 250/500/1,000 ft intervals, or auto-center.',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <p>
+              Tailor coordinate boundaries to match regional cadastral map sheets:
+            </p>
+            <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-[11px]">
+              <div className="text-slate-300 font-sans">
+                Open the <strong className="text-amber-300">Grid Setup</strong> tab inside Cadastral Plan Studio:
               </div>
-              <div className="p-2 rounded bg-slate-900 border border-slate-800">
-                <span className="text-cyan-300 font-bold">Col 2: Lands Commission</span>
-                <p className="text-slate-400 font-sans mt-0.5">Regional Director approval block, Cadastral Plan No., and CC No.</p>
-              </div>
-              <div className="p-2 rounded bg-slate-900 border border-slate-800">
-                <span className="text-emerald-300 font-bold">Col 3: Approved Seal</span>
-                <p className="text-slate-400 font-sans mt-0.5">Clean, uncluttered box formatted specifically for physical stamping.</p>
-              </div>
+              <ul className="list-disc pl-4 space-y-1 text-slate-400 font-sans text-[11px]">
+                <li><strong className="text-white">Custom Easting Min & Max:</strong> Set starting and ending Eastings (Gold Coast Feet).</li>
+                <li><strong className="text-white">Custom Northing Min & Max:</strong> Set starting and ending Northings.</li>
+                <li><strong className="text-white">Grid Interval:</strong> Select 250, 500, 1,000, or 2,000 ft.</li>
+                <li><strong className="text-emerald-400">1-Click Auto-Center:</strong> Centers grid automatically around boundary beacons.</li>
+              </ul>
             </div>
           </div>
-          <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60 space-y-1.5">
-            <div className="text-amber-300 font-bold text-[11px] flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
-              <span>How to Use:</span>
-            </div>
+        ),
+      },
+      {
+        id: 'movable-table-wcb',
+        category: 'cadastral',
+        categoryLabel: 'Cadastral Plan',
+        title: '12. Movable Plan Data Table & WCB Formatting',
+        icon: <Table className="w-5 h-5 text-blue-400" />,
+        summary: 'Drag schedule table anywhere on canvas, Whole Circle Bearing DMS/DM toggles, and distance precision.',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <p>
+              Flexible schedule of boundary coordinates, bearings, and parcel distances:
+            </p>
             <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li><strong>Drag Column Dividers:</strong> Hover over the vertical border between footer columns and drag left or right to adjust column widths.</li>
-              <li>Column 3 is reserved for official rubber-stamping and embossed institutional seals upon printing.</li>
+              <li><strong className="text-blue-300">Drag & Drop Positioning:</strong> Click and drag the table on the plan preview to avoid overlapping boundaries.</li>
+              <li><strong className="text-amber-300">WCB Format Toggle:</strong> Whole Circle Bearing in DMS (<code className="text-slate-200">DDD° MM' SS"</code>) or DM (<code className="text-slate-200">DDD° MM'</code>).</li>
+              <li><strong className="text-emerald-300">Distance Decimals:</strong> 0 to 4 decimal places with dual Feet and Metres options.</li>
             </ul>
           </div>
-        </div>
-      ),
-    },
-    {
-      id: 'cadastral-inquiry',
-      category: 'cadastral',
-      categoryLabel: 'Cadastral Plan',
-      title: '8. Cadastral Plan Inquiry Terminal & Verification',
-      icon: <Terminal className="w-5 h-5 text-cyan-400" />,
-      summary: 'Verify bearings, inverse back bearings, and calculate statutory areas directly on the sheet.',
-      content: (
-        <div className="space-y-3 text-xs leading-relaxed text-slate-300">
-          <p>
-            An on-plan measurement terminal allows you to verify geometry without leaving the Cadastral Plan Generator:
-          </p>
-          <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-[11px]">
-            <div className="text-cyan-300 font-bold">🔍 On-Sheet Inquiry Tools:</div>
-            <ul className="list-disc pl-4 space-y-1 text-slate-400 font-sans text-[11px]">
-              <li><strong>Line Bearing & Distance:</strong> Click any two beacons on the canvas to display forward bearing, back bearing (+180°), and distance in feet and metres.</li>
-              <li><strong>Point Coordinates:</strong> Click any beacon or grid intersection to view exact Ghana Grid Easting/Northing and WGS84 Lat/Lon.</li>
-              <li><strong>Area Verification:</strong> Click polygon vertices in sequence to verify acreage, hectares, and perches.</li>
-            </ul>
-          </div>
-          <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60 space-y-1.5">
-            <div className="text-amber-300 font-bold text-[11px] flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
-              <span>How to Use:</span>
-            </div>
+        ),
+      },
+      {
+        id: 'movable-north-inline-text',
+        category: 'cadastral',
+        categoryLabel: 'Cadastral Plan',
+        title: '13. Movable True North Arrow & Inline Typography Editing',
+        icon: <Move className="w-5 h-5 text-purple-400" />,
+        summary: 'Drag Ghana Lands Commission star north arrow, and 1-click inline text editing on plan canvas.',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <p>
+              Fine-tune the presentation of your statutory site plan:
+            </p>
             <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li>Click the <strong>Inquiry Suite</strong> button on the Cadastral Plan toolbar.</li>
-              <li>Select your tool from the floating terminal HUD, then click beacons on the plan canvas.</li>
+              <li><strong className="text-purple-300">Movable True North Arrow:</strong> Drag the Ghana Lands Commission star north arrow to any clear spot.</li>
+              <li><strong className="text-cyan-300">Direct Inline Editing:</strong> Double-click on any text element on the sheet (plan title, applicant, locality, or beacon name) to edit directly.</li>
             </ul>
           </div>
-        </div>
-      ),
-    },
-    {
-      id: 'cad-studio-canvas',
-      category: 'cad',
-      categoryLabel: 'CAD Studio',
-      title: '9. Cadastral Studio CAD Canvas & OSNAP Snapping',
-      icon: <Crosshair className="w-5 h-5 text-pink-400" />,
-      summary: 'Full survey CAD drafting environment with object snaps, symbology, and boundary schedules.',
-      content: (
-        <div className="space-y-3 text-xs leading-relaxed text-slate-300">
-          <p>
-            Cadastral Studio is a high-performance vector CAD interface built specifically for licensed surveyors and geomatics engineers:
-          </p>
-          <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-[11px]">
-            <div className="text-pink-300 font-bold">🎯 Snapping & Symbology Engine:</div>
-            <div className="space-y-1 text-slate-400 font-sans text-[11px]">
-              <div>• <strong>Snap Modes:</strong> All (OSNAP + Grid + Polar 45°), Endpoint, Midpoint, Intersection, Grid (1000 ft / 500 ft / 100 ft / 50 ft), and Freehand.</div>
-              <div>• <strong>Surveyor Beacons:</strong> Brass Pin, Concrete Pillar, Iron Rod, Iron Pin, Wooden Peg, and Buried Monument.</div>
-              <div>• <strong>Live Schedule:</strong> Right panel computes Whole Circle Bearings, distances, perimeter, acreage, hectares, and perches in real time.</div>
-            </div>
-          </div>
-          <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60 space-y-1.5">
-            <div className="text-amber-300 font-bold text-[11px] flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
-              <span>How to Use:</span>
-            </div>
+        ),
+      },
+      {
+        id: 'adjustable-footer-seal-box',
+        category: 'cadastral',
+        categoryLabel: 'Cadastral Plan',
+        title: '14. Adjustable Footer Columns & Approved Seal Box',
+        icon: <Award className="w-5 h-5 text-emerald-400" />,
+        summary: 'Drag column dividers to balance footer widths, and dedicated clean box reserved for physical institutional stamping.',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <p>
+              The statutory footer follows the official Survey Department 3-column layout:
+            </p>
             <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li>Press hotkeys: <kbd className="px-1 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">B</kbd> for Beacon, <kbd className="px-1 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">L</kbd> for Line, <kbd className="px-1 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">P</kbd> for Polyline, <kbd className="px-1 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">D</kbd> for Distance.</li>
-              <li>Select your active <strong>Snap Mode</strong> from the top bar dropdown.</li>
-              <li>Use the <strong>Command Terminal</strong> (<kbd className="px-1 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">DIST</kbd>, <kbd className="px-1 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">AREA</kbd>, <kbd className="px-1 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">BEARING</kbd>, <kbd className="px-1 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">ZOOM</kbd>) for keyboard drafting.</li>
+              <li><strong className="text-slate-100">Column 1 (Surveyor Certification):</strong> Statutory declaration by the Licensed Surveyor.</li>
+              <li><strong className="text-slate-100">Column 2 (Lands Commission Endorsement):</strong> Regional Director of Survey approval block.</li>
+              <li><strong className="text-emerald-300">Column 3 (Approved Seal Stamping Box):</strong> Clean, dedicated box reserved strictly for physical institutional stamping.</li>
+              <li><strong className="text-amber-300">Draggable Column Dividers:</strong> Hover over footer dividers and drag to resize column proportions.</li>
             </ul>
           </div>
-        </div>
-      ),
-      actionButton: onSwitchToCad ? {
-        label: 'Launch Cadastral Studio',
-        icon: <Crosshair className="w-3.5 h-3.5" />,
-        onClick: () => {
-          onSwitchToCad();
-          onClose();
-        },
-      } : undefined,
-    },
-    {
-      id: 'cogo-traverse',
-      category: 'cogo',
-      categoryLabel: 'COGO Suite',
-      title: '10. Surveyor COGO & Bowditch Traverse Engine',
-      icon: <Ruler className="w-5 h-5 text-emerald-400" />,
-      summary: 'Coordinate geometry suite with Bowditch adjustment, radiation, setbacks, and parcel subdivision.',
-      content: (
-        <div className="space-y-3 text-xs leading-relaxed text-slate-300">
-          <p>
-            Complete geodetic calculations used by licensed surveyors across Ghana:
-          </p>
-          <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-[11px]">
-            <ul className="list-disc pl-4 space-y-1 text-slate-300 font-sans text-[11px]">
-              <li><strong className="text-amber-400">Forward Radiation:</strong> Radiate new boundary pillars from any base point using Whole Circle Bearing (<code className="text-amber-300 font-mono">D° M' S"</code>) and distance in feet.</li>
-              <li><strong className="text-emerald-400">Bowditch Compass Rule Adjustment:</strong> Perform closed traverse closure computations, calculate linear misclosure, precision ratio (e.g. <code className="text-emerald-300 font-mono">1 : 25,400</code>), and auto-distribute corrections.</li>
-              <li><strong className="text-blue-400">Inverse Calculations:</strong> Instant forward bearing, back bearing (+180°), $\Delta E$, $\Delta N$, and distance between stations.</li>
-              <li><strong className="text-purple-400">Road Buffer & Setbacks:</strong> Generate statutory 50 ft or 100 ft road reservation buffer corridors along centerlines.</li>
-              <li><strong className="text-pink-400">Proportional Subdivision:</strong> Partition cadastral plots into equal parcels or custom lot splits.</li>
-            </ul>
-          </div>
-          <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60 space-y-1.5">
-            <div className="text-amber-300 font-bold text-[11px] flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
-              <span>How to Use:</span>
-            </div>
+        ),
+      },
+      {
+        id: 'cadastral-inquiry-terminal',
+        category: 'cadastral',
+        categoryLabel: 'Cadastral Plan',
+        title: '15. Cadastral Plan Inquiry Terminal',
+        icon: <Terminal className="w-5 h-5 text-yellow-400" />,
+        summary: 'Measure line bearings, forward/back bearings, point coordinates, and multi-unit area verifications.',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <p>
+              Built-in spatial calculator on the cadastral plan sheet:
+            </p>
             <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li>Open the left panel in Cadastral Studio and click the <strong>COGO</strong> tab.</li>
-              <li>Select your calculation mode (Radiation, Bowditch, Inverse, Road Buffer, or Subdivision) and follow the guided prompts.</li>
+              <li><strong className="text-yellow-300">Bearing & Distance Probe:</strong> Click any two beacons to verify forward bearing, back bearing, and distance.</li>
+              <li><strong className="text-blue-300">Multi-Unit Acreage Verifications:</strong> Computes area in Acres, Hectares, Sq Metres, and Sq Feet.</li>
+              <li><strong className="text-cyan-300">Coordinate Inspector:</strong> Click any vertex to view its exact Ghana Grid Easting/Northing and WGS84 Lat/Lon.</li>
             </ul>
           </div>
-        </div>
-      ),
-    },
-    {
-      id: 'dxf-elevation',
-      category: 'data',
-      categoryLabel: 'Data & CAD',
-      title: '11. AutoCAD DXF & Terrain Elevation Profiles',
-      icon: <Mountain className="w-5 h-5 text-indigo-400" />,
-      summary: 'Seamless interoperability with desktop CAD (AutoCAD, Civil 3D, QGIS) and topographic cross-sections.',
-      content: (
-        <div className="space-y-3 text-xs leading-relaxed text-slate-300">
-          <p>
-            Exchange files directly with professional desktop software and analyze terrain contours:
-          </p>
-          <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-[11px]">
-            <div className="space-y-1.5 text-slate-300 font-sans text-[11px]">
-              <div>• <strong className="text-amber-400">AutoCAD R12 ASCII DXF Export & Import:</strong> Generates industry-standard DXF files with dedicated layers (<code className="text-amber-300 font-mono">SURVEY_BOUNDARY</code>, <code className="text-amber-300 font-mono">BEACONS</code>, <code className="text-amber-300 font-mono">BEACON_LABELS</code>, <code className="text-amber-300 font-mono">BEARINGS_DISTANCES</code>, <code className="text-amber-300 font-mono">GRID_NET</code>) compatible with AutoCAD, Civil 3D, QGIS, and Carlson Survey.</div>
-              <div>• <strong className="text-cyan-400">Elevation Profile Generator:</strong> Draw a transect line across the site to inspect chainage stations (<code className="text-cyan-300 font-mono">0+00</code>, <code className="text-cyan-300 font-mono">1+50</code>), slope gradients (%), and min/max elevation deltas.</div>
-            </div>
-          </div>
-          <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60 space-y-1.5">
-            <div className="text-amber-300 font-bold text-[11px] flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
-              <span>How to Use:</span>
-            </div>
+        ),
+      },
+      {
+        id: 'cad-canvas-osnap',
+        category: 'cad',
+        categoryLabel: 'CAD Studio',
+        title: '16. Cadastral Studio CAD Canvas & OSNAP Snapping',
+        icon: <Crosshair className="w-5 h-5 text-pink-400" />,
+        summary: 'Full vector CAD drafting canvas, object snaps (Endpoint, Midpoint, Intersection, Grid, Freehand).',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <p>
+              Statutory vector drafting canvas engineered specifically for cadastral surveyors:
+            </p>
             <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li>Click <strong>File &gt; Export DXF</strong> in Cadastral Studio to export drawings.</li>
-              <li>Click <strong>File &gt; Import DXF</strong> to load existing CAD files directly into MapForge.</li>
-              <li>Open the <strong>Elevation</strong> tab on the left panel to generate terrain cross-sections.</li>
+              <li><strong className="text-pink-300">Engineering Vector Canvas:</strong> Infinite pan and zoom with precise millimeter/foot grid coordinates.</li>
+              <li><strong className="text-cyan-300">OSNAP (Object Snapping):</strong> Snap to Beacon Endpoints, Line Midpoints, Grid Intersections, and Centers.</li>
+              <li><strong className="text-amber-300">Command Line Terminal:</strong> Type standard AutoCAD commands like <code className="text-amber-300">LINE</code>, <code className="text-amber-300">POLYLINE</code>, <code className="text-amber-300">DIST</code>, <code className="text-amber-300">AREA</code>, <code className="text-amber-300">OFFSET</code>.</li>
             </ul>
           </div>
-        </div>
-      ),
-    },
-    {
-      id: 'gis-drawing-suite',
-      category: 'gis',
-      categoryLabel: 'GIS Map',
-      title: '12. Web GIS Drawing Suite & Coordinate Entry',
-      icon: <Pencil className="w-5 h-5 text-purple-400" />,
-      summary: 'Point markers, polygon areas, 4-corner cadastral box, and manual coordinate entry.',
-      content: (
-        <div className="space-y-3 text-xs leading-relaxed text-slate-300">
-          <p>
-            Fast on-map drawing, coordinate extraction, and live area calculations on satellite maps:
-          </p>
-          <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-[11px]">
-            <ul className="list-disc pl-4 space-y-1 text-slate-300 font-sans text-[11px]">
+        ),
+        actionButton: onSwitchToCad
+          ? {
+              label: 'Launch Cadastral Studio',
+              icon: <Crosshair className="w-3.5 h-3.5" />,
+              onClick: () => {
+                onSwitchToCad();
+              },
+            }
+          : undefined,
+      },
+      {
+        id: 'cogo-traverse',
+        category: 'cogo',
+        categoryLabel: 'COGO & Traverse',
+        title: '17. Surveyor COGO & Bowditch Traverse Engine',
+        icon: <Ruler className="w-5 h-5 text-amber-400" />,
+        summary: 'Forward radiation, Bowditch compass rule adjustments, precision ratios, road setbacks, and parcel subdivision.',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <p>
+              Rigorous survey geometry and traverse computations:
+            </p>
+            <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
+              <li><strong className="text-amber-300">COGO Radiations:</strong> Compute new station coordinates by entering starting station, Whole Circle Bearing, and distance.</li>
+              <li><strong className="text-emerald-300">Bowditch Adjustment:</strong> Balances closed traverses using the Compass Rule, with fractional misclosure ratios (e.g. 1:25,000).</li>
+              <li><strong className="text-purple-300">Road Setbacks:</strong> Standard statutory 50 ft / 100 ft buffer offsets for trunk and feeder roads.</li>
+              <li><strong className="text-cyan-300">Parcel Subdivisions:</strong> Divide land into equal acreage or percentage plots.</li>
+            </ul>
+          </div>
+        ),
+      },
+      {
+        id: 'dxf-elevation',
+        category: 'cad',
+        categoryLabel: 'CAD Studio',
+        title: '18. AutoCAD DXF Interoperability & Elevation Profiles',
+        icon: <Mountain className="w-5 h-5 text-emerald-400" />,
+        summary: 'AutoCAD R12 ASCII DXF import/export with survey layers, plus topographic transect profiling.',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <p>
+              Direct interoperability with AutoCAD, Civil 3D, QGIS, and ArcGIS:
+            </p>
+            <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
+              <li><strong className="text-emerald-300">AutoCAD DXF Export:</strong> Exports structured layers: <code className="text-slate-200">BOUNDARY</code>, <code className="text-slate-200">BEACONS</code>, <code className="text-slate-200">LABELS</code>, <code className="text-slate-200">GRID</code>.</li>
+              <li><strong className="text-blue-300">DXF Import:</strong> Import existing survey CAD drawings directly into MapForge.</li>
+              <li><strong className="text-purple-300">Elevation Profiles:</strong> Generate cross-section elevation transects.</li>
+            </ul>
+          </div>
+        ),
+      },
+      {
+        id: 'gis-drawing-suite',
+        category: 'gis',
+        categoryLabel: 'GIS Map',
+        title: '19. Web GIS Drawing Suite & Coordinate Entry',
+        icon: <Pencil className="w-5 h-5 text-purple-400" />,
+        summary: 'Point markers, polygon areas, 4-corner cadastral box, and manual coordinate entry.',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <p>
+              Fast on-map drawing, coordinate extraction, and live area calculations on satellite maps:
+            </p>
+            <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
               <li><strong className="text-amber-300">Point Marker Tool:</strong> Click on map to place labeled survey points.</li>
               <li><strong className="text-blue-300">Line Transect Tool:</strong> Vertex-by-vertex distance measurement.</li>
               <li><strong className="text-purple-300">Polygon Area Tool:</strong> Auto-close polygon with color fill and live acreage HUD.</li>
               <li><strong className="text-pink-300">4-Corner Cadastral Box:</strong> Click 4 corners around a parcel to immediately generate a site plan sheet.</li>
               <li><strong className="text-emerald-300">Coordinate Entry Tool:</strong> Type known Easting/Northing or Lat/Lon values to plot precision stations.</li>
-              <li><strong className="text-cyan-300">Undo & Redo:</strong> Full history stack with <kbd className="px-1 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">Ctrl+Z</kbd> / <kbd className="px-1 py-0.5 rounded bg-slate-800 text-amber-300 font-mono">Ctrl+Y</kbd>.</li>
             </ul>
           </div>
-          <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60 space-y-1.5">
-            <div className="text-amber-300 font-bold text-[11px] flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
-              <span>How to Use:</span>
-            </div>
-            <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li>In GIS Map mode, open the <strong>Drawing Suite</strong> menu on the top navigation bar.</li>
-              <li>Choose your tool, then click on the map canvas to place vertices.</li>
-              <li>Click <strong>Coordinate Entry Tool</strong> to type coordinates manually.</li>
-            </ul>
-          </div>
-        </div>
-      ),
-      actionButton: onOpenCoordTool ? {
-        label: 'Open Coordinate Entry Tool',
-        icon: <Crosshair className="w-3.5 h-3.5" />,
-        onClick: () => {
-          onOpenCoordTool();
-          onClose();
-        },
-      } : undefined,
-    },
-    {
-      id: 'mobile-touch',
-      category: 'gis',
-      categoryLabel: 'Mobile Field Tools',
-      title: '13. Mobile Pinch-to-Zoom & Field Touch Gestures',
-      icon: <ZoomIn className="w-5 h-5 text-emerald-400" />,
-      summary: 'Two-finger pinch zooming, panning, and long-press editing for surveyors in the field.',
-      content: (
-        <div className="space-y-3 text-xs leading-relaxed text-slate-300">
-          <p>
-            MapForge delivers full mobile touch gesture parity across all smartphones and tablets:
-          </p>
-          <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-[11px]">
-            <ul className="list-disc pl-4 space-y-1 text-slate-300 font-sans text-[11px]">
-              <li><strong className="text-emerald-300">Cadastral Plan Sheet Pinch-to-Zoom:</strong> Use two fingers to pinch-in and pinch-out on the official cadastral plan sheet preview on any smartphone or tablet.</li>
-              <li><strong className="text-cyan-300">CAD Studio Touch Panning & Pinching:</strong> Smooth two-finger zoom and drag navigation across vector survey canvases.</li>
-              <li><strong className="text-amber-300">Long-Press Touch Editing:</strong> Long press (450ms) on any beacon marker to open the quick rename and coordinate editor.</li>
-              <li><strong className="text-purple-300">On-Screen Nudge Controls:</strong> Use directional arrows to move tables and labels with single-pixel accuracy.</li>
-            </ul>
-          </div>
-          <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60 space-y-1.5">
-            <div className="text-amber-300 font-bold text-[11px] flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
-              <span>How to Use:</span>
-            </div>
-            <p className="text-slate-300 text-[11px]">
-              Simply use standard two-finger pinch and drag gestures on your touch screen. Directional nudge pads appear automatically on mobile when adjusting sheet elements.
+        ),
+        actionButton: onOpenCoordTool
+          ? {
+              label: 'Open Coordinate Entry Tool',
+              icon: <Crosshair className="w-3.5 h-3.5" />,
+              onClick: () => {
+                onOpenCoordTool();
+              },
+            }
+          : undefined,
+      },
+      {
+        id: 'mobile-touch',
+        category: 'gis',
+        categoryLabel: 'Mobile Field Tools',
+        title: '20. Mobile Pinch-to-Zoom & Field Touch Gestures',
+        icon: <ZoomIn className="w-5 h-5 text-emerald-400" />,
+        summary: 'Two-finger pinch zooming, panning, and long-press editing for surveyors in the field.',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <p>
+              MapForge delivers full mobile touch gesture parity across all smartphones and tablets:
             </p>
-          </div>
-        </div>
-      ),
-    },
-    {
-      id: 'geodesy-export',
-      category: 'data',
-      categoryLabel: 'Geodesy & Export',
-      title: '14. Ghana National Grid (EPSG:2136) & Export Suite',
-      icon: <Download className="w-5 h-5 text-amber-400" />,
-      summary: 'Rigorous geodetic transformations (Isaac Tetteh-Apotey, DOI: 10.5281/zenodo.18133088) and multi-format exports.',
-      content: (
-        <div className="space-y-3 text-xs leading-relaxed text-slate-300">
-          <p>
-            MapForge embeds authoritative research by <strong className="text-amber-300">Isaac Tetteh-Apotey</strong> (DOI: 10.5281/zenodo.18133088) for Ghana National Grid transformations:
-          </p>
-          <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-[10px]">
-            <div className="flex justify-between">
-              <span className="text-slate-500">CRS Identifier:</span>
-              <span className="text-emerald-400 font-bold">EPSG:2136 (Ghana National Grid)</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">Survey Foot Conversion:</span>
-              <span className="text-slate-200">1 ft = 0.3047997101815088 m</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">False Easting:</span>
-              <span className="text-slate-200">900,000 Gold Coast Feet</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-slate-500">False Northing:</span>
-              <span className="text-slate-200">0 Gold Coast Feet</span>
-            </div>
-          </div>
-          <div className="p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60 space-y-1.5">
-            <div className="text-amber-300 font-bold text-[11px] flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-amber-400" />
-              <span>Multi-Format Export Workflows:</span>
-            </div>
             <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li><strong>Cadastral PDF:</strong> Export statutory site plans ready for submission to the Lands Commission.</li>
-              <li><strong>AutoCAD DXF:</strong> Export CAD drawings with standard survey layer hierarchy.</li>
-              <li><strong>High-Res PNG / GeoTIFF:</strong> Export high-resolution raster images with georeferencing.</li>
-              <li><strong>CSV & GeoJSON:</strong> Export raw survey coordinate tables and GIS geometry.</li>
+              <li><strong className="text-emerald-300">Plan Sheet Pinch-to-Zoom:</strong> Pinch-in and pinch-out on the official site plan sheet on any smartphone.</li>
+              <li><strong className="text-cyan-300">CAD Studio Touch Panning:</strong> Smooth two-finger zoom and drag navigation across vector survey canvases.</li>
+              <li><strong className="text-amber-300">Directional Nudge Controls:</strong> Single-pixel arrow pads appear automatically on mobile when adjusting sheet elements.</li>
             </ul>
           </div>
-        </div>
-      ),
-      actionButton: {
-        label: 'Load Python Demo Code',
-        icon: <Sparkles className="w-3.5 h-3.5" />,
-        onClick: () => {
-          onTrySampleCode();
-          onClose();
+        ),
+      },
+      {
+        id: 'geodesy-export',
+        category: 'data',
+        categoryLabel: 'Geodesy & Export',
+        title: '21. Ghana National Grid (EPSG:2136) & Export Suite',
+        icon: <Download className="w-5 h-5 text-amber-400" />,
+        summary: 'Rigorous geodetic transformations (Isaac Tetteh-Apotey, DOI: 10.5281/zenodo.18133088) and multi-format exports.',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <p>
+              MapForge embeds authoritative research by <strong className="text-amber-300">Isaac Tetteh-Apotey</strong> (DOI: 10.5281/zenodo.18133088) for Ghana National Grid transformations:
+            </p>
+            <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1 font-mono text-[10px]">
+              <div className="flex justify-between">
+                <span className="text-slate-500">CRS Identifier:</span>
+                <span className="text-emerald-400 font-bold">EPSG:2136 (Ghana National Grid)</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Survey Foot Conversion:</span>
+                <span className="text-slate-200">1 ft = 0.3047997101815088 m</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">False Easting:</span>
+                <span className="text-slate-200">900,000 Gold Coast Feet</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">False Northing:</span>
+                <span className="text-slate-200">0 Gold Coast Feet</span>
+              </div>
+            </div>
+          </div>
+        ),
+        actionButton: {
+          label: 'Load Python Demo Code',
+          icon: <Sparkles className="w-3.5 h-3.5" />,
+          onClick: () => {
+            onTrySampleCode();
+          },
         },
       },
-    },
-  ], [onClose, onOpenCadastralPlan, onOpenCoordTool, onSwitchToCad, onTrySampleCode]);
+    ],
+    [onOpenCSVImport, onOpenCadastralPlan, onOpenCoordTool, onSwitchToCad, onTrySampleCode]
+  );
+
+  // If initialTopicId was passed, navigate to it
+  useEffect(() => {
+    if (initialTopicId) {
+      const idx = steps.findIndex((s) => s.id === initialTopicId);
+      if (idx >= 0) {
+        setCurrentStepIndex(idx);
+        setSelectedCategory(steps[idx].category);
+      }
+    }
+  }, [initialTopicId, steps]);
+
+  // Categories list
+  const categories: { id: GuideCategory; label: string; count: number }[] = [
+    { id: 'workflow', label: 'Cadastral CSV Workflow', count: 7 },
+    { id: 'all', label: 'All Features', count: 21 },
+    { id: 'cadastral', label: 'Cadastral Plan (A4–A0)', count: 6 },
+    { id: 'cad', label: 'CAD Studio', count: 2 },
+    { id: 'cogo', label: 'COGO & Traverse', count: 1 },
+    { id: 'gis', label: 'Web GIS & Draw', count: 3 },
+    { id: 'data', label: 'Data & Geodesy', count: 1 },
+  ];
 
   // Filter steps by category and search query
   const filteredSteps = useMemo(() => {
@@ -653,23 +948,26 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
     });
   }, [steps, selectedCategory, searchQuery]);
 
-  // Ensure current step index is within bounds of filtered steps
+  // Active step
   const activeStep = filteredSteps[currentStepIndex] || filteredSteps[0] || steps[0];
 
   if (!isOpen) return null;
 
-  // Minimized Widget Bar
-  if (isMinimized) {
+  // -------------------------------------------------------------
+  // MODE 1: MINIMIZED PILL
+  // -------------------------------------------------------------
+  if (displayMode === 'minimized') {
     return (
-      <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[100000] bg-slate-900/98 border border-amber-500/70 px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-3 animate-in fade-in zoom-in-95 duration-200">
+      <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[100000] bg-slate-900/98 border border-amber-500/80 px-3.5 py-2 rounded-full shadow-2xl flex items-center gap-2.5 animate-in fade-in zoom-in-95 duration-200">
         <div
           className="flex items-center gap-2 cursor-pointer select-none"
-          onClick={() => setIsMinimized(false)}
-          title="Click to expand Interactive User Guide"
+          onClick={() => setDisplayMode('popup')}
+          title="Click to restore Walkthrough Pop-up Screen"
         >
-          <BookOpen className="w-4 h-4 text-amber-400 animate-pulse" />
-          <span className="text-xs font-bold text-amber-300">
-            Guide: {activeStep.title.split('. ')[1] || activeStep.title}
+          <BookOpen className="w-4 h-4 text-amber-400 animate-pulse shrink-0" />
+          <span className="text-xs font-bold text-amber-300 truncate max-w-[200px]">
+            {activeStep.stageNumber ? `Stage ${activeStep.stageNumber}: ` : ''}
+            {activeStep.title.split(': ')[1] || activeStep.title.split('. ')[1] || activeStep.title}
           </span>
           <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30">
             {currentStepIndex + 1}/{filteredSteps.length}
@@ -677,9 +975,16 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         </div>
         <div className="flex items-center gap-1 pl-1 border-l border-slate-800">
           <button
-            onClick={() => setIsMinimized(false)}
+            onClick={() => setDisplayMode('popup')}
             className="p-1 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-            title="Expand Guide Window"
+            title="Pop-up Window (Workspace Visible)"
+          >
+            <Layout className="w-3.5 h-3.5" />
+          </button>
+          <button
+            onClick={() => setDisplayMode('modal')}
+            className="p-1 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+            title="Full Screen Guide"
           >
             <Maximize2 className="w-3.5 h-3.5" />
           </button>
@@ -695,25 +1000,272 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
     );
   }
 
-  // Categories list
-  const categories: { id: GuideCategory; label: string }[] = [
-    { id: 'all', label: 'All Topics (14)' },
-    { id: 'cadastral', label: 'Cadastral Plan (A4–A0)' },
-    { id: 'cad', label: 'CAD Studio' },
-    { id: 'cogo', label: 'COGO & Traverse' },
-    { id: 'gis', label: 'Web GIS & Draw' },
-    { id: 'data', label: 'Data & Geodesy' },
-  ];
+  // -------------------------------------------------------------
+  // MODE 2: POP-UP WINDOW (WORKSPACE VISIBLE!)
+  // Both Windows/Desktop and Mobile have dedicated non-blocking layouts
+  // -------------------------------------------------------------
+  if (displayMode === 'popup') {
+    // Desktop Dock Classes
+    const dockClasses = {
+      'bottom-right': 'sm:bottom-4 sm:right-4',
+      'top-right': 'sm:top-16 sm:right-4',
+      'bottom-left': 'sm:bottom-4 sm:left-4',
+      'top-left': 'sm:top-16 sm:left-4',
+    }[desktopDockPosition];
 
+    return (
+      <div className="fixed inset-0 z-[100000] pointer-events-none flex flex-col justify-end sm:justify-start">
+        {/* Floating Pop-up Window */}
+        <div
+          className={`pointer-events-auto bg-slate-900/98 backdrop-blur-md border-2 border-amber-500/80 rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all duration-200 
+            w-full sm:w-[480px] max-w-full sm:max-w-[calc(100vw-32px)] 
+            ${isMobileCollapsed ? 'h-16' : 'max-h-[52vh] sm:max-h-[82vh] h-auto'}
+            fixed bottom-0 left-0 right-0 sm:left-auto sm:right-auto ${dockClasses}
+          `}
+        >
+          {/* Pop-up Header */}
+          <div className="px-3.5 py-2.5 bg-slate-950/95 border-b border-slate-800 flex items-center justify-between select-none">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="p-1 rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-400 shrink-0">
+                <BookOpen className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="font-extrabold text-xs text-white tracking-tight">Interactive Guide</span>
+                  {activeStep.stageNumber && (
+                    <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                      Stage {activeStep.stageNumber}/7
+                    </span>
+                  )}
+                  <span className="px-1.5 py-0.2 rounded text-[9px] font-mono text-emerald-300 bg-emerald-950/60 border border-emerald-500/30 hidden sm:inline-block">
+                    Live Workspace Pop-up
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Window Controls */}
+            <div className="flex items-center gap-1 shrink-0">
+              {/* Desktop Corner Switcher */}
+              <div className="hidden sm:flex items-center gap-0.5 pr-1 border-r border-slate-800">
+                <button
+                  onClick={() =>
+                    setDesktopDockPosition((prev) =>
+                      prev === 'bottom-right'
+                        ? 'top-right'
+                        : prev === 'top-right'
+                        ? 'top-left'
+                        : prev === 'top-left'
+                        ? 'bottom-left'
+                        : 'bottom-right'
+                    )
+                  }
+                  className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer text-[10px] font-mono flex items-center gap-0.5"
+                  title="Move Pop-up to different screen corner"
+                >
+                  <Pin className="w-3 h-3 text-amber-400" />
+                  <span className="text-[9px] uppercase">{desktopDockPosition.replace('-', ' ')}</span>
+                </button>
+              </div>
+
+              {/* Mobile collapse handle */}
+              <button
+                onClick={() => setIsMobileCollapsed(!isMobileCollapsed)}
+                className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 sm:hidden transition-colors cursor-pointer"
+                title={isMobileCollapsed ? 'Expand Pop-up' : 'Collapse Pop-up'}
+              >
+                {isMobileCollapsed ? <Maximize2 className="w-3.5 h-3.5" /> : <Minimize2 className="w-3.5 h-3.5" />}
+              </button>
+
+              {/* Minimize to capsule pill */}
+              <button
+                onClick={() => setDisplayMode('minimized')}
+                className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                title="Minimize to Corner Capsule"
+              >
+                <Minimize2 className="w-3.5 h-3.5" />
+              </button>
+
+              {/* Expand to full 2-column modal */}
+              <button
+                onClick={() => setDisplayMode('modal')}
+                className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                title="Expand to Full Screen Guide"
+              >
+                <Maximize2 className="w-3.5 h-3.5" />
+              </button>
+
+              {/* Close */}
+              <button
+                onClick={onClose}
+                className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                title="Close Guide"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {!isMobileCollapsed && (
+            <>
+              {/* Search Bar & Category Switcher */}
+              <div className="px-3 py-1.5 bg-slate-950/80 border-b border-slate-800 flex items-center gap-2">
+                <div className="relative flex-1">
+                  <Search className="w-3 h-3 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <input
+                    type="text"
+                    placeholder="Search feature or stage (e.g. CSV, A3, Table, Grid)..."
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                      setCurrentStepIndex(0);
+                    }}
+                    className="w-full pl-7 pr-3 py-1 bg-slate-900 border border-slate-800 rounded-lg text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-amber-500/50"
+                  />
+                  {searchQuery && (
+                    <button
+                      onClick={() => setSearchQuery('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-[10px]"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+
+                <select
+                  value={selectedCategory}
+                  onChange={(e) => {
+                    setSelectedCategory(e.target.value as GuideCategory);
+                    setCurrentStepIndex(0);
+                  }}
+                  className="bg-slate-900 border border-slate-800 rounded-lg text-[11px] font-bold text-amber-300 py-1 px-2 focus:outline-none shrink-0"
+                >
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label} ({c.count})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* STAGE STEPPER BAR: Always visible for the 7 Cadastral CSV Stages */}
+              <div className="px-3 py-1.5 bg-slate-950/90 border-b border-slate-800/80 flex items-center justify-between gap-1 overflow-x-auto scrollbar-none">
+                <div className="flex items-center gap-1 shrink-0">
+                  <span className="text-[10px] font-mono font-bold text-amber-400 uppercase tracking-wider">
+                    Stages:
+                  </span>
+                </div>
+                <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
+                  {[
+                    { num: 1, label: 'CSV', id: 'csv-stage-1' },
+                    { num: 2, label: 'Roles', id: 'csv-stage-2' },
+                    { num: 3, label: 'Paper', id: 'csv-stage-3' },
+                    { num: 4, label: 'Titles', id: 'csv-stage-4' },
+                    { num: 5, label: 'Table', id: 'csv-stage-5' },
+                    { num: 6, label: 'Grid', id: 'csv-stage-6' },
+                    { num: 7, label: 'Sheet', id: 'csv-stage-7' },
+                  ].map((stg) => {
+                    const isCurrent = activeStep.id === stg.id;
+                    return (
+                      <button
+                        key={stg.num}
+                        onClick={() => {
+                          setSelectedCategory('workflow');
+                          const idx = steps.findIndex((s) => s.id === stg.id);
+                          if (idx >= 0) setCurrentStepIndex(idx);
+                        }}
+                        className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold whitespace-nowrap transition-all cursor-pointer border ${
+                          isCurrent
+                            ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-md shadow-amber-500/20'
+                            : 'bg-slate-900 text-slate-400 hover:text-slate-200 border-slate-800'
+                        }`}
+                        title={`Jump to Stage ${stg.num}: ${stg.label}`}
+                      >
+                        {stg.num}. {stg.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Step Title & Action Banner */}
+              <div className="px-3.5 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="p-1.5 rounded-lg bg-slate-800 border border-slate-700 shrink-0">
+                    {activeStep.icon}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-mono text-amber-400 font-bold uppercase tracking-wider">
+                      {activeStep.categoryLabel}
+                    </div>
+                    <div className="text-xs font-extrabold text-white truncate">
+                      {activeStep.title}
+                    </div>
+                  </div>
+                </div>
+
+                {/* 1-Click Interactive Action Button */}
+                {activeStep.actionButton && (
+                  <button
+                    onClick={activeStep.actionButton.onClick}
+                    className="px-2.5 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-bold text-[11px] flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 shadow-sm"
+                  >
+                    {activeStep.actionButton.icon}
+                    <span>{activeStep.actionButton.label}</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Pop-up Content Body (Scrollable) */}
+              <div className="p-3 sm:p-4 overflow-y-auto max-h-[34vh] sm:max-h-[50vh] text-slate-300">
+                {activeStep.content}
+              </div>
+
+              {/* Pop-up Footer Stepper Controls */}
+              <div className="px-3 py-2 bg-slate-950 border-t border-slate-800 flex items-center justify-between select-none">
+                <button
+                  onClick={() => setCurrentStepIndex((prev) => Math.max(0, prev - 1))}
+                  disabled={currentStepIndex === 0}
+                  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" /> Previous
+                </button>
+
+                <div className="text-[10px] font-mono text-slate-400">
+                  Step {currentStepIndex + 1} of {filteredSteps.length}
+                </div>
+
+                {currentStepIndex < filteredSteps.length - 1 ? (
+                  <button
+                    onClick={() =>
+                      setCurrentStepIndex((prev) => Math.min(filteredSteps.length - 1, prev + 1))
+                    }
+                    className="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1 transition-colors cursor-pointer shadow-sm"
+                  >
+                    Next <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                ) : (
+                  <button
+                    onClick={onClose}
+                    className="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold flex items-center gap-1 transition-colors cursor-pointer shadow-sm"
+                  >
+                    Done!
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // -------------------------------------------------------------
+  // MODE 3: FULL SCREEN 2-COLUMN MODAL
+  // -------------------------------------------------------------
   return (
     <div className="fixed inset-0 z-[100000] flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
-      <div
-        className={`bg-slate-900 border border-amber-500/60 rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all duration-200 ${
-          isMaximized
-            ? 'w-full h-full max-w-7xl max-h-[96vh]'
-            : 'w-full max-w-4xl h-[90vh] max-h-[780px]'
-        }`}
-      >
+      <div className="bg-slate-900 border border-amber-500/60 rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all duration-200 w-full max-w-5xl h-[92vh] max-h-[820px]">
         {/* Modal Top Header */}
         <div className="px-4 py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between select-none">
           <div className="flex items-center gap-2.5">
@@ -727,29 +1279,31 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
                   v3.1.7
                 </span>
                 <span className="px-1.5 py-0.2 rounded text-[10px] font-mono text-cyan-300 bg-cyan-500/20 border border-cyan-500/30 hidden sm:inline-block">
-                  All Features & Tips
+                  21 Complete Feature Guides
                 </span>
               </div>
               <p className="text-[10px] text-slate-400 hidden sm:block">
-                Master the full suite of Ghana Grid (EPSG:2136) surveying, CAD drafting, and cadastral site plans.
+                Master the full suite of Ghana Grid (EPSG:2136) surveying, Cadastral Plan CSV workflows, and CAD drafting.
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5">
+            {/* Pop-out to floating pop-up screen */}
             <button
-              onClick={() => setIsMinimized(true)}
+              onClick={() => setDisplayMode('popup')}
+              className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
+              title="Pop-out to Floating Window (Workspace Visible)"
+            >
+              <Layout className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Float Window</span>
+            </button>
+            <button
+              onClick={() => setDisplayMode('minimized')}
               className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
               title="Minimize to Corner Pill"
             >
               <Minimize2 className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => setIsMaximized(!isMaximized)}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer hidden sm:inline-block"
-              title={isMaximized ? 'Restore Size' : 'Maximize Window'}
-            >
-              <Maximize2 className="w-4 h-4" />
             </button>
             <button
               onClick={onClose}
@@ -778,7 +1332,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
                     : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800'
                 }`}
               >
-                {cat.label}
+                {cat.label} ({cat.count})
               </button>
             ))}
           </div>
@@ -788,7 +1342,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
             <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
-              placeholder="Search features (e.g. A3, Bowditch, Table)..."
+              placeholder="Search features (e.g. CSV, A3, Table)..."
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
@@ -832,11 +1386,9 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
                         </span>
                       </div>
                       <div className="text-xs font-bold truncate text-slate-100">
-                        {step.title.split('. ')[1] || step.title}
+                        {step.title.split(': ')[1] || step.title.split('. ')[1] || step.title}
                       </div>
-                      <p className="text-[10px] text-slate-400 truncate">
-                        {step.summary}
-                      </p>
+                      <p className="text-[10px] text-slate-400 truncate">{step.summary}</p>
                     </div>
                   </button>
                 ))
@@ -867,7 +1419,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
                 </div>
               </div>
 
-              {/* Action Button if Available */}
+              {/* Action Button */}
               {activeStep.actionButton && (
                 <button
                   onClick={activeStep.actionButton.onClick}
@@ -883,7 +1435,6 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
             <div className="flex-1 p-4 sm:p-6 overflow-y-auto max-h-[60vh]">
               {activeStep.content}
 
-              {/* Action Button for mobile / bottom */}
               {activeStep.actionButton && (
                 <div className="mt-4 pt-3 border-t border-slate-800 md:hidden flex justify-end">
                   <button

@@ -81,6 +81,7 @@ interface CadastralPlanModalProps {
   } | null;
   initialPaperSize?: CadastralPaperSize;
   initialScaleRatio?: number;
+  initialTab?: 'preview' | 'details' | 'grid' | 'table';
   onDatasetParsed?: (dataset: MapDataset) => void;
   onOpenUserGuide?: () => void;
 }
@@ -101,11 +102,18 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   drawnBox,
   initialPaperSize,
   initialScaleRatio,
+  initialTab,
   onDatasetParsed,
   onOpenUserGuide,
 }) => {
   const printRef = useRef<HTMLDivElement>(null);
-  const [activeTab, setActiveTab] = useState<'preview' | 'details' | 'grid' | 'table'>('preview');
+  const [activeTab, setActiveTab] = useState<'preview' | 'details' | 'grid' | 'table'>(initialTab || 'preview');
+
+  useEffect(() => {
+    if (initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [initialTab]);
   const [isExporting, setIsExporting] = useState(false);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   const [editingBeaconId, setEditingBeaconId] = useState<string | null>(null);

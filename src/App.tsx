@@ -90,6 +90,7 @@ export default function App() {
   const [isCadastralPlanOpen, setIsCadastralPlanOpen] = useState(false);
   const [cadastralInitialPaperSize, setCadastralInitialPaperSize] = useState<any>('A4');
   const [cadastralInitialScaleRatio, setCadastralInitialScaleRatio] = useState<number>(2500);
+  const [cadastralInitialTab, setCadastralInitialTab] = useState<'preview' | 'details' | 'grid' | 'table'>('preview');
   const [drawnCadastralBox, setDrawnCadastralBox] = useState<{
     eastingMin: number;
     eastingMax: number;
@@ -99,7 +100,8 @@ export default function App() {
 
   const handleOpenCadastralPlan = (
     boxOrPaperSize?: { eastingMin: number; eastingMax: number; northingMin: number; northingMax: number } | string,
-    scaleRatio?: number
+    scaleRatio?: number,
+    tab?: 'preview' | 'details' | 'grid' | 'table'
   ) => {
     if (typeof boxOrPaperSize === 'object' && boxOrPaperSize !== null && 'eastingMin' in boxOrPaperSize) {
       setDrawnCadastralBox(boxOrPaperSize);
@@ -107,7 +109,16 @@ export default function App() {
       setCadastralInitialPaperSize(boxOrPaperSize);
       if (scaleRatio) setCadastralInitialScaleRatio(scaleRatio);
     }
+    if (tab) {
+      setCadastralInitialTab(tab);
+    }
     setIsCadastralPlanOpen(true);
+  };
+
+  const handleOpenCSVImport = () => {
+    setAppMode('gis');
+    setActiveTab('csv');
+    setIsSidePanelOpen(true);
   };
 
   const handleOpenInquirySuite = (mode?: string) => {
@@ -485,6 +496,7 @@ export default function App() {
                     <CSVUploader
                       onDatasetParsed={handleDatasetParsed}
                       onOpenCadastralPlan={handleOpenCadastralPlan}
+                      onOpenUserGuide={() => setIsUserGuideOpen(true)}
                     />
                   )}
                   {activeTab === 'kml' && <KMLUploader onDatasetParsed={handleDatasetParsed} />}
@@ -534,7 +546,7 @@ export default function App() {
         </>
       )}
 
-      {/* Interactive User Guide Modal */}
+      {/* Interactive User Guide Modal / Floating Walkthrough Screen */}
       <UserGuideModal
         isOpen={isUserGuideOpen}
         onClose={() => setIsUserGuideOpen(false)}
@@ -542,10 +554,10 @@ export default function App() {
           setActiveTab('code');
           setIsSidePanelOpen(true);
         }}
-        onOpenCadastralPlan={() => {
-          setIsUserGuideOpen(false);
-          handleOpenCadastralPlan();
+        onOpenCadastralPlan={(paperSize, scaleRatio, tab) => {
+          handleOpenCadastralPlan(paperSize, scaleRatio, tab);
         }}
+        onOpenCSVImport={handleOpenCSVImport}
         onSwitchToCad={() => {
           setAppMode('cad');
         }}
@@ -576,6 +588,7 @@ export default function App() {
         drawnBox={drawnCadastralBox}
         initialPaperSize={cadastralInitialPaperSize}
         initialScaleRatio={cadastralInitialScaleRatio}
+        initialTab={cadastralInitialTab}
         onDatasetParsed={(newDs) => updateDatasetWithHistory(() => newDs)}
         onOpenUserGuide={() => setIsUserGuideOpen(true)}
       />

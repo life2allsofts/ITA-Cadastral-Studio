@@ -15,6 +15,7 @@ import {
   Building,
   Scale,
   FileText,
+  BookOpen,
 } from 'lucide-react';
 import { MapDataset } from '../types';
 import { parseCSV, inspectRawCsvRows, RawParsedCsvRow } from '../utils/parsers';
@@ -24,11 +25,13 @@ import { CadastralPaperSize, CADASTRAL_SCALES } from '../utils/cadastralPlan';
 interface CSVUploaderProps {
   onDatasetParsed: (dataset: MapDataset) => void;
   onOpenCadastralPlan?: (paperSize?: CadastralPaperSize, scaleRatio?: number) => void;
+  onOpenUserGuide?: () => void;
 }
 
 export const CSVUploader: React.FC<CSVUploaderProps> = ({
   onDatasetParsed,
   onOpenCadastralPlan,
+  onOpenUserGuide,
 }) => {
   const [csvContent, setCsvContent] = useState<string>(SAMPLE_GHANA_GRID_CSV);
   const [datasetTitle, setDatasetTitle] = useState<string>('Site Plan Survey Data');
@@ -155,7 +158,18 @@ export const CSVUploader: React.FC<CSVUploaderProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 flex-wrap justify-end">
+          {onOpenUserGuide && (
+            <button
+              type="button"
+              onClick={onOpenUserGuide}
+              className="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-[11px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
+              title="Open Cadastral Plan CSV Workflow Guide"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+              <span>Guide</span>
+            </button>
+          )}
           <button
             onClick={() => {
               setCsvContent(SAMPLE_GHANA_GRID_CSV);
