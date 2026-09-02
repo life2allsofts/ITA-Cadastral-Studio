@@ -35,8 +35,24 @@ import {
   MousePointer,
   Copy,
   Calculator,
+  FileSpreadsheet,
+  Trash2,
+  ExternalLink,
+  ArrowRight,
 } from 'lucide-react';
 import { CoordinateEntryTool, EntryMode } from './CoordinateEntryTool';
+
+export interface ExtractedPlotCorner {
+  id: string;
+  name: string;
+  index: number;
+  lat: number;
+  lng: number;
+  eastingFt: number;
+  northingFt: number;
+  eastingM: number;
+  northingM: number;
+}
 
 export interface MapActions {
   zoomIn: () => void;
@@ -52,7 +68,7 @@ interface InteractiveMapProps {
   onSelectPoint?: (point: MapPoint) => void;
   selectedPointId?: string;
   onOpenExportModal?: () => void;
-  onOpenCadastralPlan?: (box?: { eastingMin: number; eastingMax: number; northingMin: number; northingMax: number }) => void;
+  onOpenCadastralPlan?: (boxOrPaperSize?: any, scaleRatio?: number, tab?: 'preview' | 'details' | 'grid' | 'table') => void;
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
   onAddPoint?: (point: MapPoint) => void;
@@ -60,6 +76,7 @@ interface InteractiveMapProps {
   onDeletePoint?: (pointId: string) => void;
   onAddLine?: (line: MapLine, points?: MapPoint[]) => void;
   onDeleteLine?: (lineId: string) => void;
+  onDatasetParsed?: (dataset: MapDataset) => void;
   className?: string;
   activeDrawTool?: DrawToolType;
   onSelectDrawTool?: (tool: DrawToolType) => void;
@@ -121,6 +138,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   onDeletePoint,
   onAddLine,
   onDeleteLine,
+  onDatasetParsed,
   className = '',
   activeDrawTool: propActiveDrawTool,
   onSelectDrawTool,
@@ -184,7 +202,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   // Active vertices for Point-to-Point drawing (Line / Polygon / Measure Area)
   const [activeVertices, setActiveVertices] = useState<[number, number][]>([]);
 
-  // Coordinate Extraction state (v3.1.6)
+  // Coordinate Extraction state (v3.1.8 - 4 Plot Corners Extraction & Cadastral Canvas sync)
   const [extractedCoordinate, setExtractedCoordinate] = useState<{
     lat: number;
     lng: number;
@@ -193,6 +211,8 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     eastingM: number;
     northingM: number;
   } | null>(null);
+  const [extractedCorners, setExtractedCorners] = useState<ExtractedPlotCorner[]>([]);
+  const extractedCornersGroupRef = useRef<L.LayerGroup | null>(null);
 
   // History stacks for Undo / Redo
   const [vertexRedoStack, setVertexRedoStack] = useState<[number, number][][]>([]);
@@ -845,6 +865,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         linesGroupRef.current = L.layerGroup().addTo(map);
         gridGroupRef.current = L.layerGroup().addTo(map);
         draftGroupRef.current = L.layerGroup().addTo(map);
+        extractedCornersGroupRef.current = L.layerGroup().addTo(map);
 
         // Map movement listener for coordinate grid recalculation
         map.on('moveend zoomend', () => {
@@ -1806,6 +1827,26 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
       if (activeDrawTool === 'coord_extract') {
         const ghana = wgs84ToGhanaGrid(lat, lng);
+        setExtractedCorners((prev) => {
+          const nextIdx = prev.length + 1;
+          const cornerName = `SGGA.C3335/26/${nextIdx}`;
+          const newCorner: ExtractedPlotCorner = {
+            id: `ext_${Date.now()}_${nextIdx}`,
+            name: cornerName,
+            index: nextIdx,
+            lat,
+            lng,
+            eastingFt: ghana.eastingFt,
+            northingFt: ghana.northingFt,
+            eastingM: ghana.eastingM,
+            northingM: ghana.northingM,
+          };
+          const updated = [...prev, newCorner];
+          setLastDrawnNotice(
+            `Extracted Corner #${nextIdx}: E ${ghana.eastingFt.toLocaleString()} ft, N ${ghana.northingFt.toLocaleString()} ft (${updated.length} of 4 corners captured)`
+          );
+          return updated;
+        });
         setExtractedCoordinate({
           lat,
           lng,
@@ -1814,7 +1855,6 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
           eastingM: ghana.eastingM,
           northingM: ghana.northingM,
         });
-        setLastDrawnNotice(`Corner Probed: E: ${ghana.eastingFt.toLocaleString()} ft, N: ${ghana.northingFt.toLocaleString()} ft`);
       } else if (activeDrawTool === 'measure_area') {
         if (activeVertices.length >= 3) {
           const first = activeVertices[0];
@@ -2066,6 +2106,238 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       }
     }
   }, [activeVertices, activeDrawTool, drawColor, drawWidth, draftPoints]);
+
+  // Render Extracted Plot Corners on Map (v3.1.8)
+  useEffect(() => {
+    if (!mapInstanceRef.current || !extractedCornersGroupRef.current) return;
+    const group = extractedCornersGroupRef.current;
+    group.clearLayers();
+
+    if (extractedCorners.length === 0) return;
+
+    // 1. Plot corner markers with beacon index badge & tooltip
+    extractedCorners.forEach((c) => {
+      const markerHtml = `
+        <div style="position: relative; display: flex; align-items: center; justify-content: center; transform: translate(-50%, -50%);">
+          <div style="width: 28px; height: 28px; border-radius: 9999px; background: #06b6d4; color: #020617; font-weight: 900; font-size: 13px; display: flex; align-items: center; justify-content: center; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.5); border: 2px solid #ffffff; user-select: none;">
+            ${c.index}
+          </div>
+          <div style="position: absolute; left: 32px; background: rgba(2, 6, 23, 0.95); border: 1px solid rgba(6, 182, 212, 0.6); border-radius: 6px; padding: 2px 6px; font-size: 10px; color: #a5f3fc; font-family: monospace; font-weight: bold; white-space: nowrap; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3); pointer-events: none;">
+            ${c.name}
+          </div>
+        </div>
+      `;
+
+      const marker = L.marker([c.lat, c.lng], {
+        icon: L.divIcon({
+          html: markerHtml,
+          className: 'extracted-corner-badge',
+          iconSize: [0, 0],
+        }),
+      });
+
+      marker.bindTooltip(
+        `<b>${c.name}</b><br/>Easting (Y): ${c.eastingFt.toFixed(2)} ft<br/>Northing (X): ${c.northingFt.toFixed(2)} ft<br/>Lat/Lon: ${c.lat.toFixed(6)}°, ${c.lng.toFixed(6)}°`,
+        { direction: 'top', offset: [0, -15] }
+      );
+
+      group.addLayer(marker);
+    });
+
+    // 2. Connecting polyline between corners
+    if (extractedCorners.length >= 2) {
+      const coords = extractedCorners.map((c) => [c.lat, c.lng] as [number, number]);
+      const polyline = L.polyline(coords, {
+        color: '#06b6d4',
+        weight: 3,
+        dashArray: '5, 5',
+      });
+      group.addLayer(polyline);
+
+      // Distances on segments
+      for (let i = 0; i < extractedCorners.length - 1; i++) {
+        const p1 = extractedCorners[i];
+        const p2 = extractedCorners[i + 1];
+        const distFt = Math.hypot(p2.eastingFt - p1.eastingFt, p2.northingFt - p1.northingFt);
+        const midLat = (p1.lat + p2.lat) / 2;
+        const midLng = (p1.lng + p2.lng) / 2;
+
+        const badgeHtml = `
+          <div style="padding: 2px 6px; border-radius: 6px; background: rgba(2, 6, 23, 0.92); border: 1px solid rgba(6, 182, 212, 0.4); color: #67e8f9; font-size: 9px; font-family: monospace; font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.3); white-space: nowrap;">
+            ${distFt.toFixed(1)}ft
+          </div>
+        `;
+
+        const distMarker = L.marker([midLat, midLng], {
+          icon: L.divIcon({
+            html: badgeHtml,
+            className: 'corner-dist-badge',
+            iconSize: [0, 0],
+            iconAnchor: [15, 8],
+          }),
+          interactive: false,
+        });
+
+        group.addLayer(distMarker);
+      }
+    }
+
+    // 3. If >= 3 corners, draw closing segment and polygon fill
+    if (extractedCorners.length >= 3) {
+      const coords = extractedCorners.map((c) => [c.lat, c.lng] as [number, number]);
+      const closing = L.polyline(
+        [
+          [extractedCorners[extractedCorners.length - 1].lat, extractedCorners[extractedCorners.length - 1].lng],
+          [extractedCorners[0].lat, extractedCorners[0].lng],
+        ],
+        {
+          color: '#ec4899',
+          weight: 2.5,
+          dashArray: '3, 4',
+        }
+      );
+      group.addLayer(closing);
+
+      const poly = L.polygon(coords, {
+        color: '#06b6d4',
+        weight: 2,
+        fillColor: '#06b6d4',
+        fillOpacity: 0.16,
+      });
+      group.addLayer(poly);
+    }
+  }, [extractedCorners]);
+
+  // Computed plot area for extracted corners (v3.1.8)
+  const extractedArea = useMemo(() => {
+    if (extractedCorners.length < 3) return null;
+    const beacons = extractedCorners.map((c) => ({
+      id: c.id,
+      name: c.name,
+      lat: c.lat,
+      lon: c.lng,
+      eastingFt: c.eastingFt,
+      northingFt: c.northingFt,
+    }));
+    return calculateParcelArea(beacons);
+  }, [extractedCorners]);
+
+  // Save extracted corners to dataset and immediately open the Cadastral Plan Canvas (v3.1.8)
+  const handleSaveAndViewInCanvas = useCallback(() => {
+    if (extractedCorners.length < 3) {
+      setLastDrawnNotice('Please extract at least 3 or 4 plot corners to form a parcel.');
+      return;
+    }
+
+    const newPoints: MapPoint[] = extractedCorners.map((c, i) => ({
+      id: `pt_corner_${Date.now()}_${i + 1}`,
+      name: c.name || `SGGA.C3335/26/${i + 1}`,
+      lat: Math.round(c.lat * 1000000) / 1000000,
+      lon: Math.round(c.lng * 1000000) / 1000000,
+      eastingFt: Math.round(c.eastingFt * 100) / 100,
+      northingFt: Math.round(c.northingFt * 100) / 100,
+      group: 'Boundary Corner Beacon',
+      color: '#06b6d4',
+    }));
+
+    const polyCoords: [number, number][] = extractedCorners.map((c) => [c.lat, c.lng]);
+    polyCoords.push([polyCoords[0][0], polyCoords[0][1]]);
+
+    const boundaryLine: MapLine = {
+      id: `line_plot_${Date.now()}`,
+      name: `Cadastral Parcel (${extractedCorners.length} Corners)`,
+      coordinates: polyCoords,
+      strokeColor: '#ec4899',
+      strokeWidth: 3,
+      isPolygon: true,
+      fillColor: 'rgba(236, 72, 153, 0.2)',
+    };
+
+    if (onDatasetParsed) {
+      onDatasetParsed({
+        name: `Plot (${extractedCorners.length} Extracted Corners)`,
+        points: newPoints,
+        lines: [boundaryLine],
+      });
+    } else {
+      newPoints.forEach((pt) => onAddPoint && onAddPoint(pt));
+      if (onAddLine) onAddLine(boundaryLine, newPoints);
+    }
+
+    if (onOpenCadastralPlan) {
+      onOpenCadastralPlan(settings.defaultPaperSize || 'A4', 2500, 'preview');
+    }
+
+    setLastDrawnNotice(`Plot saved with ${extractedCorners.length} corners! Opening Cadastral Plan Canvas...`);
+  }, [extractedCorners, onDatasetParsed, onAddPoint, onAddLine, onOpenCadastralPlan, settings.defaultPaperSize]);
+
+  // Export extracted corners to standard cadastral CSV format (northing,easting,label)
+  const handleExportCornersCSV = useCallback(() => {
+    if (extractedCorners.length === 0) return;
+    const csvRows = ['northing,easting,label'];
+    extractedCorners.forEach((c) => {
+      csvRows.push(`${c.northingFt.toFixed(2)},${c.eastingFt.toFixed(2)},${c.name}`);
+    });
+    // Add closure row back to first corner
+    const first = extractedCorners[0];
+    csvRows.push(`${first.northingFt.toFixed(2)},${first.eastingFt.toFixed(2)},${first.name}`);
+
+    const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `Extracted_Plot_Corners_${Date.now()}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    setLastDrawnNotice('Downloaded Extracted Corners CSV!');
+  }, [extractedCorners]);
+
+  const handleUndoLastCorner = useCallback(() => {
+    setExtractedCorners((prev) => {
+      if (prev.length === 0) return prev;
+      const next = prev.slice(0, -1);
+      if (next.length > 0) {
+        const last = next[next.length - 1];
+        setExtractedCoordinate({
+          lat: last.lat,
+          lng: last.lng,
+          eastingFt: last.eastingFt,
+          northingFt: last.northingFt,
+          eastingM: last.eastingM,
+          northingM: last.northingM,
+        });
+      } else {
+        setExtractedCoordinate(null);
+      }
+      setLastDrawnNotice(`Removed last corner (${next.length} remaining)`);
+      return next;
+    });
+  }, []);
+
+  const handleClearAllCorners = useCallback(() => {
+    setExtractedCorners([]);
+    setExtractedCoordinate(null);
+    setLastDrawnNotice('Cleared all extracted corners');
+  }, []);
+
+  const handleDeleteCorner = useCallback((id: string) => {
+    setExtractedCorners((prev) => {
+      const filtered = prev.filter((c) => c.id !== id);
+      return filtered.map((c, i) => ({
+        ...c,
+        index: i + 1,
+        name: c.name.startsWith('SGGA.C3335/26/') ? `SGGA.C3335/26/${i + 1}` : c.name,
+      }));
+    });
+  }, []);
+
+  const handleUpdateCornerName = useCallback((id: string, newName: string) => {
+    setExtractedCorners((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, name: newName } : c))
+    );
+  }, []);
 
   // Recenter / Fit All Points
   const handleRecenter = () => {
@@ -2633,110 +2905,199 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         </div>
       )}
 
-      {/* Floating HUD: Coordinate Extraction Tool (v3.1.6) */}
+      {/* Floating HUD: Coordinate Extraction Tool (v3.1.8) */}
       {activeDrawTool === 'coord_extract' && (
         <div
           data-export-hide="true"
-          className="absolute bottom-16 left-4 z-30 w-84 sm:w-96 bg-slate-950/95 backdrop-blur-xl border border-cyan-500/50 rounded-2xl p-4 shadow-2xl text-slate-100 animate-in fade-in slide-in-from-bottom-4 duration-200"
+          className="absolute bottom-16 left-4 z-30 w-88 sm:w-[430px] max-w-[calc(100vw-2rem)] bg-slate-950/95 backdrop-blur-xl border border-cyan-500/50 rounded-2xl p-4 shadow-2xl text-slate-100 animate-in fade-in slide-in-from-bottom-4 duration-200"
         >
+          {/* Header */}
           <div className="flex items-center justify-between pb-2 border-b border-cyan-500/30">
-            <div className="flex items-center gap-2 font-black text-xs text-cyan-300 uppercase tracking-wider">
+            <div className="flex items-center gap-2">
               <Crosshair className="w-4 h-4 text-cyan-400 animate-pulse" />
-              <span>Building Corner Coordinate Extraction</span>
-            </div>
-            <button
-              onClick={() => {
-                setActiveDrawTool('none');
-                setExtractedCoordinate(null);
-              }}
-              className="text-slate-400 hover:text-white text-xs cursor-pointer p-1"
-              title="Close Extraction Tool"
-            >
-              ✕
-            </button>
-          </div>
-
-          <p className="text-[11px] text-slate-400 mt-2 mb-3">
-            Click on any building corner or map feature to probe exact Ghana National Grid (EPSG:2136) and WGS84 coordinates.
-          </p>
-
-          {extractedCoordinate ? (
-            <div className="space-y-2 mb-3">
-              <div className="bg-slate-900/90 border border-cyan-500/30 p-3 rounded-xl space-y-2">
-                <div>
-                  <div className="text-[9px] uppercase tracking-wider font-bold text-slate-400">Ghana National Grid (EPSG:2136)</div>
-                  <div className="grid grid-cols-2 gap-2 mt-1">
-                    <div className="bg-slate-950 p-2 rounded-lg border border-slate-800">
-                      <div className="text-[9px] text-slate-400 font-semibold">EASTING (Y)</div>
-                      <div className="text-xs font-black text-cyan-300 font-mono">
-                        {extractedCoordinate.eastingFt.toLocaleString()} <span className="text-[9px] text-slate-400 font-normal">ft</span>
-                      </div>
-                      <div className="text-[10px] text-slate-400 font-mono">{extractedCoordinate.eastingM.toFixed(3)} m</div>
-                    </div>
-                    <div className="bg-slate-950 p-2 rounded-lg border border-slate-800">
-                      <div className="text-[9px] text-slate-400 font-semibold">NORTHING (X)</div>
-                      <div className="text-xs font-black text-cyan-300 font-mono">
-                        {extractedCoordinate.northingFt.toLocaleString()} <span className="text-[9px] text-slate-400 font-normal">ft</span>
-                      </div>
-                      <div className="text-[10px] text-slate-400 font-mono">{extractedCoordinate.northingM.toFixed(3)} m</div>
-                    </div>
-                  </div>
+              <div>
+                <div className="font-black text-xs text-cyan-300 uppercase tracking-wider">
+                  Plot Corner Extraction
                 </div>
-
-                <div className="pt-1 border-t border-slate-800">
-                  <div className="text-[9px] uppercase tracking-wider font-bold text-slate-400">WGS84 Geographic Coordinates</div>
-                  <div className="text-[11px] font-mono text-slate-200 mt-0.5">
-                    Lat: <strong className="text-emerald-400">{extractedCoordinate.lat.toFixed(6)}°</strong> | Lon: <strong className="text-emerald-400">{extractedCoordinate.lng.toFixed(6)}°</strong>
-                  </div>
+                <div className="text-[10px] text-cyan-200/70 font-mono">
+                  Ghana Grid EPSG:2136 &amp; WGS84
                 </div>
               </div>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold font-mono ${
+                extractedCorners.length >= 4
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                  : 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
+              }`}>
+                {extractedCorners.length} / 4 Corners
+              </span>
+              <button
+                onClick={() => {
+                  setActiveDrawTool('none');
+                  setExtractedCoordinate(null);
+                  setExtractedCorners([]);
+                }}
+                className="text-slate-400 hover:text-white text-xs cursor-pointer p-1 ml-1"
+                title="Close Extraction Tool"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
 
-              {/* Action Buttons */}
-              <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const text = `Easting: ${extractedCoordinate.eastingFt.toFixed(2)} ft (${extractedCoordinate.eastingM.toFixed(3)} m)\nNorthing: ${extractedCoordinate.northingFt.toFixed(2)} ft (${extractedCoordinate.northingM.toFixed(3)} m)\nLat/Lon: ${extractedCoordinate.lat.toFixed(6)}, ${extractedCoordinate.lng.toFixed(6)}`;
-                    navigator.clipboard.writeText(text);
-                    setLastDrawnNotice('Copied Coordinates to Clipboard!');
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+          {/* 4-Corner Progress Stepper */}
+          <div className="grid grid-cols-4 gap-1.5 mt-3 mb-2">
+            {[1, 2, 3, 4].map((stepIdx) => {
+              const corner = extractedCorners[stepIdx - 1];
+              const isCaptured = !!corner;
+              const isCurrent = extractedCorners.length === stepIdx - 1;
+
+              return (
+                <div
+                  key={stepIdx}
+                  className={`p-1.5 rounded-lg border text-center transition-all ${
+                    isCaptured
+                      ? 'bg-cyan-950/60 border-cyan-500/60 text-cyan-300 shadow-sm'
+                      : isCurrent
+                      ? 'bg-slate-900 border-cyan-400 text-cyan-100 ring-2 ring-cyan-500/40 animate-pulse'
+                      : 'bg-slate-900/40 border-slate-800 text-slate-500'
+                  }`}
                 >
-                  <Copy className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Copy</span>
-                </button>
+                  <div className="text-[9px] font-mono font-bold">CORNER {stepIdx}</div>
+                  <div className="text-[10px] font-mono font-black truncate">
+                    {isCaptured ? (corner.name.split('/').pop() || `P${stepIdx}`) : isCurrent ? 'Click...' : 'Pending'}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
 
-                {onAddPoint && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const autoNum = (dataset.points?.length || 0) + 1;
-                      const ptName = `Corner #${autoNum}`;
-                      const newPt: MapPoint = {
-                        id: `pt_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
-                        name: ptName,
-                        lat: Math.round(extractedCoordinate.lat * 1000000) / 1000000,
-                        lon: Math.round(extractedCoordinate.lng * 1000000) / 1000000,
-                        eastingFt: extractedCoordinate.eastingFt,
-                        northingFt: extractedCoordinate.northingFt,
-                        color: '#06b6d4',
-                      };
-                      onAddPoint(newPt);
-                      setAddedPointHistory((prev) => [...prev, newPt]);
-                      setLastDrawnNotice(`Saved "${ptName}" to Points dataset!`);
-                    }}
-                    className="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs flex items-center gap-1.5 transition-colors cursor-pointer ml-auto shadow-md"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add to Dataset</span>
-                  </button>
-                )}
+          {extractedCorners.length === 0 ? (
+            <div className="bg-slate-900/60 border border-dashed border-cyan-500/30 p-4 rounded-xl text-center my-2">
+              <Crosshair className="w-7 h-7 text-cyan-400 mx-auto mb-1 animate-spin" />
+              <div className="text-xs text-cyan-200 font-bold">Click map to probe Plot Corner 1</div>
+              <div className="text-[11px] text-slate-400 mt-1">
+                Extract the 4 corners of any parcel or boundary on the map to save directly to the Cadastral Plan Canvas.
               </div>
             </div>
           ) : (
-            <div className="bg-slate-900/60 border border-dashed border-slate-800 p-4 rounded-xl text-center">
-              <Crosshair className="w-6 h-6 text-cyan-400 mx-auto mb-1 animate-spin" />
-              <span className="text-xs text-slate-300 font-semibold">Click on any building corner or map feature to probe</span>
+            <div className="space-y-2 my-2">
+              {/* Extracted Corners List */}
+              <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1 custom-scrollbar">
+                {extractedCorners.map((c) => (
+                  <div
+                    key={c.id}
+                    className="flex items-center justify-between p-2 rounded-lg bg-slate-900/80 border border-cyan-500/20 text-[11px]"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="w-5 h-5 rounded-full bg-cyan-400 text-slate-950 font-black text-[11px] flex items-center justify-center shrink-0">
+                        {c.index}
+                      </span>
+                      <input
+                        type="text"
+                        value={c.name}
+                        onChange={(e) => handleUpdateCornerName(c.id, e.target.value)}
+                        className="bg-slate-950/80 border border-slate-700 rounded px-1.5 py-0.5 text-cyan-200 font-mono text-[10px] w-32 focus:border-cyan-400 focus:outline-none"
+                        title="Edit beacon name"
+                      />
+                    </div>
+                    <div className="text-right font-mono text-[10px] text-slate-300 shrink-0 ml-2">
+                      <div>E: <span className="text-cyan-300 font-bold">{c.eastingFt.toLocaleString()} ft</span></div>
+                      <div>N: <span className="text-cyan-300 font-bold">{c.northingFt.toLocaleString()} ft</span></div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCorner(c.id)}
+                      className="text-slate-500 hover:text-rose-400 p-1 cursor-pointer transition-colors ml-1 shrink-0"
+                      title="Delete this corner"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              {/* Area Summary Card when >= 3 corners */}
+              {extractedArea && (
+                <div className="bg-gradient-to-br from-cyan-950/40 via-slate-900/60 to-emerald-950/30 border border-cyan-500/40 p-2.5 rounded-xl flex items-center justify-between">
+                  <div>
+                    <div className="text-[9px] uppercase tracking-wider font-bold text-cyan-300">Plot Computed Area</div>
+                    <div className="text-xs font-mono font-bold text-emerald-300">
+                      {extractedArea.acres.toFixed(3)} Ac / {extractedArea.hectares.toFixed(4)} Ha
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-[9px] uppercase tracking-wider font-bold text-slate-400">Perimeter</div>
+                    <div className="text-xs font-mono font-bold text-cyan-200">
+                      {Math.round(extractedArea.perimeterFt).toLocaleString()} ft
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Main Feature: Save and View in Canvas */}
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={handleSaveAndViewInCanvas}
+                  disabled={extractedCorners.length < 3}
+                  className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 via-amber-400 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 font-black text-xs flex items-center justify-center gap-2 shadow-lg hover:shadow-amber-500/25 transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed uppercase tracking-wider"
+                >
+                  <FileSpreadsheet className="w-4 h-4 text-slate-950" />
+                  <span>Save &amp; View in Cadastral Canvas</span>
+                  <ArrowRight className="w-4 h-4 text-slate-950" />
+                </button>
+              </div>
+
+              {/* Sub Actions Bar */}
+              <div className="grid grid-cols-4 gap-1.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const text = extractedCorners
+                      .map((c) => `${c.name}: E ${c.eastingFt.toFixed(2)} ft, N ${c.northingFt.toFixed(2)} ft`)
+                      .join('\n');
+                    navigator.clipboard.writeText(text);
+                    setLastDrawnNotice('Copied all corners to clipboard!');
+                  }}
+                  className="px-2 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 text-[10px] font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-slate-800"
+                  title="Copy corner coordinates"
+                >
+                  <Copy className="w-3 h-3 text-cyan-400" />
+                  <span>Copy</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleExportCornersCSV}
+                  className="px-2 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 text-[10px] font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-slate-800"
+                  title="Export to CSV (northing,easting,label)"
+                >
+                  <Download className="w-3 h-3 text-cyan-400" />
+                  <span>CSV</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleUndoLastCorner}
+                  className="px-2 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-slate-300 text-[10px] font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-slate-800"
+                  title="Undo last corner"
+                >
+                  <Undo2 className="w-3 h-3 text-amber-400" />
+                  <span>Undo</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleClearAllCorners}
+                  className="px-2 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-rose-300 text-[10px] font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer border border-slate-800"
+                  title="Clear all extracted corners"
+                >
+                  <RotateCcw className="w-3 h-3 text-rose-400" />
+                  <span>Clear</span>
+                </button>
+              </div>
             </div>
           )}
         </div>

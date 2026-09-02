@@ -31,9 +31,11 @@ import {
   Sparkles,
   Scale,
   BookOpen,
+  FileCode,
 } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import { MapPoint, MapLine, MapDataset } from '../types';
+import { downloadCadastralDXF, downloadCadastralDWG } from '../utils/cadastralDxf';
 import {
   CadastralPlanConfig,
   CadastralPaperSize,
@@ -135,6 +137,9 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   const [inquiryLogs, setInquiryLogs] = useState<InquiryLog[]>([]);
   const [isTerminalMinimized, setIsTerminalMinimized] = useState(false);
   const [datumElevation, setDatumElevation] = useState<number>(0);
+
+  // AutoCAD DXF / DWG Export Info Dialog State (v3.1.8)
+  const [showCadExportModal, setShowCadExportModal] = useState(false);
 
   // Preview Canvas Zoom & Mobile View Fit State (v3.1.5)
   const [previewZoom, setPreviewZoom] = useState<number>(1);
@@ -1190,6 +1195,28 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     }
   };
 
+  const handleExportDXF = () => {
+    try {
+      const filename = downloadCadastralDXF(config, area, boundarySchedule);
+      setExportNotice(`AutoCAD DXF exported: ${filename}`);
+      setTimeout(() => setExportNotice(null), 4000);
+    } catch (err) {
+      console.error('DXF export error:', err);
+      setExportNotice('Failed to generate DXF file.');
+    }
+  };
+
+  const handleExportDWG = () => {
+    try {
+      const filename = downloadCadastralDWG(config, area, boundarySchedule);
+      setExportNotice(`AutoCAD Drawing (DWG Interoperability) exported: ${filename}`);
+      setTimeout(() => setExportNotice(null), 4000);
+    } catch (err) {
+      console.error('DWG export error:', err);
+      setExportNotice('Failed to generate DWG/DXF file.');
+    }
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -1409,6 +1436,26 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
             >
               <Printer className="w-3.5 h-3.5 text-amber-400" />
               <span className="hidden sm:inline">Print</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportDXF}
+              className="px-2.5 py-1 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 hover:text-cyan-200 border border-cyan-500/40 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+              title="Save as standard AutoCAD DXF (EPSG:2136 Ghana Grid survey layers)"
+            >
+              <FileCode className="w-3.5 h-3.5 text-cyan-400" />
+              <span className="hidden sm:inline">Save as DXF</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportDWG}
+              className="px-2.5 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-white border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              title="Export AutoCAD Drawing file (DWG / CAD interoperability)"
+            >
+              <Layers className="w-3.5 h-3.5 text-cyan-400" />
+              <span className="hidden sm:inline">DWG</span>
             </button>
 
             <button
@@ -1643,19 +1690,33 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               onClick={handlePrint}
-              className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center gap-2 border border-slate-700 transition-colors cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center gap-2 border border-slate-700 transition-colors cursor-pointer"
             >
-              <Printer className="w-4 h-4" /> Print / Save as PDF
+              <Printer className="w-4 h-4 text-amber-400" /> Print / Save as PDF
+            </button>
+            <button
+              onClick={handleExportDXF}
+              className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs flex items-center gap-2 shadow-lg shadow-cyan-500/25 transition-all cursor-pointer"
+              title="Save standard AutoCAD DXF with boundary, beacons, bearings, grid ticks, title block and table"
+            >
+              <FileCode className="w-4 h-4 text-slate-950" /> Save as DXF
+            </button>
+            <button
+              onClick={handleExportDWG}
+              className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-xs flex items-center gap-2 border border-cyan-500/40 transition-all cursor-pointer"
+              title="AutoCAD Drawing (DWG Interoperability) Export"
+            >
+              <Layers className="w-4 h-4 text-cyan-400" /> Save as DWG
             </button>
             <button
               onClick={handleDownloadPng}
               disabled={isExporting}
-              className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-2 shadow-lg shadow-amber-500/20 transition-all cursor-pointer disabled:opacity-50"
+              className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-2 shadow-lg shadow-amber-500/20 transition-all cursor-pointer disabled:opacity-50"
             >
-              <Download className="w-4 h-4" /> Export High-Res PNG
+              <Download className="w-4 h-4" /> Export PNG
             </button>
           </div>
         </div>

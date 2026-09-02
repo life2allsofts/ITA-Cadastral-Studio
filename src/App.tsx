@@ -531,6 +531,7 @@ export default function App() {
                 onDeletePoint={handleDeletePoint}
                 onAddLine={handleAddLineFromMap}
                 onDeleteLine={handleDeleteLineFromMap}
+                onDatasetParsed={handleDatasetParsed}
                 activeDrawTool={activeDrawTool}
                 onSelectDrawTool={(tool) => setActiveDrawTool(tool)}
                 isCoordToolOpen={isCoordToolOpen}
