@@ -24,9 +24,15 @@ import {
   Redo2,
   Lock,
   Unlock,
+  FileSpreadsheet,
+  Upload,
+  AlertTriangle,
+  CheckCircle2,
+  Sparkles,
+  Scale,
 } from 'lucide-react';
 import { toPng } from 'html-to-image';
-import { MapPoint, MapLine } from '../types';
+import { MapPoint, MapLine, MapDataset } from '../types';
 import {
   CadastralPlanConfig,
   CadastralPaperSize,
@@ -46,8 +52,13 @@ import {
   computeCadastralCanvasLayout,
   SnapTarget,
   getPaperDimensions,
+  getMapBoxDimensionsForPaper,
+  getPaperScaleRatio,
+  CADASTRAL_SCALES,
 } from '../utils/cadastralPlan';
 import { wgs84ToGhanaGrid, ghanaGridToWGS84 } from '../utils/ghanaGrid';
+import { parseCSV, inspectRawCsvRows } from '../utils/parsers';
+import { SAMPLE_GHANA_GRID_CSV } from '../data/sampleDatasets';
 import { CadastralPlanHeader } from './cadastral/CadastralPlanHeader';
 import { CadastralPlanFooter } from './cadastral/CadastralPlanFooter';
 import { CadastralPlanDataTable } from './cadastral/CadastralPlanDataTable';
@@ -67,6 +78,9 @@ interface CadastralPlanModalProps {
     northingMin: number;
     northingMax: number;
   } | null;
+  initialPaperSize?: CadastralPaperSize;
+  initialScaleRatio?: number;
+  onDatasetParsed?: (dataset: MapDataset) => void;
 }
 
 const PAPER_SIZES: { id: CadastralPaperSize; label: string; gridDesc: string; ticksDesc: string }[] = [
@@ -83,6 +97,9 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   datasetPoints,
   datasetLines,
   drawnBox,
+  initialPaperSize,
+  initialScaleRatio,
+  onDatasetParsed,
 }) => {
   const printRef = useRef<HTMLDivElement>(null);
   const [activeTab, setActiveTab] = useState<'preview' | 'details' | 'grid' | 'table'>('preview');
@@ -92,6 +109,14 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   const [customAreaText, setCustomAreaText] = useState<string | null>(null);
   const [showEditHints, setShowEditHints] = useState(true);
   const [showPaperMenu, setShowPaperMenu] = useState(false);
+
+  // CSV Import Direct Header Dialog State
+  const [showCsvImportModal, setShowCsvImportModal] = useState(false);
+  const [importCsvText, setImportCsvText] = useState<string>(SAMPLE_GHANA_GRID_CSV);
+  const [importPaperSize, setImportPaperSize] = useState<CadastralPaperSize>(initialPaperSize || 'A4');
+  const [importScaleRatio, setImportScaleRatio] = useState<number>(initialScaleRatio || 2500);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importSuccess, setImportSuccess] = useState<string | null>(null);
 
   // Inquiry tool state
   const [inquiryMode, setInquiryMode] = useState<InquiryMode>('none');
@@ -359,15 +384,18 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       ];
     }
 
-    const gridBox = drawnBox || computeAutoGridIntersection(initialBeacons, 1000);
+    const targetInitPaper = initialPaperSize || 'A4';
+    const targetInitScale = initialScaleRatio || 2500;
+    const targetInitInterval = getGridIntervalForScale(targetInitScale);
+    const gridBox = drawnBox || computeGridBoundsForPaperAndScale(initialBeacons, targetInitPaper, targetInitScale, targetInitInterval);
 
     return {
       title: 'PLAN OF LAND',
       clientNames: 'WILLIAM APPIAGYEI AND HANNAH ASIEDUAA BOATENG',
       legendDescription: 'Shewn Edged Pink',
-      scaleText: 'Scale 1 : 2500',
-      scaleRatio: 2500,
-      paperSize: 'A4',
+      scaleText: `Scale 1 : ${targetInitScale.toLocaleString()}`,
+      scaleRatio: targetInitScale,
+      paperSize: targetInitPaper,
       orientation: 'portrait',
       locality: 'NEW NINGO',
       district: 'Ni.P.D.A.',
@@ -387,7 +415,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       eastingMax: gridBox.eastingMax,
       northingMin: gridBox.northingMin,
       northingMax: gridBox.northingMax,
-      gridInterval: 1000,
+      gridInterval: targetInitInterval,
       beacons: initialBeacons,
       tieLines: [
         {
@@ -466,9 +494,21 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         };
       }
 
-      const autoGrid = computeAutoGridIntersection(beacons, config.gridInterval);
+      const targetPaper = initialPaperSize || config.paperSize || 'A4';
+      const targetScale = initialScaleRatio || config.scaleRatio || 2500;
+      const targetInterval = getGridIntervalForScale(targetScale);
+      const autoGrid = computeGridBoundsForPaperAndScale(
+        beacons,
+        targetPaper,
+        targetScale,
+        targetInterval
+      );
       setConfig((prev) => ({
         ...prev,
+        paperSize: targetPaper,
+        scaleRatio: targetScale,
+        scaleText: `Scale 1 : ${targetScale.toLocaleString()}`,
+        gridInterval: targetInterval,
         beacons,
         tieLines: controlPt ? tieLines : prev.tieLines,
         eastingMin: autoGrid.eastingMin,
@@ -477,7 +517,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         northingMax: autoGrid.northingMax,
       }));
     }
-  }, [isOpen, drawnBox, datasetPoints]);
+  }, [isOpen, drawnBox, datasetPoints, initialPaperSize, initialScaleRatio]);
 
   const area = calculateParcelArea(config.beacons);
   const boundarySchedule = generateBoundarySchedule(config.beacons);
@@ -511,7 +551,39 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         setHistory((h) => [...h.slice(-35), prev]);
         setFuture([]);
       }
-      return { ...prev, ...updated };
+
+      let nextConfig = { ...prev, ...updated };
+
+      // If paper size or scale changed and grid is not locked, automatically recalculate grid bounds so it fits the new paper size
+      if (
+        (updated.paperSize && updated.paperSize !== prev.paperSize) ||
+        (updated.scaleRatio && updated.scaleRatio !== prev.scaleRatio)
+      ) {
+        if (!prev.isGridLocked) {
+          const targetPaper = updated.paperSize || prev.paperSize || 'A4';
+          const targetScale = updated.scaleRatio || prev.scaleRatio || 2500;
+          const targetInterval = updated.gridInterval || prev.gridInterval || getGridIntervalForScale(targetScale);
+          const autoGrid = computeGridBoundsForPaperAndScale(
+            prev.beacons,
+            targetPaper,
+            targetScale,
+            targetInterval
+          );
+          nextConfig = {
+            ...nextConfig,
+            paperSize: targetPaper,
+            scaleRatio: targetScale,
+            scaleText: `Scale 1 : ${targetScale.toLocaleString()}`,
+            gridInterval: targetInterval,
+            eastingMin: autoGrid.eastingMin,
+            eastingMax: autoGrid.eastingMax,
+            northingMin: autoGrid.northingMin,
+            northingMax: autoGrid.northingMax,
+          };
+        }
+      }
+
+      return nextConfig;
     });
   }, []);
 
@@ -710,6 +782,120 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     row.customValues = { ...(row.customValues || {}), [colId]: value };
   };
 
+  // CSV Import Direct Handler inside Cadastral Plan Generator
+  const handleApplyCsvImport = () => {
+    try {
+      setImportError(null);
+      if (!importCsvText.trim()) {
+        setImportError('Please enter or upload CSV data.');
+        return;
+      }
+
+      const parsedDataset = parseCSV(importCsvText, 'Imported Survey Plan Data', {
+        connectionMode: 'polygon',
+      });
+
+      if (parsedDataset.points.length < 3) {
+        setImportError('At least 3 boundary corner points are required to generate a cadastral plan.');
+        return;
+      }
+
+      // Exclude points designated as closure control point from plot corner beacons & table
+      const closurePt = parsedDataset.points.find((p) => p.group === 'Closure Control Point');
+      const controlPt = parsedDataset.points.find((p) => p.group === 'Control Point (Base)');
+
+      let cornerPoints = parsedDataset.points.filter(
+        (p) => p.group !== 'Control Point (Base)' && p.group !== 'Closure Control Point'
+      );
+      if (cornerPoints.length < 3) {
+        cornerPoints = parsedDataset.points.filter((p) => p.group !== 'Closure Control Point');
+      }
+
+      const beacons: BeaconEntry[] = cornerPoints.map((p, idx) => {
+        const ghana = p.eastingFt && p.northingFt ? { eastingFt: p.eastingFt, northingFt: p.northingFt } : wgs84ToGhanaGrid(p.lat, p.lon);
+        return {
+          id: p.id,
+          name: p.name.includes('/') || p.name.includes('SGGA') ? p.name : `SGGA.C3335/26/${idx + 1}`,
+          lat: p.lat,
+          lon: p.lon,
+          eastingFt: ghana.eastingFt,
+          northingFt: ghana.northingFt,
+        };
+      });
+
+      // Calculate Tie Line from Control Point (if provided) to First Corner Beacon
+      const tieLines = [...(config.tieLines || [])];
+      if (controlPt && beacons.length > 0) {
+        const ctrlGhana = controlPt.eastingFt && controlPt.northingFt ? { eastingFt: controlPt.eastingFt, northingFt: controlPt.northingFt } : wgs84ToGhanaGrid(controlPt.lat, controlPt.lon);
+        const firstB = beacons[0];
+        const bearingDist = calculateBearingAndDistance(
+          ctrlGhana.eastingFt,
+          ctrlGhana.northingFt,
+          firstB.eastingFt,
+          firstB.northingFt
+        );
+
+        tieLines[0] = {
+          id: 'tie_1',
+          beaconFrom: controlPt.name,
+          northingX: ctrlGhana.northingFt,
+          eastingY: ctrlGhana.eastingFt,
+          bearingDeg: bearingDist.bearingDeg,
+          bearingMin: bearingDist.bearingMin,
+          distanceFt: bearingDist.distanceFt,
+          beaconTo: firstB.name,
+        };
+      }
+
+      const targetInterval = getGridIntervalForScale(importScaleRatio);
+      const autoGrid = computeGridBoundsForPaperAndScale(
+        beacons,
+        importPaperSize,
+        importScaleRatio,
+        targetInterval
+      );
+
+      handleUpdateConfig({
+        paperSize: importPaperSize,
+        scaleRatio: importScaleRatio,
+        scaleText: `Scale 1 : ${importScaleRatio.toLocaleString()}`,
+        gridInterval: targetInterval,
+        beacons,
+        tieLines: controlPt ? tieLines : config.tieLines,
+        eastingMin: autoGrid.eastingMin,
+        eastingMax: autoGrid.eastingMax,
+        northingMin: autoGrid.northingMin,
+        northingMax: autoGrid.northingMax,
+        layoutShiftX: 0,
+        layoutShiftY: 0,
+        tablePosition: undefined,
+        northArrowPosition: undefined,
+      });
+
+      onDatasetParsed?.(parsedDataset);
+      setImportSuccess(`Successfully imported ${beacons.length} beacons onto ${importPaperSize} Canvas!`);
+      setTimeout(() => {
+        setShowCsvImportModal(false);
+        setImportSuccess(null);
+      }, 700);
+    } catch (err: any) {
+      setImportError(err.message || 'Failed to parse CSV coordinates.');
+    }
+  };
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const text = event.target?.result as string;
+      if (text) {
+        setImportCsvText(text);
+      }
+    };
+    reader.readAsText(file);
+  };
+
   // INQUIRY TOOL HANDLERS
   const addInquiryLog = (type: InquiryMode, title: string, content: string, details?: string) => {
     const newLog: InquiryLog = {
@@ -724,8 +910,10 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   };
 
   // Map canvas coordinate projection helpers for Inquiry tool clicks
-  const mapBoxWidth = 520;
-  const mapBoxHeight = 560;
+  const { mapBoxWidth, mapBoxHeight, scaleFactor } = useMemo(
+    () => getMapBoxDimensionsForPaper(config.paperSize),
+    [config.paperSize]
+  );
   const layoutShiftX = config.layoutShiftX || 0;
   const layoutShiftY = config.layoutShiftY || 0;
   const baseMarginTop = config.gridMarginTop !== undefined ? config.gridMarginTop : 100;
@@ -748,7 +936,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   // Isotropic square grid layout computation
   const layout = useMemo(() => {
     return computeCadastralCanvasLayout(config, gridInfo, mapBoxWidth, mapBoxHeight);
-  }, [config, gridInfo]);
+  }, [config, gridInfo, mapBoxWidth, mapBoxHeight]);
 
   const {
     gridLeft,
@@ -1173,8 +1361,23 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
             </div>
           </div>
 
-          {/* Right: Quick Action Tools (Print, Export, Close) */}
+          {/* Right: Quick Action Tools (Import CSV, Print, Export, Close) */}
           <div className="flex items-center gap-1.5">
+            {/* Quick CSV Import Trigger */}
+            <button
+              type="button"
+              onClick={() => {
+                setImportPaperSize(config.paperSize || 'A4');
+                setImportScaleRatio(config.scaleRatio || 2500);
+                setShowCsvImportModal(true);
+              }}
+              className="px-2.5 py-1 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 hover:text-emerald-200 border border-emerald-500/40 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+              title="Import survey coordinates directly from CSV without leaving Cadastral Plan"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Import CSV</span>
+            </button>
+
             <button
               type="button"
               onClick={handlePrint}
@@ -1322,11 +1525,17 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                   style={{
                     width: `${paperDim.previewWidthPx}px`,
                     height: `${paperDim.previewHeightPx}px`,
+                    padding: `${Math.round(24 * scaleFactor)}px`,
                   }}
-                  className="bg-white text-black font-serif p-6 shadow-2xl relative select-none border border-neutral-300 box-border flex flex-col justify-between"
+                  className="bg-white text-black font-serif shadow-2xl relative select-none border border-neutral-300 box-border flex flex-col justify-between"
                 >
                   {/* 1. Master Outer Border with Crisp 2.5px Neatline & Clean Intersecting Margins */}
-                  <div className="border-[2.5px] border-black w-full h-full flex flex-col justify-between box-border relative">
+                  <div
+                    style={{
+                      borderWidth: `${Math.max(2, Math.round(2.5 * scaleFactor))}px`,
+                    }}
+                    className="border-black w-full h-full flex flex-col justify-between box-border relative"
+                  >
                     {/* Header: Title, Client, Scale, Area, Locality/District/Region */}
                     <CadastralPlanHeader
                       config={config}
@@ -1428,6 +1637,171 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Direct CSV Import Modal Dialog */}
+      {showCsvImportModal && (
+        <div className="fixed inset-0 z-[1000002] flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm"
+            onClick={() => setShowCsvImportModal(false)}
+          />
+          <div className="relative w-full max-w-2xl bg-slate-900 border border-slate-700 rounded-3xl p-6 shadow-2xl z-10 flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-slate-800 pb-4 mb-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
+                  <FileSpreadsheet className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="text-base font-extrabold text-white">Import Survey CSV to Plan</h3>
+                  <p className="text-xs text-slate-400">
+                    Paste or upload CSV survey coordinates. Automatically calculates boundary schedule, tie lines, and grid.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCsvImportModal(false)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="flex-1 overflow-y-auto space-y-4 pr-1">
+              {importError && (
+                <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+                  <span>{importError}</span>
+                </div>
+              )}
+
+              {importSuccess && (
+                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+                  <span>{importSuccess}</span>
+                </div>
+              )}
+
+              {/* CSV Upload & Textarea */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-slate-300">Survey CSV / Coordinate Text</label>
+                  <div className="flex items-center gap-2">
+                    <label className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-[11px] font-semibold rounded-lg border border-slate-700 cursor-pointer flex items-center gap-1 transition-colors">
+                      <Upload className="w-3 h-3 text-emerald-400" />
+                      <span>Choose CSV File</span>
+                      <input
+                        type="file"
+                        accept=".csv,.txt,.tsv"
+                        onChange={handleFileUpload}
+                        className="hidden"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setImportCsvText(SAMPLE_GHANA_GRID_CSV)}
+                      className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-amber-300 text-[11px] font-semibold rounded-lg border border-slate-700 cursor-pointer transition-colors"
+                    >
+                      Load Sample
+                    </button>
+                  </div>
+                </div>
+                <textarea
+                  rows={7}
+                  value={importCsvText}
+                  onChange={(e) => setImportCsvText(e.target.value)}
+                  placeholder="name,easting,northing,description..."
+                  className="w-full bg-slate-950 border border-slate-800 rounded-2xl p-3 font-mono text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
+                />
+              </div>
+
+              {/* Target Paper Size & Scale Options */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                {/* Paper Size Selector */}
+                <div className="bg-slate-950 border border-slate-800 rounded-2xl p-3 space-y-2">
+                  <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                    <Compass className="w-3.5 h-3.5 text-amber-400" /> Target Paper Format
+                  </label>
+                  <div className="grid grid-cols-5 gap-1">
+                    {PAPER_SIZES.map((p) => {
+                      const isSel = importPaperSize === p.id;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => setImportPaperSize(p.id)}
+                          className={`py-1.5 px-1 rounded-xl text-center border text-xs font-bold transition-all cursor-pointer ${
+                            isSel
+                              ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-sm'
+                              : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-800'
+                          }`}
+                        >
+                          <div>{p.id}</div>
+                          <div className={`text-[8px] font-normal ${isSel ? 'text-slate-900' : 'text-slate-400'}`}>
+                            {p.id === 'A4' ? '1×1' : p.id === 'A3' ? '2×2' : p.id === 'A2' ? '3×3' : p.id === 'A1' ? '5×5' : '7×7'}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Scale Ratio Selector */}
+                <div className="bg-slate-950 border border-slate-800 rounded-2xl p-3 space-y-2">
+                  <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                    <Scale className="w-3.5 h-3.5 text-emerald-400" /> Cadastral Scale Ratio
+                  </label>
+                  <div className="grid grid-cols-4 gap-1">
+                    {[
+                      { label: '1:1,250', val: 1250 },
+                      { label: '1:2,500', val: 2500 },
+                      { label: '1:5,000', val: 5000 },
+                      { label: '1:10,000', val: 10000 },
+                    ].map((sc) => {
+                      const isSel = importScaleRatio === sc.val;
+                      return (
+                        <button
+                          key={sc.val}
+                          type="button"
+                          onClick={() => setImportScaleRatio(sc.val)}
+                          className={`py-1.5 px-1 rounded-xl text-center border text-[11px] font-bold font-mono transition-all cursor-pointer ${
+                            isSel
+                              ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow-sm'
+                              : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-800'
+                          }`}
+                        >
+                          {sc.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Footer Buttons */}
+            <div className="border-t border-slate-800 pt-4 mt-4 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setShowCsvImportModal(false)}
+                className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleApplyCsvImport}
+                className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 text-xs font-extrabold shadow-lg shadow-emerald-500/20 flex items-center gap-2 transition-all cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4" />
+                <span>Import & Fit to {importPaperSize} Plan</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

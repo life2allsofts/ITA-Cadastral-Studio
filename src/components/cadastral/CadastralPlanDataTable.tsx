@@ -8,6 +8,7 @@ import {
   formatDistanceCustom,
   formatBearingDMS,
   formatDistanceFt,
+  getPaperScaleRatio,
 } from '../../utils/cadastralPlan';
 
 interface CadastralPlanDataTableProps {
@@ -43,6 +44,7 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
   const [showFormatMenu, setShowFormatMenu] = useState(false);
   const [isCompactWidth, setIsCompactWidth] = useState(false);
 
+  const sf = getPaperScaleRatio(config.paperSize);
   const distanceDecimals = config.tableDistanceDecimals !== undefined ? config.tableDistanceDecimals : 2;
   const bearingFormat = config.tableBearingFormat || 'dms';
 
@@ -59,28 +61,42 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
   // Dynamic automatic font and padding scaling to fit comfortably without overflowing
   const fontSizeStyle = useMemo(() => {
     if (totalColumns >= 9 || totalRows >= 9) {
-      return { fontSize: '6.5px', lineHeight: '1.15', padding: '1px 2px' };
+      return {
+        fontSize: `${(6.5 * sf).toFixed(1)}px`,
+        lineHeight: '1.15',
+        padding: `${(1 * sf).toFixed(1)}px ${(2 * sf).toFixed(1)}px`,
+      };
     }
     if (totalColumns >= 8 || totalRows >= 7) {
-      return { fontSize: '7px', lineHeight: '1.2', padding: '2px 3px' };
+      return {
+        fontSize: `${(7 * sf).toFixed(1)}px`,
+        lineHeight: '1.2',
+        padding: `${(2 * sf).toFixed(1)}px ${(3 * sf).toFixed(1)}px`,
+      };
     }
-    return { fontSize: '7.5px', lineHeight: '1.25', padding: '2.5px 4px' };
-  }, [totalColumns, totalRows]);
+    return {
+      fontSize: `${(7.5 * sf).toFixed(1)}px`,
+      lineHeight: '1.25',
+      padding: `${(2.5 * sf).toFixed(1)}px ${(4 * sf).toFixed(1)}px`,
+    };
+  }, [totalColumns, totalRows, sf]);
 
   // Position: either custom moved {x, y} or default top centered (x: 25, y: 6)
-  const curPos = config.tablePosition || { x: 25, y: 6 };
+  const curPos = config.tablePosition || { x: 25 * sf, y: 6 * sf };
   const posStyle: React.CSSProperties = config.tablePosition
     ? {
         position: 'absolute',
         left: `${config.tablePosition.x}px`,
         top: `${config.tablePosition.y}px`,
         transform: 'none',
+        width: `${Math.round((isCompactWidth ? 380 : 480) * sf)}px`,
       }
     : {
         position: 'absolute',
-        top: '6px',
+        top: `${Math.round(6 * sf)}px`,
         left: '50%',
         transform: 'translateX(-50%)',
+        width: `${Math.round((isCompactWidth ? 380 : 480) * sf)}px`,
       };
 
   const handleNudge = (dx: number, dy: number, e: React.MouseEvent) => {

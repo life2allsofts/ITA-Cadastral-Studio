@@ -353,6 +353,45 @@ export function getGridCellCountForPaperSize(paperSize: CadastralPaperSize = 'A4
 }
 
 /**
+ * Dimensions and scaling factor for the Cadastral Map SVG Canvas inside the sheet layout for each standard paper size
+ */
+export function getMapBoxDimensionsForPaper(paperSize: CadastralPaperSize = 'A4'): {
+  mapBoxWidth: number;
+  mapBoxHeight: number;
+  scaleFactor: number;
+} {
+  switch (paperSize) {
+    case 'A3':
+      return { mapBoxWidth: 960, mapBoxHeight: 900, scaleFactor: 1.414 };
+    case 'A2':
+      return { mapBoxWidth: 1400, mapBoxHeight: 1300, scaleFactor: 2.0 };
+    case 'A1':
+      return { mapBoxWidth: 2000, mapBoxHeight: 1880, scaleFactor: 2.828 };
+    case 'A0':
+      return { mapBoxWidth: 2860, mapBoxHeight: 2700, scaleFactor: 4.0 };
+    case 'A4':
+    default:
+      return { mapBoxWidth: 640, mapBoxHeight: 600, scaleFactor: 1.0 };
+  }
+}
+
+export function getPaperScaleRatio(paperSize: CadastralPaperSize = 'A4'): number {
+  switch (paperSize) {
+    case 'A3':
+      return 1.414;
+    case 'A2':
+      return 2.0;
+    case 'A1':
+      return 2.828;
+    case 'A0':
+      return 4.0;
+    case 'A4':
+    default:
+      return 1.0;
+  }
+}
+
+/**
  * Compute all grid lines and crosshairs based on specified starting/ending eastings & northings.
  * Allows full manual control or automatic calculation.
  */
@@ -686,19 +725,22 @@ export interface CadastralCanvasLayout {
 export function computeCadastralCanvasLayout(
   config: CadastralPlanConfig,
   gridInfo: GridLinesResult,
-  mapBoxWidth = 520,
-  mapBoxHeight = 560
+  mapBoxWidth = 640,
+  mapBoxHeight = 600
 ): CadastralCanvasLayout {
-  const layoutShiftX = config.layoutShiftX || 0;
-  const layoutShiftY = config.layoutShiftY || 0;
+  const paper = config.paperSize || 'A4';
+  const scaleFactor = getPaperScaleRatio(paper);
 
-  const baseMarginTop = config.gridMarginTop !== undefined ? config.gridMarginTop : 90;
-  const baseMarginBottom = config.gridMarginBottom !== undefined ? config.gridMarginBottom : 40;
-  const baseMarginLeft = config.gridMarginLeft !== undefined ? config.gridMarginLeft : 60;
-  const baseMarginRight = config.gridMarginRight !== undefined ? config.gridMarginRight : 60;
+  const layoutShiftX = (config.layoutShiftX || 0) * scaleFactor;
+  const layoutShiftY = (config.layoutShiftY || 0) * scaleFactor;
 
-  const availW = Math.max(120, mapBoxWidth - baseMarginLeft - baseMarginRight);
-  const availH = Math.max(120, mapBoxHeight - baseMarginTop - baseMarginBottom);
+  const baseMarginTop = (config.gridMarginTop !== undefined ? config.gridMarginTop : 90) * scaleFactor;
+  const baseMarginBottom = (config.gridMarginBottom !== undefined ? config.gridMarginBottom : 40) * scaleFactor;
+  const baseMarginLeft = (config.gridMarginLeft !== undefined ? config.gridMarginLeft : 60) * scaleFactor;
+  const baseMarginRight = (config.gridMarginRight !== undefined ? config.gridMarginRight : 60) * scaleFactor;
+
+  const availW = Math.max(100 * scaleFactor, mapBoxWidth - baseMarginLeft - baseMarginRight);
+  const availH = Math.max(100 * scaleFactor, mapBoxHeight - baseMarginTop - baseMarginBottom);
 
   const totalCellsX = Math.max(1, gridInfo.totalCellsX);
   const totalCellsY = Math.max(1, gridInfo.totalCellsY);

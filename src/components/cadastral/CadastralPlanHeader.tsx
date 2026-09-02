@@ -1,6 +1,6 @@
 import React from 'react';
 import { InlineText } from './InlineText';
-import { CadastralPlanConfig } from '../../utils/cadastralPlan';
+import { CadastralPlanConfig, getPaperScaleRatio } from '../../utils/cadastralPlan';
 
 interface CadastralPlanHeaderProps {
   config: CadastralPlanConfig;
@@ -19,11 +19,23 @@ export const CadastralPlanHeader: React.FC<CadastralPlanHeaderProps> = ({
   onUpdateAreaText,
   calculatedAreaText,
 }) => {
+  const sf = getPaperScaleRatio(config.paperSize);
+  const borderThick = Math.max(2, Math.round(2 * sf));
+
   return (
     <>
       {/* Plan Title & Client Header Section */}
-      <div className="border-b-[2px] border-black p-2.5 text-center flex-shrink-0">
-        <h1 className="text-base sm:text-lg font-black uppercase tracking-widest font-serif leading-tight">
+      <div
+        style={{
+          borderBottomWidth: `${borderThick}px`,
+          padding: `${Math.round(8 * sf)}px ${Math.round(10 * sf)}px`,
+        }}
+        className="border-black text-center flex-shrink-0"
+      >
+        <h1
+          style={{ fontSize: `${Math.round(18 * sf)}px`, letterSpacing: `${Math.round(2 * sf)}px` }}
+          className="font-black uppercase font-serif leading-tight text-neutral-950"
+        >
           <InlineText
             value={config.title}
             onChange={(val) => onUpdateConfig({ title: val })}
@@ -32,7 +44,10 @@ export const CadastralPlanHeader: React.FC<CadastralPlanHeaderProps> = ({
           />
         </h1>
 
-        <div className="text-xs sm:text-sm font-semibold uppercase tracking-wider font-serif mt-0.5">
+        <div
+          style={{ fontSize: `${Math.round(13 * sf)}px`, marginTop: `${Math.round(2 * sf)}px` }}
+          className="font-semibold uppercase font-serif text-neutral-900"
+        >
           for{' '}
           <InlineText
             value={config.clientNames}
@@ -42,7 +57,10 @@ export const CadastralPlanHeader: React.FC<CadastralPlanHeaderProps> = ({
           />
         </div>
 
-        <div className="text-xs italic font-serif mt-0.5 text-neutral-800">
+        <div
+          style={{ fontSize: `${Math.round(11 * sf)}px`, marginTop: `${Math.round(2 * sf)}px` }}
+          className="italic font-serif text-neutral-800"
+        >
           —{' '}
           <InlineText
             value={config.legendDescription}
@@ -54,7 +72,17 @@ export const CadastralPlanHeader: React.FC<CadastralPlanHeaderProps> = ({
         </div>
 
         {/* Scale & Computed Area Bar */}
-        <div className="flex items-center justify-between mt-1.5 pt-1 px-2 text-xs font-serif border-t border-neutral-400">
+        <div
+          style={{
+            fontSize: `${Math.round(11 * sf)}px`,
+            marginTop: `${Math.round(6 * sf)}px`,
+            paddingTop: `${Math.round(4 * sf)}px`,
+            paddingLeft: `${Math.round(8 * sf)}px`,
+            paddingRight: `${Math.round(8 * sf)}px`,
+            borderTopWidth: `${Math.max(1, Math.round(1 * sf))}px`,
+          }}
+          className="flex items-center justify-between font-serif border-neutral-400"
+        >
           <div className="font-bold">
             <InlineText
               value={config.scaleText}
@@ -76,10 +104,30 @@ export const CadastralPlanHeader: React.FC<CadastralPlanHeaderProps> = ({
       </div>
 
       {/* Locality / District / Region Header Grid with Crisp Edge-to-Edge Divider Intersections */}
-      <div className="grid grid-cols-3 text-center border-b-[2px] border-black text-xs font-serif divide-x-[2px] divide-black flex-shrink-0">
-        <div className="py-1 px-2">
-          <div className="font-bold uppercase tracking-wider text-[9.5px]">LOCALITY</div>
-          <div className="font-serif font-semibold text-xs sm:text-sm uppercase mt-0.5">
+      <div
+        style={{
+          borderBottomWidth: `${borderThick}px`,
+          fontSize: `${Math.round(12 * sf)}px`,
+        }}
+        className="grid grid-cols-3 text-center border-black font-serif flex-shrink-0 divide-black"
+      >
+        <div
+          style={{
+            padding: `${Math.round(4 * sf)}px ${Math.round(8 * sf)}px`,
+            borderRightWidth: `${borderThick}px`,
+          }}
+          className="border-black"
+        >
+          <div
+            style={{ fontSize: `${Math.round(9.5 * sf)}px` }}
+            className="font-bold uppercase tracking-wider text-neutral-700"
+          >
+            LOCALITY
+          </div>
+          <div
+            style={{ fontSize: `${Math.round(13 * sf)}px`, marginTop: `${Math.round(2 * sf)}px` }}
+            className="font-serif font-semibold uppercase text-neutral-950"
+          >
             <InlineText
               value={config.locality}
               onChange={(val) => onUpdateConfig({ locality: val })}
@@ -88,9 +136,23 @@ export const CadastralPlanHeader: React.FC<CadastralPlanHeaderProps> = ({
             />
           </div>
         </div>
-        <div className="py-1 px-2">
-          <div className="font-bold uppercase tracking-wider text-[9.5px]">DISTRICT</div>
-          <div className="font-serif font-semibold text-xs sm:text-sm uppercase mt-0.5">
+        <div
+          style={{
+            padding: `${Math.round(4 * sf)}px ${Math.round(8 * sf)}px`,
+            borderRightWidth: `${borderThick}px`,
+          }}
+          className="border-black"
+        >
+          <div
+            style={{ fontSize: `${Math.round(9.5 * sf)}px` }}
+            className="font-bold uppercase tracking-wider text-neutral-700"
+          >
+            DISTRICT
+          </div>
+          <div
+            style={{ fontSize: `${Math.round(13 * sf)}px`, marginTop: `${Math.round(2 * sf)}px` }}
+            className="font-serif font-semibold uppercase text-neutral-950"
+          >
             <InlineText
               value={config.district}
               onChange={(val) => onUpdateConfig({ district: val })}
@@ -99,9 +161,21 @@ export const CadastralPlanHeader: React.FC<CadastralPlanHeaderProps> = ({
             />
           </div>
         </div>
-        <div className="py-1 px-2">
-          <div className="font-bold uppercase tracking-wider text-[9.5px]">REGION</div>
-          <div className="font-serif font-semibold text-xs sm:text-sm uppercase mt-0.5">
+        <div
+          style={{
+            padding: `${Math.round(4 * sf)}px ${Math.round(8 * sf)}px`,
+          }}
+        >
+          <div
+            style={{ fontSize: `${Math.round(9.5 * sf)}px` }}
+            className="font-bold uppercase tracking-wider text-neutral-700"
+          >
+            REGION
+          </div>
+          <div
+            style={{ fontSize: `${Math.round(13 * sf)}px`, marginTop: `${Math.round(2 * sf)}px` }}
+            className="font-serif font-semibold uppercase text-neutral-950"
+          >
             <InlineText
               value={config.region}
               onChange={(val) => onUpdateConfig({ region: val })}

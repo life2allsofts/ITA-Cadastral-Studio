@@ -1,6 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { InlineText } from './InlineText';
-import { CadastralPlanConfig } from '../../utils/cadastralPlan';
+import { CadastralPlanConfig, getPaperScaleRatio } from '../../utils/cadastralPlan';
 import { GripVertical, RotateCcw, Maximize2 } from 'lucide-react';
 
 interface CadastralPlanFooterProps {
@@ -18,6 +18,9 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
   const [resizingDivider, setResizingDivider] = useState<1 | 2 | null>(null);
   const [dragStartX, setDragStartX] = useState<number>(0);
   const [initialWidths, setInitialWidths] = useState<[number, number, number]>([38, 36, 26]);
+
+  const sf = getPaperScaleRatio(config.paperSize);
+  const borderThick = Math.max(2, Math.round(2.5 * sf));
 
   // Current column widths (percentages: Column 1, Column 2 (Approved Seal), Column 3)
   // Default has Column 2 expanded to the right: [38, 36, 26]
@@ -134,15 +137,29 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
       {/* Main Footer 3-Column Layout */}
       <div
         ref={containerRef}
-        className="flex border-t-[2.5px] border-black text-xs font-serif min-h-[140px] flex-shrink-0 relative select-text"
+        style={{
+          borderTopWidth: `${borderThick}px`,
+          minHeight: `${Math.round(140 * sf)}px`,
+        }}
+        className="flex border-black font-serif flex-shrink-0 relative select-text"
       >
         {/* Column 1: Licensed Surveyor Declaration Block */}
         <div
-          style={{ width: `${columnWidths[0]}%` }}
-          className="p-2 border-r-[2.5px] border-black flex flex-col justify-between relative overflow-hidden"
+          style={{
+            width: `${columnWidths[0]}%`,
+            borderRightWidth: `${borderThick}px`,
+            padding: `${Math.round(8 * sf)}px`,
+          }}
+          className="border-black flex flex-col justify-between relative overflow-hidden"
         >
           {/* Declaration Statement (Every single word/field is editable) */}
-          <div className="text-[9.5px] leading-snug text-justify text-neutral-900 font-serif">
+          <div
+            style={{
+              fontSize: `${Math.round(9.5 * sf)}px`,
+              lineHeight: 1.35,
+            }}
+            className="text-justify text-neutral-950 font-serif"
+          >
             <InlineText
               value={config.surveyorDeclarationPrefix || 'I,'}
               onChange={(val) => onUpdateConfig({ surveyorDeclarationPrefix: val })}
@@ -157,7 +174,7 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
                 isEditingGlobal={showEditHints}
               />
             </span>{' '}
-            <span className="font-mono text-[9px]">
+            <span style={{ fontSize: `${Math.round(9 * sf)}px` }} className="font-mono">
               <InlineText
                 value={config.surveyorDots || '...........................'}
                 onChange={(val) => onUpdateConfig({ surveyorDots: val })}
@@ -178,8 +195,11 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
           </div>
 
           {/* Surveyor Signature & Number (Fully Editable) */}
-          <div className="pt-2">
-            <div className="text-[10px] font-mono text-neutral-800 text-right pr-2">
+          <div style={{ paddingTop: `${Math.round(6 * sf)}px` }}>
+            <div
+              style={{ fontSize: `${Math.round(10 * sf)}px`, paddingRight: `${Math.round(8 * sf)}px` }}
+              className="font-mono text-neutral-800 text-right"
+            >
               <InlineText
                 value={config.surveyorSignLine || '...................................................'}
                 onChange={(val) => onUpdateConfig({ surveyorSignLine: val })}
@@ -187,7 +207,13 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
                 isEditingGlobal={showEditHints}
               />
             </div>
-            <div className="flex items-center justify-between text-[9px] uppercase font-bold text-neutral-900 mt-0.5">
+            <div
+              style={{
+                fontSize: `${Math.round(9 * sf)}px`,
+                marginTop: `${Math.round(2 * sf)}px`,
+              }}
+              className="flex items-center justify-between uppercase font-bold text-neutral-900"
+            >
               <div>
                 <InlineText
                   value={config.surveyorDateLabel || 'DATE.'}
@@ -235,13 +261,18 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
 
         {/* Column 2: Approved Seal Official Stamping Box (Clean, empty, expanded to the right) */}
         <div
-          style={{ width: `${columnWidths[1]}%` }}
-          className="p-2 border-r-[2.5px] border-black flex flex-col items-center justify-center relative select-none"
+          style={{
+            width: `${columnWidths[1]}%`,
+            borderRightWidth: `${borderThick}px`,
+            padding: `${Math.round(8 * sf)}px`,
+          }}
+          className="border-black flex flex-col items-center justify-center relative select-none"
         >
-          {/* Completely empty area inside for real physical official seal upon submission.
-              If the surveyor desires, they can double-click to add optional seal notes. */}
           {config.approvedSealText ? (
-            <div className="text-[9px] font-serif text-neutral-800 text-center">
+            <div
+              style={{ fontSize: `${Math.round(9 * sf)}px` }}
+              className="font-serif text-neutral-800 text-center"
+            >
               <InlineText
                 value={config.approvedSealText}
                 onChange={(val) => onUpdateConfig({ approvedSealText: val })}
@@ -251,7 +282,10 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
           ) : (
             <div className="w-full h-full flex items-center justify-center">
               {showEditHints && (
-                <span className="no-print text-[8px] text-neutral-300 italic font-mono select-none">
+                <span
+                  style={{ fontSize: `${Math.round(8 * sf)}px` }}
+                  className="no-print text-neutral-300 italic font-mono select-none"
+                >
                   (Approved Seal Area - Clean for Official Stamping)
                 </span>
               )}
@@ -272,11 +306,21 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
 
         {/* Column 3: Regional Surveyor Endorsement & Approval Block */}
         <div
-          style={{ width: `${columnWidths[2]}%` }}
-          className="p-2 flex flex-col justify-between relative overflow-hidden"
+          style={{
+            width: `${columnWidths[2]}%`,
+            padding: `${Math.round(8 * sf)}px`,
+          }}
+          className="flex flex-col justify-between relative overflow-hidden"
         >
           {/* Top Approval Header (Fully Editable) */}
-          <div className="text-[9.5px] font-black uppercase tracking-wider text-neutral-900 border-b border-black pb-1 text-center">
+          <div
+            style={{
+              fontSize: `${Math.round(9.5 * sf)}px`,
+              paddingBottom: `${Math.round(4 * sf)}px`,
+              borderBottomWidth: `${Math.max(1, Math.round(1 * sf))}px`,
+            }}
+            className="font-black uppercase tracking-wider text-neutral-900 border-black text-center"
+          >
             <InlineText
               value={config.approvedHeaderText || 'APPROVED'}
               onChange={(val) => onUpdateConfig({ approvedHeaderText: val })}
@@ -286,8 +330,11 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
           </div>
 
           {/* Approval Signature Line & Position Subtitle (Fully Editable) */}
-          <div className="pt-4 flex flex-col items-center text-center">
-            <div className="text-[10px] font-mono text-neutral-800 w-full text-center">
+          <div style={{ paddingTop: `${Math.round(12 * sf)}px` }} className="flex flex-col items-center text-center">
+            <div
+              style={{ fontSize: `${Math.round(10 * sf)}px` }}
+              className="font-mono text-neutral-800 w-full text-center"
+            >
               <InlineText
                 value={config.regionalSignLine || '...................................................'}
                 onChange={(val) => onUpdateConfig({ regionalSignLine: val })}
@@ -295,7 +342,13 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
                 isEditingGlobal={showEditHints}
               />
             </div>
-            <div className="text-[8.5px] font-bold uppercase tracking-wider text-neutral-900 mt-0.5">
+            <div
+              style={{
+                fontSize: `${Math.round(8.5 * sf)}px`,
+                marginTop: `${Math.round(2 * sf)}px`,
+              }}
+              className="font-bold uppercase tracking-wider text-neutral-900"
+            >
               <InlineText
                 value={config.forDirectorTitle || 'FOR: DIRECTOR OF SURVEYS'}
                 onChange={(val) => onUpdateConfig({ forDirectorTitle: val })}
@@ -303,7 +356,13 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
                 isEditingGlobal={showEditHints}
               />
             </div>
-            <div className="text-[9px] font-semibold text-neutral-800 mt-0.5">
+            <div
+              style={{
+                fontSize: `${Math.round(9 * sf)}px`,
+                marginTop: `${Math.round(2 * sf)}px`,
+              }}
+              className="font-semibold text-neutral-800"
+            >
               <InlineText
                 value={config.regionalSurveyorTitle || 'Regional Surveyor,'}
                 onChange={(val) => onUpdateConfig({ regionalSurveyorTitle: val })}

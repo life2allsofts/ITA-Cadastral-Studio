@@ -63,17 +63,17 @@ export const LeftMenuDrawer: React.FC<LeftMenuDrawerProps> = ({
 
   const dataTabs: { id: SourceFormat | 'inspector' | 'converter' | 'styling'; label: string; icon: React.ReactNode; desc: string; badge?: string }[] = [
     {
-      id: 'code',
-      label: 'Code to Map (Python)',
-      icon: <Code className="w-4 h-4 text-amber-400" />,
-      desc: 'Parse Matplotlib / Folium code snippets into map figures',
-      badge: 'Popular',
-    },
-    {
       id: 'csv',
       label: 'CSV to Map',
       icon: <FileSpreadsheet className="w-4 h-4 text-emerald-400" />,
       desc: 'Upload CSV with Lat/Lon or Ghana Grid coordinates',
+      badge: 'Primary',
+    },
+    {
+      id: 'code',
+      label: 'Code to Map (Python)',
+      icon: <Code className="w-4 h-4 text-amber-400" />,
+      desc: 'Parse Matplotlib / Folium code snippets into map figures',
     },
     {
       id: 'ghana_grid',
@@ -151,11 +151,33 @@ export const LeftMenuDrawer: React.FC<LeftMenuDrawerProps> = ({
             </div>
           )}
 
-          {/* SECTION 1: Spatial Inquiry & Measurement Suite (v3.1.7) */}
+          {/* SECTION 1: Data Import & Spatial Inquiry Suite */}
           <div className="space-y-1.5">
             <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
-              <Calculator className="w-3.5 h-3.5" /> Spatial Inquiry & COGO Suite
+              <Calculator className="w-3.5 h-3.5" /> Spatial Tools & COGO Suite
             </p>
+
+            {/* 0. CSV to Map (First on the menu list before coordinates extraction tool) */}
+            <button
+              onClick={() => {
+                onSelectTab('csv');
+                onClose();
+              }}
+              className="w-full text-left p-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 transition-all flex items-start gap-2.5 group cursor-pointer"
+            >
+              <div className="p-1.5 rounded-lg bg-slate-900 border border-emerald-500/40 shrink-0">
+                <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-xs text-emerald-300">CSV to Map</span>
+                  <span className="px-1.5 py-0.2 text-[9px] font-bold rounded bg-emerald-900/60 text-emerald-200">Import</span>
+                </div>
+                <p className="text-[11px] text-slate-300 mt-0.5 leading-tight">
+                  Import CSV coordinates with paper size selector (A4-A0) & cadastral plan generator
+                </p>
+              </div>
+            </button>
 
             {/* 1. Coordinate Extraction Tool */}
             <button

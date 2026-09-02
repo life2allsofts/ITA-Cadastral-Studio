@@ -88,6 +88,8 @@ export default function App() {
 
   // Cadastral Site Plan Modal state & drawn 4-corner box coordinates
   const [isCadastralPlanOpen, setIsCadastralPlanOpen] = useState(false);
+  const [cadastralInitialPaperSize, setCadastralInitialPaperSize] = useState<any>('A4');
+  const [cadastralInitialScaleRatio, setCadastralInitialScaleRatio] = useState<number>(2500);
   const [drawnCadastralBox, setDrawnCadastralBox] = useState<{
     eastingMin: number;
     eastingMax: number;
@@ -95,9 +97,15 @@ export default function App() {
     northingMax: number;
   } | null>(null);
 
-  const handleOpenCadastralPlan = (box?: { eastingMin: number; eastingMax: number; northingMin: number; northingMax: number }) => {
-    if (box) {
-      setDrawnCadastralBox(box);
+  const handleOpenCadastralPlan = (
+    boxOrPaperSize?: { eastingMin: number; eastingMax: number; northingMin: number; northingMax: number } | string,
+    scaleRatio?: number
+  ) => {
+    if (typeof boxOrPaperSize === 'object' && boxOrPaperSize !== null && 'eastingMin' in boxOrPaperSize) {
+      setDrawnCadastralBox(boxOrPaperSize);
+    } else if (typeof boxOrPaperSize === 'string') {
+      setCadastralInitialPaperSize(boxOrPaperSize);
+      if (scaleRatio) setCadastralInitialScaleRatio(scaleRatio);
     }
     setIsCadastralPlanOpen(true);
   };
@@ -552,6 +560,9 @@ export default function App() {
         datasetPoints={dataset.points}
         datasetLines={dataset.lines}
         drawnBox={drawnCadastralBox}
+        initialPaperSize={cadastralInitialPaperSize}
+        initialScaleRatio={cadastralInitialScaleRatio}
+        onDatasetParsed={(newDs) => updateDatasetWithHistory(() => newDs)}
       />
 
       {/* GIS Map Spatial Inquiry & Measurement Suite Drawer */}

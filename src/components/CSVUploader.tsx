@@ -13,14 +13,17 @@ import {
   Sliders,
   Check,
   Building,
+  Scale,
+  FileText,
 } from 'lucide-react';
 import { MapDataset } from '../types';
 import { parseCSV, inspectRawCsvRows, RawParsedCsvRow } from '../utils/parsers';
 import { SAMPLE_GHANA_GRID_CSV, SAMPLE_WGS84_CSV } from '../data/sampleDatasets';
+import { CadastralPaperSize, CADASTRAL_SCALES } from '../utils/cadastralPlan';
 
 interface CSVUploaderProps {
   onDatasetParsed: (dataset: MapDataset) => void;
-  onOpenCadastralPlan?: () => void;
+  onOpenCadastralPlan?: (paperSize?: CadastralPaperSize, scaleRatio?: number) => void;
 }
 
 export const CSVUploader: React.FC<CSVUploaderProps> = ({
@@ -31,6 +34,10 @@ export const CSVUploader: React.FC<CSVUploaderProps> = ({
   const [datasetTitle, setDatasetTitle] = useState<string>('Site Plan Survey Data');
   const [error, setError] = useState<string | null>(null);
   const [successInfo, setSuccessInfo] = useState<string | null>(null);
+
+  // Target Paper Size & Scale option for Cadastral Plan
+  const [selectedPaperSize, setSelectedPaperSize] = useState<CadastralPaperSize>('A4');
+  const [selectedScaleRatio, setSelectedScaleRatio] = useState<number>(2500);
 
   // Connection & Point selection options
   const [connectionMode, setConnectionMode] = useState<'polygon' | 'line' | 'none'>('polygon');
@@ -110,11 +117,11 @@ export const CSVUploader: React.FC<CSVUploaderProps> = ({
         return;
       }
 
-      setSuccessInfo(`Loaded ${dataset.points.length} points into Site Plan.`);
+      setSuccessInfo(`Loaded ${dataset.points.length} points into ${selectedPaperSize} Cadastral Plan.`);
       onDatasetParsed(dataset);
       if (onOpenCadastralPlan) {
         setTimeout(() => {
-          onOpenCadastralPlan();
+          onOpenCadastralPlan(selectedPaperSize, selectedScaleRatio);
         }, 100);
       }
     } catch (err: any) {
@@ -407,6 +414,66 @@ export const CSVUploader: React.FC<CSVUploaderProps> = ({
           <span>{successInfo}</span>
         </div>
       )}
+
+      {/* Target Plan Paper Size & Scale Option (Allows choosing paper size after importing CSV before showing plan) */}
+      <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-3">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold text-amber-400 flex items-center gap-1.5">
+            <FileText className="w-3.5 h-3.5" /> Target Cadastral Paper Size
+          </span>
+          <span className="text-[10px] font-mono font-bold text-slate-300 bg-slate-800 px-2 py-0.5 rounded-md border border-slate-700">
+            {selectedPaperSize} Sheet
+          </span>
+        </div>
+
+        {/* Paper Size Quick Buttons */}
+        <div className="grid grid-cols-5 gap-1.5">
+          {[
+            { size: 'A4' as const, label: 'A4', desc: '1×1' },
+            { size: 'A3' as const, label: 'A3', desc: '2×2' },
+            { size: 'A2' as const, label: 'A2', desc: '3×3' },
+            { size: 'A1' as const, label: 'A1', desc: '5×5' },
+            { size: 'A0' as const, label: 'A0', desc: '7×7' },
+          ].map((p) => {
+            const isSelected = selectedPaperSize === p.size;
+            return (
+              <button
+                key={p.size}
+                type="button"
+                onClick={() => setSelectedPaperSize(p.size)}
+                className={`py-1.5 px-1 rounded-xl text-center border transition-all cursor-pointer ${
+                  isSelected
+                    ? 'bg-amber-500 text-slate-950 border-amber-400 font-bold shadow-md shadow-amber-500/20'
+                    : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-800'
+                }`}
+              >
+                <div className="text-xs font-mono font-bold">{p.label}</div>
+                <div className={`text-[9px] ${isSelected ? 'text-slate-950 font-semibold' : 'text-slate-500'}`}>
+                  {p.desc}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Scale Selector */}
+        <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-800/80">
+          <label className="text-[11px] font-medium text-slate-400 flex items-center gap-1">
+            <Scale className="w-3 h-3 text-amber-400" /> Plan Scale:
+          </label>
+          <select
+            value={selectedScaleRatio}
+            onChange={(e) => setSelectedScaleRatio(Number(e.target.value))}
+            className="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300 font-mono focus:outline-none focus:border-amber-500"
+          >
+            {CADASTRAL_SCALES.map((s) => (
+              <option key={s.ratio} value={s.ratio}>
+                {s.label} ({s.interval} ft grid)
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
 
       {/* Action Buttons */}
       <div className="space-y-2 pt-1">

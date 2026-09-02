@@ -27,6 +27,7 @@ import {
   Globe,
   Undo2,
   Redo2,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { AppSettings, BasemapStyle, DrawToolType, SourceFormat } from '../types';
 
@@ -63,6 +64,10 @@ interface TopMenuBarProps {
 export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   isVisible,
   onToggleVisibility,
+  activeTab,
+  onSelectTab,
+  isSidePanelOpen,
+  onToggleDataTable,
   settings,
   onUpdateSettings,
   onOpenCadastralPlan,
@@ -304,9 +309,27 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
             {openDropdown === 'inquiry' && (
               <div className="absolute top-full left-0 mt-1.5 w-72 max-w-[calc(100vw-1rem)] bg-slate-900 border border-slate-700/90 rounded-xl shadow-2xl p-1.5 z-[100] space-y-0.5 animate-in fade-in zoom-in-95 duration-150 backdrop-blur-md">
                 <div className="px-2.5 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
-                  <span>Spatial Tools & COGO</span>
+                  <span>Data Import & COGO Tools</span>
                   <span className="text-[9px] text-amber-400 font-mono">v3.1.7</span>
                 </div>
+
+                {/* 0. CSV to Map (First in the list before Coordinate Extraction Tool) */}
+                <button
+                  onClick={() => {
+                    onSelectTab?.('csv');
+                    setOpenDropdown(null);
+                  }}
+                  className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-2.5 transition-colors cursor-pointer text-slate-200 hover:bg-slate-800"
+                >
+                  <FileSpreadsheet className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <div>
+                    <div className="font-semibold text-emerald-300 flex items-center gap-1.5">
+                      CSV to Map
+                      <span className="text-[8px] px-1 py-0.2 rounded bg-emerald-900/60 text-emerald-300 font-mono">Import</span>
+                    </div>
+                    <div className="text-[10px] text-slate-400">Import CSV coordinates & select A4-A0 plan size</div>
+                  </div>
+                </button>
 
                 {/* Coordinate Extraction Tool */}
                 <button

@@ -8,6 +8,8 @@ import {
   SnapTarget,
   SnapSettings,
   DEFAULT_SNAP_SETTINGS,
+  getMapBoxDimensionsForPaper,
+  getPaperScaleRatio,
 } from '../../utils/cadastralPlan';
 import { InquiryMode, InquiryPoint } from './inquiryTypes';
 import { InlineText } from './InlineText';
@@ -102,9 +104,11 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
   const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
   const touchInitialOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
 
-  // Canvas bounds
-  const mapBoxWidth = 520;
-  const mapBoxHeight = 560;
+  // Dynamic canvas bounds based on paper format (A4 to A0)
+  const { mapBoxWidth, mapBoxHeight, scaleFactor } = useMemo(
+    () => getMapBoxDimensionsForPaper(config.paperSize),
+    [config.paperSize]
+  );
 
   const layoutShiftX = config.layoutShiftX || 0;
   const layoutShiftY = config.layoutShiftY || 0;
@@ -121,7 +125,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
   // Isotropic square grid layout computation: maintains 100% square aspect ratio and exact grid interval across A4-A0
   const layout = useMemo(() => {
     return computeCadastralCanvasLayout(config, gridInfo, mapBoxWidth, mapBoxHeight);
-  }, [config, gridInfo]);
+  }, [config, gridInfo, mapBoxWidth, mapBoxHeight]);
 
   const {
     gridLeft,
@@ -712,7 +716,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           height={gridInnerHeight}
           fill="none"
           stroke="#000000"
-          strokeWidth="1.5"
+          strokeWidth={`${(1.5 * scaleFactor).toFixed(1)}`}
           className="cursor-grab active:cursor-grabbing hover:stroke-amber-600 transition-colors"
           onMouseDown={onLayoutMouseDown}
         />
@@ -726,22 +730,22 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           const topOffset = config.gridTextOffsets?.[topKey] || { x: 0, y: 0 };
           const botOffset = config.gridTextOffsets?.[botKey] || { x: 0, y: 0 };
 
-          const topLabelX = x + topOffset.x;
-          const topLabelY = gridTop - 18 + topOffset.y;
+          const topLabelX = x + topOffset.x * scaleFactor;
+          const topLabelY = gridTop - (18 * scaleFactor) + topOffset.y * scaleFactor;
 
-          const botLabelX = x + botOffset.x;
-          const botLabelY = gridBottom + 26 + botOffset.y;
+          const botLabelX = x + botOffset.x * scaleFactor;
+          const botLabelY = gridBottom + (26 * scaleFactor) + botOffset.y * scaleFactor;
 
           // Extend ends of grid lines to hit the grid text when requested
-          let lineY1 = gridTop - 14 - lineExtensionExtra;
-          let lineY2 = gridBottom + 14 + lineExtensionExtra;
+          let lineY1 = gridTop - (14 * scaleFactor) - (lineExtensionExtra * scaleFactor);
+          let lineY2 = gridBottom + (14 * scaleFactor) + (lineExtensionExtra * scaleFactor);
 
           if (extendLines) {
             if (topOffset.y < 0) {
-              lineY1 = Math.min(lineY1, topLabelY + 4);
+              lineY1 = Math.min(lineY1, topLabelY + (4 * scaleFactor));
             }
             if (botOffset.y > 0) {
-              lineY2 = Math.max(lineY2, botLabelY - 14);
+              lineY2 = Math.max(lineY2, botLabelY - (14 * scaleFactor));
             }
           }
 
@@ -756,7 +760,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                 x2={x}
                 y2={lineY2}
                 stroke="#000000"
-                strokeWidth="0.8"
+                strokeWidth={`${(0.8 * scaleFactor).toFixed(1)}`}
               />
 
               {/* Connecting leader lines if grid text is moved horizontally */}
@@ -767,8 +771,8 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                   x2={topLabelX}
                   y2={topLabelY}
                   stroke="#94a3b8"
-                  strokeWidth="0.6"
-                  strokeDasharray="2,2"
+                  strokeWidth={`${(0.6 * scaleFactor).toFixed(1)}`}
+                  strokeDasharray={`${2 * scaleFactor},${2 * scaleFactor}`}
                 />
               )}
               {Math.abs(botOffset.x) > 6 && (
@@ -778,8 +782,8 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                   x2={botLabelX}
                   y2={botLabelY}
                   stroke="#94a3b8"
-                  strokeWidth="0.6"
-                  strokeDasharray="2,2"
+                  strokeWidth={`${(0.6 * scaleFactor).toFixed(1)}`}
+                  strokeDasharray={`${2 * scaleFactor},${2 * scaleFactor}`}
                 />
               )}
 
@@ -790,22 +794,23 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                 className="cursor-move group/gtext"
               >
                 <rect
-                  x={topLabelX - 28}
-                  y={topLabelY - 12}
-                  width="56"
-                  height="16"
+                  x={topLabelX - 28 * scaleFactor}
+                  y={topLabelY - 12 * scaleFactor}
+                  width={56 * scaleFactor}
+                  height={16 * scaleFactor}
                   fill={isTopSelected ? '#fef3c7' : 'transparent'}
                   stroke={isTopSelected ? '#f59e0b' : 'transparent'}
-                  strokeWidth="1"
-                  strokeDasharray={isTopSelected ? '2,2' : undefined}
-                  rx="3"
+                  strokeWidth={`${1 * scaleFactor}`}
+                  strokeDasharray={isTopSelected ? `${2 * scaleFactor},${2 * scaleFactor}` : undefined}
+                  rx={`${3 * scaleFactor}`}
                   className="group-hover/gtext:stroke-amber-400 group-hover/gtext:stroke-[1px] group-hover/gtext:stroke-dashed"
                 />
                 <text
                   x={topLabelX}
                   y={topLabelY}
                   textAnchor="middle"
-                  className="text-[10px] font-mono font-bold select-none pointer-events-none"
+                  style={{ fontSize: `${(10 * scaleFactor).toFixed(1)}px` }}
+                  className="font-mono font-bold select-none pointer-events-none"
                   fill="#000"
                 >
                   {e}
@@ -819,22 +824,23 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                 className="cursor-move group/gtext"
               >
                 <rect
-                  x={botLabelX - 28}
-                  y={botLabelY - 12}
-                  width="56"
-                  height="16"
+                  x={botLabelX - 28 * scaleFactor}
+                  y={botLabelY - 12 * scaleFactor}
+                  width={56 * scaleFactor}
+                  height={16 * scaleFactor}
                   fill={isBotSelected ? '#fef3c7' : 'transparent'}
                   stroke={isBotSelected ? '#f59e0b' : 'transparent'}
-                  strokeWidth="1"
-                  strokeDasharray={isBotSelected ? '2,2' : undefined}
-                  rx="3"
+                  strokeWidth={`${1 * scaleFactor}`}
+                  strokeDasharray={isBotSelected ? `${2 * scaleFactor},${2 * scaleFactor}` : undefined}
+                  rx={`${3 * scaleFactor}`}
                   className="group-hover/gtext:stroke-amber-400 group-hover/gtext:stroke-[1px] group-hover/gtext:stroke-dashed"
                 />
                 <text
                   x={botLabelX}
                   y={botLabelY}
                   textAnchor="middle"
-                  className="text-[10px] font-mono font-bold select-none pointer-events-none"
+                  style={{ fontSize: `${(10 * scaleFactor).toFixed(1)}px` }}
+                  className="font-mono font-bold select-none pointer-events-none"
                   fill="#000"
                 >
                   {e}
@@ -852,22 +858,22 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           const leftOffset = config.gridTextOffsets?.[leftKey] || { x: 0, y: 0 };
           const rightOffset = config.gridTextOffsets?.[rightKey] || { x: 0, y: 0 };
 
-          const leftLabelX = gridLeft - 18 + leftOffset.x;
-          const leftLabelY = y + 4 + leftOffset.y;
+          const leftLabelX = gridLeft - (18 * scaleFactor) + leftOffset.x * scaleFactor;
+          const leftLabelY = y + (4 * scaleFactor) + leftOffset.y * scaleFactor;
 
-          const rightLabelX = gridRight + 18 + rightOffset.x;
-          const rightLabelY = y + 4 + rightOffset.y;
+          const rightLabelX = gridRight + (18 * scaleFactor) + rightOffset.x * scaleFactor;
+          const rightLabelY = y + (4 * scaleFactor) + rightOffset.y * scaleFactor;
 
           // Extend ends of grid lines to hit the grid text when requested
-          let lineX1 = gridLeft - 14 - lineExtensionExtra;
-          let lineX2 = gridRight + 14 + lineExtensionExtra;
+          let lineX1 = gridLeft - (14 * scaleFactor) - (lineExtensionExtra * scaleFactor);
+          let lineX2 = gridRight + (14 * scaleFactor) + (lineExtensionExtra * scaleFactor);
 
           if (extendLines) {
             if (leftOffset.x < 0) {
-              lineX1 = Math.min(lineX1, leftLabelX + 6);
+              lineX1 = Math.min(lineX1, leftLabelX + (6 * scaleFactor));
             }
             if (rightOffset.x > 0) {
-              lineX2 = Math.max(lineX2, rightLabelX - 6);
+              lineX2 = Math.max(lineX2, rightLabelX - (6 * scaleFactor));
             }
           }
 
@@ -882,7 +888,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                 x2={lineX2}
                 y2={y}
                 stroke="#000000"
-                strokeWidth="0.8"
+                strokeWidth={`${(0.8 * scaleFactor).toFixed(1)}`}
               />
 
               {/* Connecting leader lines if northing text moved vertically */}
@@ -893,8 +899,8 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                   x2={leftLabelX}
                   y2={leftLabelY}
                   stroke="#94a3b8"
-                  strokeWidth="0.6"
-                  strokeDasharray="2,2"
+                  strokeWidth={`${(0.6 * scaleFactor).toFixed(1)}`}
+                  strokeDasharray={`${2 * scaleFactor},${2 * scaleFactor}`}
                 />
               )}
               {Math.abs(rightOffset.y) > 6 && (
@@ -904,8 +910,8 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                   x2={rightLabelX}
                   y2={rightLabelY}
                   stroke="#94a3b8"
-                  strokeWidth="0.6"
-                  strokeDasharray="2,2"
+                  strokeWidth={`${(0.6 * scaleFactor).toFixed(1)}`}
+                  strokeDasharray={`${2 * scaleFactor},${2 * scaleFactor}`}
                 />
               )}
 
@@ -916,22 +922,23 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                 className="cursor-move group/gtext"
               >
                 <rect
-                  x={leftLabelX - 48}
-                  y={leftLabelY - 12}
-                  width="50"
-                  height="16"
+                  x={leftLabelX - (48 * scaleFactor)}
+                  y={leftLabelY - (12 * scaleFactor)}
+                  width={50 * scaleFactor}
+                  height={16 * scaleFactor}
                   fill={isLeftSelected ? '#fef3c7' : 'transparent'}
                   stroke={isLeftSelected ? '#f59e0b' : 'transparent'}
-                  strokeWidth="1"
-                  strokeDasharray={isLeftSelected ? '2,2' : undefined}
-                  rx="3"
+                  strokeWidth={`${1 * scaleFactor}`}
+                  strokeDasharray={isLeftSelected ? `${2 * scaleFactor},${2 * scaleFactor}` : undefined}
+                  rx={`${3 * scaleFactor}`}
                   className="group-hover/gtext:stroke-amber-400 group-hover/gtext:stroke-[1px] group-hover/gtext:stroke-dashed"
                 />
                 <text
                   x={leftLabelX}
                   y={leftLabelY}
                   textAnchor="end"
-                  className="text-[10px] font-mono font-bold select-none pointer-events-none"
+                  style={{ fontSize: `${(10 * scaleFactor).toFixed(1)}px` }}
+                  className="font-mono font-bold select-none pointer-events-none"
                   fill="#000"
                 >
                   {n}
@@ -945,22 +952,23 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                 className="cursor-move group/gtext"
               >
                 <rect
-                  x={rightLabelX - 2}
-                  y={rightLabelY - 12}
-                  width="50"
-                  height="16"
+                  x={rightLabelX - (2 * scaleFactor)}
+                  y={rightLabelY - (12 * scaleFactor)}
+                  width={50 * scaleFactor}
+                  height={16 * scaleFactor}
                   fill={isRightSelected ? '#fef3c7' : 'transparent'}
                   stroke={isRightSelected ? '#f59e0b' : 'transparent'}
-                  strokeWidth="1"
-                  strokeDasharray={isRightSelected ? '2,2' : undefined}
-                  rx="3"
+                  strokeWidth={`${1 * scaleFactor}`}
+                  strokeDasharray={isRightSelected ? `${2 * scaleFactor},${2 * scaleFactor}` : undefined}
+                  rx={`${3 * scaleFactor}`}
                   className="group-hover/gtext:stroke-amber-400 group-hover/gtext:stroke-[1px] group-hover/gtext:stroke-dashed"
                 />
                 <text
                   x={rightLabelX}
                   y={rightLabelY}
                   textAnchor="start"
-                  className="text-[10px] font-mono font-bold select-none pointer-events-none"
+                  style={{ fontSize: `${(10 * scaleFactor).toFixed(1)}px` }}
+                  className="font-mono font-bold select-none pointer-events-none"
                   fill="#000"
                 >
                   {n}
@@ -974,10 +982,11 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
         {gridInfo.crosshairs.map((ch, cIdx) => {
           const ix = toSvgX(ch.easting);
           const iy = toSvgY(ch.northing);
+          const tickLen = 6 * scaleFactor;
           return (
             <g key={`cross_${cIdx}`}>
-              <line x1={ix - 6} y1={iy} x2={ix + 6} y2={iy} stroke="#000" strokeWidth="1.2" />
-              <line x1={ix} y1={iy - 6} x2={ix} y2={iy + 6} stroke="#000" strokeWidth="1.2" />
+              <line x1={ix - tickLen} y1={iy} x2={ix + tickLen} y2={iy} stroke="#000" strokeWidth={`${(1.2 * scaleFactor).toFixed(1)}`} />
+              <line x1={ix} y1={iy - tickLen} x2={ix} y2={iy + tickLen} stroke="#000" strokeWidth={`${(1.2 * scaleFactor).toFixed(1)}`} />
             </g>
           );
         })}
@@ -990,15 +999,15 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
               fill="#fdf2f8"
               fillOpacity="0.5"
               stroke="#ec4899"
-              strokeWidth="4"
+              strokeWidth={`${4 * scaleFactor}`}
               strokeLinejoin="round"
             />
             <polygon
               points={polygonPointsSvg}
               fill="none"
               stroke="#000000"
-              strokeWidth="1.2"
-              strokeDasharray="4, 3"
+              strokeWidth={`${(1.2 * scaleFactor).toFixed(1)}`}
+              strokeDasharray={`${4 * scaleFactor}, ${3 * scaleFactor}`}
             />
           </>
         )}
@@ -1010,12 +1019,12 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           const isEven = idx % 2 === 0;
           const isCurrentlyEditing = editingBeaconId === b.id;
           const isDraggingThis = draggingBeaconId === b.id;
-          const offX = b.offsetX || 0;
-          const offY = b.offsetY || 0;
+          const offX = (b.offsetX || 0) * scaleFactor;
+          const offY = (b.offsetY || 0) * scaleFactor;
 
           // Default un-offset position
-          const baseX = isEven ? bx - 8 : bx + 8;
-          const baseY = by - 6;
+          const baseX = isEven ? bx - (8 * scaleFactor) : bx + (8 * scaleFactor);
+          const baseY = by - (6 * scaleFactor);
 
           // Rendered text position with drag offsets
           const textX = baseX + offX;
@@ -1026,33 +1035,33 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
               <circle
                 cx={bx}
                 cy={by}
-                r="4.5"
+                r={`${(4.5 * scaleFactor).toFixed(1)}`}
                 fill="#000"
                 stroke="#fff"
-                strokeWidth="1.5"
+                strokeWidth={`${(1.5 * scaleFactor).toFixed(1)}`}
                 className="cursor-pointer hover:fill-amber-500 transition-colors"
                 onClick={(e) => onBeaconClick(b, e)}
               />
 
               {/* Connecting leader line when label is dragged away from beacon anchor */}
-              {(Math.abs(offX) > 10 || Math.abs(offY) > 10) && (
+              {(Math.abs(offX) > 10 * scaleFactor || Math.abs(offY) > 10 * scaleFactor) && (
                 <line
                   x1={bx}
                   y1={by}
                   x2={textX}
                   y2={textY}
                   stroke="#94a3b8"
-                  strokeWidth="0.8"
-                  strokeDasharray="2, 2"
+                  strokeWidth={`${(0.8 * scaleFactor).toFixed(1)}`}
+                  strokeDasharray={`${2 * scaleFactor}, ${2 * scaleFactor}`}
                 />
               )}
 
               {isCurrentlyEditing ? (
                 <foreignObject
-                  x={textX - (isEven ? 132 : 8)}
-                  y={textY - 18}
-                  width="140"
-                  height="32"
+                  x={textX - (isEven ? 132 * scaleFactor : 8 * scaleFactor)}
+                  y={textY - (18 * scaleFactor)}
+                  width={140 * scaleFactor}
+                  height={32 * scaleFactor}
                   className="overflow-visible"
                 >
                   <input
@@ -1064,7 +1073,8 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                       if (e.key === 'Enter') onRenameBeacon(b.id, (e.target as HTMLInputElement).value);
                       if (e.key === 'Escape') setEditingBeaconId(null);
                     }}
-                    className="w-full bg-amber-50 text-neutral-900 border-2 border-amber-500 rounded px-1.5 py-0.5 text-[10px] font-serif font-bold shadow-md outline-none"
+                    style={{ fontSize: `${Math.round(10 * scaleFactor)}px` }}
+                    className="w-full bg-amber-50 text-neutral-900 border-2 border-amber-500 rounded px-1.5 py-0.5 font-serif font-bold shadow-md outline-none"
                   />
                 </foreignObject>
               ) : (
@@ -1081,22 +1091,23 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                   className={`cursor-grab ${isDraggingThis ? 'cursor-grabbing' : ''}`}
                 >
                   <rect
-                    x={textX - (isEven ? 82 : 4)}
-                    y={textY - 12}
-                    width="86"
-                    height="16"
+                    x={textX - (isEven ? 82 * scaleFactor : 4 * scaleFactor)}
+                    y={textY - (12 * scaleFactor)}
+                    width={86 * scaleFactor}
+                    height={16 * scaleFactor}
                     fill={activeMobileMoveBeaconId === b.id ? '#fef3c7' : 'transparent'}
                     stroke={activeMobileMoveBeaconId === b.id ? '#f59e0b' : 'transparent'}
-                    strokeWidth={activeMobileMoveBeaconId === b.id ? '1.5' : '1'}
-                    strokeDasharray={activeMobileMoveBeaconId === b.id ? '2,2' : 'none'}
-                    rx="3"
+                    strokeWidth={activeMobileMoveBeaconId === b.id ? `${1.5 * scaleFactor}` : `${1 * scaleFactor}`}
+                    strokeDasharray={activeMobileMoveBeaconId === b.id ? `${2 * scaleFactor},${2 * scaleFactor}` : 'none'}
+                    rx={`${3 * scaleFactor}`}
                     className="hover:stroke-amber-400 hover:stroke-[1px] hover:stroke-dashed"
                   />
                   <text
                     x={textX}
                     y={textY}
                     textAnchor={isEven ? 'end' : 'start'}
-                    className={`text-[9px] font-mono font-bold tracking-tight select-none pointer-events-none ${
+                    style={{ fontSize: `${Math.round(9 * scaleFactor)}px` }}
+                    className={`font-mono font-bold tracking-tight select-none pointer-events-none ${
                       activeMobileMoveBeaconId === b.id ? 'fill-amber-900 font-extrabold' : 'fill-black'
                     }`}
                   >
@@ -1283,8 +1294,8 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
               }
             : {
                 position: 'absolute',
-                top: '135px', // Default: positioned cleanly at the left beside the grid line without table collision
-                left: '16px',
+                top: `${Math.round(135 * scaleFactor)}px`, // Default: positioned cleanly at the left beside the grid line without table collision
+                left: `${Math.round(16 * scaleFactor)}px`,
               }
         }
         className="flex flex-col items-center z-30 select-none group"
@@ -1294,15 +1305,31 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           className="flex flex-col items-center cursor-move p-1 rounded hover:bg-slate-200/60 active:cursor-grabbing transition-colors"
           title="Click and drag to lift and position North Arrow anywhere on the cadastral plan"
         >
-          <svg width="28" height="50" viewBox="0 0 28 50" className="overflow-visible pointer-events-none drop-shadow-sm">
+          <svg
+            width={`${Math.round(28 * scaleFactor)}`}
+            height={`${Math.round(50 * scaleFactor)}`}
+            viewBox="0 0 28 50"
+            className="overflow-visible pointer-events-none drop-shadow-sm"
+          >
             {/* Traditional Lands Commission Star/Fletched North Arrow */}
             <path d="M 14 2 L 20 38 L 14 30 L 8 38 Z" fill="#000000" stroke="#000000" strokeWidth="1" />
             <path d="M 14 2 L 14 30 L 8 38 Z" fill="#ffffff" stroke="#000000" strokeWidth="0.8" />
             <line x1="14" y1="30" x2="14" y2="46" stroke="#000000" strokeWidth="1.5" />
           </svg>
-          <span className="font-serif font-black text-sm -mt-1 pointer-events-none">N</span>
+          <span
+            style={{ fontSize: `${Math.round(14 * scaleFactor)}px` }}
+            className="font-serif font-black -mt-1 pointer-events-none"
+          >
+            N
+          </span>
         </div>
-        <div className="text-[7.5px] italic font-serif leading-tight mt-0.5 text-center whitespace-pre-line text-neutral-800 max-w-[95px]">
+        <div
+          style={{
+            fontSize: `${(7.5 * scaleFactor).toFixed(1)}px`,
+            maxWidth: `${Math.round(95 * scaleFactor)}px`,
+          }}
+          className="italic font-serif leading-tight mt-0.5 text-center whitespace-pre-line text-neutral-800"
+        >
           <InlineText
             value={config.referenceMeridian}
             onChange={(val) => onUpdateConfig({ referenceMeridian: val })}
