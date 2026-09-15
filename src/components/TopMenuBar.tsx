@@ -312,7 +312,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
               <div className="absolute top-full left-0 mt-1.5 w-72 max-w-[calc(100vw-1rem)] bg-slate-900 border border-slate-700/90 rounded-xl shadow-2xl p-1.5 z-[100] space-y-0.5 animate-in fade-in zoom-in-95 duration-150 backdrop-blur-md">
                 <div className="px-2.5 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
                   <span>Data Import & COGO Tools</span>
-                  <span className="text-[9px] text-amber-400 font-mono">v3.1.7</span>
+                  <span className="text-[9px] text-amber-400 font-mono">v3.1.8</span>
                 </div>
 
                 {/* 0. CSV to Map (First in the list before Coordinate Extraction Tool) */}

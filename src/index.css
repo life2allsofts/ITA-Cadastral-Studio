@@ -194,3 +194,48 @@
   }
 }
 
+/* ==========================================================================
+   Geo Town Search Marker and Dropdown Styles
+   ========================================================================== */
+.search-result-marker {
+  background: transparent !important;
+  border: none !important;
+}
+
+@keyframes search-pin-drop {
+  0% {
+    transform: translateY(-24px) scale(0.8);
+    opacity: 0;
+  }
+  60% {
+    transform: translateY(4px) scale(1.05);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+.search-result-marker > div {
+  animation: search-pin-drop 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+/* Dropdown scrollbar */
+.search-dropdown::-webkit-scrollbar {
+  width: 6px;
+}
+
+.search-dropdown::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.6);
+}
+
+.search-dropdown::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 9999px;
+}
+
+.search-dropdown::-webkit-scrollbar-thumb:hover {
+  background: rgba(245, 158, 11, 0.5);
+}
+

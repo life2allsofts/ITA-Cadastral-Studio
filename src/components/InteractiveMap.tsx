@@ -41,6 +41,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { CoordinateEntryTool, EntryMode } from './CoordinateEntryTool';
+import MapSearchBar from './map/MapSearchBar';
 
 export interface ExtractedPlotCorner {
   id: string;
@@ -237,6 +238,119 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
   // Freehand Drawing Tool state
   const isFreehandMode = activeDrawTool === 'freehand';
+
+  // Geo Town & Locality Search State
+  const [searchResultPin, setSearchResultPin] = useState<{
+    lat: number;
+    lon: number;
+    name: string;
+  } | null>(null);
+  const searchMarkerRef = useRef<L.Marker | null>(null);
+
+  const handleSearchLocationSelected = useCallback(
+    (
+      lat: number,
+      lon: number,
+      name: string,
+      boundingBox?: [number, number, number, number]
+    ) => {
+      if (!mapInstanceRef.current) return;
+
+      if (boundingBox && boundingBox.length === 4) {
+        const [south, north, west, east] = boundingBox;
+        const bounds = L.latLngBounds([
+          [south, west],
+          [north, east],
+        ]);
+        if (bounds.isValid()) {
+          mapInstanceRef.current.fitBounds(bounds, {
+            padding: [60, 60],
+            maxZoom: 15,
+            animate: true,
+            duration: 1.2,
+          });
+        } else {
+          mapInstanceRef.current.flyTo([lat, lon], 14, {
+            animate: true,
+            duration: 1.2,
+          });
+        }
+      } else {
+        mapInstanceRef.current.flyTo([lat, lon], 14, {
+          animate: true,
+          duration: 1.2,
+        });
+      }
+
+      setSearchResultPin({ lat, lon, name });
+    },
+    []
+  );
+
+  // Render temporary search result pin with auto-removal
+  useEffect(() => {
+    if (!mapInstanceRef.current) return;
+
+    if (searchMarkerRef.current) {
+      searchMarkerRef.current.remove();
+      searchMarkerRef.current = null;
+    }
+
+    if (!searchResultPin) return;
+
+    const ghanaCoord = wgs84ToGhanaGrid(searchResultPin.lat, searchResultPin.lon);
+
+    const searchIcon = L.divIcon({
+      className: 'search-result-marker',
+      html: `
+        <div class="relative flex flex-col items-center select-none pointer-events-auto cursor-pointer group">
+          <div class="w-9 h-9 bg-amber-500 rounded-full flex items-center justify-center shadow-2xl border-2 border-white text-slate-950 animate-bounce">
+            <svg class="w-5 h-5 fill-current" viewBox="0 0 20 20">
+              <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" />
+            </svg>
+          </div>
+          <div class="mt-1 px-2.5 py-1 bg-slate-950/95 text-amber-300 text-[11px] font-bold rounded-lg border border-amber-500/50 shadow-2xl whitespace-nowrap flex items-center gap-1.5 backdrop-blur-md">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+            <span>${searchResultPin.name}</span>
+          </div>
+          <div class="text-[9px] text-slate-300 font-mono bg-slate-900/90 px-1.5 py-0.5 rounded border border-slate-700/80 mt-0.5 whitespace-nowrap shadow">
+            E: ${Math.round(ghanaCoord.eastingFt).toLocaleString()} ft • N: ${Math.round(ghanaCoord.northingFt).toLocaleString()} ft
+          </div>
+        </div>
+      `,
+      iconSize: [36, 56],
+      iconAnchor: [18, 56],
+    });
+
+    const marker = L.marker([searchResultPin.lat, searchResultPin.lon], {
+      icon: searchIcon,
+      zIndexOffset: 2000,
+    }).addTo(mapInstanceRef.current);
+
+    marker.on('click', () => {
+      marker.remove();
+      searchMarkerRef.current = null;
+      setSearchResultPin(null);
+    });
+
+    searchMarkerRef.current = marker;
+
+    const timer = setTimeout(() => {
+      if (searchMarkerRef.current === marker) {
+        marker.remove();
+        searchMarkerRef.current = null;
+        setSearchResultPin(null);
+      }
+    }, 12000);
+
+    return () => {
+      clearTimeout(timer);
+      marker.remove();
+      if (searchMarkerRef.current === marker) {
+        searchMarkerRef.current = null;
+      }
+    };
+  }, [searchResultPin]);
   const freehandType: 'line' | 'polygon' = activeDrawTool === 'freehand' ? 'polygon' : 'polygon';
   const [lastDrawnNotice, setLastDrawnNotice] = useState<string | null>(null);
 
@@ -2428,6 +2542,20 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         className="w-full h-full min-h-0 min-w-0 z-0 bg-slate-950"
         style={{ width: '100%', height: '100%' }}
       />
+
+      {/* Map Town & Locality Search Bar (Top-Center) */}
+      <div
+        data-export-hide="true"
+        className={`absolute z-20 left-1/2 -translate-x-1/2 w-full max-w-xs sm:max-w-sm md:max-w-md px-3 pointer-events-auto transition-all duration-200 ${
+          activeDrawTool !== 'none' || (draftPoints && draftPoints.length > 0)
+            ? 'top-16'
+            : 'top-3.5'
+        }`}
+      >
+        <MapSearchBar
+          onLocationSelected={handleSearchLocationSelected}
+        />
+      </div>
 
       {/* Full Screen Mode Notice Banner */}
       {isFullscreen && !onToggleFullscreen && (

@@ -69,7 +69,7 @@ export const Header: React.FC<HeaderProps> = ({
               MapForge
             </h1>
             <span className="px-1.5 py-0.2 text-[9px] font-extrabold rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono">
-              v3.1.7
+              v3.1.8
             </span>
             <span className="px-1 py-0.2 text-[8px] font-bold rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-mono hidden xl:inline-block">
               EPSG:2136
@@ -100,7 +100,7 @@ export const Header: React.FC<HeaderProps> = ({
                   ? 'bg-amber-500 text-slate-950 shadow-sm font-extrabold'
                   : 'text-slate-400 hover:text-amber-400'
               }`}
-              title="Cadastral Plan Studio v3.1.7 CAD Surveying Environment"
+              title="Cadastral Plan Studio v3.1.8 CAD Surveying Environment"
             >
               <DraftingCompass className="w-3 h-3" />
               <span className="hidden sm:inline">Cadastral Studio</span>

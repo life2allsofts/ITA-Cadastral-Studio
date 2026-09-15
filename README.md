@@ -3,8 +3,8 @@
 **The Professional Web GIS & Cadastral Surveying CAD Studio — with Seamless Ghana Grid (EPSG:2136), Surveyor COGO Suite, Bowditch Traverse Adjustment, AutoCAD DXF Interoperability, Advanced CAD OSNAP Tools, and Statutory Lands Commission Site Plan Generator**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-3.1.7-emerald.svg)](https://github.com/life2allsofts/MapForge)
-[![Tests](https://img.shields.io/badge/Tests-39%20Passing-brightgreen.svg)](https://github.com/life2allsofts/MapForge)
+[![Version](https://img.shields.io/badge/Version-3.1.8-emerald.svg)](https://github.com/life2allsofts/MapForge)
+[![Tests](https://img.shields.io/badge/Tests-42%20Passing-brightgreen.svg)](https://github.com/life2allsofts/MapForge)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Leaflet](https://img.shields.io/badge/Leaflet-GIS_Mapping-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com/)
@@ -19,6 +19,7 @@
 ## 📋 Table of Contents
 
 - [Overview](#-overview)
+- [What's New in Version 3.1.8](#-whats-new-in-version-318)
 - [What's New in Version 3.1.7](#-whats-new-in-version-317)
 - [What's New in Version 3.1.6](#-whats-new-in-version-316)
 - [What's New in Version 3.1.5](#-whats-new-in-version-315)
@@ -49,8 +50,28 @@
 - ⛰️ **Elevation Profile Generator**: Cross-sectional terrain profiles along boundary transects with chainage stations (`0+00`, `1+50`), slope gradients (%), and min/max elevation deltas.
 - 📜 **Lands Commission Statutory Site Plan Studio (A4–A0)**: Standard site plans with scale selector ($1:1,250$ to $1:100,000$), dynamic grid interval calculation ($2,000\text{ ft}$, $1,000\text{ ft}$, $500\text{ ft}$, $250\text{ ft}$, $100\text{ ft}$), custom starting/ending Eastings and Northings, auto-centralization, movable True North arrow, movable boundary data table with custom distance/bearing precision, scale bar, and editable surveyor marginalia.
 - 🎯 **Interactive Building Corner Coordinate Extraction**: Instant point-and-click probing of building corners on the map to extract high-precision Ghana National Grid (EPSG:2136) Eastings/Northings (in survey feet and meters) and WGS84 coordinates, with 1-click clipboard copying and direct `+ Add to Dataset` point integration.
+- 🔍 **Ghana Town & Locality Geocoding Search (`MapSearchBar`)**: Instant geocoding and smooth bounding-box zoom for Ghanaian towns and communities (Tema, Mankessim, Dawhenya, Dodowa, Accra, Kumasi, Prampram, Aburi, etc.) with animated coordinate pins and recent search history.
 - 📏 **Live Building & Parcel Area Measurement Tool**: Point-to-point corner placement with real-time HUD computing Acres, Sq Ft, Sq Meters, Hectares, Perches, and Perimeter in Feet & Meters with complete Undo/Redo (`Ctrl+Z` / `Ctrl+Y`) and Save Polygon actions.
 - 💻 **Surveyor CLI Terminal**: Resizable, floating command console for radiating points, executing traverse adjustments, and computing inverse bearings.
+
+---
+
+## 🚀 What's New in Version 3.1.8
+
+1. **Ghana Town & Locality Geocoding Search (`MapSearchBar`)**:
+   - Integrated OpenStreetMap Nominatim geocoding engine with Ghana boundary restriction (`countrycodes: 'gh'`), debouncing, and rate-limiting safeguards.
+   - Built-in indexed catalogue of major Ghanaian surveying hubs (Tema, Mankessim, Dawhenya, Dodowa, Accra, Kumasi, Prampram, Aburi, Kasoa, Cape Coast, Takoradi, Tamale, etc.) for instant zero-latency suggestions and bounding-box framing.
+   - Animated drop-pin marker displaying the locality name badge and live **Ghana National Grid (EPSG:2136)** Easting & Northing coordinates in survey feet.
+   - Automatic removal after 12 seconds or upon clicking the marker.
+   - Quick-access popular town chips and `localStorage` recent search history.
+   - Integrated "My Location" GPS button utilizing browser geolocation.
+2. **Crash Fix on "Save and View in Cadastral Canvas"**:
+   - Resolved the `TypeError` crash occurring when transitioning from the 4-corner coordinate extraction tool into the Cadastral Plan Canvas.
+   - Normalized dataset schema generation to always provide valid `metadata` and calculate `perimeterFt`.
+3. **React Application Error Boundary (`ErrorBoundary.tsx`)**:
+   - Added top-level application error trapping to catch any unexpected runtime exceptions gracefully, providing diagnostic details and a 1-click recovery button rather than a blank screen.
+4. **Universal v3.1.8 Version Synchronization**:
+   - Synchronized all package manifests, UI headers, drawer specs, user guides, terminal startup banners, and documentation to version `v3.1.8`.
 
 ---
 
@@ -478,7 +499,7 @@ MapForge/
 ├── .gitignore                  # Git ignore directives
 ├── index.html                  # HTML entry point with Leaflet CSS and Google Fonts
 ├── metadata.json               # Application name, description, and capabilities
-├── package.json                # Dependencies, scripts, and version (v3.1.7)
+├── package.json                # Dependencies, scripts, and version (v3.1.8)
 ├── README.md                   # Comprehensive platform documentation & guide
 ├── tsconfig.json               # TypeScript compiler configuration
 ├── vite.config.ts              # Vite bundler setup and aliases

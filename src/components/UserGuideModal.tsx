@@ -836,6 +836,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               <li><strong className="text-purple-300">Polygon Area Tool:</strong> Auto-close polygon with color fill and live acreage HUD.</li>
               <li><strong className="text-pink-300">4-Corner Cadastral Box:</strong> Click 4 corners around a parcel to immediately generate a site plan sheet.</li>
               <li><strong className="text-emerald-300">Coordinate Entry Tool:</strong> Type known Easting/Northing or Lat/Lon values to plot precision stations.</li>
+              <li><strong className="text-amber-400">Town & Locality Search (v3.1.8):</strong> Instant search bar for towns across Ghana (Tema, Mankessim, Dawhenya, Dodowa, etc.) with animated coordinate pin and smooth bounds framing.</li>
             </ul>
           </div>
         ),
@@ -1276,7 +1277,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               <div className="flex items-center gap-2">
                 <h2 className="font-extrabold text-sm text-white tracking-tight">Interactive User Guide</h2>
                 <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  v3.1.7
+                  v3.1.8
                 </span>
                 <span className="px-1.5 py-0.2 rounded text-[10px] font-mono text-cyan-300 bg-cyan-500/20 border border-cyan-500/30 hidden sm:inline-block">
                   21 Complete Feature Guides
