@@ -138,7 +138,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   const [isTerminalMinimized, setIsTerminalMinimized] = useState(false);
   const [datumElevation, setDatumElevation] = useState<number>(0);
 
-  // AutoCAD DXF / DWG Export Info Dialog State (v3.1.8)
+  // AutoCAD DXF / DWG Export Info Dialog State (v3.1.9)
   const [showCadExportModal, setShowCadExportModal] = useState(false);
 
   // Preview Canvas Zoom & Mobile View Fit State (v3.1.5)
@@ -1509,7 +1509,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
               <div className="flex items-center gap-2">
                 <Move className="w-4 h-4 text-amber-400 flex-shrink-0" />
                 <span className="text-[11px] sm:text-xs">
-                  <strong>Movable Plan Canvas (v3.1.8):</strong> Scroll mouse wheel to zoom in/out. Drag layout, table, or grid text freely.
+                  <strong>Movable Plan Canvas (v3.1.9):</strong> Scroll mouse wheel to zoom in/out. Drag layout, table, or grid text freely.
                 </span>
               </div>
               <div className="flex items-center gap-2">

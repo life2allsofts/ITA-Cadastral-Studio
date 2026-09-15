@@ -90,7 +90,7 @@ export async function searchPlace(query: string): Promise<GeoSearchResult[]> {
       {
         headers: {
           'Accept': 'application/json',
-          'User-Agent': 'MapForge-Cadastral-Studio/3.1.8 (Ghana Survey GIS)',
+          'User-Agent': 'MapForge-Cadastral-Studio/3.1.9 (Ghana Survey GIS)',
         },
       }
     );

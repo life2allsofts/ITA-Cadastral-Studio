@@ -42,8 +42,10 @@ import {
   Layout,
   Play,
   RotateCcw,
+  GripHorizontal,
 } from 'lucide-react';
 import { SAMPLE_GHANA_GRID_CSV } from '../data/sampleDatasets';
+import { useDraggable } from '../utils/useDraggable';
 
 interface UserGuideModalProps {
   isOpen: boolean;
@@ -97,6 +99,15 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
   const [copiedSample, setCopiedSample] = useState(false);
   const [desktopDockPosition, setDesktopDockPosition] = useState<'bottom-right' | 'top-right' | 'bottom-left' | 'top-left'>('bottom-right');
   const [isMobileCollapsed, setIsMobileCollapsed] = useState(false);
+
+  // Movable Position Hooks (v3.1.9) - Lift & Position anywhere on screen
+  const popupDrag = useDraggable({
+    storageKey: 'mapforge_guide_popup_pos_v319',
+  });
+
+  const modalDrag = useDraggable({
+    storageKey: 'mapforge_guide_modal_pos_v319',
+  });
 
   const sampleCsvData = `398265.77\t1285606.78\tSGGA 101/03/34
 380331.76\t1294702.33\tSGGA G4250/24/1
@@ -910,6 +921,38 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
           },
         },
       },
+      {
+        id: 'movable-ui-v319',
+        category: 'gis',
+        categoryLabel: 'Spatial UI & Layout',
+        title: '22. Movable HUDs, Interactive Guide & Movable Menu Bar (v3.1.9)',
+        icon: <Move className="w-5 h-5 text-amber-400" />,
+        summary: 'Freely lift and position the Interactive User Guide, Coordinate Extractor pop-up, Area Tool HUD, and reorder or float menu bar items.',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <p>
+              In <strong className="text-amber-400">MapForge v3.1.9</strong>, all floating HUDs and menu controls can be lifted and moved anywhere across your screen without blocking map features:
+            </p>
+            <ul className="list-disc pl-4 space-y-1.5 text-slate-300 text-[11px]">
+              <li>
+                <strong className="text-amber-300">Movable Interactive User Guide:</strong> Click and drag the guide&apos;s header banner or corner icon to position it anywhere. Includes a <span className="text-amber-300 font-semibold">Reset Pos</span> button to return to the default corner.
+              </li>
+              <li>
+                <strong className="text-cyan-300">Movable Coordinate Extractor Pop-up:</strong> The 4-corner extraction HUD now has a drag handle and persistent position memory so it never obscures parcel corners or roads during field probing.
+              </li>
+              <li>
+                <strong className="text-pink-300">Movable Area Calculation HUD:</strong> Freely relocate the live perimeter and acreage measurement box across the canvas during vertex plotting.
+              </li>
+              <li>
+                <strong className="text-emerald-300">Movable Menu Bar Items:</strong> Reorder buttons along the top navigation bar by dragging or using the <span className="text-emerald-300 font-semibold">Move Items</span> manager.
+              </li>
+              <li>
+                <strong className="text-purple-300">Floating Menu Bar:</strong> Click <span className="text-purple-300 font-semibold">Float</span> on the menu bar to lift the entire navigation toolbar into a movable floating widget, or click <span className="text-purple-300 font-semibold">Dock</span> to return it to the top.
+              </li>
+            </ul>
+          </div>
+        ),
+      },
     ],
     [onOpenCSVImport, onOpenCadastralPlan, onOpenCoordTool, onSwitchToCad, onTrySampleCode]
   );
@@ -928,11 +971,11 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
   // Categories list
   const categories: { id: GuideCategory; label: string; count: number }[] = [
     { id: 'workflow', label: 'Cadastral CSV Workflow', count: 7 },
-    { id: 'all', label: 'All Features', count: 21 },
+    { id: 'all', label: 'All Features', count: 22 },
     { id: 'cadastral', label: 'Cadastral Plan (A4–A0)', count: 6 },
     { id: 'cad', label: 'CAD Studio', count: 2 },
     { id: 'cogo', label: 'COGO & Traverse', count: 1 },
-    { id: 'gis', label: 'Web GIS & Draw', count: 3 },
+    { id: 'gis', label: 'Web GIS & Draw', count: 4 },
     { id: 'data', label: 'Data & Geodesy', count: 1 },
   ];
 
@@ -1018,17 +1061,25 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       <div className="fixed inset-0 z-[100000] pointer-events-none flex flex-col justify-end sm:justify-start">
         {/* Floating Pop-up Window */}
         <div
+          ref={popupDrag.elementRef}
+          style={popupDrag.draggableStyle}
           className={`pointer-events-auto bg-slate-900/98 backdrop-blur-md border-2 border-amber-500/80 rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all duration-200 
             w-full sm:w-[480px] max-w-full sm:max-w-[calc(100vw-32px)] 
             ${isMobileCollapsed ? 'h-16' : 'max-h-[52vh] sm:max-h-[82vh] h-auto'}
-            fixed bottom-0 left-0 right-0 sm:left-auto sm:right-auto ${dockClasses}
+            ${popupDrag.position ? '' : `fixed bottom-0 left-0 right-0 sm:left-auto sm:right-auto ${dockClasses}`}
+            ${popupDrag.isDragging ? 'ring-2 ring-amber-400 shadow-amber-500/30' : ''}
           `}
         >
           {/* Pop-up Header */}
-          <div className="px-3.5 py-2.5 bg-slate-950/95 border-b border-slate-800 flex items-center justify-between select-none">
+          <div
+            {...popupDrag.dragHandleProps}
+            className="px-3.5 py-2.5 bg-slate-950/95 border-b border-slate-800 flex items-center justify-between select-none cursor-grab active:cursor-grabbing"
+            title="Click and drag to lift and position anywhere on screen"
+          >
             <div className="flex items-center gap-2 min-w-0">
-              <div className="p-1 rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-400 shrink-0">
-                <BookOpen className="w-4 h-4" />
+              <div className="p-1 rounded-md bg-amber-500/20 border border-amber-500/40 text-amber-400 shrink-0 flex items-center gap-1">
+                <GripHorizontal className="w-3.5 h-3.5" />
+                <BookOpen className="w-3.5 h-3.5" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-1.5 flex-wrap">
@@ -1039,35 +1090,52 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
                     </span>
                   )}
                   <span className="px-1.5 py-0.2 rounded text-[9px] font-mono text-emerald-300 bg-emerald-950/60 border border-emerald-500/30 hidden sm:inline-block">
-                    Live Workspace Pop-up
+                    Movable Pop-up
                   </span>
                 </div>
               </div>
             </div>
 
             {/* Window Controls */}
-            <div className="flex items-center gap-1 shrink-0">
-              {/* Desktop Corner Switcher */}
-              <div className="hidden sm:flex items-center gap-0.5 pr-1 border-r border-slate-800">
+            <div className="flex items-center gap-1 shrink-0" data-no-drag>
+              {popupDrag.position && (
                 <button
-                  onClick={() =>
-                    setDesktopDockPosition((prev) =>
-                      prev === 'bottom-right'
-                        ? 'top-right'
-                        : prev === 'top-right'
-                        ? 'top-left'
-                        : prev === 'top-left'
-                        ? 'bottom-left'
-                        : 'bottom-right'
-                    )
-                  }
-                  className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer text-[10px] font-mono flex items-center gap-0.5"
-                  title="Move Pop-up to different screen corner"
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    popupDrag.resetPosition();
+                  }}
+                  className="p-1 rounded text-amber-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer text-[10px] font-mono flex items-center gap-0.5"
+                  title="Reset Pop-up Position to Default Corner"
                 >
-                  <Pin className="w-3 h-3 text-amber-400" />
-                  <span className="text-[9px] uppercase">{desktopDockPosition.replace('-', ' ')}</span>
+                  <RotateCcw className="w-3 h-3" />
+                  <span className="text-[9px] hidden sm:inline">Reset</span>
                 </button>
-              </div>
+              )}
+
+              {/* Desktop Corner Switcher */}
+              {!popupDrag.position && (
+                <div className="hidden sm:flex items-center gap-0.5 pr-1 border-r border-slate-800">
+                  <button
+                    onClick={() =>
+                      setDesktopDockPosition((prev) =>
+                        prev === 'bottom-right'
+                          ? 'top-right'
+                          : prev === 'top-right'
+                          ? 'top-left'
+                          : prev === 'top-left'
+                          ? 'bottom-left'
+                          : 'bottom-right'
+                      )
+                    }
+                    className="p-1 rounded text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer text-[10px] font-mono flex items-center gap-0.5"
+                    title="Move Pop-up to different screen corner"
+                  >
+                    <Pin className="w-3 h-3 text-amber-400" />
+                    <span className="text-[9px] uppercase">{desktopDockPosition.replace('-', ' ')}</span>
+                  </button>
+                </div>
+              )}
 
               {/* Mobile collapse handle */}
               <button
@@ -1262,34 +1330,69 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
   }
 
   // -------------------------------------------------------------
-  // MODE 3: FULL SCREEN 2-COLUMN MODAL
+  // MODE 3: FULL SCREEN 2-COLUMN MODAL (LIFTABLE & POSITIONABLE!)
   // -------------------------------------------------------------
   return (
-    <div className="fixed inset-0 z-[100000] flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-slate-900 border border-amber-500/60 rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all duration-200 w-full max-w-5xl h-[92vh] max-h-[820px]">
-        {/* Modal Top Header */}
-        <div className="px-4 py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between select-none">
+    <div
+      className={`fixed inset-0 z-[100000] flex items-center justify-center p-2 sm:p-4 transition-colors duration-200 ${
+        modalDrag.position
+          ? 'pointer-events-none bg-transparent'
+          : 'bg-black/75 backdrop-blur-sm pointer-events-auto'
+      } animate-in fade-in duration-200`}
+    >
+      <div
+        ref={modalDrag.elementRef}
+        style={modalDrag.draggableStyle}
+        className={`pointer-events-auto bg-slate-900 border border-amber-500/60 rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all duration-200 w-full max-w-5xl h-[92vh] max-h-[820px] ${
+          modalDrag.isDragging ? 'ring-2 ring-amber-400 shadow-amber-500/30' : ''
+        }`}
+      >
+        {/* Modal Top Header - Drag handle to lift and position anywhere */}
+        <div
+          {...modalDrag.dragHandleProps}
+          className="px-4 py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between select-none cursor-grab active:cursor-grabbing"
+          title="Click and drag to lift and position User Guide anywhere on screen"
+        >
           <div className="flex items-center gap-2.5">
-            <div className="p-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-400">
+            <div className="p-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center gap-1.5">
+              <GripHorizontal className="w-4 h-4 text-amber-400" />
               <BookOpen className="w-4 h-4" />
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="font-extrabold text-sm text-white tracking-tight">Interactive User Guide</h2>
                 <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  v3.1.8
+                  v3.1.9
                 </span>
                 <span className="px-1.5 py-0.2 rounded text-[10px] font-mono text-cyan-300 bg-cyan-500/20 border border-cyan-500/30 hidden sm:inline-block">
                   21 Complete Feature Guides
                 </span>
+                <span className="px-1.5 py-0.2 rounded text-[9px] font-mono text-amber-300 bg-amber-950/60 border border-amber-500/30 hidden md:inline-flex items-center gap-1">
+                  <Move className="w-2.5 h-2.5" /> Movable Anywhere
+                </span>
               </div>
               <p className="text-[10px] text-slate-400 hidden sm:block">
-                Master the full suite of Ghana Grid (EPSG:2136) surveying, Cadastral Plan CSV workflows, and CAD drafting.
+                Master the full suite of Ghana Grid (EPSG:2136) surveying, Cadastral Plan CSV workflows, and CAD drafting. Drag header to reposition!
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5" data-no-drag>
+            {modalDrag.position && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  modalDrag.resetPosition();
+                }}
+                className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-amber-400 hover:text-white text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                title="Reset Guide Position to Center"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline text-[11px]">Reset Center</span>
+              </button>
+            )}
+
             {/* Pop-out to floating pop-up screen */}
             <button
               onClick={() => setDisplayMode('popup')}

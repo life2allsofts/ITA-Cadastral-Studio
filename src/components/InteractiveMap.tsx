@@ -39,7 +39,9 @@ import {
   Trash2,
   ExternalLink,
   ArrowRight,
+  GripHorizontal,
 } from 'lucide-react';
+import { useDraggable } from '../utils/useDraggable';
 import { CoordinateEntryTool, EntryMode } from './CoordinateEntryTool';
 import MapSearchBar from './map/MapSearchBar';
 
@@ -214,6 +216,15 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   } | null>(null);
   const [extractedCorners, setExtractedCorners] = useState<ExtractedPlotCorner[]>([]);
   const extractedCornersGroupRef = useRef<L.LayerGroup | null>(null);
+
+  // Movable Popup Hooks (v3.1.9) - Plot Corner Extraction & Area Measurement Popups
+  const coordExtractDrag = useDraggable({
+    storageKey: 'mapforge_coord_extract_pos_v319',
+  });
+
+  const measureAreaDrag = useDraggable({
+    storageKey: 'mapforge_measure_area_pos_v319',
+  });
 
   // History stacks for Undo / Redo
   const [vertexRedoStack, setVertexRedoStack] = useState<[number, number][][]>([]);
@@ -2914,27 +2925,57 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         </div>
       )}
 
-      {/* Floating HUD: Interactive Area Measurement Tool (v3.1.6) */}
+      {/* Floating HUD: Interactive Area Measurement Tool (v3.1.9) - Movable */}
       {activeDrawTool === 'measure_area' && (
         <div
+          ref={measureAreaDrag.elementRef}
           data-export-hide="true"
-          className="absolute bottom-16 left-4 z-30 w-84 sm:w-96 bg-slate-950/95 backdrop-blur-xl border border-pink-500/50 rounded-2xl p-4 shadow-2xl text-slate-100 animate-in fade-in slide-in-from-bottom-4 duration-200"
+          style={measureAreaDrag.draggableStyle}
+          className={`absolute bottom-16 left-4 z-30 w-84 sm:w-96 bg-slate-950/95 backdrop-blur-xl border border-pink-500/50 rounded-2xl p-4 shadow-2xl text-slate-100 animate-in fade-in slide-in-from-bottom-4 duration-200 ${
+            measureAreaDrag.isDragging ? 'ring-2 ring-pink-400 shadow-pink-500/30' : ''
+          }`}
         >
-          <div className="flex items-center justify-between pb-2 border-b border-pink-500/30">
+          <div
+            {...measureAreaDrag.dragHandleProps}
+            className="flex items-center justify-between pb-2 border-b border-pink-500/30 cursor-grab active:cursor-grabbing select-none"
+            title="Click and drag to lift and position measurement window anywhere on map"
+          >
             <div className="flex items-center gap-2 font-black text-xs text-pink-300 uppercase tracking-wider">
-              <MousePointer className="w-4 h-4 text-pink-400 animate-pulse" />
-              <span>Building & Parcel Area Measurement</span>
+              <div className="p-1 rounded bg-pink-950/80 border border-pink-500/40 text-pink-400 flex items-center gap-1">
+                <GripHorizontal className="w-3.5 h-3.5" />
+                <MousePointer className="w-3.5 h-3.5 animate-pulse" />
+              </div>
+              <div className="flex flex-col">
+                <span>Area Measurement</span>
+                <span className="text-[9px] font-mono text-pink-400/80 font-normal">Movable Window</span>
+              </div>
             </div>
-            <button
-              onClick={() => {
-                setActiveDrawTool('none');
-                setActiveVertices([]);
-              }}
-              className="text-slate-400 hover:text-white text-xs cursor-pointer p-1"
-              title="Close Area Tool"
-            >
-              ✕
-            </button>
+            <div className="flex items-center gap-1" data-no-drag>
+              {measureAreaDrag.position && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    measureAreaDrag.resetPosition();
+                  }}
+                  className="px-1.5 py-0.5 rounded bg-slate-900 hover:bg-slate-800 text-pink-300 hover:text-white text-[10px] font-mono border border-slate-700 flex items-center gap-0.5 cursor-pointer"
+                  title="Reset position to bottom-left corner"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span className="hidden sm:inline">Reset</span>
+                </button>
+              )}
+              <button
+                onClick={() => {
+                  setActiveDrawTool('none');
+                  setActiveVertices([]);
+                }}
+                className="text-slate-400 hover:text-white text-xs cursor-pointer p-1"
+                title="Close Area Tool"
+              >
+                ✕
+              </button>
+            </div>
           </div>
 
           <p className="text-[11px] text-slate-400 mt-2 mb-3">
@@ -3046,26 +3087,54 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         </div>
       )}
 
-      {/* Floating HUD: Coordinate Extraction Tool (v3.1.8) */}
+      {/* Floating HUD: Coordinate Extraction Tool (v3.1.9) - Movable */}
       {activeDrawTool === 'coord_extract' && (
         <div
+          ref={coordExtractDrag.elementRef}
           data-export-hide="true"
-          className="absolute bottom-16 left-4 z-30 w-88 sm:w-[430px] max-w-[calc(100vw-2rem)] bg-slate-950/95 backdrop-blur-xl border border-cyan-500/50 rounded-2xl p-4 shadow-2xl text-slate-100 animate-in fade-in slide-in-from-bottom-4 duration-200"
+          style={coordExtractDrag.draggableStyle}
+          className={`absolute bottom-16 left-4 z-30 w-88 sm:w-[430px] max-w-[calc(100vw-2rem)] bg-slate-950/95 backdrop-blur-xl border border-cyan-500/50 rounded-2xl p-4 shadow-2xl text-slate-100 animate-in fade-in slide-in-from-bottom-4 duration-200 ${
+            coordExtractDrag.isDragging ? 'ring-2 ring-cyan-400 shadow-cyan-500/30' : ''
+          }`}
         >
           {/* Header */}
-          <div className="flex items-center justify-between pb-2 border-b border-cyan-500/30">
+          <div
+            {...coordExtractDrag.dragHandleProps}
+            className="flex items-center justify-between pb-2 border-b border-cyan-500/30 cursor-grab active:cursor-grabbing select-none"
+            title="Click and drag to lift and position extraction window anywhere on map"
+          >
             <div className="flex items-center gap-2">
-              <Crosshair className="w-4 h-4 text-cyan-400 animate-pulse" />
+              <div className="p-1 rounded bg-cyan-950/80 border border-cyan-500/40 text-cyan-400 flex items-center gap-1">
+                <GripHorizontal className="w-3.5 h-3.5" />
+                <Crosshair className="w-3.5 h-3.5 animate-pulse" />
+              </div>
               <div>
-                <div className="font-black text-xs text-cyan-300 uppercase tracking-wider">
-                  Plot Corner Extraction
+                <div className="font-black text-xs text-cyan-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <span>Plot Corner Extraction</span>
+                  <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-cyan-950 text-cyan-400 border border-cyan-800 font-normal">
+                    Movable
+                  </span>
                 </div>
                 <div className="text-[10px] text-cyan-200/70 font-mono">
                   Ghana Grid EPSG:2136 &amp; WGS84
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5" data-no-drag>
+              {coordExtractDrag.position && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    coordExtractDrag.resetPosition();
+                  }}
+                  className="px-1.5 py-0.5 rounded bg-slate-900 hover:bg-slate-800 text-cyan-300 hover:text-white text-[10px] font-mono border border-slate-700 flex items-center gap-0.5 cursor-pointer"
+                  title="Reset position to bottom-left corner"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span className="hidden sm:inline">Reset</span>
+                </button>
+              )}
               <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold font-mono ${
                 extractedCorners.length >= 4
                   ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'

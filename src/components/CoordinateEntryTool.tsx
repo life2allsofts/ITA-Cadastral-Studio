@@ -13,9 +13,13 @@ import {
   Sparkles,
   ArrowRight,
   HelpCircle,
+  RotateCcw,
+  GripHorizontal,
+  Move,
 } from 'lucide-react';
 import { MapPoint, MapLine } from '../types';
 import { ghanaGridToWGS84, wgs84ToGhanaGrid, detectCoordinateType } from '../utils/ghanaGrid';
+import { useDraggable } from '../utils/useDraggable';
 
 export type EntryMode = 'point' | 'line' | 'polygon';
 export type CoordSys = 'ghana_grid' | 'wgs84';
@@ -50,6 +54,11 @@ export const CoordinateEntryTool: React.FC<CoordinateEntryToolProps> = ({
   const [draftPoints, setDraftPoints] = useState<MapPoint[]>([]);
   const [isMinimized, setIsMinimized] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
+
+  // Movable Coordinate Entry Tool Hook (v3.1.9) - Lift & Position anywhere on screen
+  const coordEntryDrag = useDraggable({
+    storageKey: 'mapforge_coord_entry_pos_v319',
+  });
 
   const rawInputRef = useRef<HTMLInputElement>(null);
 
@@ -344,10 +353,23 @@ export const CoordinateEntryTool: React.FC<CoordinateEntryToolProps> = ({
 
   if (!isOpen) return null;
 
-  // Minimized Widget View
+  // Minimized Widget View (Movable)
   if (isMinimized) {
     return (
-      <div className="absolute bottom-16 left-4 z-40 bg-slate-900/95 border border-amber-500/60 rounded-full px-4 py-2 shadow-2xl backdrop-blur flex items-center gap-3 animate-in fade-in zoom-in-95 duration-200">
+      <div
+        ref={coordEntryDrag.elementRef}
+        style={coordEntryDrag.draggableStyle}
+        className={`absolute bottom-16 left-4 z-40 bg-slate-900/95 border border-amber-500/60 rounded-full px-3.5 py-1.5 shadow-2xl backdrop-blur flex items-center gap-2.5 animate-in fade-in zoom-in-95 duration-200 ${
+          coordEntryDrag.isDragging ? 'ring-2 ring-amber-400 shadow-amber-500/30' : ''
+        }`}
+      >
+        <div
+          {...coordEntryDrag.dragHandleProps}
+          className="flex items-center gap-1.5 cursor-grab active:cursor-grabbing select-none text-slate-400 hover:text-amber-300"
+          title="Drag to lift and position capsule anywhere on screen"
+        >
+          <GripHorizontal className="w-3.5 h-3.5" />
+        </div>
         <div className="flex items-center gap-2 cursor-pointer" onClick={() => setIsMinimized(false)}>
           <Crosshair className="w-4 h-4 text-amber-400 animate-spin-slow" />
           <span className="text-xs font-bold text-amber-300">
@@ -359,7 +381,20 @@ export const CoordinateEntryTool: React.FC<CoordinateEntryToolProps> = ({
             </span>
           )}
         </div>
-        <div className="flex items-center gap-1 border-l border-slate-800 pl-2">
+        <div className="flex items-center gap-1 border-l border-slate-800 pl-2" data-no-drag>
+          {coordEntryDrag.position && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                coordEntryDrag.resetPosition();
+              }}
+              className="p-1 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+              title="Reset position to bottom-left corner"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          )}
           <button
             onClick={() => setIsMinimized(false)}
             className="p-1 rounded-full text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
@@ -380,18 +415,51 @@ export const CoordinateEntryTool: React.FC<CoordinateEntryToolProps> = ({
   }
 
   return (
-    <div className="absolute bottom-16 left-4 z-40 w-80 sm:w-96 bg-slate-900/95 border border-amber-500/50 rounded-2xl shadow-2xl backdrop-blur flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-5 duration-200">
-      {/* Widget Header */}
-      <div className="px-3.5 py-2.5 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between select-none">
+    <div
+      ref={coordEntryDrag.elementRef}
+      style={coordEntryDrag.draggableStyle}
+      className={`absolute bottom-16 left-4 z-40 w-80 sm:w-96 bg-slate-900/95 border border-amber-500/50 rounded-2xl shadow-2xl backdrop-blur flex flex-col overflow-hidden animate-in fade-in slide-in-from-bottom-5 duration-200 ${
+        coordEntryDrag.isDragging ? 'ring-2 ring-amber-400 shadow-amber-500/30' : ''
+      }`}
+    >
+      {/* Widget Header - Movable Drag Handle */}
+      <div
+        {...coordEntryDrag.dragHandleProps}
+        className="px-3.5 py-2.5 bg-slate-950/90 border-b border-slate-800 flex items-center justify-between select-none cursor-grab active:cursor-grabbing"
+        title="Click and drag to lift and position Coordinate Entry tool anywhere on screen"
+      >
         <div className="flex items-center gap-2">
-          <Crosshair className="w-4 h-4 text-amber-400" />
-          <span className="font-extrabold text-xs text-white">Coordinate Entry Tool</span>
-          <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-            EPSG:2136
-          </span>
+          <div className="p-1 rounded bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center gap-1">
+            <GripHorizontal className="w-3.5 h-3.5" />
+            <Crosshair className="w-3.5 h-3.5" />
+          </div>
+          <div>
+            <div className="font-extrabold text-xs text-white flex items-center gap-1.5">
+              <span>Coordinate Entry</span>
+              <span className="text-[9px] font-mono px-1 py-0.2 rounded bg-amber-950 text-amber-300 border border-amber-800 font-normal">
+                Movable
+              </span>
+            </div>
+            <div className="text-[10px] text-amber-300/70 font-mono">
+              EPSG:2136 Ghana War Office
+            </div>
+          </div>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1" data-no-drag>
+          {coordEntryDrag.position && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                coordEntryDrag.resetPosition();
+              }}
+              className="p-1 rounded-lg text-amber-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer text-xs"
+              title="Reset position to bottom-left corner"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </button>
+          )}
           <button
             onClick={() => setIsMinimized(true)}
             className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
