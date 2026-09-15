@@ -614,17 +614,22 @@ export function calculateParcelArea(beacons: { eastingFt: number; northingFt: nu
   acres: number;
   hectares: number;
   sqMeters: number;
+  perimeterFt: number;
 } {
   if (beacons.length < 3) {
-    return { sqFt: 0, acres: 0, hectares: 0, sqMeters: 0 };
+    return { sqFt: 0, acres: 0, hectares: 0, sqMeters: 0, perimeterFt: 0 };
   }
 
   let total = 0;
+  let perimeterFt = 0;
   const n = beacons.length;
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
     total += beacons[i].eastingFt * beacons[j].northingFt;
     total -= beacons[j].eastingFt * beacons[i].northingFt;
+    const dx = beacons[j].eastingFt - beacons[i].eastingFt;
+    const dy = beacons[j].northingFt - beacons[i].northingFt;
+    perimeterFt += Math.hypot(dx, dy);
   }
 
   const sqFt = Math.abs(total) / 2;
@@ -637,6 +642,7 @@ export function calculateParcelArea(beacons: { eastingFt: number; northingFt: nu
     acres: Math.round(acres * 100) / 100,
     hectares: Math.round(hectares * 100) / 100,
     sqMeters: Math.round(sqMeters * 100) / 100,
+    perimeterFt: Math.round(perimeterFt * 10) / 10,
   };
 }
 

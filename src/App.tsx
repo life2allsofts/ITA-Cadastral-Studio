@@ -47,12 +47,9 @@ export default function App() {
 
   // Helper to push history when modifying dataset
   const updateDatasetWithHistory = (updater: (prev: MapDataset) => MapDataset) => {
-    setDataset((prev) => {
-      const next = updater(prev);
-      setDatasetHistory((h) => [...h.slice(-30), prev]);
-      setDatasetFuture([]);
-      return next;
-    });
+    setDatasetHistory((h) => [...h.slice(-30), dataset]);
+    setDatasetFuture([]);
+    setDataset(updater);
   };
 
   const handleUndo = () => {
@@ -106,6 +103,7 @@ export default function App() {
     if (typeof boxOrPaperSize === 'object' && boxOrPaperSize !== null && 'eastingMin' in boxOrPaperSize) {
       setDrawnCadastralBox(boxOrPaperSize);
     } else if (typeof boxOrPaperSize === 'string') {
+      setDrawnCadastralBox(null);
       setCadastralInitialPaperSize(boxOrPaperSize);
       if (scaleRatio) setCadastralInitialScaleRatio(scaleRatio);
     }

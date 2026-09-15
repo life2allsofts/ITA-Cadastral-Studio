@@ -119,12 +119,12 @@ export const GisInquirySuite: React.FC<GisInquirySuiteProps> = ({
 
   // Area & Perimeter Calculation result
   const areaPoints = dataset.points.filter((p) => selectedPointIds.includes(p.id));
-  const areaResult = areaPoints.length >= 3 ? calculateParcelArea(areaPoints) : null;
+  const areaResult = areaPoints.length >= 3 ? calculateParcelArea(areaPoints.map((p) => ({ eastingFt: p.eastingFt || 0, northingFt: p.northingFt || 0 }))) : null;
   const areaMulti = areaResult ? getAreaMultiUnits(areaResult.sqFt) : null;
   const areaPerimeterFt = areaPoints.length >= 2 ? areaPoints.reduce((acc, p, idx) => {
     const next = areaPoints[(idx + 1) % areaPoints.length];
-    const dx = next.eastingFt - p.eastingFt;
-    const dy = next.northingFt - p.northingFt;
+    const dx = (next.eastingFt || 0) - (p.eastingFt || 0);
+    const dy = (next.northingFt || 0) - (p.northingFt || 0);
     return acc + Math.sqrt(dx * dx + dy * dy);
   }, 0) : 0;
 
@@ -403,15 +403,12 @@ export const GisInquirySuite: React.FC<GisInquirySuiteProps> = ({
                         onAddLine({
                           id: lineId,
                           name: `Meas (${inverseResult.forwardBearing})`,
-                          points: [
+                          coordinates: [
                             [ghanaGridToWGS84(p1E, p1N).lat, ghanaGridToWGS84(p1E, p1N).lon],
                             [ghanaGridToWGS84(p2E, p2N).lat, ghanaGridToWGS84(p2E, p2N).lon],
                           ],
-                          color: '#f59e0b',
-                          width: 3,
-                          type: 'measurement',
-                          distanceFt: inverseResult.distanceFt,
-                          bearingFormatted: inverseResult.forwardBearing,
+                          strokeColor: '#f59e0b',
+                          strokeWidth: 3,
                         });
                       }}
                       className="py-1.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold flex items-center justify-center gap-1.5 transition-colors"

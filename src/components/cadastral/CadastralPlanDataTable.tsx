@@ -451,7 +451,7 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
               </td>
               <td className="border-r border-black text-right" style={{ padding: fontSizeStyle.padding }}>
                 <InlineText
-                  value={tl.northingX.toFixed(2)}
+                  value={(tl.northingX ?? 0).toFixed(2)}
                   onChange={(val) => {
                     const parsed = parseFloat(val);
                     if (!isNaN(parsed)) tl.northingX = parsed;
@@ -461,7 +461,7 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
               </td>
               <td className="border-r border-black text-right" style={{ padding: fontSizeStyle.padding }}>
                 <InlineText
-                  value={tl.eastingY.toFixed(2)}
+                  value={(tl.eastingY ?? 0).toFixed(2)}
                   onChange={(val) => {
                     const parsed = parseFloat(val);
                     if (!isNaN(parsed)) tl.eastingY = parsed;
@@ -548,14 +548,14 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                 </td>
                 <td className="border-r border-black text-right" style={{ padding: fontSizeStyle.padding }}>
                   <InlineText
-                    value={row.northingX.toFixed(2)}
+                    value={(row.northingX ?? 0).toFixed(2)}
                     onChange={() => {}}
                     isEditingGlobal={showEditHints}
                   />
                 </td>
                 <td className="border-r border-black text-right" style={{ padding: fontSizeStyle.padding }}>
                   <InlineText
-                    value={row.eastingY.toFixed(2)}
+                    value={(row.eastingY ?? 0).toFixed(2)}
                     onChange={() => {}}
                     isEditingGlobal={showEditHints}
                   />

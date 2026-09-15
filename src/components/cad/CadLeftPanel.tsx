@@ -228,7 +228,7 @@ export const CadLeftPanel: React.FC<CadLeftPanelProps> = ({
     const b1 = project.beacons.find((b) => b.id === invBeacon1Id);
     const b2 = project.beacons.find((b) => b.id === invBeacon2Id);
     if (!b1 || !b2) {
-      onLogTerminal('warn', 'Select two valid beacons for inverse calculation.');
+      onLogTerminal('info', 'Select two valid beacons for inverse calculation.');
       return;
     }
 

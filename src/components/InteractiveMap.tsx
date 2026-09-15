@@ -2253,23 +2253,36 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       fillColor: 'rgba(236, 72, 153, 0.2)',
     };
 
+    const parcelTitle = `Plot (${extractedCorners.length} Extracted Corners)`;
+    const newDataset: MapDataset = {
+      id: `dataset_extracted_${Date.now()}`,
+      title: parcelTitle,
+      sourceFormat: 'csv',
+      points: newPoints,
+      lines: [boundaryLine],
+      metadata: {
+        figureTitle: parcelTitle,
+        crsUsed: 'EPSG:2136 / Ghana National Grid',
+        notes: `Cadastral parcel created from ${extractedCorners.length} extracted building/plot corners`,
+      },
+      createdAt: new Date().toISOString(),
+    };
+
     if (onDatasetParsed) {
-      onDatasetParsed({
-        name: `Plot (${extractedCorners.length} Extracted Corners)`,
-        points: newPoints,
-        lines: [boundaryLine],
-      });
+      onDatasetParsed(newDataset);
     } else {
       newPoints.forEach((pt) => onAddPoint && onAddPoint(pt));
       if (onAddLine) onAddLine(boundaryLine, newPoints);
     }
 
     if (onOpenCadastralPlan) {
-      onOpenCadastralPlan(settings.defaultPaperSize || 'A4', 2500, 'preview');
+      setTimeout(() => {
+        onOpenCadastralPlan('A4', 2500, 'preview');
+      }, 60);
     }
 
     setLastDrawnNotice(`Plot saved with ${extractedCorners.length} corners! Opening Cadastral Plan Canvas...`);
-  }, [extractedCorners, onDatasetParsed, onAddPoint, onAddLine, onOpenCadastralPlan, settings.defaultPaperSize]);
+  }, [extractedCorners, onDatasetParsed, onAddPoint, onAddLine, onOpenCadastralPlan]);
 
   // Export extracted corners to standard cadastral CSV format (northing,easting,label)
   const handleExportCornersCSV = useCallback(() => {
@@ -2431,7 +2444,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       )}
 
       {/* Map Figure Title Badge Overlay */}
-      {dataset.metadata.figureTitle && dataset.metadata.figureTitle.trim() !== '' && !dataset.metadata.figureTitle.startsWith('Figure 1:') && (
+      {dataset?.metadata?.figureTitle && dataset.metadata.figureTitle.trim() !== '' && !dataset.metadata.figureTitle.startsWith('Figure 1:') && (
         <div data-export-element="title" className="absolute top-4 left-4 z-10 max-w-md bg-slate-900/90 backdrop-blur border border-slate-800 p-3 rounded-2xl shadow-xl">
           <h2 className="font-extrabold text-sm text-white leading-snug">{dataset.metadata.figureTitle}</h2>
           <p className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1.5">

@@ -409,7 +409,7 @@ export function parseKML(kmlText: string, titleName: string = 'Imported KML Laye
   const lines: MapLine[] = [];
 
   const placemarkRegex = /<Placemark[\s\S]*?<\/Placemark>/gi;
-  const placemarks = kmlText.match(placemarkRegex) || [];
+  const placemarks: string[] = kmlText.match(placemarkRegex) || [];
 
   placemarks.forEach((pm, idx) => {
     const nameMatch = pm.match(/<name>([\s\S]*?)<\/name>/i);

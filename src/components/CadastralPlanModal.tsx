@@ -452,6 +452,8 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
 
   // Re-sync beacons when opened with new points/box
   useEffect(() => {
+    if (!isOpen) return;
+
     if (drawnBox) {
       setConfig((prev) => ({
         ...prev,
@@ -478,7 +480,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         const ghana = p.eastingFt && p.northingFt ? { eastingFt: p.eastingFt, northingFt: p.northingFt } : wgs84ToGhanaGrid(p.lat, p.lon);
         return {
           id: p.id,
-          name: p.name.includes('/') || p.name.includes('SGGA') ? p.name : `SGGA.C3335/26/${idx + 1}`,
+          name: (p.name && (p.name.includes('/') || p.name.includes('SGGA'))) ? p.name : `SGGA.C3335/26/${idx + 1}`,
           lat: p.lat,
           lon: p.lon,
           eastingFt: ghana.eastingFt,
@@ -500,13 +502,18 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
 
         tieLines[0] = {
           id: 'tie_1',
-          beaconFrom: controlPt.name,
+          beaconFrom: controlPt.name || 'CP-01',
           northingX: ctrlGhana.northingFt,
           eastingY: ctrlGhana.eastingFt,
           bearingDeg: bearingDist.bearingDeg,
           bearingMin: bearingDist.bearingMin,
           distanceFt: bearingDist.distanceFt,
           beaconTo: firstB.name,
+        };
+      } else if (!controlPt && beacons.length > 0 && tieLines.length > 0) {
+        tieLines[0] = {
+          ...tieLines[0],
+          beaconTo: beacons[0].name,
         };
       }
 
@@ -526,7 +533,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         scaleText: `Scale 1 : ${targetScale.toLocaleString()}`,
         gridInterval: targetInterval,
         beacons,
-        tieLines: controlPt ? tieLines : prev.tieLines,
+        tieLines: controlPt ? tieLines : tieLines.length > 0 ? tieLines : prev.tieLines,
         eastingMin: autoGrid.eastingMin,
         eastingMax: autoGrid.eastingMax,
         northingMin: autoGrid.northingMin,
