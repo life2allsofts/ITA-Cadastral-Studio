@@ -721,8 +721,8 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           onMouseDown={onLayoutMouseDown}
         />
 
-        {/* Multi-Grid Intersecting Lines with Full Neatline Crossing & Outer Ticks */}
-        {/* Dynamic Vertical Grid Lines (Eastings) */}
+        {/* Multi-Grid Intersecting Lines with Full Neatline Crossing & Outer Ticks (v3.2.0: Hidden by default, shown only when toggled on) */}
+        {/* Dynamic Vertical Grid Lines (Eastings) & Value Labels */}
         {gridInfo.eastings.map((e) => {
           const x = toSvgX(e);
           const topKey = `e_top_${e}`;
@@ -754,103 +754,109 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
 
           return (
             <React.Fragment key={`e_line_${e}`}>
-              <line
-                x1={x}
-                y1={lineY1}
-                x2={x}
-                y2={lineY2}
-                stroke="#000000"
-                strokeWidth={`${(0.8 * scaleFactor).toFixed(1)}`}
-              />
-
-              {/* Connecting leader lines if grid text is moved horizontally */}
-              {Math.abs(topOffset.x) > 6 && (
+              {config.showGridLines && (
                 <line
                   x1={x}
                   y1={lineY1}
-                  x2={topLabelX}
-                  y2={topLabelY}
-                  stroke="#94a3b8"
-                  strokeWidth={`${(0.6 * scaleFactor).toFixed(1)}`}
-                  strokeDasharray={`${2 * scaleFactor},${2 * scaleFactor}`}
-                />
-              )}
-              {Math.abs(botOffset.x) > 6 && (
-                <line
-                  x1={x}
-                  y1={lineY2}
-                  x2={botLabelX}
-                  y2={botLabelY}
-                  stroke="#94a3b8"
-                  strokeWidth={`${(0.6 * scaleFactor).toFixed(1)}`}
-                  strokeDasharray={`${2 * scaleFactor},${2 * scaleFactor}`}
+                  x2={x}
+                  y2={lineY2}
+                  stroke="#000000"
+                  strokeWidth={`${(0.8 * scaleFactor).toFixed(1)}`}
                 />
               )}
 
-              {/* Top Grid Label (Movable & Selectable) */}
-              <g
-                onMouseDown={(ev) => handleGridTextMouseDown(topKey, ev)}
-                onTouchStart={(ev) => handleGridTextTouchStart(topKey, ev)}
-                className="cursor-move group/gtext"
-              >
-                <rect
-                  x={topLabelX - 28 * scaleFactor}
-                  y={topLabelY - 12 * scaleFactor}
-                  width={56 * scaleFactor}
-                  height={16 * scaleFactor}
-                  fill={isTopSelected ? '#fef3c7' : 'transparent'}
-                  stroke={isTopSelected ? '#f59e0b' : 'transparent'}
-                  strokeWidth={`${1 * scaleFactor}`}
-                  strokeDasharray={isTopSelected ? `${2 * scaleFactor},${2 * scaleFactor}` : undefined}
-                  rx={`${3 * scaleFactor}`}
-                  className="group-hover/gtext:stroke-amber-400 group-hover/gtext:stroke-[1px] group-hover/gtext:stroke-dashed"
-                />
-                <text
-                  x={topLabelX}
-                  y={topLabelY}
-                  textAnchor="middle"
-                  style={{ fontSize: `${(10 * scaleFactor).toFixed(1)}px` }}
-                  className="font-mono font-bold select-none pointer-events-none"
-                  fill="#000"
-                >
-                  {e}
-                </text>
-              </g>
+              {config.showGridValues && (
+                <>
+                  {/* Connecting leader lines if grid text is moved horizontally */}
+                  {Math.abs(topOffset.x) > 6 && (
+                    <line
+                      x1={x}
+                      y1={lineY1}
+                      x2={topLabelX}
+                      y2={topLabelY}
+                      stroke="#94a3b8"
+                      strokeWidth={`${(0.6 * scaleFactor).toFixed(1)}`}
+                      strokeDasharray={`${2 * scaleFactor},${2 * scaleFactor}`}
+                    />
+                  )}
+                  {Math.abs(botOffset.x) > 6 && (
+                    <line
+                      x1={x}
+                      y1={lineY2}
+                      x2={botLabelX}
+                      y2={botLabelY}
+                      stroke="#94a3b8"
+                      strokeWidth={`${(0.6 * scaleFactor).toFixed(1)}`}
+                      strokeDasharray={`${2 * scaleFactor},${2 * scaleFactor}`}
+                    />
+                  )}
 
-              {/* Bottom Grid Label (Movable & Selectable) */}
-              <g
-                onMouseDown={(ev) => handleGridTextMouseDown(botKey, ev)}
-                onTouchStart={(ev) => handleGridTextTouchStart(botKey, ev)}
-                className="cursor-move group/gtext"
-              >
-                <rect
-                  x={botLabelX - 28 * scaleFactor}
-                  y={botLabelY - 12 * scaleFactor}
-                  width={56 * scaleFactor}
-                  height={16 * scaleFactor}
-                  fill={isBotSelected ? '#fef3c7' : 'transparent'}
-                  stroke={isBotSelected ? '#f59e0b' : 'transparent'}
-                  strokeWidth={`${1 * scaleFactor}`}
-                  strokeDasharray={isBotSelected ? `${2 * scaleFactor},${2 * scaleFactor}` : undefined}
-                  rx={`${3 * scaleFactor}`}
-                  className="group-hover/gtext:stroke-amber-400 group-hover/gtext:stroke-[1px] group-hover/gtext:stroke-dashed"
-                />
-                <text
-                  x={botLabelX}
-                  y={botLabelY}
-                  textAnchor="middle"
-                  style={{ fontSize: `${(10 * scaleFactor).toFixed(1)}px` }}
-                  className="font-mono font-bold select-none pointer-events-none"
-                  fill="#000"
-                >
-                  {e}
-                </text>
-              </g>
+                  {/* Top Grid Label (Movable & Selectable) */}
+                  <g
+                    onMouseDown={(ev) => handleGridTextMouseDown(topKey, ev)}
+                    onTouchStart={(ev) => handleGridTextTouchStart(topKey, ev)}
+                    className="cursor-move group/gtext"
+                  >
+                    <rect
+                      x={topLabelX - 28 * scaleFactor}
+                      y={topLabelY - 12 * scaleFactor}
+                      width={56 * scaleFactor}
+                      height={16 * scaleFactor}
+                      fill={isTopSelected ? '#fef3c7' : 'transparent'}
+                      stroke={isTopSelected ? '#f59e0b' : 'transparent'}
+                      strokeWidth={`${1 * scaleFactor}`}
+                      strokeDasharray={isTopSelected ? `${2 * scaleFactor},${2 * scaleFactor}` : undefined}
+                      rx={`${3 * scaleFactor}`}
+                      className="group-hover/gtext:stroke-amber-400 group-hover/gtext:stroke-[1px] group-hover/gtext:stroke-dashed"
+                    />
+                    <text
+                      x={topLabelX}
+                      y={topLabelY}
+                      textAnchor="middle"
+                      style={{ fontSize: `${(10 * scaleFactor).toFixed(1)}px` }}
+                      className="font-mono font-bold select-none pointer-events-none"
+                      fill="#000"
+                    >
+                      {e}
+                    </text>
+                  </g>
+
+                  {/* Bottom Grid Label (Movable & Selectable) */}
+                  <g
+                    onMouseDown={(ev) => handleGridTextMouseDown(botKey, ev)}
+                    onTouchStart={(ev) => handleGridTextTouchStart(botKey, ev)}
+                    className="cursor-move group/gtext"
+                  >
+                    <rect
+                      x={botLabelX - 28 * scaleFactor}
+                      y={botLabelY - 12 * scaleFactor}
+                      width={56 * scaleFactor}
+                      height={16 * scaleFactor}
+                      fill={isBotSelected ? '#fef3c7' : 'transparent'}
+                      stroke={isBotSelected ? '#f59e0b' : 'transparent'}
+                      strokeWidth={`${1 * scaleFactor}`}
+                      strokeDasharray={isBotSelected ? `${2 * scaleFactor},${2 * scaleFactor}` : undefined}
+                      rx={`${3 * scaleFactor}`}
+                      className="group-hover/gtext:stroke-amber-400 group-hover/gtext:stroke-[1px] group-hover/gtext:stroke-dashed"
+                    />
+                    <text
+                      x={botLabelX}
+                      y={botLabelY}
+                      textAnchor="middle"
+                      style={{ fontSize: `${(10 * scaleFactor).toFixed(1)}px` }}
+                      className="font-mono font-bold select-none pointer-events-none"
+                      fill="#000"
+                    >
+                      {e}
+                    </text>
+                  </g>
+                </>
+              )}
             </React.Fragment>
           );
         })}
 
-        {/* Dynamic Horizontal Grid Lines (Northings) */}
+        {/* Dynamic Horizontal Grid Lines (Northings) & Value Labels */}
         {gridInfo.northings.map((n) => {
           const y = toSvgY(n);
           const leftKey = `n_left_${n}`;
@@ -882,104 +888,110 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
 
           return (
             <React.Fragment key={`n_line_${n}`}>
-              <line
-                x1={lineX1}
-                y1={y}
-                x2={lineX2}
-                y2={y}
-                stroke="#000000"
-                strokeWidth={`${(0.8 * scaleFactor).toFixed(1)}`}
-              />
-
-              {/* Connecting leader lines if northing text moved vertically */}
-              {Math.abs(leftOffset.y) > 6 && (
+              {config.showGridLines && (
                 <line
                   x1={lineX1}
                   y1={y}
-                  x2={leftLabelX}
-                  y2={leftLabelY}
-                  stroke="#94a3b8"
-                  strokeWidth={`${(0.6 * scaleFactor).toFixed(1)}`}
-                  strokeDasharray={`${2 * scaleFactor},${2 * scaleFactor}`}
-                />
-              )}
-              {Math.abs(rightOffset.y) > 6 && (
-                <line
-                  x1={lineX2}
-                  y1={y}
-                  x2={rightLabelX}
-                  y2={rightLabelY}
-                  stroke="#94a3b8"
-                  strokeWidth={`${(0.6 * scaleFactor).toFixed(1)}`}
-                  strokeDasharray={`${2 * scaleFactor},${2 * scaleFactor}`}
+                  x2={lineX2}
+                  y2={y}
+                  stroke="#000000"
+                  strokeWidth={`${(0.8 * scaleFactor).toFixed(1)}`}
                 />
               )}
 
-              {/* Left Grid Label (Movable & Selectable) */}
-              <g
-                onMouseDown={(ev) => handleGridTextMouseDown(leftKey, ev)}
-                onTouchStart={(ev) => handleGridTextTouchStart(leftKey, ev)}
-                className="cursor-move group/gtext"
-              >
-                <rect
-                  x={leftLabelX - (48 * scaleFactor)}
-                  y={leftLabelY - (12 * scaleFactor)}
-                  width={50 * scaleFactor}
-                  height={16 * scaleFactor}
-                  fill={isLeftSelected ? '#fef3c7' : 'transparent'}
-                  stroke={isLeftSelected ? '#f59e0b' : 'transparent'}
-                  strokeWidth={`${1 * scaleFactor}`}
-                  strokeDasharray={isLeftSelected ? `${2 * scaleFactor},${2 * scaleFactor}` : undefined}
-                  rx={`${3 * scaleFactor}`}
-                  className="group-hover/gtext:stroke-amber-400 group-hover/gtext:stroke-[1px] group-hover/gtext:stroke-dashed"
-                />
-                <text
-                  x={leftLabelX}
-                  y={leftLabelY}
-                  textAnchor="end"
-                  style={{ fontSize: `${(10 * scaleFactor).toFixed(1)}px` }}
-                  className="font-mono font-bold select-none pointer-events-none"
-                  fill="#000"
-                >
-                  {n}
-                </text>
-              </g>
+              {config.showGridValues && (
+                <>
+                  {/* Connecting leader lines if northing text moved vertically */}
+                  {Math.abs(leftOffset.y) > 6 && (
+                    <line
+                      x1={lineX1}
+                      y1={y}
+                      x2={leftLabelX}
+                      y2={leftLabelY}
+                      stroke="#94a3b8"
+                      strokeWidth={`${(0.6 * scaleFactor).toFixed(1)}`}
+                      strokeDasharray={`${2 * scaleFactor},${2 * scaleFactor}`}
+                    />
+                  )}
+                  {Math.abs(rightOffset.y) > 6 && (
+                    <line
+                      x1={lineX2}
+                      y1={y}
+                      x2={rightLabelX}
+                      y2={rightLabelY}
+                      stroke="#94a3b8"
+                      strokeWidth={`${(0.6 * scaleFactor).toFixed(1)}`}
+                      strokeDasharray={`${2 * scaleFactor},${2 * scaleFactor}`}
+                    />
+                  )}
 
-              {/* Right Grid Label (Movable & Selectable) */}
-              <g
-                onMouseDown={(ev) => handleGridTextMouseDown(rightKey, ev)}
-                onTouchStart={(ev) => handleGridTextTouchStart(rightKey, ev)}
-                className="cursor-move group/gtext"
-              >
-                <rect
-                  x={rightLabelX - (2 * scaleFactor)}
-                  y={rightLabelY - (12 * scaleFactor)}
-                  width={50 * scaleFactor}
-                  height={16 * scaleFactor}
-                  fill={isRightSelected ? '#fef3c7' : 'transparent'}
-                  stroke={isRightSelected ? '#f59e0b' : 'transparent'}
-                  strokeWidth={`${1 * scaleFactor}`}
-                  strokeDasharray={isRightSelected ? `${2 * scaleFactor},${2 * scaleFactor}` : undefined}
-                  rx={`${3 * scaleFactor}`}
-                  className="group-hover/gtext:stroke-amber-400 group-hover/gtext:stroke-[1px] group-hover/gtext:stroke-dashed"
-                />
-                <text
-                  x={rightLabelX}
-                  y={rightLabelY}
-                  textAnchor="start"
-                  style={{ fontSize: `${(10 * scaleFactor).toFixed(1)}px` }}
-                  className="font-mono font-bold select-none pointer-events-none"
-                  fill="#000"
-                >
-                  {n}
-                </text>
-              </g>
+                  {/* Left Grid Label (Movable & Selectable) */}
+                  <g
+                    onMouseDown={(ev) => handleGridTextMouseDown(leftKey, ev)}
+                    onTouchStart={(ev) => handleGridTextTouchStart(leftKey, ev)}
+                    className="cursor-move group/gtext"
+                  >
+                    <rect
+                      x={leftLabelX - (48 * scaleFactor)}
+                      y={leftLabelY - (12 * scaleFactor)}
+                      width={50 * scaleFactor}
+                      height={16 * scaleFactor}
+                      fill={isLeftSelected ? '#fef3c7' : 'transparent'}
+                      stroke={isLeftSelected ? '#f59e0b' : 'transparent'}
+                      strokeWidth={`${1 * scaleFactor}`}
+                      strokeDasharray={isLeftSelected ? `${2 * scaleFactor},${2 * scaleFactor}` : undefined}
+                      rx={`${3 * scaleFactor}`}
+                      className="group-hover/gtext:stroke-amber-400 group-hover/gtext:stroke-[1px] group-hover/gtext:stroke-dashed"
+                    />
+                    <text
+                      x={leftLabelX}
+                      y={leftLabelY}
+                      textAnchor="end"
+                      style={{ fontSize: `${(10 * scaleFactor).toFixed(1)}px` }}
+                      className="font-mono font-bold select-none pointer-events-none"
+                      fill="#000"
+                    >
+                      {n}
+                    </text>
+                  </g>
+
+                  {/* Right Grid Label (Movable & Selectable) */}
+                  <g
+                    onMouseDown={(ev) => handleGridTextMouseDown(rightKey, ev)}
+                    onTouchStart={(ev) => handleGridTextTouchStart(rightKey, ev)}
+                    className="cursor-move group/gtext"
+                  >
+                    <rect
+                      x={rightLabelX - (2 * scaleFactor)}
+                      y={rightLabelY - (12 * scaleFactor)}
+                      width={50 * scaleFactor}
+                      height={16 * scaleFactor}
+                      fill={isRightSelected ? '#fef3c7' : 'transparent'}
+                      stroke={isRightSelected ? '#f59e0b' : 'transparent'}
+                      strokeWidth={`${1 * scaleFactor}`}
+                      strokeDasharray={isRightSelected ? `${2 * scaleFactor},${2 * scaleFactor}` : undefined}
+                      rx={`${3 * scaleFactor}`}
+                      className="group-hover/gtext:stroke-amber-400 group-hover/gtext:stroke-[1px] group-hover/gtext:stroke-dashed"
+                    />
+                    <text
+                      x={rightLabelX}
+                      y={rightLabelY}
+                      textAnchor="start"
+                      style={{ fontSize: `${(10 * scaleFactor).toFixed(1)}px` }}
+                      className="font-mono font-bold select-none pointer-events-none"
+                      fill="#000"
+                    >
+                      {n}
+                    </text>
+                  </g>
+                </>
+              )}
             </React.Fragment>
           );
         })}
 
         {/* Dynamic Grid Intersection Crosshairs (+) */}
-        {gridInfo.crosshairs.map((ch, cIdx) => {
+        {config.showGridLines && gridInfo.crosshairs.map((ch, cIdx) => {
           const ix = toSvgX(ch.easting);
           const iy = toSvgY(ch.northing);
           const tickLen = 6 * scaleFactor;

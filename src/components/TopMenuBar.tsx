@@ -241,18 +241,28 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
 
   // Close dropdown on outside click
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
+    const handleClickOutside = (e: MouseEvent | TouchEvent) => {
+      console.log('handleClickOutside fired. target:', (e.target as HTMLElement)?.tagName, 'contains:', menuRef.current?.contains(e.target as Node));
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setOpenDropdown(null);
         setIsCustomizeOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    document.addEventListener('touchstart', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+    };
   }, []);
 
-  const toggleDropdown = (menuId: string) => {
-    setOpenDropdown((prev) => (prev === menuId ? null : menuId));
+  const toggleDropdown = (e: React.MouseEvent, menuId: string) => {
+    console.log('toggleDropdown called for menuId:', menuId);
+    e.stopPropagation();
+    setOpenDropdown((prev) => {
+      console.log('toggleDropdown setting openDropdown from', prev, 'to', prev === menuId ? null : menuId);
+      return prev === menuId ? null : menuId;
+    });
   };
 
   if (!isVisible) {
@@ -271,7 +281,8 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   const renderDrawingSuite = () => (
     <div className="relative shrink-0">
       <button
-        onClick={() => toggleDropdown('drawing')}
+        type="button"
+        onClick={(e) => toggleDropdown(e, 'drawing')}
         className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
           activeDrawTool !== 'none'
             ? 'bg-purple-500/20 text-purple-300 border-purple-500/50 shadow-sm font-bold'
@@ -289,7 +300,10 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
       </button>
 
       {openDropdown === 'drawing' && (
-        <div className="absolute top-full left-0 mt-1.5 w-64 max-w-[calc(100vw-1rem)] bg-slate-900 border border-slate-700/90 rounded-xl shadow-2xl p-1.5 z-[100] space-y-0.5 animate-in fade-in zoom-in-95 duration-150 backdrop-blur-md">
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="absolute top-full left-0 mt-1.5 w-64 max-w-[calc(100vw-1rem)] bg-slate-900 border border-slate-700/90 rounded-xl shadow-2xl p-1.5 z-[100] space-y-0.5 animate-in fade-in zoom-in-95 duration-150 backdrop-blur-md"
+        >
           <button
             onClick={() => {
               onSelectDrawTool?.(activeDrawTool === 'point' ? 'none' : 'point');
@@ -427,7 +441,8 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   const renderInquirySuite = () => (
     <div className="relative shrink-0">
       <button
-        onClick={() => toggleDropdown('inquiry')}
+        type="button"
+        onClick={(e) => toggleDropdown(e, 'inquiry')}
         className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
           openDropdown === 'inquiry' || activeDrawTool === 'coord_extract' || activeDrawTool === 'measure_area'
             ? 'bg-slate-800 text-amber-300 border-amber-500/50 shadow-sm font-bold'
@@ -440,7 +455,10 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
       </button>
 
       {openDropdown === 'inquiry' && (
-        <div className="absolute top-full left-0 mt-1.5 w-72 max-w-[calc(100vw-1rem)] bg-slate-900 border border-slate-700/90 rounded-xl shadow-2xl p-1.5 z-[100] space-y-0.5 animate-in fade-in zoom-in-95 duration-150 backdrop-blur-md">
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="absolute top-full left-0 mt-1.5 w-72 max-w-[calc(100vw-1rem)] bg-slate-900 border border-slate-700/90 rounded-xl shadow-2xl p-1.5 z-[100] space-y-0.5 animate-in fade-in zoom-in-95 duration-150 backdrop-blur-md"
+        >
           <div className="px-2.5 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
             <span>Data Import & COGO Tools</span>
             <span className="text-[9px] text-amber-400 font-mono">v3.1.9</span>
@@ -560,7 +578,8 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   const renderOverlaysHUD = () => (
     <div className="relative shrink-0">
       <button
-        onClick={() => toggleDropdown('overlays')}
+        type="button"
+        onClick={(e) => toggleDropdown(e, 'overlays')}
         className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
           openDropdown === 'overlays'
             ? 'bg-slate-800 text-cyan-400 border-cyan-500/50 shadow-sm'
@@ -574,7 +593,10 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
       </button>
 
       {openDropdown === 'overlays' && (
-        <div className="absolute top-full left-0 mt-1.5 w-72 max-w-[calc(100vw-1rem)] bg-slate-900 border border-slate-700/90 rounded-xl shadow-2xl p-2 z-[100] space-y-1 animate-in fade-in zoom-in-95 duration-150 backdrop-blur-md max-h-[80vh] overflow-y-auto">
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="absolute top-full left-0 mt-1.5 w-72 max-w-[calc(100vw-1rem)] bg-slate-900 border border-slate-700/90 rounded-xl shadow-2xl p-2 z-[100] space-y-1 animate-in fade-in zoom-in-95 duration-150 backdrop-blur-md max-h-[80vh] overflow-y-auto"
+        >
           <div className="px-2 py-0.5 text-[10px] font-bold text-slate-400 uppercase tracking-wider">HUD & Inspector Visibility</div>
 
           {/* Nav Bar Inspector Toggle */}
@@ -700,7 +722,8 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   const renderMapStyle = () => (
     <div className="relative shrink-0">
       <button
-        onClick={() => toggleDropdown('style')}
+        type="button"
+        onClick={(e) => toggleDropdown(e, 'style')}
         className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
           openDropdown === 'style'
             ? 'bg-slate-800 text-emerald-300 border-emerald-500/50 shadow-sm'
@@ -713,7 +736,10 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
       </button>
 
       {openDropdown === 'style' && (
-        <div className="absolute top-full left-0 mt-1.5 w-56 max-w-[calc(100vw-1rem)] bg-slate-900 border border-slate-700/90 rounded-xl shadow-2xl p-1.5 z-[100] space-y-0.5 animate-in fade-in zoom-in-95 duration-150 backdrop-blur-md">
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="absolute top-full left-0 mt-1.5 w-56 max-w-[calc(100vw-1rem)] bg-slate-900 border border-slate-700/90 rounded-xl shadow-2xl p-1.5 z-[100] space-y-0.5 animate-in fade-in zoom-in-95 duration-150 backdrop-blur-md"
+        >
           <div className="px-2 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider">Select Basemap Layer</div>
           {basemaps.map((bm) => (
             <button
@@ -858,6 +884,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
     if (!onOpenUserGuide) return null;
     return (
       <button
+        type="button"
         onClick={onOpenUserGuide}
         className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 hover:text-amber-200 transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 text-[11px] font-bold shadow-sm"
         title="Open Interactive User Guide & Feature Tutorials"
@@ -901,7 +928,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
           ? `fixed top-14 left-4 z-[100] max-w-[calc(100vw-32px)] bg-slate-900/95 backdrop-blur-xl border border-amber-500/60 rounded-2xl shadow-2xl p-2 animate-in fade-in zoom-in-95 duration-200 ${
               menuBarDrag.isDragging ? 'ring-2 ring-amber-400 shadow-amber-500/30' : ''
             }`
-          : 'relative bg-slate-900 border-b border-slate-800 shadow-md z-40 w-full overflow-visible'
+          : 'relative bg-slate-900 border-b border-slate-800 shadow-md z-50 w-full overflow-visible'
       }`}
     >
       {/* Floating Header Handle (only shown when floating) */}
@@ -913,7 +940,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
         >
           <div className="flex items-center gap-1.5 text-amber-400 text-xs font-bold font-mono">
             <GripHorizontal className="w-3.5 h-3.5" />
-            <span>MapForge Menu Bar (v3.1.9)</span>
+            <span>MapForge Menu Bar (v3.2.0)</span>
           </div>
           <div className="flex items-center gap-1.5" data-no-drag>
             {menuBarDrag.position && (
@@ -931,6 +958,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
               </button>
             )}
             <button
+              type="button"
               onClick={toggleFloatingBar}
               className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-[10px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
               title="Dock Menu Bar back to Top Header"
@@ -945,7 +973,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
       {/* Navigation Bar Tool Container */}
       <div className="flex items-center justify-between px-2 sm:px-3 py-1 gap-2 w-full flex-wrap sm:flex-nowrap overflow-visible">
         {/* Dynamic Movable Menu Items */}
-        <div className="flex items-center gap-1.5 flex-wrap sm:flex-nowrap py-0.5 overflow-x-auto scrollbar-none">
+        <div className="flex items-center gap-1.5 flex-wrap py-0.5 overflow-visible">
           {itemOrder.map((itemId) => {
             if (itemId === 'coords' && settings.showNavInspector === false) return null;
             if (itemId === 'guide' && !onOpenUserGuide) return null;
@@ -953,24 +981,24 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
             return (
               <div
                 key={itemId}
-                draggable
-                onDragStart={(e) => handleItemDragStart(e, itemId)}
                 onDragOver={(e) => handleItemDragOver(e, itemId)}
                 onDrop={(e) => handleItemDrop(e, itemId)}
-                onDragEnd={handleItemDragEnd}
-                className={`group relative flex items-center transition-all duration-150 rounded-lg shrink-0 select-none ${
+                className={`group relative flex items-center transition-all duration-150 rounded-lg shrink-0 ${
                   draggedItemId === itemId ? 'opacity-40 scale-95 ring-1 ring-amber-400 border border-dashed border-amber-400' : ''
                 } ${
                   dragOverItemId === itemId && draggedItemId !== itemId
                     ? 'ring-2 ring-amber-400 ring-offset-1 ring-offset-slate-900 scale-105'
                     : ''
                 }`}
-                title={`Drag to reposition "${MENU_ITEM_META[itemId]?.label || itemId}" on menu bar`}
+                title={`Menu: ${MENU_ITEM_META[itemId]?.label || itemId}`}
               >
                 {/* Drag Grip Handle */}
                 <div
-                  className="opacity-0 group-hover:opacity-80 hover:!opacity-100 p-0.5 cursor-grab active:cursor-grabbing text-slate-500 hover:text-amber-400 transition-opacity"
-                  title="Click & drag to reorder item along menu bar"
+                  draggable
+                  onDragStart={(e) => handleItemDragStart(e, itemId)}
+                  onDragEnd={handleItemDragEnd}
+                  className="opacity-40 group-hover:opacity-100 p-0.5 cursor-grab active:cursor-grabbing text-slate-500 hover:text-amber-400 transition-opacity"
+                  title="Click & drag this handle to reorder on menu bar"
                 >
                   <GripVertical className="w-2.5 h-3" />
                 </div>
@@ -986,7 +1014,11 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
           {/* Customize / Move Items Popover Toggle */}
           <div className="relative">
             <button
-              onClick={() => setIsCustomizeOpen((prev) => !prev)}
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsCustomizeOpen((prev) => !prev);
+              }}
               className={`px-2 py-1 rounded-lg border text-xs font-semibold flex items-center gap-1 transition-colors cursor-pointer shrink-0 ${
                 isCustomizeOpen
                   ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
@@ -1000,7 +1032,10 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
 
             {/* Customize Popover */}
             {isCustomizeOpen && (
-              <div className="absolute top-full right-0 mt-1.5 w-72 bg-slate-900 border border-slate-700/90 rounded-xl shadow-2xl p-2.5 z-[120] space-y-2 animate-in fade-in zoom-in-95 duration-150 backdrop-blur-md">
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="absolute top-full right-0 mt-1.5 w-72 bg-slate-900 border border-slate-700/90 rounded-xl shadow-2xl p-2.5 z-[120] space-y-2 animate-in fade-in zoom-in-95 duration-150 backdrop-blur-md"
+              >
                 <div className="flex items-center justify-between pb-1.5 border-b border-slate-800">
                   <div className="flex items-center gap-1.5">
                     <ArrowLeftRight className="w-3.5 h-3.5 text-amber-400" />

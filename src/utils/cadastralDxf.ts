@@ -1,5 +1,26 @@
-import { CadastralPlanConfig, BeaconEntry, CadastralBoundaryScheduleRow } from './cadastralPlan';
-import { calculateBearingAndDistance } from './cadastralPlan';
+/**
+ * MapForge Cadastral Plan DXF / DWG Export Generator (v3.2.0)
+ * Generates standard AutoCAD ASCII DXF (AC1009 / R12-2000) representing
+ * the complete Cadastral Plan Sheet layout exactly as seen in the print/PDF canvas:
+ *   - Master Sheet Border & Margin Neatlines (A4 to A0)
+ *   - Header Section (Title, Client, Locality, District, Region, Scale, Area)
+ *   - Cadastral Map Plot (Boundary Polygon in EPSG:2136 survey feet, Beacons, Bearings, Distances, Tie Lines)
+ *   - Vector North Arrow
+ *   - Coordinate Schedule Data Table (Vector grid lines, headers, rows)
+ *   - 3-Column Statutory Surveyor Certification Footer
+ *   - Conditional Grid Lines & Coordinate Values (Layered, hidden by default as per v3.2.0)
+ */
+
+import {
+  CadastralPlanConfig,
+  BeaconEntry,
+  CadastralBoundaryScheduleRow,
+  calculateBearingAndDistance,
+  getGridLinesForPaperSize,
+  getMapBoxDimensionsForPaper,
+  getPaperDimensions,
+  computeCadastralCanvasLayout,
+} from './cadastralPlan';
 
 export interface CadastralAreaStats {
   acres: number;
@@ -8,120 +29,669 @@ export interface CadastralAreaStats {
   sqMeters: number;
 }
 
+interface DxfEntity {
+  type: string;
+  layer: string;
+  lines: string[];
+}
+
+class DxfBuilder {
+  private entities: DxfEntity[] = [];
+
+  addLine(
+    layer: string,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    linetype: string = 'CONTINUOUS'
+  ) {
+    const lines = [
+      '0', 'LINE',
+      '8', layer,
+      '10', x1.toFixed(3),
+      '20', y1.toFixed(3),
+      '30', '0.000',
+      '11', x2.toFixed(3),
+      '21', y2.toFixed(3),
+      '31', '0.000',
+    ];
+    if (linetype !== 'CONTINUOUS') {
+      lines.push('6', linetype);
+    }
+    this.entities.push({ type: 'LINE', layer, lines });
+  }
+
+  addRect(
+    layer: string,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    linetype: string = 'CONTINUOUS'
+  ) {
+    const minX = Math.min(x1, x2);
+    const maxX = Math.max(x1, x2);
+    const minY = Math.min(y1, y2);
+    const maxY = Math.max(y1, y2);
+
+    this.addLine(layer, minX, minY, maxX, minY, linetype);
+    this.addLine(layer, maxX, minY, maxX, maxY, linetype);
+    this.addLine(layer, maxX, maxY, minX, maxY, linetype);
+    this.addLine(layer, minX, maxY, minX, minY, linetype);
+  }
+
+  addCircle(layer: string, cx: number, cy: number, radius: number) {
+    const lines = [
+      '0', 'CIRCLE',
+      '8', layer,
+      '10', cx.toFixed(3),
+      '20', cy.toFixed(3),
+      '30', '0.000',
+      '40', radius.toFixed(3),
+    ];
+    this.entities.push({ type: 'CIRCLE', layer, lines });
+  }
+
+  addText(
+    layer: string,
+    x: number,
+    y: number,
+    text: string,
+    height: number,
+    halign: 'left' | 'center' | 'right' = 'left',
+    valign: 'baseline' | 'bottom' | 'middle' | 'top' = 'baseline',
+    rotationDeg: number = 0
+  ) {
+    if (!text || text.trim() === '') return;
+
+    let hCode = 0;
+    if (halign === 'center') hCode = 1;
+    if (halign === 'right') hCode = 2;
+
+    let vCode = 0;
+    if (valign === 'bottom') vCode = 1;
+    if (valign === 'middle') vCode = 2;
+    if (valign === 'top') vCode = 3;
+
+    const lines = [
+      '0', 'TEXT',
+      '8', layer,
+      '10', x.toFixed(3),
+      '20', y.toFixed(3),
+      '30', '0.000',
+      '40', Math.max(1.0, height).toFixed(3),
+      '1', text,
+    ];
+
+    if (rotationDeg !== 0) {
+      let r = rotationDeg % 360;
+      if (r < 0) r += 360;
+      lines.push('50', r.toFixed(2));
+    }
+
+    if (hCode !== 0 || vCode !== 0) {
+      lines.push('72', hCode.toString());
+      lines.push('11', x.toFixed(3), '21', y.toFixed(3), '31', '0.000');
+      lines.push('73', vCode.toString());
+    }
+
+    this.entities.push({ type: 'TEXT', layer, lines });
+  }
+
+  addPolyline(layer: string, points: [number, number][], closed: boolean = true) {
+    if (points.length < 2) return;
+    for (let i = 0; i < points.length - 1; i++) {
+      this.addLine(layer, points[i][0], points[i][1], points[i + 1][0], points[i + 1][1]);
+    }
+    if (closed && points.length >= 3) {
+      this.addLine(
+        layer,
+        points[points.length - 1][0],
+        points[points.length - 1][1],
+        points[0][0],
+        points[0][1]
+      );
+    }
+  }
+
+  toDxfString(extMin: [number, number], extMax: [number, number]): string {
+    const lines: string[] = [];
+
+    // 1. HEADER SECTION
+    lines.push('0', 'SECTION', '2', 'HEADER');
+    lines.push('9', '$ACADVER', '1', 'AC1009'); // AutoCAD R12 / 2000 AC1009 universal
+    lines.push('9', '$INSUNITS', '70', '2'); // 2 = US Survey Feet
+    lines.push('9', '$MEASUREMENT', '70', '0'); // English (Imperial / Survey Feet)
+    lines.push(
+      '9', '$EXTMIN',
+      '10', extMin[0].toFixed(3),
+      '20', extMin[1].toFixed(3),
+      '30', '0.000'
+    );
+    lines.push(
+      '9', '$EXTMAX',
+      '10', extMax[0].toFixed(3),
+      '20', extMax[1].toFixed(3),
+      '30', '0.000'
+    );
+    lines.push('0', 'ENDSEC');
+
+    // 2. TABLES SECTION
+    lines.push('0', 'SECTION', '2', 'TABLES');
+
+    // Linetypes
+    lines.push('0', 'TABLE', '2', 'LTYPE', '70', '2');
+    lines.push(
+      '0', 'LTYPE',
+      '2', 'CONTINUOUS',
+      '70', '0',
+      '3', 'Solid line',
+      '72', '65',
+      '73', '0',
+      '40', '0.0'
+    );
+    lines.push(
+      '0', 'LTYPE',
+      '2', 'DASHED',
+      '70', '0',
+      '3', 'Dashed __ __ __',
+      '72', '65',
+      '73', '2',
+      '40', '20.0',
+      '49', '15.0',
+      '49', '-5.0'
+    );
+    lines.push('0', 'ENDTAB');
+
+    // Layers Table
+    const layers = [
+      { name: '0', color: 7, linetype: 'CONTINUOUS' },
+      { name: 'SHEET_BORDER', color: 7, linetype: 'CONTINUOUS' }, // White / Black border
+      { name: 'HEADER_TITLE', color: 2, linetype: 'CONTINUOUS' }, // Yellow title and details
+      { name: 'PARCEL_BOUNDARY', color: 1, linetype: 'CONTINUOUS' }, // Red cadastral boundary
+      { name: 'BEACONS', color: 3, linetype: 'CONTINUOUS' }, // Green beacon circles
+      { name: 'BEACON_LABELS', color: 7, linetype: 'CONTINUOUS' }, // White beacon names
+      { name: 'BEARINGS_DISTANCES', color: 4, linetype: 'CONTINUOUS' }, // Cyan bearing/distance
+      { name: 'TIE_LINES', color: 6, linetype: 'DASHED' }, // Magenta dashed tie line
+      { name: 'NORTH_ARROW', color: 5, linetype: 'CONTINUOUS' }, // Blue orientation
+      { name: 'SCHEDULE_TABLE', color: 7, linetype: 'CONTINUOUS' }, // White schedule table
+      { name: 'CERTIFICATE_FOOTER', color: 2, linetype: 'CONTINUOUS' }, // Yellow surveyor footer
+      { name: 'GRID_NEATLINE', color: 8, linetype: 'CONTINUOUS' }, // Grey inner neatline
+      { name: 'GRID_LINES', color: 8, linetype: 'CONTINUOUS' }, // Grey grid lines
+      { name: 'GRID_LABELS', color: 7, linetype: 'CONTINUOUS' }, // White coordinate numbers
+      { name: 'PARCEL_AREA', color: 5, linetype: 'CONTINUOUS' }, // Blue area text
+    ];
+
+    lines.push('0', 'TABLE', '2', 'LAYER', '70', layers.length.toString());
+    for (const lyr of layers) {
+      lines.push(
+        '0', 'LAYER',
+        '2', lyr.name,
+        '70', '0',
+        '62', lyr.color.toString(),
+        '6', lyr.linetype
+      );
+    }
+    lines.push('0', 'ENDTAB');
+    lines.push('0', 'ENDSEC');
+
+    // 3. ENTITIES SECTION
+    lines.push('0', 'SECTION', '2', 'ENTITIES');
+    for (const ent of this.entities) {
+      lines.push(...ent.lines);
+    }
+    lines.push('0', 'ENDSEC');
+    lines.push('0', 'EOF');
+
+    return lines.join('\n');
+  }
+}
+
 /**
  * Generates an AutoCAD ASCII DXF (Release 12 / 2000 AC1009) string for a Cadastral Plan.
- * Coordinates are mapped in Ghana National Grid (EPSG:2136) survey feet:
- *   - Easting (Y) -> DXF X (Group Code 10/11)
- *   - Northing (X) -> DXF Y (Group Code 20/21)
- *   - Elevation (Z) -> DXF Z (Group Code 30/31)
+ * Exports the plot along with the full sheet layout (Master Border, Header, Data Table,
+ * North Arrow, Certification Footer) as seen on the print/PDF canvas.
  */
 export function exportCadastralPlanToDXF(
   config: CadastralPlanConfig,
   areaStats?: CadastralAreaStats,
   boundarySchedule?: CadastralBoundaryScheduleRow[]
 ): string {
-  const lines: string[] = [];
+  const builder = new DxfBuilder();
 
-  // Determine bounding extents
   const beacons = config.beacons || [];
   const eastings = beacons.map((b) => b.eastingFt);
   const northings = beacons.map((b) => b.northingFt);
 
-  const minE = Math.min(config.eastingMin || 0, ...(eastings.length > 0 ? eastings : [0]));
-  const maxE = Math.max(config.eastingMax || 1000, ...(eastings.length > 0 ? eastings : [1000]));
-  const minN = Math.min(config.northingMin || 0, ...(northings.length > 0 ? northings : [0]));
-  const maxN = Math.max(config.northingMax || 1000, ...(northings.length > 0 ? northings : [1000]));
+  // Compute paper & layout metrics
+  const gridInfo = getGridLinesForPaperSize(config);
+  const { mapBoxWidth, mapBoxHeight, scaleFactor } = getMapBoxDimensionsForPaper(config.paperSize);
+  const paperDim = getPaperDimensions(config.paperSize);
+  const layout = computeCadastralCanvasLayout(config, gridInfo, mapBoxWidth, mapBoxHeight);
 
-  // 1. HEADER SECTION
-  lines.push('0', 'SECTION', '2', 'HEADER');
-  lines.push('9', '$ACADVER', '1', 'AC1009'); // AutoCAD R12 / 2000 DXF
-  lines.push('9', '$INSUNITS', '70', '2'); // 2 = US Survey Feet
-  lines.push('9', '$MEASUREMENT', '70', '0'); // English (Imperial/Feet)
-  lines.push('9', '$EXTMIN', '10', minE.toFixed(3), '20', minN.toFixed(3), '30', '0.000');
-  lines.push('9', '$EXTMAX', '10', maxE.toFixed(3), '20', maxN.toFixed(3), '30', '0.000');
-  lines.push('0', 'ENDSEC');
+  const {
+    gridLeft,
+    gridTop,
+    gridRight,
+    gridBottom,
+    gridInnerWidth,
+    gridInnerHeight,
+    toSvgX,
+    toSvgY,
+    fromSvgX,
+    fromSvgY,
+  } = layout;
 
-  // 2. TABLES SECTION (Linetypes & Layer Definitions)
-  lines.push('0', 'SECTION', '2', 'TABLES');
+  const eMin = gridInfo.gridEastingMin;
+  const eMax = gridInfo.gridEastingMax;
+  const nMin = gridInfo.gridNorthingMin;
+  const nMax = gridInfo.gridNorthingMax;
 
-  // Linetypes Table
-  lines.push('0', 'TABLE', '2', 'LTYPE', '70', '2');
-  lines.push('0', 'LTYPE', '2', 'CONTINUOUS', '70', '0', '3', 'Solid line', '72', '65', '73', '0', '40', '0.0');
-  lines.push('0', 'LTYPE', '2', 'DASHED', '70', '0', '3', 'Dashed __ __ __', '72', '65', '73', '2', '40', '20.0', '49', '15.0', '49', '-5.0');
-  lines.push('0', 'ENDTAB');
+  const spanE = eMax - eMin || 1000;
+  const feetPerPx = spanE / Math.max(50, gridInnerWidth);
 
-  // Layers Table
-  const layers = [
-    { name: '0', color: 7, linetype: 'CONTINUOUS' },
-    { name: 'SURVEY_BOUNDARY', color: 1, linetype: 'CONTINUOUS' }, // Red (Cadastral boundary)
-    { name: 'BEACONS', color: 3, linetype: 'CONTINUOUS' }, // Green (Beacon points & symbols)
-    { name: 'BEACON_LABELS', color: 7, linetype: 'CONTINUOUS' }, // White/Black text
-    { name: 'BEARINGS_DISTANCES', color: 4, linetype: 'CONTINUOUS' }, // Cyan
-    { name: 'TIE_LINES', color: 6, linetype: 'DASHED' }, // Magenta dashed
-    { name: 'GRID_NEATLINE', color: 8, linetype: 'CONTINUOUS' }, // Dark Grey
-    { name: 'GRID_TICKS', color: 8, linetype: 'CONTINUOUS' }, // Dark Grey grid crosses
-    { name: 'GRID_LABELS', color: 7, linetype: 'CONTINUOUS' }, // White/Black coordinates
-    { name: 'PARCEL_AREA', color: 5, linetype: 'CONTINUOUS' }, // Blue
-    { name: 'TITLE_BLOCK', color: 2, linetype: 'CONTINUOUS' }, // Yellow
-    { name: 'SCHEDULE_TABLE', color: 7, linetype: 'CONTINUOUS' }, // White
-  ];
+  // Derive master sheet extents based on paper preview dimensions
+  const sheetWidthFt = paperDim.previewWidthPx * feetPerPx;
+  const sheetHeightFt = paperDim.previewHeightPx * feetPerPx;
 
-  lines.push('0', 'TABLE', '2', 'LAYER', '70', layers.length.toString());
-  for (const lyr of layers) {
-    lines.push('0', 'LAYER', '2', lyr.name, '70', '0', '62', lyr.color.toString(), '6', lyr.linetype);
+  // Center sheet around the map neatline
+  const neatlineCenterE = (eMin + eMax) / 2;
+  const neatlineCenterN = (nMin + nMax) / 2;
+
+  const sheetLeft = neatlineCenterE - sheetWidthFt / 2;
+  const sheetRight = neatlineCenterE + sheetWidthFt / 2;
+  const sheetBottom = neatlineCenterN - sheetHeightFt / 2;
+  const sheetTop = neatlineCenterN + sheetHeightFt / 2;
+
+  const marginFt = 16 * scaleFactor * feetPerPx;
+
+  // -------------------------------------------------------------
+  // 1. MASTER SHEET BORDER & MARGIN NEATLINES
+  // -------------------------------------------------------------
+  // Outer Sheet Edge
+  builder.addRect('SHEET_BORDER', sheetLeft, sheetBottom, sheetRight, sheetTop);
+  // Inner Margin Border
+  builder.addRect(
+    'SHEET_BORDER',
+    sheetLeft + marginFt,
+    sheetBottom + marginFt,
+    sheetRight - marginFt,
+    sheetTop - marginFt
+  );
+
+  // -------------------------------------------------------------
+  // 2. HEADER SECTION (Title, Client, Scale, Locality/District/Region)
+  // -------------------------------------------------------------
+  const headerTop = sheetTop - marginFt;
+  const headerHeight = 150 * scaleFactor * feetPerPx;
+  const headerBottom = headerTop - headerHeight;
+  const headerWidth = sheetRight - sheetLeft - 2 * marginFt;
+  const headerLeft = sheetLeft + marginFt;
+  const headerRight = sheetRight - marginFt;
+  const headerCenterX = (headerLeft + headerRight) / 2;
+
+  // Header outer box & horizontal dividers
+  builder.addRect('HEADER_TITLE', headerLeft, headerBottom, headerRight, headerTop);
+
+  const titleDividerY = headerTop - 95 * scaleFactor * feetPerPx;
+  builder.addLine('HEADER_TITLE', headerLeft, titleDividerY, headerRight, titleDividerY);
+
+  // Main Title: "PLAN OF LAND"
+  builder.addText(
+    'HEADER_TITLE',
+    headerCenterX,
+    headerTop - 25 * scaleFactor * feetPerPx,
+    config.title || 'PLAN OF LAND',
+    18 * scaleFactor * feetPerPx,
+    'center',
+    'middle'
+  );
+
+  // Client Name
+  builder.addText(
+    'HEADER_TITLE',
+    headerCenterX,
+    headerTop - 48 * scaleFactor * feetPerPx,
+    `FOR: ${(config.clientNames || '').toUpperCase()}`,
+    11 * scaleFactor * feetPerPx,
+    'center',
+    'middle'
+  );
+
+  // Legend Description
+  builder.addText(
+    'HEADER_TITLE',
+    headerCenterX,
+    headerTop - 66 * scaleFactor * feetPerPx,
+    `— ${config.legendDescription || 'Shewn Edged Pink'} —`,
+    9 * scaleFactor * feetPerPx,
+    'center',
+    'middle'
+  );
+
+  // Scale & Computed Area Bar
+  const scaleBarY = headerTop - 83 * scaleFactor * feetPerPx;
+  const computedAreaText = areaStats
+    ? `Area = ${areaStats.acres.toFixed(2)} Acres Or ${areaStats.hectares.toFixed(2)} Hectares`
+    : `Scale 1 : ${(config.scaleRatio || 2500).toLocaleString()}`;
+
+  builder.addText(
+    'HEADER_TITLE',
+    headerLeft + 20 * feetPerPx,
+    scaleBarY,
+    config.scaleText || `Scale 1 : ${(config.scaleRatio || 2500).toLocaleString()}`,
+    8.5 * scaleFactor * feetPerPx,
+    'left',
+    'middle'
+  );
+
+  builder.addText(
+    'HEADER_TITLE',
+    headerRight - 20 * feetPerPx,
+    scaleBarY,
+    computedAreaText,
+    8.5 * scaleFactor * feetPerPx,
+    'right',
+    'middle'
+  );
+
+  // 3-Column Locality / District / Region Grid
+  const col1X = headerLeft + headerWidth / 3;
+  const col2X = headerLeft + (2 * headerWidth) / 3;
+  builder.addLine('HEADER_TITLE', col1X, headerBottom, col1X, titleDividerY);
+  builder.addLine('HEADER_TITLE', col2X, headerBottom, col2X, titleDividerY);
+
+  const locLabelY = titleDividerY - 16 * scaleFactor * feetPerPx;
+  const locValY = titleDividerY - 36 * scaleFactor * feetPerPx;
+
+  // Column 1: Locality
+  builder.addText(
+    'HEADER_TITLE',
+    headerLeft + headerWidth / 6,
+    locLabelY,
+    'LOCALITY',
+    7.5 * scaleFactor * feetPerPx,
+    'center',
+    'middle'
+  );
+  builder.addText(
+    'HEADER_TITLE',
+    headerLeft + headerWidth / 6,
+    locValY,
+    (config.locality || '').toUpperCase(),
+    10 * scaleFactor * feetPerPx,
+    'center',
+    'middle'
+  );
+
+  // Column 2: District
+  builder.addText(
+    'HEADER_TITLE',
+    headerCenterX,
+    locLabelY,
+    'DISTRICT',
+    7.5 * scaleFactor * feetPerPx,
+    'center',
+    'middle'
+  );
+  builder.addText(
+    'HEADER_TITLE',
+    headerCenterX,
+    locValY,
+    (config.district || '').toUpperCase(),
+    10 * scaleFactor * feetPerPx,
+    'center',
+    'middle'
+  );
+
+  // Column 3: Region
+  builder.addText(
+    'HEADER_TITLE',
+    headerRight - headerWidth / 6,
+    locLabelY,
+    'REGION',
+    7.5 * scaleFactor * feetPerPx,
+    'center',
+    'middle'
+  );
+  builder.addText(
+    'HEADER_TITLE',
+    headerRight - headerWidth / 6,
+    locValY,
+    (config.region || '').toUpperCase(),
+    10 * scaleFactor * feetPerPx,
+    'center',
+    'middle'
+  );
+
+  // -------------------------------------------------------------
+  // 3. STATUTORY 3-COLUMN SURVEYOR CERTIFICATION FOOTER
+  // -------------------------------------------------------------
+  const footerBottom = sheetBottom + marginFt;
+  const footerHeight = 140 * scaleFactor * feetPerPx;
+  const footerTop = footerBottom + footerHeight;
+  const footerWidth = sheetRight - sheetLeft - 2 * marginFt;
+  const footerLeft = sheetLeft + marginFt;
+  const footerRight = sheetRight - marginFt;
+
+  builder.addRect('CERTIFICATE_FOOTER', footerLeft, footerBottom, footerRight, footerTop);
+
+  const footerCols = config.footerColumnWidths || [38, 36, 26];
+  const fCol1Right = footerLeft + (footerWidth * footerCols[0]) / 100;
+  const fCol2Right = fCol1Right + (footerWidth * footerCols[1]) / 100;
+
+  builder.addLine('CERTIFICATE_FOOTER', fCol1Right, footerBottom, fCol1Right, footerTop);
+  builder.addLine('CERTIFICATE_FOOTER', fCol2Right, footerBottom, fCol2Right, footerTop);
+
+  // Footer Column 1: Licensed Surveyor's Certificate
+  const f1CenterX = (footerLeft + fCol1Right) / 2;
+  builder.addText(
+    'CERTIFICATE_FOOTER',
+    f1CenterX,
+    footerTop - 18 * scaleFactor * feetPerPx,
+    "LICENSED SURVEYOR'S CERTIFICATE",
+    8.5 * scaleFactor * feetPerPx,
+    'center',
+    'middle'
+  );
+  builder.addText(
+    'CERTIFICATE_FOOTER',
+    footerLeft + 15 * feetPerPx,
+    footerTop - 36 * scaleFactor * feetPerPx,
+    `I, ${(config.surveyorName || 'SURVEYOR').toUpperCase()},`,
+    7.5 * scaleFactor * feetPerPx,
+    'left',
+    'middle'
+  );
+  builder.addText(
+    'CERTIFICATE_FOOTER',
+    footerLeft + 15 * feetPerPx,
+    footerTop - 50 * scaleFactor * feetPerPx,
+    'licensed surveyor, certify that this plan is faithfully and correctly',
+    6.5 * scaleFactor * feetPerPx,
+    'left',
+    'middle'
+  );
+  builder.addText(
+    'CERTIFICATE_FOOTER',
+    footerLeft + 15 * feetPerPx,
+    footerTop - 62 * scaleFactor * feetPerPx,
+    'executed and accurately shows the land within the limits described.',
+    6.5 * scaleFactor * feetPerPx,
+    'left',
+    'middle'
+  );
+  builder.addText(
+    'CERTIFICATE_FOOTER',
+    footerLeft + 15 * feetPerPx,
+    footerTop - 86 * scaleFactor * feetPerPx,
+    'SIGNATURE: ...................................................',
+    6.5 * scaleFactor * feetPerPx,
+    'left',
+    'middle'
+  );
+  builder.addText(
+    'CERTIFICATE_FOOTER',
+    footerLeft + 15 * feetPerPx,
+    footerTop - 104 * scaleFactor * feetPerPx,
+    `DATE: ${config.surveyDate || ''}`,
+    7.0 * scaleFactor * feetPerPx,
+    'left',
+    'middle'
+  );
+  builder.addText(
+    'CERTIFICATE_FOOTER',
+    footerLeft + 15 * feetPerPx,
+    footerTop - 120 * scaleFactor * feetPerPx,
+    `LICENSED SURVEYOR NO: ${config.surveyorLicenseNo || ''}`,
+    7.0 * scaleFactor * feetPerPx,
+    'left',
+    'middle'
+  );
+
+  // Footer Column 2: Director of Surveys Approval
+  const f2CenterX = (fCol1Right + fCol2Right) / 2;
+  builder.addText(
+    'CERTIFICATE_FOOTER',
+    f2CenterX,
+    footerTop - 20 * scaleFactor * feetPerPx,
+    'APPROVED',
+    9.5 * scaleFactor * feetPerPx,
+    'center',
+    'middle'
+  );
+  builder.addText(
+    'CERTIFICATE_FOOTER',
+    f2CenterX,
+    footerTop - 55 * scaleFactor * feetPerPx,
+    '...................................................',
+    7.0 * scaleFactor * feetPerPx,
+    'center',
+    'middle'
+  );
+  builder.addText(
+    'CERTIFICATE_FOOTER',
+    f2CenterX,
+    footerTop - 74 * scaleFactor * feetPerPx,
+    config.forDirectorTitle || 'FOR: DIRECTOR OF SURVEYS',
+    8.0 * scaleFactor * feetPerPx,
+    'center',
+    'middle'
+  );
+  builder.addText(
+    'CERTIFICATE_FOOTER',
+    f2CenterX,
+    footerTop - 92 * scaleFactor * feetPerPx,
+    `REGIONAL SURVEYOR: ${config.regionalSurveyorOffice || config.region || ''}`,
+    7.0 * scaleFactor * feetPerPx,
+    'center',
+    'middle'
+  );
+  builder.addText(
+    'CERTIFICATE_FOOTER',
+    f2CenterX,
+    footerTop - 110 * scaleFactor * feetPerPx,
+    `DATE: ${config.directorOfSurveysDate || config.surveyDate || ''}`,
+    7.0 * scaleFactor * feetPerPx,
+    'center',
+    'middle'
+  );
+
+  // Footer Column 3: Regional Surveyor Code & Lands Commission Seal
+  const f3CenterX = (fCol2Right + footerRight) / 2;
+  builder.addText(
+    'CERTIFICATE_FOOTER',
+    f3CenterX,
+    footerTop - 25 * scaleFactor * feetPerPx,
+    'LANDS COMMISSION',
+    8.5 * scaleFactor * feetPerPx,
+    'center',
+    'middle'
+  );
+  builder.addText(
+    'CERTIFICATE_FOOTER',
+    f3CenterX,
+    footerTop - 50 * scaleFactor * feetPerPx,
+    `CODE: ${config.regionalSurveyorCode || 'GAR'}`,
+    9.0 * scaleFactor * feetPerPx,
+    'center',
+    'middle'
+  );
+  builder.addText(
+    'CERTIFICATE_FOOTER',
+    f3CenterX,
+    footerTop - 75 * scaleFactor * feetPerPx,
+    `REF: ${(config.locality || 'PLAN').slice(0, 4).toUpperCase()}/${new Date().getFullYear()}`,
+    8.0 * scaleFactor * feetPerPx,
+    'center',
+    'middle'
+  );
+  builder.addText(
+    'CERTIFICATE_FOOTER',
+    f3CenterX,
+    footerTop - 110 * scaleFactor * feetPerPx,
+    'MERIDIAN 1° WEST',
+    7.0 * scaleFactor * feetPerPx,
+    'center',
+    'middle'
+  );
+
+  // -------------------------------------------------------------
+  // 4. MAP NEATLINE & PLOT BOUNDARY (in Ghana Grid EPSG:2136)
+  // -------------------------------------------------------------
+  builder.addRect('GRID_NEATLINE', eMin, nMin, eMax, nMax);
+
+  // Plot Boundary Polyline
+  if (beacons.length >= 2) {
+    const boundaryPoints: [number, number][] = beacons.map((b) => [b.eastingFt, b.northingFt]);
+    builder.addPolyline('PARCEL_BOUNDARY', boundaryPoints, true);
   }
-  lines.push('0', 'ENDTAB');
-  lines.push('0', 'ENDSEC');
 
-  // 3. ENTITIES SECTION
-  lines.push('0', 'SECTION', '2', 'ENTITIES');
-
-  // A. Beacons (POINT, CIRCLE, and TEXT Label)
+  // Survey Beacons (Markers, Circles, Text Labels)
+  const beaconRadius = Math.max(2.5, 3.5 * scaleFactor * feetPerPx);
   beacons.forEach((b) => {
-    // Point Entity
-    lines.push('0', 'POINT');
-    lines.push('8', 'BEACONS');
-    lines.push('10', b.eastingFt.toFixed(3));
-    lines.push('20', b.northingFt.toFixed(3));
-    lines.push('30', '0.000');
+    // Circle marker
+    builder.addCircle('BEACONS', b.eastingFt, b.northingFt, beaconRadius);
 
-    // Circular Beacon Symbol (Radius 3.0 ft)
-    lines.push('0', 'CIRCLE');
-    lines.push('8', 'BEACONS');
-    lines.push('10', b.eastingFt.toFixed(3));
-    lines.push('20', b.northingFt.toFixed(3));
-    lines.push('30', '0.000');
-    lines.push('40', '3.0');
+    // Cross marker inside circle
+    builder.addLine(
+      'BEACONS',
+      b.eastingFt - beaconRadius * 1.3,
+      b.northingFt,
+      b.eastingFt + beaconRadius * 1.3,
+      b.northingFt
+    );
+    builder.addLine(
+      'BEACONS',
+      b.eastingFt,
+      b.northingFt - beaconRadius * 1.3,
+      b.eastingFt,
+      b.northingFt + beaconRadius * 1.3
+    );
 
-    // Text Label Entity
-    lines.push('0', 'TEXT');
-    lines.push('8', 'BEACON_LABELS');
-    lines.push('10', (b.eastingFt + 4.5).toFixed(3));
-    lines.push('20', (b.northingFt + 4.5).toFixed(3));
-    lines.push('30', '0.000');
-    lines.push('40', '5.5'); // Text height (ft)
-    lines.push('1', b.name);
+    // Beacon Name Label
+    const offsetX = (b.offsetX || 8) * feetPerPx;
+    const offsetY = (b.offsetY || 8) * feetPerPx;
+    builder.addText(
+      'BEACON_LABELS',
+      b.eastingFt + offsetX,
+      b.northingFt + offsetY,
+      b.name,
+      6.5 * scaleFactor * feetPerPx,
+      'left',
+      'baseline'
+    );
   });
 
-  // B. Boundary Lines & Bearing/Distance Annotations
+  // Bearing & Distance Annotations along Boundary Edges
   if (beacons.length >= 2) {
     const n = beacons.length;
     for (let i = 0; i < n; i++) {
       const cur = beacons[i];
       const next = beacons[(i + 1) % n];
 
-      // LINE Entity for Boundary
-      lines.push('0', 'LINE');
-      lines.push('8', 'SURVEY_BOUNDARY');
-      lines.push('10', cur.eastingFt.toFixed(3));
-      lines.push('20', cur.northingFt.toFixed(3));
-      lines.push('30', '0.000');
-      lines.push('11', next.eastingFt.toFixed(3));
-      lines.push('21', next.northingFt.toFixed(3));
-      lines.push('31', '0.000');
-
-      // Bearing & Distance calculation
-      const { bearingFormatted, distanceFt } = calculateBearingAndDistance(
+      const { bearingFormatted, distanceFt, bearingDeg } = calculateBearingAndDistance(
         cur.eastingFt,
         cur.northingFt,
         next.eastingFt,
@@ -131,182 +701,245 @@ export function exportCadastralPlanToDXF(
       const midE = (cur.eastingFt + next.eastingFt) / 2;
       const midN = (cur.northingFt + next.northingFt) / 2;
 
-      lines.push('0', 'TEXT');
-      lines.push('8', 'BEARINGS_DISTANCES');
-      lines.push('10', midE.toFixed(3));
-      lines.push('20', midN.toFixed(3));
-      lines.push('30', '0.000');
-      lines.push('40', '4.0');
-      lines.push('1', `${bearingFormatted}  ${distanceFt.toFixed(1)}'`);
+      // Calculate perpendicular normal to offset label outward
+      const dE = next.eastingFt - cur.eastingFt;
+      const dN = next.northingFt - cur.northingFt;
+      const len = Math.sqrt(dE * dE + dN * dN) || 1;
+      const normE = -dN / len;
+      const normN = dE / len;
+      const offsetDist = 8 * scaleFactor * feetPerPx;
+
+      // Text rotation parallel to line
+      let rot = (Math.atan2(dN, dE) * 180) / Math.PI;
+      if (rot < 0) rot += 360;
+      if (rot > 90 && rot < 270) {
+        rot = (rot + 180) % 360; // Keep text upright
+      }
+
+      builder.addText(
+        'BEARINGS_DISTANCES',
+        midE + normE * offsetDist,
+        midN + normN * offsetDist,
+        `${bearingFormatted}   ${distanceFt.toFixed(1)}'`,
+        5.5 * scaleFactor * feetPerPx,
+        'center',
+        'middle',
+        rot
+      );
     }
   }
 
-  // C. Tie Lines (from Reference Control Point to Plot Corner)
+  // Reference Tie Lines
   if (config.tieLines && config.tieLines.length > 0) {
     config.tieLines.forEach((tie) => {
       const targetB = beacons.find((b) => b.name === tie.beaconTo) || beacons[0];
       if (targetB && tie.eastingY && tie.northingX) {
-        // Tie Line Entity
-        lines.push('0', 'LINE');
-        lines.push('8', 'TIE_LINES');
-        lines.push('10', tie.eastingY.toFixed(3));
-        lines.push('20', tie.northingX.toFixed(3));
-        lines.push('30', '0.000');
-        lines.push('11', targetB.eastingFt.toFixed(3));
-        lines.push('21', targetB.northingFt.toFixed(3));
-        lines.push('31', '0.000');
+        // Tie Line (dashed)
+        builder.addLine(
+          'TIE_LINES',
+          tie.eastingY,
+          tie.northingX,
+          targetB.eastingFt,
+          targetB.northingFt,
+          'DASHED'
+        );
 
-        // Tie Control Point Marker
-        lines.push('0', 'CIRCLE');
-        lines.push('8', 'TIE_LINES');
-        lines.push('10', tie.eastingY.toFixed(3));
-        lines.push('20', tie.northingX.toFixed(3));
-        lines.push('30', '0.000');
-        lines.push('40', '4.5');
+        // Reference station circle
+        builder.addCircle('TIE_LINES', tie.eastingY, tie.northingX, beaconRadius * 1.5);
+        builder.addText(
+          'TIE_LINES',
+          tie.eastingY + 8 * feetPerPx,
+          tie.northingX + 8 * feetPerPx,
+          tie.beaconFrom,
+          7.0 * scaleFactor * feetPerPx,
+          'left',
+          'baseline'
+        );
 
-        // Control Point Name
-        lines.push('0', 'TEXT');
-        lines.push('8', 'TIE_LINES');
-        lines.push('10', (tie.eastingY + 5).toFixed(3));
-        lines.push('20', (tie.northingX + 5).toFixed(3));
-        lines.push('30', '0.000');
-        lines.push('40', '6.0');
-        lines.push('1', tie.beaconFrom);
-
-        // Tie Line Annotation
         const tieMidE = (tie.eastingY + targetB.eastingFt) / 2;
         const tieMidN = (tie.northingX + targetB.northingFt) / 2;
         const tieBearing = `${tie.bearingDeg}° ${tie.bearingMin}' 00"`;
-        lines.push('0', 'TEXT');
-        lines.push('8', 'TIE_LINES');
-        lines.push('10', tieMidE.toFixed(3));
-        lines.push('20', tieMidN.toFixed(3));
-        lines.push('30', '0.000');
-        lines.push('40', '4.5');
-        lines.push('1', `TIE: ${tieBearing}  ${tie.distanceFt.toFixed(1)}'`);
+
+        builder.addText(
+          'TIE_LINES',
+          tieMidE,
+          tieMidN,
+          `TIE: ${tieBearing}  ${tie.distanceFt.toFixed(1)}'`,
+          5.5 * scaleFactor * feetPerPx,
+          'center',
+          'middle'
+        );
       }
     });
   }
 
-  // D. Coordinate Grid Neatline (Outer Bounding Box)
-  if (config.eastingMin && config.eastingMax && config.northingMin && config.northingMax) {
-    const eMin = config.eastingMin;
-    const eMax = config.eastingMax;
-    const nMin = config.northingMin;
-    const nMax = config.northingMax;
-
-    // 4 Border Lines
-    const borderCoords = [
-      [eMin, nMin, eMax, nMin],
-      [eMax, nMin, eMax, nMax],
-      [eMax, nMax, eMin, nMax],
-      [eMin, nMax, eMin, nMin],
-    ];
-
-    borderCoords.forEach(([x1, y1, x2, y2]) => {
-      lines.push('0', 'LINE');
-      lines.push('8', 'GRID_NEATLINE');
-      lines.push('10', x1.toFixed(3));
-      lines.push('20', y1.toFixed(3));
-      lines.push('30', '0.000');
-      lines.push('11', x2.toFixed(3));
-      lines.push('21', y2.toFixed(3));
-      lines.push('31', '0.000');
-    });
-
-    // E. Grid Cross Ticks & Coordinate Labels
-    const interval = config.gridInterval || 500;
-    const tickLen = 12.0; // ft
-
-    // Easting grid marks
-    for (let x = eMin + interval; x < eMax; x += interval) {
-      // Top tick
-      lines.push('0', 'LINE', '8', 'GRID_TICKS', '10', x.toFixed(3), '20', (nMax - tickLen).toFixed(3), '30', '0.0', '11', x.toFixed(3), '21', nMax.toFixed(3), '31', '0.0');
-      // Bottom tick
-      lines.push('0', 'LINE', '8', 'GRID_TICKS', '10', x.toFixed(3), '20', nMin.toFixed(3), '30', '0.0', '11', x.toFixed(3), '21', (nMin + tickLen).toFixed(3), '31', '0.0');
-
-      // Coordinate Label on South border
-      lines.push('0', 'TEXT', '8', 'GRID_LABELS');
-      lines.push('10', (x - 25).toFixed(3), '20', (nMin - 15).toFixed(3), '30', '0.0', '40', '4.5');
-      lines.push('1', `E ${x.toLocaleString()}`);
-
-      // Internal Intersection Cross Ticks
-      for (let y = nMin + interval; y < nMax; y += interval) {
-        // Horizontal tick
-        lines.push('0', 'LINE', '8', 'GRID_TICKS', '10', (x - tickLen / 2).toFixed(3), '20', y.toFixed(3), '30', '0.0', '11', (x + tickLen / 2).toFixed(3), '21', y.toFixed(3), '31', '0.0');
-        // Vertical tick
-        lines.push('0', 'LINE', '8', 'GRID_TICKS', '10', x.toFixed(3), '20', (y - tickLen / 2).toFixed(3), '30', '0.0', '11', x.toFixed(3), '21', (y + tickLen / 2).toFixed(3), '31', '0.0');
-      }
-    }
-
-    // Northing grid marks
-    for (let y = nMin + interval; y < nMax; y += interval) {
-      // Left tick
-      lines.push('0', 'LINE', '8', 'GRID_TICKS', '10', eMin.toFixed(3), '20', y.toFixed(3), '30', '0.0', '11', (eMin + tickLen).toFixed(3), '21', y.toFixed(3), '31', '0.0');
-      // Right tick
-      lines.push('0', 'LINE', '8', 'GRID_TICKS', '10', (eMax - tickLen).toFixed(3), '20', y.toFixed(3), '30', '0.0', '11', eMax.toFixed(3), '21', y.toFixed(3), '31', '0.0');
-
-      // Coordinate Label on West border
-      lines.push('0', 'TEXT', '8', 'GRID_LABELS');
-      lines.push('10', (eMin - 70).toFixed(3), '20', y.toFixed(3), '30', '0.0', '40', '4.5');
-      lines.push('1', `N ${y.toLocaleString()}`);
-    }
-  }
-
-  // F. Parcel Area Annotation at Centroid
+  // Parcel Centroid Area Text
   if (beacons.length >= 3) {
     const avgE = beacons.reduce((sum, b) => sum + b.eastingFt, 0) / beacons.length;
     const avgN = beacons.reduce((sum, b) => sum + b.northingFt, 0) / beacons.length;
-
     const areaText = areaStats
       ? `AREA = ${areaStats.acres.toFixed(2)} ACRES (${areaStats.hectares.toFixed(2)} HA)`
       : `PARCEL BOUNDARY`;
 
-    lines.push('0', 'TEXT');
-    lines.push('8', 'PARCEL_AREA');
-    lines.push('10', avgE.toFixed(3));
-    lines.push('20', avgN.toFixed(3));
-    lines.push('30', '0.000');
-    lines.push('40', '6.5');
-    lines.push('1', areaText);
+    builder.addText(
+      'PARCEL_AREA',
+      avgE,
+      avgN,
+      areaText,
+      8.0 * scaleFactor * feetPerPx,
+      'center',
+      'middle'
+    );
   }
 
-  // G. Statutory Title Block (Placed below south neatline)
-  const titleY = (config.northingMin || 0) - 50;
-  const titleX = config.eastingMin || 0;
+  // -------------------------------------------------------------
+  // 5. VECTOR NORTH ARROW
+  // -------------------------------------------------------------
+  const naOffset = config.northArrowPosition || { x: 0, y: 0 };
+  const naX = eMax - 60 * scaleFactor * feetPerPx + naOffset.x * feetPerPx;
+  const naY = nMax - 60 * scaleFactor * feetPerPx - naOffset.y * feetPerPx;
+  const naSize = 40 * scaleFactor * feetPerPx;
 
-  lines.push('0', 'TEXT', '8', 'TITLE_BLOCK', '10', titleX.toFixed(3), '20', titleY.toFixed(3), '30', '0.0', '40', '9.0', '1', config.title || 'PLAN OF LAND');
-  lines.push('0', 'TEXT', '8', 'TITLE_BLOCK', '10', titleX.toFixed(3), '20', (titleY - 14).toFixed(3), '30', '0.0', '40', '5.5', '1', `CLIENT: ${config.clientNames || 'N/A'}`);
-  lines.push('0', 'TEXT', '8', 'TITLE_BLOCK', '10', titleX.toFixed(3), '20', (titleY - 24).toFixed(3), '30', '0.0', '40', '5.0', '1', `LOCALITY: ${config.locality || ''} | DISTRICT: ${config.district || ''} | REGION: ${config.region || ''}`);
-  lines.push('0', 'TEXT', '8', 'TITLE_BLOCK', '10', titleX.toFixed(3), '20', (titleY - 34).toFixed(3), '30', '0.0', '40', '5.0', '1', `SCALE: 1 : ${(config.scaleRatio || 2500).toLocaleString()} | GRID: GHANA NATIONAL GRID (EPSG:2136)`);
-  lines.push('0', 'TEXT', '8', 'TITLE_BLOCK', '10', titleX.toFixed(3), '20', (titleY - 44).toFixed(3), '30', '0.0', '40', '5.0', '1', `SURVEYOR: ${config.surveyorName || ''} (${config.surveyorLicenseNo || ''}) | DATE: ${config.surveyDate || ''}`);
+  // Arrow shaft
+  builder.addLine('NORTH_ARROW', naX, naY - naSize / 2, naX, naY + naSize / 2);
+  // Arrow pointer wings
+  builder.addLine('NORTH_ARROW', naX - naSize / 4, naY + naSize / 4, naX, naY + naSize / 2);
+  builder.addLine('NORTH_ARROW', naX + naSize / 4, naY + naSize / 4, naX, naY + naSize / 2);
+  builder.addLine('NORTH_ARROW', naX - naSize / 4, naY + naSize / 4, naX, naY);
+  builder.addLine('NORTH_ARROW', naX + naSize / 4, naY + naSize / 4, naX, naY);
+  // "N" Label at top
+  builder.addText(
+    'NORTH_ARROW',
+    naX,
+    naY + naSize / 2 + 8 * feetPerPx,
+    'N',
+    10 * scaleFactor * feetPerPx,
+    'center',
+    'bottom'
+  );
 
-  // H. Schedule Table (Placed to the right of east neatline)
-  if (boundarySchedule && boundarySchedule.length > 0) {
-    const tableX = (config.eastingMax || 0) + 30;
-    let tableY = config.northingMax || 0;
+  // -------------------------------------------------------------
+  // 6. COORDINATE SCHEDULE DATA TABLE
+  // -------------------------------------------------------------
+  const scheduleRows = boundarySchedule || [];
+  if (scheduleRows.length > 0) {
+    const tableOffset = config.tablePosition || { x: 0, y: 0 };
 
-    lines.push('0', 'TEXT', '8', 'SCHEDULE_TABLE', '10', tableX.toFixed(3), '20', tableY.toFixed(3), '30', '0.0', '40', '6.0', '1', 'BOUNDARY & COORDINATES SCHEDULE');
-    tableY -= 12;
+    // Default table placement: inside sheet or alongside neatline
+    const tableWidth = Math.min(260 * scaleFactor * feetPerPx, (sheetRight - eMax) * 0.95 || 260 * feetPerPx);
+    const tblLeft =
+      tableOffset.x !== 0
+        ? fromSvgX(tableOffset.x)
+        : Math.min(eMax + 20 * scaleFactor * feetPerPx, sheetRight - tableWidth - 10 * feetPerPx);
 
-    lines.push('0', 'TEXT', '8', 'SCHEDULE_TABLE', '10', tableX.toFixed(3), '20', tableY.toFixed(3), '30', '0.0', '40', '4.5', '1', 'BEACON         NORTHING (X)    EASTING (Y)     BEARING      DISTANCE');
-    tableY -= 10;
+    const tblTop =
+      tableOffset.y !== 0
+        ? fromSvgY(tableOffset.y)
+        : nMax - 10 * scaleFactor * feetPerPx;
 
-    boundarySchedule.forEach((row) => {
-      const lineStr = `${row.beaconFrom.padEnd(14)} ${row.northingX.toFixed(2).padStart(12)}  ${row.eastingY.toFixed(2).padStart(12)}   ${String(row.bearingDeg).padStart(3)}°${String(row.bearingMin).padStart(2)}'   ${row.distanceFt.toFixed(1)}'`;
-      lines.push('0', 'TEXT', '8', 'SCHEDULE_TABLE', '10', tableX.toFixed(3), '20', tableY.toFixed(3), '30', '0.0', '40', '4.0', '1', lineStr);
-      tableY -= 7;
+    const rowHeight = 14 * scaleFactor * feetPerPx;
+    const headerRowH = 22 * scaleFactor * feetPerPx;
+    const totalTableH = headerRowH + scheduleRows.length * rowHeight;
+    const tblBottom = tblTop - totalTableH;
+    const tblRight = tblLeft + tableWidth;
+
+    // Table outer border & header row divider
+    builder.addRect('SCHEDULE_TABLE', tblLeft, tblBottom, tblRight, tblTop);
+    builder.addLine('SCHEDULE_TABLE', tblLeft, tblTop - headerRowH, tblRight, tblTop - headerRowH);
+
+    // Column widths (proportions: 22%, 24%, 24%, 16%, 14%)
+    const colW = [
+      tableWidth * 0.22,
+      tableWidth * 0.24,
+      tableWidth * 0.24,
+      tableWidth * 0.16,
+      tableWidth * 0.14,
+    ];
+
+    const c1X = tblLeft + colW[0];
+    const c2X = c1X + colW[1];
+    const c3X = c2X + colW[2];
+    const c4X = c3X + colW[3];
+
+    builder.addLine('SCHEDULE_TABLE', c1X, tblBottom, c1X, tblTop);
+    builder.addLine('SCHEDULE_TABLE', c2X, tblBottom, c2X, tblTop);
+    builder.addLine('SCHEDULE_TABLE', c3X, tblBottom, c3X, tblTop);
+    builder.addLine('SCHEDULE_TABLE', c4X, tblBottom, c4X, tblTop);
+
+    // Column Headers
+    const hTextY = tblTop - headerRowH / 2;
+    const hSize = 5.5 * scaleFactor * feetPerPx;
+
+    builder.addText('SCHEDULE_TABLE', tblLeft + colW[0] / 2, hTextY, 'POINT', hSize, 'center', 'middle');
+    builder.addText('SCHEDULE_TABLE', c1X + colW[1] / 2, hTextY, 'NORTHING (X)', hSize, 'center', 'middle');
+    builder.addText('SCHEDULE_TABLE', c2X + colW[2] / 2, hTextY, 'EASTING (Y)', hSize, 'center', 'middle');
+    builder.addText('SCHEDULE_TABLE', c3X + colW[3] / 2, hTextY, 'BEARING', hSize, 'center', 'middle');
+    builder.addText('SCHEDULE_TABLE', c4X + colW[4] / 2, hTextY, 'DIST (FT)', hSize, 'center', 'middle');
+
+    // Data Rows
+    scheduleRows.forEach((row, rIdx) => {
+      const rowTop = tblTop - headerRowH - rIdx * rowHeight;
+      const rowMidY = rowTop - rowHeight / 2;
+      const cellTextH = 5.0 * scaleFactor * feetPerPx;
+
+      // Horizontal row divider line
+      builder.addLine('SCHEDULE_TABLE', tblLeft, rowTop - rowHeight, tblRight, rowTop - rowHeight);
+
+      builder.addText('SCHEDULE_TABLE', tblLeft + 6 * feetPerPx, rowMidY, row.beaconFrom, cellTextH, 'left', 'middle');
+      builder.addText('SCHEDULE_TABLE', c1X + colW[1] - 6 * feetPerPx, rowMidY, row.northingX.toFixed(2), cellTextH, 'right', 'middle');
+      builder.addText('SCHEDULE_TABLE', c2X + colW[2] - 6 * feetPerPx, rowMidY, row.eastingY.toFixed(2), cellTextH, 'right', 'middle');
+      builder.addText('SCHEDULE_TABLE', c3X + colW[3] / 2, rowMidY, `${String(row.bearingDeg).padStart(3, '0')}°${String(row.bearingMin).padStart(2, '0')}'`, cellTextH, 'center', 'middle');
+      builder.addText('SCHEDULE_TABLE', c4X + colW[4] - 6 * feetPerPx, rowMidY, row.distanceFt.toFixed(1), cellTextH, 'right', 'middle');
     });
   }
 
-  lines.push('0', 'ENDSEC');
-  lines.push('0', 'EOF');
+  // -------------------------------------------------------------
+  // 7. CONDITIONAL GRID LINES & VALUES (v3.2.0: Hidden by default)
+  // -------------------------------------------------------------
+  const showLines = config.showGridLines === true;
+  const showValues = config.showGridValues === true;
 
-  return lines.join('\n');
+  if (showLines) {
+    // Vertical Grid Lines (Eastings)
+    gridInfo.eastings.forEach((e) => {
+      builder.addLine('GRID_LINES', e, nMin, e, nMax);
+    });
+    // Horizontal Grid Lines (Northings)
+    gridInfo.northings.forEach((n) => {
+      builder.addLine('GRID_LINES', eMin, n, eMax, n);
+    });
+    // Crosshair intersection ticks
+    const crossLen = 6 * scaleFactor * feetPerPx;
+    gridInfo.crosshairs.forEach((ch) => {
+      builder.addLine('GRID_LINES', ch.easting - crossLen, ch.northing, ch.easting + crossLen, ch.northing);
+      builder.addLine('GRID_LINES', ch.easting, ch.northing - crossLen, ch.easting, ch.northing + crossLen);
+    });
+  }
+
+  if (showValues) {
+    const valTextH = 5.5 * scaleFactor * feetPerPx;
+    // Easting labels (Top & Bottom neatline)
+    gridInfo.eastings.forEach((e) => {
+      builder.addText('GRID_LABELS', e, nMax + 6 * feetPerPx, `E ${e.toLocaleString()}`, valTextH, 'center', 'bottom');
+      builder.addText('GRID_LABELS', e, nMin - 6 * feetPerPx, `E ${e.toLocaleString()}`, valTextH, 'center', 'top');
+    });
+    // Northing labels (Left & Right neatline)
+    gridInfo.northings.forEach((n) => {
+      builder.addText('GRID_LABELS', eMin - 8 * feetPerPx, n, `N ${n.toLocaleString()}`, valTextH, 'right', 'middle');
+      builder.addText('GRID_LABELS', eMax + 8 * feetPerPx, n, `N ${n.toLocaleString()}`, valTextH, 'left', 'middle');
+    });
+  }
+
+  // DXF Extents bounding box
+  const extMin: [number, number] = [sheetLeft - 50, sheetBottom - 50];
+  const extMax: [number, number] = [sheetRight + 50, sheetTop + 50];
+
+  return builder.toDxfString(extMin, extMax);
 }
 
 /**
- * Downloads the Cadastral Plan as a standard AutoCAD ASCII DXF file.
+ * Downloads the Cadastral Plan as a standard AutoCAD ASCII DXF file
+ * containing the full layout sheet and plot.
  */
 export function downloadCadastralDXF(
   config: CadastralPlanConfig,
@@ -318,7 +951,7 @@ export function downloadCadastralDXF(
   const blob = new Blob([dxfContent], { type: 'application/dxf;charset=utf-8' });
   const filename =
     customFilename ||
-    `Cadastral_Plan_${(config.locality || 'Site').replace(/[^a-zA-Z0-9_-]/g, '_')}_EPSG2136.dxf`;
+    `Cadastral_Plan_${(config.locality || 'Site').replace(/[^a-zA-Z0-9_-]/g, '_')}_Layout_EPSG2136.dxf`;
 
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -333,10 +966,9 @@ export function downloadCadastralDXF(
 }
 
 /**
- * Downloads the Cadastral Plan drawing formatted for AutoCAD DWG workflows.
- * In browser CAD environments, ASCII DXF is AutoCAD's universal drawing interchange
- * standard, directly openable in AutoCAD 2000-2026, Civil 3D, and MicroStation,
- * and convertible with 1-click 'SAVEAS' to binary .DWG.
+ * Downloads the Cadastral Plan formatted for AutoCAD DWG workflows.
+ * AutoCAD, Civil 3D, and MicroStation open this directly with full vector
+ * layout, master border, plot, title block, and schedule table.
  */
 export function downloadCadastralDWG(
   config: CadastralPlanConfig,
@@ -344,12 +976,11 @@ export function downloadCadastralDWG(
   boundarySchedule?: CadastralBoundaryScheduleRow[],
   customFilename?: string
 ): string {
-  // DXF is the open standard representation of the DWG drawing database
   const dxfContent = exportCadastralPlanToDXF(config, areaStats, boundarySchedule);
   const blob = new Blob([dxfContent], { type: 'application/octet-stream;charset=utf-8' });
   const filename =
     customFilename ||
-    `Cadastral_Plan_${(config.locality || 'Site').replace(/[^a-zA-Z0-9_-]/g, '_')}_AutoCAD.dxf`;
+    `Cadastral_Plan_${(config.locality || 'Site').replace(/[^a-zA-Z0-9_-]/g, '_')}_AutoCAD_Layout.dxf`;
 
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

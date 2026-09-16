@@ -136,6 +136,10 @@ export interface CadastralPlanConfig {
   northingMax: number; // e.g. 391000
   gridInterval: number; // 1000 or 500
 
+  // Grid Lines and Grid Values Visibility (v3.2.0: Hidden by default, shown only when toggled on)
+  showGridLines?: boolean; // false by default
+  showGridValues?: boolean; // false by default
+
   // Grid Lock (Prevents accidental movement of layout and grid values)
   isGridLocked?: boolean;
 

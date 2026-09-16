@@ -32,10 +32,13 @@ import {
   Scale,
   BookOpen,
   FileCode,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import { MapPoint, MapLine, MapDataset } from '../types';
 import { downloadCadastralDXF, downloadCadastralDWG } from '../utils/cadastralDxf';
+import { autoSaveCadastralConfig, loadSavedCadastralConfig } from '../utils/autoSaveManager';
 import {
   CadastralPlanConfig,
   CadastralPaperSize,
@@ -405,35 +408,38 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     const targetInitInterval = getGridIntervalForScale(targetInitScale);
     const gridBox = drawnBox || computeGridBoundsForPaperAndScale(initialBeacons, targetInitPaper, targetInitScale, targetInitInterval);
 
+    // v3.2.0: Check for saved work to restore session
+    const saved = loadSavedCadastralConfig();
+
     return {
-      title: 'PLAN OF LAND',
-      clientNames: 'WILLIAM APPIAGYEI AND HANNAH ASIEDUAA BOATENG',
-      legendDescription: 'Shewn Edged Pink',
+      title: saved?.title || 'PLAN OF LAND',
+      clientNames: saved?.clientNames || 'WILLIAM APPIAGYEI AND HANNAH ASIEDUAA BOATENG',
+      legendDescription: saved?.legendDescription || 'Shewn Edged Pink',
       scaleText: `Scale 1 : ${targetInitScale.toLocaleString()}`,
       scaleRatio: targetInitScale,
       paperSize: targetInitPaper,
       orientation: 'portrait',
-      locality: 'NEW NINGO',
-      district: 'Ni.P.D.A.',
-      region: 'GREATER ACCRA',
-      regionalSurveyorCode: 'GAR',
-      surveyorName: 'DANIEL ODOTEI BROWN',
-      surveyorType: 'Licensed Surveyor',
-      surveyorLicenseNo: 'No. 334',
-      surveyorAddress: 'P.O. BOX CT 9416, CANTONMENTS',
-      surveyDate: '24-04-2026',
-      regionalSurveyorOffice: 'GREATER ACCRA',
-      directorOfSurveysDate: '25-MAY-2026',
-      directorOfSurveysName: 'KWAME ASAMOAH OWUSU',
-      referenceMeridian: 'Meridian 1° West.\nNational Grid.',
-      colorEdge: '#ec4899', // Pink
+      locality: saved?.locality || 'NEW NINGO',
+      district: saved?.district || 'Ni.P.D.A.',
+      region: saved?.region || 'GREATER ACCRA',
+      regionalSurveyorCode: saved?.regionalSurveyorCode || 'GAR',
+      surveyorName: saved?.surveyorName || 'DANIEL ODOTEI BROWN',
+      surveyorType: saved?.surveyorType || 'Licensed Surveyor',
+      surveyorLicenseNo: saved?.surveyorLicenseNo || 'No. 334',
+      surveyorAddress: saved?.surveyorAddress || 'P.O. BOX CT 9416, CANTONMENTS',
+      surveyDate: saved?.surveyDate || '24-04-2026',
+      regionalSurveyorOffice: saved?.regionalSurveyorOffice || 'GREATER ACCRA',
+      directorOfSurveysDate: saved?.directorOfSurveysDate || '25-MAY-2026',
+      directorOfSurveysName: saved?.directorOfSurveysName || 'KWAME ASAMOAH OWUSU',
+      referenceMeridian: saved?.referenceMeridian || 'Meridian 1° West.\nNational Grid.',
+      colorEdge: saved?.colorEdge || '#ec4899', // Pink
       eastingMin: gridBox.eastingMin,
       eastingMax: gridBox.eastingMax,
       northingMin: gridBox.northingMin,
       northingMax: gridBox.northingMax,
       gridInterval: targetInitInterval,
       beacons: initialBeacons,
-      tieLines: [
+      tieLines: saved?.tieLines && saved.tieLines.length > 0 ? saved.tieLines : [
         {
           id: 'tie_1',
           beaconFrom: 'SGGA.EX.TD.19/2',
@@ -445,105 +451,124 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
           beaconTo: 'SGGA.C3335/26/1',
         },
       ],
-      customColumns: [],
-      customRows: [],
+      customColumns: saved?.customColumns || [],
+      customRows: saved?.customRows || [],
+      // Grid lines and coordinate values visible by default (Ghana Survey Standard)
+      showGridLines: (saved?.showGridLines === false && (saved as any)?.version === '3.3.0') ? false : true,
+      showGridValues: (saved?.showGridValues === false && (saved as any)?.version === '3.3.0') ? false : true,
     };
   });
 
-  // Re-sync beacons when opened with new points/box
+  const hasInitializedOpenRef = useRef(false);
+
+  // Re-sync beacons when opened with new points/box (run only once per modal open session)
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      hasInitializedOpenRef.current = false;
+      return;
+    }
 
-    if (drawnBox) {
-      setConfig((prev) => ({
-        ...prev,
-        eastingMin: drawnBox.eastingMin,
-        eastingMax: drawnBox.eastingMax,
-        northingMin: drawnBox.northingMin,
-        northingMax: drawnBox.northingMax,
-      }));
-    } else if (datasetPoints && datasetPoints.length >= 3) {
-      // Exclude points designated as closure control point from plot corner beacons & table
-      const closurePt = datasetPoints.find((p) => p.group === 'Closure Control Point');
-      const controlPt = datasetPoints.find((p) => p.group === 'Control Point (Base)');
+    if (!hasInitializedOpenRef.current) {
+      hasInitializedOpenRef.current = true;
 
-      // Plot corner points (excluding control point and closure point)
-      let cornerPoints = datasetPoints.filter(
-        (p) => p.group !== 'Control Point (Base)' && p.group !== 'Closure Control Point'
-      );
-      if (cornerPoints.length < 3) {
-        // Fallback: take all except closure
-        cornerPoints = datasetPoints.filter((p) => p.group !== 'Closure Control Point');
-      }
+      if (drawnBox) {
+        setConfig((prev) => ({
+          ...prev,
+          eastingMin: drawnBox.eastingMin,
+          eastingMax: drawnBox.eastingMax,
+          northingMin: drawnBox.northingMin,
+          northingMax: drawnBox.northingMax,
+        }));
+      } else if (datasetPoints && datasetPoints.length >= 3) {
+        // Exclude points designated as closure control point from plot corner beacons & table
+        const closurePt = datasetPoints.find((p) => p.group === 'Closure Control Point');
+        const controlPt = datasetPoints.find((p) => p.group === 'Control Point (Base)');
 
-      const beacons: BeaconEntry[] = cornerPoints.map((p, idx) => {
-        const ghana = p.eastingFt && p.northingFt ? { eastingFt: p.eastingFt, northingFt: p.northingFt } : wgs84ToGhanaGrid(p.lat, p.lon);
-        return {
-          id: p.id,
-          name: (p.name && (p.name.includes('/') || p.name.includes('SGGA'))) ? p.name : `SGGA.C3335/26/${idx + 1}`,
-          lat: p.lat,
-          lon: p.lon,
-          eastingFt: ghana.eastingFt,
-          northingFt: ghana.northingFt,
-        };
-      });
-
-      // Calculate Tie Line from Control Point (if provided) to First Corner Beacon
-      const tieLines = [...(config.tieLines || [])];
-      if (controlPt && beacons.length > 0) {
-        const ctrlGhana = controlPt.eastingFt && controlPt.northingFt ? { eastingFt: controlPt.eastingFt, northingFt: controlPt.northingFt } : wgs84ToGhanaGrid(controlPt.lat, controlPt.lon);
-        const firstB = beacons[0];
-        const bearingDist = calculateBearingAndDistance(
-          ctrlGhana.eastingFt,
-          ctrlGhana.northingFt,
-          firstB.eastingFt,
-          firstB.northingFt
+        // Plot corner points (excluding control point and closure point)
+        let cornerPoints = datasetPoints.filter(
+          (p) => p.group !== 'Control Point (Base)' && p.group !== 'Closure Control Point'
         );
+        if (cornerPoints.length < 3) {
+          // Fallback: take all except closure
+          cornerPoints = datasetPoints.filter((p) => p.group !== 'Closure Control Point');
+        }
 
-        tieLines[0] = {
-          id: 'tie_1',
-          beaconFrom: controlPt.name || 'CP-01',
-          northingX: ctrlGhana.northingFt,
-          eastingY: ctrlGhana.eastingFt,
-          bearingDeg: bearingDist.bearingDeg,
-          bearingMin: bearingDist.bearingMin,
-          distanceFt: bearingDist.distanceFt,
-          beaconTo: firstB.name,
-        };
-      } else if (!controlPt && beacons.length > 0 && tieLines.length > 0) {
-        tieLines[0] = {
-          ...tieLines[0],
-          beaconTo: beacons[0].name,
-        };
+        const beacons: BeaconEntry[] = cornerPoints.map((p, idx) => {
+          const ghana = p.eastingFt && p.northingFt ? { eastingFt: p.eastingFt, northingFt: p.northingFt } : wgs84ToGhanaGrid(p.lat, p.lon);
+          return {
+            id: p.id,
+            name: (p.name && (p.name.includes('/') || p.name.includes('SGGA'))) ? p.name : `SGGA.C3335/26/${idx + 1}`,
+            lat: p.lat,
+            lon: p.lon,
+            eastingFt: ghana.eastingFt,
+            northingFt: ghana.northingFt,
+          };
+        });
+
+        // Calculate Tie Line from Control Point (if provided) to First Corner Beacon
+        const tieLines = [...(config.tieLines || [])];
+        if (controlPt && beacons.length > 0) {
+          const ctrlGhana = controlPt.eastingFt && controlPt.northingFt ? { eastingFt: controlPt.eastingFt, northingFt: controlPt.northingFt } : wgs84ToGhanaGrid(controlPt.lat, controlPt.lon);
+          const firstB = beacons[0];
+          const bearingDist = calculateBearingAndDistance(
+            ctrlGhana.eastingFt,
+            ctrlGhana.northingFt,
+            firstB.eastingFt,
+            firstB.northingFt
+          );
+
+          tieLines[0] = {
+            id: 'tie_1',
+            beaconFrom: controlPt.name || 'CP-01',
+            northingX: ctrlGhana.northingFt,
+            eastingY: ctrlGhana.eastingFt,
+            bearingDeg: bearingDist.bearingDeg,
+            bearingMin: bearingDist.bearingMin,
+            distanceFt: bearingDist.distanceFt,
+            beaconTo: firstB.name,
+          };
+        } else if (!controlPt && beacons.length > 0 && tieLines.length > 0) {
+          tieLines[0] = {
+            ...tieLines[0],
+            beaconTo: beacons[0].name,
+          };
+        }
+
+        const targetPaper = initialPaperSize || config.paperSize || 'A4';
+        const targetScale = initialScaleRatio || config.scaleRatio || 2500;
+        const targetInterval = getGridIntervalForScale(targetScale);
+        const autoGrid = computeGridBoundsForPaperAndScale(
+          beacons,
+          targetPaper,
+          targetScale,
+          targetInterval
+        );
+        setConfig((prev) => ({
+          ...prev,
+          paperSize: targetPaper,
+          scaleRatio: targetScale,
+          scaleText: `Scale 1 : ${targetScale.toLocaleString()}`,
+          gridInterval: targetInterval,
+          beacons,
+          tieLines: controlPt ? tieLines : tieLines.length > 0 ? tieLines : prev.tieLines,
+          eastingMin: autoGrid.eastingMin,
+          eastingMax: autoGrid.eastingMax,
+          northingMin: autoGrid.northingMin,
+          northingMax: autoGrid.northingMax,
+        }));
       }
-
-      const targetPaper = initialPaperSize || config.paperSize || 'A4';
-      const targetScale = initialScaleRatio || config.scaleRatio || 2500;
-      const targetInterval = getGridIntervalForScale(targetScale);
-      const autoGrid = computeGridBoundsForPaperAndScale(
-        beacons,
-        targetPaper,
-        targetScale,
-        targetInterval
-      );
-      setConfig((prev) => ({
-        ...prev,
-        paperSize: targetPaper,
-        scaleRatio: targetScale,
-        scaleText: `Scale 1 : ${targetScale.toLocaleString()}`,
-        gridInterval: targetInterval,
-        beacons,
-        tieLines: controlPt ? tieLines : tieLines.length > 0 ? tieLines : prev.tieLines,
-        eastingMin: autoGrid.eastingMin,
-        eastingMax: autoGrid.eastingMax,
-        northingMin: autoGrid.northingMin,
-        northingMax: autoGrid.northingMax,
-      }));
     }
   }, [isOpen, drawnBox, datasetPoints, initialPaperSize, initialScaleRatio]);
 
   const area = calculateParcelArea(config.beacons);
   const boundarySchedule = generateBoundarySchedule(config.beacons);
+
+  // Auto-save cadastral plan configuration whenever it changes (v3.2.0)
+  useEffect(() => {
+    if (config) {
+      autoSaveCadastralConfig(config);
+    }
+  }, [config]);
 
   // Undo / Redo History Stacks
   const [history, setHistory] = useState<CadastralPlanConfig[]>([]);
@@ -602,6 +627,8 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
             eastingMax: autoGrid.eastingMax,
             northingMin: autoGrid.northingMin,
             northingMax: autoGrid.northingMax,
+            layoutShiftX: 0,
+            layoutShiftY: 0,
           };
         }
       }
@@ -653,28 +680,32 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
 
   // Auto-center Grid Lines calculations with paper format and scale support (v3.1.4)
   const handleAutoCenterGrid = (interval?: number, scaleRatio?: number, paperSize?: CadastralPaperSize) => {
-    const targetPaper = paperSize || config.paperSize || 'A4';
-    const targetScale = scaleRatio || config.scaleRatio || 2500;
-    const targetInterval = interval || config.gridInterval || getGridIntervalForScale(targetScale);
+    setConfig((prev) => {
+      const targetPaper = paperSize || prev.paperSize || 'A4';
+      const targetScale = scaleRatio || prev.scaleRatio || 2500;
+      const targetInterval = interval || prev.gridInterval || getGridIntervalForScale(targetScale);
 
-    const autoGrid = computeGridBoundsForPaperAndScale(
-      config.beacons,
-      targetPaper,
-      targetScale,
-      targetInterval
-    );
+      const autoGrid = computeGridBoundsForPaperAndScale(
+        prev.beacons,
+        targetPaper,
+        targetScale,
+        targetInterval
+      );
 
-    setConfig((prev) => ({
-      ...prev,
-      paperSize: targetPaper,
-      scaleRatio: targetScale,
-      scaleText: `Scale 1 : ${targetScale.toLocaleString()}`,
-      eastingMin: autoGrid.eastingMin,
-      eastingMax: autoGrid.eastingMax,
-      northingMin: autoGrid.northingMin,
-      northingMax: autoGrid.northingMax,
-      gridInterval: targetInterval,
-    }));
+      return {
+        ...prev,
+        paperSize: targetPaper,
+        scaleRatio: targetScale,
+        scaleText: `Scale 1 : ${targetScale.toLocaleString()}`,
+        eastingMin: autoGrid.eastingMin,
+        eastingMax: autoGrid.eastingMax,
+        northingMin: autoGrid.northingMin,
+        northingMax: autoGrid.northingMax,
+        gridInterval: targetInterval,
+        layoutShiftX: 0,
+        layoutShiftY: 0,
+      };
+    });
   };
 
   // Update a beacon name and automatically update tied lines & schedule
@@ -1549,6 +1580,37 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                     title="100% 1:1 Scale"
                   >
                     100%
+                  </button>
+                </div>
+
+                {/* v3.2.0: Quick Grid Visibility Toggles on Preview Header */}
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleUpdateConfig({ showGridLines: !config.showGridLines })}
+                    className={`px-2 py-1 text-[11px] rounded-lg flex items-center gap-1 font-semibold transition-all cursor-pointer border ${
+                      config.showGridLines
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 hover:bg-amber-500/30'
+                        : 'bg-slate-900 text-slate-400 border-slate-700 hover:text-slate-200'
+                    }`}
+                    title={config.showGridLines ? 'Grid Lines: Visible (Click to turn off)' : 'Grid Lines: Hidden (Click to turn on)'}
+                  >
+                    {config.showGridLines ? <Eye className="w-3 h-3 text-amber-400" /> : <EyeOff className="w-3 h-3 text-slate-500" />}
+                    <span>Grid Lines: {config.showGridLines ? 'ON' : 'OFF'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleUpdateConfig({ showGridValues: !config.showGridValues })}
+                    className={`px-2 py-1 text-[11px] rounded-lg flex items-center gap-1 font-semibold transition-all cursor-pointer border ${
+                      config.showGridValues
+                        ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40 hover:bg-cyan-500/30'
+                        : 'bg-slate-900 text-slate-400 border-slate-700 hover:text-slate-200'
+                    }`}
+                    title={config.showGridValues ? 'Grid Values: Visible (Click to turn off)' : 'Grid Values: Hidden (Click to turn on)'}
+                  >
+                    {config.showGridValues ? <Eye className="w-3 h-3 text-cyan-400" /> : <EyeOff className="w-3 h-3 text-slate-500" />}
+                    <span>Values: {config.showGridValues ? 'ON' : 'OFF'}</span>
                   </button>
                 </div>
 

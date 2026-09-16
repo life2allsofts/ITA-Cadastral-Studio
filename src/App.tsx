@@ -20,6 +20,7 @@ import { parsePythonCode } from './utils/parsers';
 import { SAMPLE_PYTHON_CODE } from './data/sampleDatasets';
 import { X, ChevronLeft, ChevronRight, Layers, Table, Compass, Code, FileSpreadsheet, MapPin, Globe } from 'lucide-react';
 import { GisInquirySuite, InquiryToolMode } from './components/GisInquirySuite';
+import { autoSaveWork, loadSavedWork, clearAutoSavedWork } from './utils/autoSaveManager';
 
 const EMPTY_DATASET: MapDataset = {
   id: 'empty_project',
@@ -36,11 +37,14 @@ const EMPTY_DATASET: MapDataset = {
 };
 
 export default function App() {
+  // Load saved session on initialization (v3.2.0: Auto-Save / Session Recovery)
+  const initialSavedWork = useRef(loadSavedWork()).current;
+
   // Application Workspace Mode: 'gis' (GIS Map & Layers default) or 'cad' (Full Cadastral CAD Studio)
-  const [appMode, setAppMode] = useState<'cad' | 'gis'>('gis');
+  const [appMode, setAppMode] = useState<'cad' | 'gis'>(() => initialSavedWork?.appMode || 'gis');
 
   // Application State
-  const [dataset, setDataset] = useState<MapDataset>(EMPTY_DATASET);
+  const [dataset, setDataset] = useState<MapDataset>(() => initialSavedWork?.dataset || EMPTY_DATASET);
   const [datasetHistory, setDatasetHistory] = useState<MapDataset[]>([]);
   const [datasetFuture, setDatasetFuture] = useState<MapDataset[]>([]);
   const [selectedPoint, setSelectedPoint] = useState<MapPoint | null>(null);
@@ -69,7 +73,9 @@ export default function App() {
   };
 
   // Active workspace tab & Side Panel toggle (closed by default so map is unobstructed, especially on mobile)
-  const [activeTab, setActiveTab] = useState<SourceFormat | 'inspector' | 'converter' | 'styling'>('code');
+  const [activeTab, setActiveTab] = useState<SourceFormat | 'inspector' | 'converter' | 'styling'>(
+    () => (initialSavedWork?.activeTab as any) || 'code'
+  );
   const [isSidePanelOpen, setIsSidePanelOpen] = useState(false);
 
   // Menu Bar Visibility State
@@ -85,15 +91,19 @@ export default function App() {
 
   // Cadastral Site Plan Modal state & drawn 4-corner box coordinates
   const [isCadastralPlanOpen, setIsCadastralPlanOpen] = useState(false);
-  const [cadastralInitialPaperSize, setCadastralInitialPaperSize] = useState<any>('A4');
-  const [cadastralInitialScaleRatio, setCadastralInitialScaleRatio] = useState<number>(2500);
+  const [cadastralInitialPaperSize, setCadastralInitialPaperSize] = useState<any>(
+    () => initialSavedWork?.cadastralPaperSize || 'A4'
+  );
+  const [cadastralInitialScaleRatio, setCadastralInitialScaleRatio] = useState<number>(
+    () => initialSavedWork?.cadastralScaleRatio || 2500
+  );
   const [cadastralInitialTab, setCadastralInitialTab] = useState<'preview' | 'details' | 'grid' | 'table'>('preview');
   const [drawnCadastralBox, setDrawnCadastralBox] = useState<{
     eastingMin: number;
     eastingMax: number;
     northingMin: number;
     northingMax: number;
-  } | null>(null);
+  } | null>(() => initialSavedWork?.drawnCadastralBox || null);
 
   const handleOpenCadastralPlan = (
     boxOrPaperSize?: { eastingMin: number; eastingMax: number; northingMin: number; northingMax: number } | string,
@@ -106,6 +116,8 @@ export default function App() {
       setDrawnCadastralBox(null);
       setCadastralInitialPaperSize(boxOrPaperSize);
       if (scaleRatio) setCadastralInitialScaleRatio(scaleRatio);
+    } else {
+      setDrawnCadastralBox(null);
     }
     if (tab) {
       setCadastralInitialTab(tab);
@@ -184,7 +196,7 @@ export default function App() {
   }, [datasetHistory, datasetFuture, dataset, isCadastralPlanOpen, isExportModalOpen, isUserGuideOpen, isInquiryOpen]);
 
   // Settings
-  const [settings, setSettings] = useState<AppSettings>({
+  const [settings, setSettings] = useState<AppSettings>(() => ({
     theme: 'slate',
     darkMode: true,
     defaultBasemap: 'osm',
@@ -200,7 +212,31 @@ export default function App() {
     showCanvasControls: false,
     showNavInspector: true,
     exportDpi: 300,
-  });
+    ...(initialSavedWork?.settings || {}),
+  }));
+
+  // Automatically persist workspace state on changes (v3.2.0: Auto-Save)
+  useEffect(() => {
+    autoSaveWork({
+      appMode,
+      dataset,
+      activeTab,
+      isCadastralPlanOpen,
+      cadastralPaperSize: cadastralInitialPaperSize,
+      cadastralScaleRatio: cadastralInitialScaleRatio,
+      drawnCadastralBox,
+      settings,
+    });
+  }, [
+    appMode,
+    dataset,
+    activeTab,
+    isCadastralPlanOpen,
+    cadastralInitialPaperSize,
+    cadastralInitialScaleRatio,
+    drawnCadastralBox,
+    settings,
+  ]);
 
   // Real-time Cursor Coordinates & Map Action Handlers (Zoom, Recenter, Fullscreen)
   const [cursorPos, setCursorPos] = useState<{ lat: number; lon: number; eastingFt: number; northingFt: number } | null>(null);
@@ -274,6 +310,7 @@ export default function App() {
     updateDatasetWithHistory(() => EMPTY_DATASET);
     setSelectedPoint(null);
     setIsConfirmClearOpen(false);
+    clearAutoSavedWork();
   };
 
   // Full Screen Workspace Toggle Handler
@@ -431,8 +468,8 @@ export default function App() {
           <main
             className={
               isFullscreen
-                ? 'flex-1 h-0 min-h-0 w-full flex relative overflow-hidden bg-slate-950'
-                : 'flex-1 h-0 min-h-0 w-full flex relative overflow-hidden'
+                ? 'flex-1 h-0 min-h-0 w-full flex relative z-0 overflow-hidden bg-slate-950'
+                : 'flex-1 h-0 min-h-0 w-full flex relative z-0 overflow-hidden'
             }
           >
             {/* Full Screen Mode Notice Banner (Transient - disappears after 3.5s) */}

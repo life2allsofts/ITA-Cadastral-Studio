@@ -21,6 +21,9 @@ import {
   SlidersHorizontal,
   Lock,
   Unlock,
+  Eye,
+  EyeOff,
+  Grid,
 } from 'lucide-react';
 import {
   CadastralPlanConfig,
@@ -319,6 +322,95 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
           </button>
         </div>
 
+        {/* v3.2.0: Grid Lines & Grid Values Visibility Control Card */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
+                <Grid className="w-4 h-4" /> Grid Lines & Values Visibility (v3.2.0)
+              </h3>
+              <p className="text-xs text-slate-400 mt-1">
+                By default, grid lines and coordinate values are hidden to maintain a pristine presentation. Toggle them on when needed for statutory review.
+              </p>
+            </div>
+            <span className="text-[10px] font-mono px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+              Default: Hidden
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            {/* Toggle Grid Lines */}
+            <div className={`p-4 rounded-xl border transition-all flex items-center justify-between gap-3 ${
+              config.showGridLines
+                ? 'bg-amber-500/10 border-amber-500/30'
+                : 'bg-slate-950 border-slate-800'
+            }`}>
+              <div className="flex items-center gap-3">
+                <div className={`p-2 rounded-lg border ${
+                  config.showGridLines
+                    ? 'bg-amber-500 text-slate-950 border-amber-400'
+                    : 'bg-slate-900 text-slate-500 border-slate-800'
+                }`}>
+                  {config.showGridLines ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-slate-200">Grid Lines & Crosshairs</div>
+                  <div className="text-[11px] text-slate-400">
+                    {config.showGridLines ? 'Visible on canvas & exports' : 'Hidden by default'}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onUpdateConfig({ showGridLines: !config.showGridLines })}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold font-mono transition-colors cursor-pointer border ${
+                  config.showGridLines
+                    ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 border-amber-400 shadow-sm'
+                    : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+                }`}
+              >
+                {config.showGridLines ? 'TURN OFF' : 'TURN ON'}
+              </button>
+            </div>
+
+            {/* Toggle Grid Values */}
+            <div className={`p-4 rounded-xl border transition-all flex items-center justify-between gap-3 ${
+              config.showGridValues
+                ? 'bg-cyan-500/10 border-cyan-500/30'
+                : 'bg-slate-950 border-slate-800'
+            }`}>
+              <div className="flex items-center gap-3">
+                <div className={`p-2 rounded-lg border ${
+                  config.showGridValues
+                    ? 'bg-cyan-500 text-slate-950 border-cyan-400'
+                    : 'bg-slate-900 text-slate-500 border-slate-800'
+                }`}>
+                  {config.showGridValues ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-slate-200">Coordinate Value Numbers</div>
+                  <div className="text-[11px] text-slate-400">
+                    {config.showGridValues ? 'Visible on neatline borders' : 'Hidden by default'}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => onUpdateConfig({ showGridValues: !config.showGridValues })}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold font-mono transition-colors cursor-pointer border ${
+                  config.showGridValues
+                    ? 'bg-cyan-500 hover:bg-cyan-400 text-slate-950 border-cyan-400 shadow-sm'
+                    : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+                }`}
+              >
+                {config.showGridValues ? 'TURN OFF' : 'TURN ON'}
+              </button>
+            </div>
+          </div>
+        </div>
+
         {/* Section 1: Cadastral Scale & Auto Grid Interval (v3.1.6) */}
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
           <div className="flex items-center justify-between flex-wrap gap-2">
@@ -345,11 +437,6 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
                   type="button"
                   onClick={() => {
                     const newInterval = s.interval;
-                    onUpdateConfig({
-                      scaleRatio: s.ratio,
-                      scaleText: `Scale 1 : ${s.ratio.toLocaleString()}`,
-                      gridInterval: newInterval,
-                    });
                     onAutoCenterGrid(newInterval, s.ratio, paper);
                   }}
                   className={`p-2.5 rounded-xl text-center border transition-all cursor-pointer flex flex-col items-center justify-between ${
@@ -391,7 +478,6 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
                     key={p.id}
                     type="button"
                     onClick={() => {
-                      onUpdateConfig({ paperSize: p.id as any });
                       onAutoCenterGrid(interval, activeScaleRatio, p.id as any);
                     }}
                     className={`py-2 px-2 rounded-xl text-center border transition-all cursor-pointer ${
