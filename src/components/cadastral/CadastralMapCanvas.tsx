@@ -10,6 +10,8 @@ import {
   DEFAULT_SNAP_SETTINGS,
   getMapBoxDimensionsForPaper,
   getPaperScaleRatio,
+  computeAllRoadGeometries,
+  ROAD_PRESETS,
 } from '../../utils/cadastralPlan';
 import { InquiryMode, InquiryPoint } from './inquiryTypes';
 import { InlineText } from './InlineText';
@@ -142,6 +144,11 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
   const polygonPointsSvg = config.beacons
     .map((b) => `${toSvgX(b.eastingFt)},${toSvgY(b.northingFt)}`)
     .join(' ');
+
+  // Computed road reservations geometry
+  const computedRoads = useMemo(() => {
+    return computeAllRoadGeometries(config.roads, config.beacons);
+  }, [config.roads, config.beacons]);
 
   // Mouse move handler on SVG canvas to detect magnetic snapping
   const handleSvgMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
@@ -1023,6 +1030,136 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
             />
           </>
         )}
+
+        {/* Render Road Reservations (Color-coded overlay, dashed borders, centerline, offset lines, and labels) */}
+        {computedRoads.map((geom, rIdx) => {
+          const ptsSvg = geom.polygonCoords
+            .map((p) => `${toSvgX(p.eastingFt)},${toSvgY(p.northingFt)}`)
+            .join(' ');
+
+          const cx1 = toSvgX(geom.centerline.start.eastingFt);
+          const cy1 = toSvgY(geom.centerline.start.northingFt);
+          const cx2 = toSvgX(geom.centerline.end.eastingFt);
+          const cy2 = toSvgY(geom.centerline.end.northingFt);
+
+          const ox1 = toSvgX(geom.offsetLine.start.eastingFt);
+          const oy1 = toSvgY(geom.offsetLine.start.northingFt);
+          const ox2 = toSvgX(geom.offsetLine.end.eastingFt);
+          const oy2 = toSvgY(geom.offsetLine.end.northingFt);
+
+          const midX = (cx1 + cx2) / 2;
+          const midY = (cy1 + cy2) / 2;
+
+          // Road angle for text label
+          const dx = cx2 - cx1;
+          const dy = cy2 - cy1;
+          let angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+          if (angleDeg > 90) angleDeg -= 180;
+          if (angleDeg < -90) angleDeg += 180;
+
+          const preset = ROAD_PRESETS[geom.road.type] || ROAD_PRESETS.custom;
+          const strokeColor = geom.road.color || preset.strokeColor;
+          const fillColor = geom.road.fillColor || preset.fillColor;
+          const crossSize = 3 * scaleFactor;
+
+          return (
+            <g key={geom.road.id || `road_${rIdx}`} className="cadastral-road-reservation">
+              {/* Road Polygon Fill */}
+              <polygon
+                points={ptsSvg}
+                fill={fillColor}
+                stroke={strokeColor}
+                strokeWidth={`${(1.4 * scaleFactor).toFixed(1)}`}
+                strokeDasharray={`${5 * scaleFactor}, ${3 * scaleFactor}`}
+                strokeLinejoin="round"
+              />
+
+              {/* Parallel Offset Boundary Line (Solid outer edge of road) */}
+              <line
+                x1={ox1}
+                y1={oy1}
+                x2={ox2}
+                y2={oy2}
+                stroke={strokeColor}
+                strokeWidth={`${(1.6 * scaleFactor).toFixed(1)}`}
+              />
+
+              {/* Centerline */}
+              <line
+                x1={cx1}
+                y1={cy1}
+                x2={cx2}
+                y2={cy2}
+                stroke={strokeColor}
+                strokeWidth={`${(0.8 * scaleFactor).toFixed(1)}`}
+                strokeDasharray={`${6 * scaleFactor}, ${4 * scaleFactor}`}
+                opacity="0.75"
+              />
+
+              {/* Corner cross markers (+) at offset vertices */}
+              <line
+                x1={ox1 - crossSize}
+                y1={oy1}
+                x2={ox1 + crossSize}
+                y2={oy1}
+                stroke={strokeColor}
+                strokeWidth={`${(1.2 * scaleFactor).toFixed(1)}`}
+              />
+              <line
+                x1={ox1}
+                y1={oy1 - crossSize}
+                x2={ox1}
+                y2={oy1 + crossSize}
+                stroke={strokeColor}
+                strokeWidth={`${(1.2 * scaleFactor).toFixed(1)}`}
+              />
+              <line
+                x1={ox2 - crossSize}
+                y1={oy2}
+                x2={ox2 + crossSize}
+                y2={oy2}
+                stroke={strokeColor}
+                strokeWidth={`${(1.2 * scaleFactor).toFixed(1)}`}
+              />
+              <line
+                x1={ox2}
+                y1={oy2 - crossSize}
+                x2={ox2}
+                y2={oy2 + crossSize}
+                stroke={strokeColor}
+                strokeWidth={`${(1.2 * scaleFactor).toFixed(1)}`}
+              />
+
+              {/* Road Label Badge */}
+              <g transform={`translate(${midX}, ${midY}) rotate(${angleDeg})`}>
+                <rect
+                  x={-60 * scaleFactor}
+                  y={-7 * scaleFactor}
+                  width={120 * scaleFactor}
+                  height={14 * scaleFactor}
+                  rx={3 * scaleFactor}
+                  fill="#ffffff"
+                  fillOpacity="0.88"
+                  stroke={strokeColor}
+                  strokeWidth={`${(0.7 * scaleFactor).toFixed(1)}`}
+                />
+                <text
+                  x={0}
+                  y={0}
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fontSize={`${(7.5 * scaleFactor).toFixed(1)}px`}
+                  fontWeight="bold"
+                  fill={strokeColor}
+                  letterSpacing="0.04em"
+                  className="select-none font-mono pointer-events-none"
+                >
+                  {geom.road.name.toUpperCase()} • {geom.widthFt} FT ({geom.side === 'inner' ? 'RES.' : 'ADJ.'})
+                </text>
+              </g>
+            </g>
+          );
+        })}
 
         {/* Render Beacons (Circles & Movable / Double-Click Editable Corner Labels) */}
         {config.beacons.map((b, idx) => {

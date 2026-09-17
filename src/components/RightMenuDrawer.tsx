@@ -74,7 +74,7 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
             <Settings className="w-5 h-5 text-amber-400" />
             <div>
               <h2 className="font-bold text-sm text-white tracking-tight">Platform Settings & Preferences</h2>
-              <p className="text-[10px] text-slate-400 font-mono">MapForge v3.1.9</p>
+              <p className="text-[10px] text-slate-400 font-mono">MapForge v3.2.2</p>
             </div>
           </div>
           <button
@@ -355,7 +355,7 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
                 <Award className="w-4 h-4" /> Geodetic Specifications
               </span>
               <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                v3.1.9 Cadastral
+                v3.2.2 Cadastral
               </span>
             </div>
 
@@ -420,7 +420,7 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
             className="w-full py-2 px-3 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <HelpCircle className="w-4 h-4 text-cyan-400" />
-            <span>Open Interactive User Guide (v3.1.9)</span>
+            <span>Open Interactive User Guide (v3.2.2)</span>
           </button>
         </div>
       </div>

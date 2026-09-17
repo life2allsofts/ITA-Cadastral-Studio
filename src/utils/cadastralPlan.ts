@@ -183,6 +183,121 @@ export interface CadastralPlanConfig {
   tieLines?: TieLineEntry[];
   customColumns?: CadastralTableColumn[];
   customRows?: CustomTableRow[];
+  roads?: RoadReservation[];
+}
+
+export type RoadReservationType = 'access' | 'main' | 'service' | 'footpath' | 'drainage' | 'custom';
+export type RoadOffsetSide = 'inner' | 'outer';
+
+export interface RoadPresetConfig {
+  name: string;
+  defaultWidthFt: number;
+  type: RoadReservationType;
+  fillColor: string;
+  strokeColor: string;
+}
+
+export const ROAD_PRESETS: Record<RoadReservationType, RoadPresetConfig> = {
+  access: {
+    name: 'Access Road',
+    defaultWidthFt: 50,
+    type: 'access',
+    fillColor: 'rgba(245, 158, 11, 0.15)', // Amber 15%
+    strokeColor: '#f59e0b',
+  },
+  main: {
+    name: 'Main Road',
+    defaultWidthFt: 100,
+    type: 'main',
+    fillColor: 'rgba(239, 68, 68, 0.15)', // Red 15%
+    strokeColor: '#ef4444',
+  },
+  service: {
+    name: 'Service Road',
+    defaultWidthFt: 30,
+    type: 'service',
+    fillColor: 'rgba(59, 130, 246, 0.15)', // Blue 15%
+    strokeColor: '#3b82f6',
+  },
+  footpath: {
+    name: 'Footpath',
+    defaultWidthFt: 10,
+    type: 'footpath',
+    fillColor: 'rgba(168, 85, 247, 0.15)', // Purple 15%
+    strokeColor: '#a855f7',
+  },
+  drainage: {
+    name: 'Drainage',
+    defaultWidthFt: 15,
+    type: 'drainage',
+    fillColor: 'rgba(14, 165, 233, 0.15)', // Cyan 15%
+    strokeColor: '#0ea5e9',
+  },
+  custom: {
+    name: 'Custom Road',
+    defaultWidthFt: 50,
+    type: 'custom',
+    fillColor: 'rgba(100, 116, 139, 0.15)', // Slate 15%
+    strokeColor: '#64748b',
+  },
+};
+
+export interface RoadReservation {
+  id: string;
+  name: string;
+  type: RoadReservationType;
+  fromBeaconId: string;
+  toBeaconId: string;
+  widthFt: number;
+  side: RoadOffsetSide;
+  color?: string;
+  fillColor?: string;
+}
+
+export interface ComputedRoadGeometry {
+  road: RoadReservation;
+  fromBeacon: BeaconEntry;
+  toBeacon: BeaconEntry;
+  lengthFt: number;
+  bearingDeg: number;
+  bearingMin: number;
+  bearingSec: number;
+  bearingFormatted: string;
+  widthFt: number;
+  side: RoadOffsetSide;
+  sqFt: number;
+  acres: number;
+  hectares: number;
+  polygonCoords: [
+    { eastingFt: number; northingFt: number },
+    { eastingFt: number; northingFt: number },
+    { eastingFt: number; northingFt: number },
+    { eastingFt: number; northingFt: number }
+  ];
+  offsetLine: {
+    start: { eastingFt: number; northingFt: number };
+    end: { eastingFt: number; northingFt: number };
+  };
+  centerline: {
+    start: { eastingFt: number; northingFt: number };
+    end: { eastingFt: number; northingFt: number };
+  };
+}
+
+export interface RoadAreaBreakdown {
+  grossSqFt: number;
+  grossAcres: number;
+  grossHectares: number;
+  roadSqFt: number;
+  roadAcres: number;
+  roadHectares: number;
+  netSqFt: number;
+  netAcres: number;
+  netHectares: number;
+  innerRoadSqFt: number;
+  innerRoadAcres: number;
+  outerRoadSqFt: number;
+  outerRoadAcres: number;
 }
 
 /**
@@ -647,6 +762,257 @@ export function calculateParcelArea(beacons: { eastingFt: number; northingFt: nu
     hectares: Math.round(hectares * 100) / 100,
     sqMeters: Math.round(sqMeters * 100) / 100,
     perimeterFt: Math.round(perimeterFt * 10) / 10,
+  };
+}
+
+/**
+ * Compute Centroid of a 2D parcel polygon in survey feet coordinates
+ */
+export function computePolygonCentroid(beacons: { eastingFt: number; northingFt: number }[]): {
+  eastingFt: number;
+  northingFt: number;
+} {
+  if (beacons.length === 0) return { eastingFt: 0, northingFt: 0 };
+  if (beacons.length === 1) return { eastingFt: beacons[0].eastingFt, northingFt: beacons[0].northingFt };
+  if (beacons.length === 2) {
+    return {
+      eastingFt: (beacons[0].eastingFt + beacons[1].eastingFt) / 2,
+      northingFt: (beacons[0].northingFt + beacons[1].northingFt) / 2,
+    };
+  }
+
+  let signedArea = 0;
+  let cx = 0;
+  let cy = 0;
+  const n = beacons.length;
+
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const factor = beacons[i].eastingFt * beacons[j].northingFt - beacons[j].eastingFt * beacons[i].northingFt;
+    signedArea += factor;
+    cx += (beacons[i].eastingFt + beacons[j].eastingFt) * factor;
+    cy += (beacons[i].northingFt + beacons[j].northingFt) * factor;
+  }
+
+  signedArea *= 0.5;
+  if (Math.abs(signedArea) < 1e-6) {
+    const sumE = beacons.reduce((acc, b) => acc + b.eastingFt, 0);
+    const sumN = beacons.reduce((acc, b) => acc + b.northingFt, 0);
+    return { eastingFt: sumE / n, northingFt: sumN / n };
+  }
+
+  cx /= (6 * signedArea);
+  cy /= (6 * signedArea);
+  return { eastingFt: cx, northingFt: cy };
+}
+
+/**
+ * Standard ray-casting Point-in-Polygon test
+ */
+export function isPointInPolygon(
+  pt: { eastingFt: number; northingFt: number },
+  poly: { eastingFt: number; northingFt: number }[]
+): boolean {
+  let inside = false;
+  const n = poly.length;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const xi = poly[i].eastingFt;
+    const yi = poly[i].northingFt;
+    const xj = poly[j].eastingFt;
+    const yj = poly[j].northingFt;
+    const intersect = ((yi > pt.northingFt) !== (yj > pt.northingFt)) &&
+      (pt.eastingFt < ((xj - xi) * (pt.northingFt - yi)) / (yj - yi + 1e-12) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+/**
+ * Compute Road Geometry using vector mathematics:
+ * 1. Base Line: From beacon A to beacon B along parcel boundary
+ * 2. Perpendicular Vector: 90 deg rotation from edge vector
+ * 3. Centroid Detection: Uses parcel centroid & ray test to identify inner vs outer normal
+ * 4. Offset Line: Parallel line at widthFt, same length as edge
+ * 5. Road Polygon: 4-corner polygon [A, B, B', A']
+ */
+export function computeRoadGeometry(
+  road: RoadReservation,
+  allBeacons: BeaconEntry[]
+): ComputedRoadGeometry | null {
+  const fromB = allBeacons.find((b) => b.id === road.fromBeaconId || b.name === road.fromBeaconId);
+  const toB = allBeacons.find((b) => b.id === road.toBeaconId || b.name === road.toBeaconId);
+  if (!fromB || !toB) return null;
+
+  const e1 = fromB.eastingFt;
+  const n1 = fromB.northingFt;
+  const e2 = toB.eastingFt;
+  const n2 = toB.northingFt;
+
+  const dE = e2 - e1;
+  const dN = n2 - n1;
+  const lengthFt = Math.hypot(dE, dN);
+  if (lengthFt < 1e-5) return null;
+
+  // Unit vector along edge
+  const uE = dE / lengthFt;
+  const uN = dN / lengthFt;
+
+  // Two candidate perpendicular normal unit vectors
+  // Normal 1: 90 deg CCW (-uN, uE)
+  // Normal 2: 90 deg CW (uN, -uE)
+  const norm1 = { e: -uN, n: uE };
+  const norm2 = { e: uN, n: -uE };
+
+  // Centroid & Inner detection
+  const centroid = computePolygonCentroid(allBeacons);
+  const midE = (e1 + e2) / 2;
+  const midN = (n1 + n2) / 2;
+
+  // Vector from midpoint to centroid
+  const toCentroidE = centroid.eastingFt - midE;
+  const toCentroidN = centroid.northingFt - midN;
+  const dot1 = norm1.e * toCentroidE + norm1.n * toCentroidN;
+
+  // Ray-test small test point inside polygon
+  const testDist = Math.min(1.0, Math.max(0.1, road.widthFt * 0.1));
+  const testE1 = midE + norm1.e * testDist;
+  const testN1 = midN + norm1.n * testDist;
+  const testE2 = midE + norm2.e * testDist;
+  const testN2 = midN + norm2.n * testDist;
+
+  let innerNorm = norm1;
+  if (allBeacons.length >= 3) {
+    const in1 = isPointInPolygon({ eastingFt: testE1, northingFt: testN1 }, allBeacons);
+    const in2 = isPointInPolygon({ eastingFt: testE2, northingFt: testN2 }, allBeacons);
+    if (in1 && !in2) {
+      innerNorm = norm1;
+    } else if (in2 && !in1) {
+      innerNorm = norm2;
+    } else {
+      innerNorm = dot1 >= 0 ? norm1 : norm2;
+    }
+  } else {
+    innerNorm = dot1 >= 0 ? norm1 : norm2;
+  }
+
+  const outerNorm = { e: -innerNorm.e, n: -innerNorm.n };
+  const chosenNorm = road.side === 'inner' ? innerNorm : outerNorm;
+
+  // Offset vector
+  const offE = chosenNorm.e * road.widthFt;
+  const offN = chosenNorm.n * road.widthFt;
+
+  // 4 Polygon Corners: A -> B -> B' -> A'
+  const A = { eastingFt: e1, northingFt: n1 };
+  const B = { eastingFt: e2, northingFt: n2 };
+  const Aprime = { eastingFt: e1 + offE, northingFt: n1 + offN };
+  const Bprime = { eastingFt: e2 + offE, northingFt: n2 + offN };
+
+  // Centerline: midpoint of reservation
+  const centerA = { eastingFt: e1 + offE * 0.5, northingFt: n1 + offN * 0.5 };
+  const centerB = { eastingFt: e2 + offE * 0.5, northingFt: n2 + offN * 0.5 };
+
+  // Bearing calculation
+  const bearingInfo = calculateBearingAndDistance(e1, n1, e2, n2);
+
+  // Area: Length * Width
+  const sqFt = Math.round(lengthFt * road.widthFt * 100) / 100;
+  const acres = Math.round((sqFt / 43560) * 1000) / 1000;
+  const hectares = Math.round(acres * 0.404685642 * 1000) / 1000;
+
+  return {
+    road,
+    fromBeacon: fromB,
+    toBeacon: toB,
+    lengthFt: Math.round(lengthFt * 10) / 10,
+    bearingDeg: bearingInfo.bearingDeg,
+    bearingMin: bearingInfo.bearingMin,
+    bearingSec: bearingInfo.bearingSec,
+    bearingFormatted: bearingInfo.bearingFormatted,
+    widthFt: road.widthFt,
+    side: road.side,
+    sqFt,
+    acres,
+    hectares,
+    polygonCoords: [A, B, Bprime, Aprime],
+    offsetLine: {
+      start: Aprime,
+      end: Bprime,
+    },
+    centerline: {
+      start: centerA,
+      end: centerB,
+    },
+  };
+}
+
+/**
+ * Compute all active road geometries for the plan
+ */
+export function computeAllRoadGeometries(
+  roads: RoadReservation[] = [],
+  beacons: BeaconEntry[] = []
+): ComputedRoadGeometry[] {
+  if (!roads || roads.length === 0 || !beacons || beacons.length < 2) return [];
+  const results: ComputedRoadGeometry[] = [];
+  for (const r of roads) {
+    const geom = computeRoadGeometry(r, beacons);
+    if (geom) {
+      results.push(geom);
+    }
+  }
+  return results;
+}
+
+/**
+ * Compute Gross, Road, and Net Area breakdown:
+ * - Gross Area: Original parcel polygon area
+ * - Road Area: Sum of road reservations
+ * - Net Area: Gross Area - Inner Road Reservations
+ */
+export function computeRoadAreaBreakdown(
+  beacons: BeaconEntry[] = [],
+  roads: RoadReservation[] = []
+): RoadAreaBreakdown {
+  const gross = calculateParcelArea(beacons);
+  let innerRoadSqFt = 0;
+  let outerRoadSqFt = 0;
+
+  if (roads && roads.length > 0) {
+    roads.forEach((r) => {
+      const geom = computeRoadGeometry(r, beacons);
+      if (geom) {
+        if (r.side === 'inner') {
+          innerRoadSqFt += geom.sqFt;
+        } else {
+          outerRoadSqFt += geom.sqFt;
+        }
+      }
+    });
+  }
+
+  const totalRoadSqFt = innerRoadSqFt + outerRoadSqFt;
+  const netSqFt = Math.max(0, gross.sqFt - innerRoadSqFt);
+
+  const innerRoadAcres = Math.round((innerRoadSqFt / 43560) * 1000) / 1000;
+  const outerRoadAcres = Math.round((outerRoadSqFt / 43560) * 1000) / 1000;
+  const totalRoadAcres = Math.round((totalRoadSqFt / 43560) * 1000) / 1000;
+  const netAcres = Math.round((netSqFt / 43560) * 1000) / 1000;
+
+  return {
+    grossSqFt: gross.sqFt,
+    grossAcres: gross.acres,
+    grossHectares: gross.hectares,
+    roadSqFt: Math.round(totalRoadSqFt * 100) / 100,
+    roadAcres: totalRoadAcres,
+    roadHectares: Math.round(totalRoadAcres * 0.404685642 * 1000) / 1000,
+    netSqFt: Math.round(netSqFt * 100) / 100,
+    netAcres,
+    netHectares: Math.round(netAcres * 0.404685642 * 1000) / 1000,
+    innerRoadSqFt: Math.round(innerRoadSqFt * 100) / 100,
+    innerRoadAcres,
+    outerRoadSqFt: Math.round(outerRoadSqFt * 100) / 100,
+    outerRoadAcres,
   };
 }
 

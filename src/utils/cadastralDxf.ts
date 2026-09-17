@@ -1,14 +1,15 @@
 /**
- * MapForge Cadastral Plan DXF / DWG Export Generator (v3.2.0)
+ * MapForge Cadastral Plan DXF / DWG Export Generator (v3.2.2)
  * Generates standard AutoCAD ASCII DXF (AC1009 / R12-2000) representing
  * the complete Cadastral Plan Sheet layout exactly as seen in the print/PDF canvas:
  *   - Master Sheet Border & Margin Neatlines (A4 to A0)
  *   - Header Section (Title, Client, Locality, District, Region, Scale, Area)
  *   - Cadastral Map Plot (Boundary Polygon in EPSG:2136 survey feet, Beacons, Bearings, Distances, Tie Lines)
+ *   - Dedicated ROADS Layer (Closed boundary polylines, parallel offset lines, centerlines, text labels)
  *   - Vector North Arrow
  *   - Coordinate Schedule Data Table (Vector grid lines, headers, rows)
  *   - 3-Column Statutory Surveyor Certification Footer
- *   - Conditional Grid Lines & Coordinate Values (Layered, hidden by default as per v3.2.0)
+ *   - Conditional Grid Lines & Coordinate Values (Layered, hidden by default as per v3.2.2)
  */
 
 import {
@@ -20,6 +21,7 @@ import {
   getMapBoxDimensionsForPaper,
   getPaperDimensions,
   computeCadastralCanvasLayout,
+  computeAllRoadGeometries,
 } from './cadastralPlan';
 
 export interface CadastralAreaStats {
@@ -210,6 +212,7 @@ class DxfBuilder {
       { name: 'SHEET_BORDER', color: 7, linetype: 'CONTINUOUS' }, // White / Black border
       { name: 'HEADER_TITLE', color: 2, linetype: 'CONTINUOUS' }, // Yellow title and details
       { name: 'PARCEL_BOUNDARY', color: 1, linetype: 'CONTINUOUS' }, // Red cadastral boundary
+      { name: 'ROADS', color: 30, linetype: 'DASHED' }, // Orange road reservations (AutoCAD Color 30)
       { name: 'BEACONS', color: 3, linetype: 'CONTINUOUS' }, // Green beacon circles
       { name: 'BEACON_LABELS', color: 7, linetype: 'CONTINUOUS' }, // White beacon names
       { name: 'BEARINGS_DISTANCES', color: 4, linetype: 'CONTINUOUS' }, // Cyan bearing/distance
@@ -721,6 +724,60 @@ export function exportCadastralPlanToDXF(
         midE + normE * offsetDist,
         midN + normN * offsetDist,
         `${bearingFormatted}   ${distanceFt.toFixed(1)}'`,
+        5.5 * scaleFactor * feetPerPx,
+        'center',
+        'middle',
+        rot
+      );
+    }
+  }
+
+  // -------------------------------------------------------------
+  // 4B. ROAD RESERVATIONS & RIGHT-OF-WAY (Layer: ROADS, Orange, Dashed)
+  // -------------------------------------------------------------
+  if (config.roads && config.roads.length > 0 && beacons.length >= 2) {
+    const computedRoads = computeAllRoadGeometries(config.roads, beacons);
+    for (const geom of computedRoads) {
+      // 1. Closed 4-point polygon: A -> B -> B' -> A'
+      const roadPoly: [number, number][] = geom.polygonCoords.map((pt) => [pt.eastingFt, pt.northingFt]);
+      builder.addPolyline('ROADS', roadPoly, true);
+
+      // 2. Parallel Offset Line (Outer boundary of road reservation)
+      builder.addLine(
+        'ROADS',
+        geom.offsetLine.start.eastingFt,
+        geom.offsetLine.start.northingFt,
+        geom.offsetLine.end.eastingFt,
+        geom.offsetLine.end.northingFt,
+        'CONTINUOUS'
+      );
+
+      // 3. Centerline of road reservation
+      builder.addLine(
+        'ROADS',
+        geom.centerline.start.eastingFt,
+        geom.centerline.start.northingFt,
+        geom.centerline.end.eastingFt,
+        geom.centerline.end.northingFt,
+        'DASHED'
+      );
+
+      // 4. Text annotation along the centerline
+      const midE = (geom.centerline.start.eastingFt + geom.centerline.end.eastingFt) / 2;
+      const midN = (geom.centerline.start.northingFt + geom.centerline.end.northingFt) / 2;
+      const dE = geom.centerline.end.eastingFt - geom.centerline.start.eastingFt;
+      const dN = geom.centerline.end.northingFt - geom.centerline.start.northingFt;
+      let rot = (Math.atan2(dN, dE) * 180) / Math.PI;
+      if (rot < 0) rot += 360;
+      if (rot > 90 && rot < 270) {
+        rot = (rot + 180) % 360; // Keep text readable upright
+      }
+
+      builder.addText(
+        'ROADS',
+        midE,
+        midN,
+        `${geom.road.name.toUpperCase()} - ${geom.widthFt} FT (${geom.side === 'inner' ? 'RIGHT-OF-WAY' : 'ADJACENT ROAD'})`,
         5.5 * scaleFactor * feetPerPx,
         'center',
         'middle',

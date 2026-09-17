@@ -37,7 +37,7 @@ const EMPTY_DATASET: MapDataset = {
 };
 
 export default function App() {
-  // Load saved session on initialization (v3.2.1: Auto-Save / Session Recovery)
+  // Load saved session on initialization (v3.2.2: Auto-Save / Session Recovery)
   const initialSavedWork = useRef(loadSavedWork()).current;
 
   // Application Workspace Mode: 'gis' (GIS Map & Layers default) or 'cad' (Full Cadastral CAD Studio)
@@ -97,7 +97,7 @@ export default function App() {
   const [cadastralInitialScaleRatio, setCadastralInitialScaleRatio] = useState<number>(
     () => initialSavedWork?.cadastralScaleRatio || 2500
   );
-  const [cadastralInitialTab, setCadastralInitialTab] = useState<'preview' | 'details' | 'grid' | 'table'>('preview');
+  const [cadastralInitialTab, setCadastralInitialTab] = useState<'preview' | 'details' | 'grid' | 'table' | 'roads'>('preview');
   const [drawnCadastralBox, setDrawnCadastralBox] = useState<{
     eastingMin: number;
     eastingMax: number;
@@ -108,7 +108,7 @@ export default function App() {
   const handleOpenCadastralPlan = (
     boxOrPaperSize?: { eastingMin: number; eastingMax: number; northingMin: number; northingMax: number } | string,
     scaleRatio?: number,
-    tab?: 'preview' | 'details' | 'grid' | 'table'
+    tab?: 'preview' | 'details' | 'grid' | 'table' | 'roads'
   ) => {
     if (typeof boxOrPaperSize === 'object' && boxOrPaperSize !== null && 'eastingMin' in boxOrPaperSize) {
       setDrawnCadastralBox(boxOrPaperSize);
@@ -195,10 +195,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [datasetHistory, datasetFuture, dataset, isCadastralPlanOpen, isExportModalOpen, isUserGuideOpen, isInquiryOpen]);
 
-  // Settings (v3.2.1: Ghana Grid and Geo Grid lines & values on GIS map are OFF by default)
+  // Settings (v3.2.2: Ghana Grid and Geo Grid lines & values on GIS map are OFF by default)
   const [settings, setSettings] = useState<AppSettings>(() => {
     const savedSettings = initialSavedWork?.settings || {};
-    const isPreV321 = !initialSavedWork?.version || initialSavedWork.version < '3.2.1';
+    const isPreV321 = !initialSavedWork?.version || initialSavedWork.version < '3.2.2';
     return {
       theme: 'slate',
       darkMode: true,
@@ -227,7 +227,7 @@ export default function App() {
     };
   });
 
-  // Automatically persist workspace state on changes (v3.2.1: Auto-Save)
+  // Automatically persist workspace state on changes (v3.2.2: Auto-Save)
   useEffect(() => {
     autoSaveWork({
       appMode,

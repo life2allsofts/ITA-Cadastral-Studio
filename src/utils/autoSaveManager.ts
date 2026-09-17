@@ -1,5 +1,5 @@
 /**
- * MapForge v3.2.1 - Auto-Save & Session Recovery Service
+ * MapForge v3.2.2 - Auto-Save & Session Recovery Service
  * Automatically persists user work to localStorage and provides safe recovery
  * so accidental browser refreshes never cause data loss.
  */
@@ -61,7 +61,7 @@ export function autoSaveWork(data: Partial<MapForgeAutoSaveData>, immediate: boo
     try {
       const existing: Partial<MapForgeAutoSaveData> = loadSavedWork() || {};
       const updated: MapForgeAutoSaveData = {
-        version: '3.2.1',
+        version: '3.2.2',
         timestamp: new Date().toISOString(),
         appMode: data.appMode ?? existing.appMode ?? 'gis',
         dataset: data.dataset ?? existing.dataset ?? {
@@ -114,8 +114,8 @@ export function loadSavedWork(): MapForgeAutoSaveData | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as MapForgeAutoSaveData;
     if (isPrev && parsed) {
-      // Migrate from pre-v3.2.1: Turn Ghana grid and Geo grid off by default
-      parsed.version = '3.2.1';
+      // Migrate from pre-v3.2.2: Turn Ghana grid and Geo grid off by default
+      parsed.version = '3.2.2';
       if (parsed.settings) {
         parsed.settings = {
           ...parsed.settings,

@@ -51,7 +51,7 @@ interface UserGuideModalProps {
   isOpen: boolean;
   onClose: () => void;
   onTrySampleCode: () => void;
-  onOpenCadastralPlan?: (paperSize?: any, scaleRatio?: number, tab?: 'preview' | 'details' | 'grid' | 'table') => void;
+  onOpenCadastralPlan?: (paperSize?: any, scaleRatio?: number, tab?: 'preview' | 'details' | 'grid' | 'table' | 'roads') => void;
   onSwitchToCad?: () => void;
   onSwitchToGis?: () => void;
   onOpenCoordTool?: () => void;
@@ -760,10 +760,61 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         ),
       },
       {
+        id: 'road-reservation-tool',
+        category: 'cadastral',
+        categoryLabel: 'Cadastral Plan (v3.2.2)',
+        title: '16. Road Reservation & Right-of-Way Tool (v3.2.2)',
+        icon: <Waypoints className="w-5 h-5 text-amber-400" />,
+        summary: 'Define parallel road reservations along any parcel boundary with custom widths, inner/outer offsets, live geometry, and DXF export.',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-500/40 space-y-1.5">
+              <div className="text-amber-300 font-bold flex items-center gap-1.5 text-xs">
+                <Waypoints className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>Road Reservation System — Professional SMD Standard</span>
+              </div>
+              <p className="text-slate-300 text-[11px]">
+                In <strong className="text-amber-300">v3.2.2</strong>, surveyors can define statutory roadways and reservations along any parcel edge with real-time vector geometry and automatic deeded area deductions:
+              </p>
+            </div>
+
+            <ul className="list-disc pl-4 space-y-1.5 text-slate-300 text-[11px]">
+              <li>
+                <strong className="text-amber-400">Per-Side Road Widths:</strong> Configure custom widths on any parcel side (e.g. 50 ft on Side 1, 100 ft on Side 2) with quick-step (+5 / -5 ft) adjustments.
+              </li>
+              <li>
+                <strong className="text-cyan-400">Inner vs. Outer Offsets:</strong> Toggle between <em className="text-cyan-200 font-semibold">Inner (Right-of-Way)</em> which is deducted from title acreage, and <em className="text-emerald-200 font-semibold">Outer (Adjacent Road)</em> for public road frontage representation.
+              </li>
+              <li>
+                <strong className="text-emerald-400">Vector Math Engine:</strong> Automatically calculates parallel offset limit lines matching the parcel edge length, centerline alignments, perpendicular normals, and corner cross marks (+).
+              </li>
+              <li>
+                <strong className="text-indigo-400">Statutory Presets:</strong> One-click presets for Access Roads (50 ft), Main Roads (100 ft), Service Roads (30 ft), Footpaths (10 ft), and Drainage Reserves (15 ft).
+              </li>
+              <li>
+                <strong className="text-yellow-400">Live Area Breakdown:</strong> Instant calculation of Gross Area, Road Area (Inner vs Outer), and Net Deeded Area, seamlessly updated on the Cadastral Plan title header.
+              </li>
+              <li>
+                <strong className="text-pink-400">AutoCAD DXF Export:</strong> Exported directly to a dedicated <span className="font-mono text-amber-300 font-bold">ROADS</span> layer with closed polylines, parallel limit lines, centerlines, and bearing-aligned text labels.
+              </li>
+            </ul>
+          </div>
+        ),
+        actionButton: onOpenCadastralPlan
+          ? {
+              label: 'Open Roads Tab',
+              icon: <Waypoints className="w-3.5 h-3.5" />,
+              onClick: () => {
+                onOpenCadastralPlan(undefined, undefined, 'roads');
+              },
+            }
+          : undefined,
+      },
+      {
         id: 'cad-canvas-osnap',
         category: 'cad',
         categoryLabel: 'CAD Studio',
-        title: '16. Cadastral Studio CAD Canvas & OSNAP Snapping',
+        title: '17. Cadastral Studio CAD Canvas & OSNAP Snapping',
         icon: <Crosshair className="w-5 h-5 text-pink-400" />,
         summary: 'Full vector CAD drafting canvas, object snaps (Endpoint, Midpoint, Intersection, Grid, Freehand).',
         content: (
@@ -792,7 +843,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         id: 'cogo-traverse',
         category: 'cogo',
         categoryLabel: 'COGO & Traverse',
-        title: '17. Surveyor COGO & Bowditch Traverse Engine',
+        title: '18. Surveyor COGO & Bowditch Traverse Engine',
         icon: <Ruler className="w-5 h-5 text-amber-400" />,
         summary: 'Forward radiation, Bowditch compass rule adjustments, precision ratios, road setbacks, and parcel subdivision.',
         content: (
@@ -813,7 +864,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         id: 'dxf-elevation',
         category: 'cad',
         categoryLabel: 'CAD Studio',
-        title: '18. AutoCAD DXF Interoperability & Elevation Profiles',
+        title: '19. AutoCAD DXF Interoperability & Elevation Profiles',
         icon: <Mountain className="w-5 h-5 text-emerald-400" />,
         summary: 'AutoCAD R12 ASCII DXF import/export with survey layers, plus topographic transect profiling.',
         content: (
@@ -833,7 +884,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         id: 'gis-drawing-suite',
         category: 'gis',
         categoryLabel: 'GIS Map',
-        title: '19. Web GIS Drawing Suite & Coordinate Entry',
+        title: '20. Web GIS Drawing Suite & Coordinate Entry',
         icon: <Pencil className="w-5 h-5 text-purple-400" />,
         summary: 'Point markers, polygon areas, 4-corner cadastral box, and manual coordinate entry.',
         content: (
@@ -865,7 +916,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         id: 'mobile-touch',
         category: 'gis',
         categoryLabel: 'Mobile Field Tools',
-        title: '20. Mobile Pinch-to-Zoom & Field Touch Gestures',
+        title: '21. Mobile Pinch-to-Zoom & Field Touch Gestures',
         icon: <ZoomIn className="w-5 h-5 text-emerald-400" />,
         summary: 'Two-finger pinch zooming, panning, and long-press editing for surveyors in the field.',
         content: (
@@ -885,7 +936,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         id: 'geodesy-export',
         category: 'data',
         categoryLabel: 'Geodesy & Export',
-        title: '21. Ghana National Grid (EPSG:2136) & Export Suite',
+        title: '22. Ghana National Grid (EPSG:2136) & Export Suite',
         icon: <Download className="w-5 h-5 text-amber-400" />,
         summary: 'Rigorous geodetic transformations (Isaac Tetteh-Apotey, DOI: 10.5281/zenodo.18133088) and multi-format exports.',
         content: (
@@ -925,7 +976,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         id: 'movable-ui-v319',
         category: 'gis',
         categoryLabel: 'Spatial UI & Layout',
-        title: '22. Movable HUDs, Interactive Guide & Movable Menu Bar (v3.1.9)',
+        title: '23. Movable HUDs, Interactive Guide & Movable Menu Bar (v3.1.9)',
         icon: <Move className="w-5 h-5 text-amber-400" />,
         summary: 'Freely lift and position the Interactive User Guide, Coordinate Extractor pop-up, Area Tool HUD, and reorder or float menu bar items.',
         content: (
@@ -971,8 +1022,8 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
   // Categories list
   const categories: { id: GuideCategory; label: string; count: number }[] = [
     { id: 'workflow', label: 'Cadastral CSV Workflow', count: 7 },
-    { id: 'all', label: 'All Features', count: 22 },
-    { id: 'cadastral', label: 'Cadastral Plan (A4–A0)', count: 6 },
+    { id: 'all', label: 'All Features', count: 23 },
+    { id: 'cadastral', label: 'Cadastral Plan (A4–A0)', count: 7 },
     { id: 'cad', label: 'CAD Studio', count: 2 },
     { id: 'cogo', label: 'COGO & Traverse', count: 1 },
     { id: 'gis', label: 'Web GIS & Draw', count: 4 },
@@ -1362,10 +1413,10 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               <div className="flex items-center gap-2">
                 <h2 className="font-extrabold text-sm text-white tracking-tight">Interactive User Guide</h2>
                 <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  v3.1.9
+                  v3.2.2
                 </span>
                 <span className="px-1.5 py-0.2 rounded text-[10px] font-mono text-cyan-300 bg-cyan-500/20 border border-cyan-500/30 hidden sm:inline-block">
-                  21 Complete Feature Guides
+                  23 Complete Feature Guides
                 </span>
                 <span className="px-1.5 py-0.2 rounded text-[9px] font-mono text-amber-300 bg-amber-950/60 border border-amber-500/30 hidden md:inline-flex items-center gap-1">
                   <Move className="w-2.5 h-2.5" /> Movable Anywhere

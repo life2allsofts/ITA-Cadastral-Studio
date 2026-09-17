@@ -34,6 +34,7 @@ import {
   FileCode,
   Eye,
   EyeOff,
+  Route,
 } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import { MapPoint, MapLine, MapDataset } from '../types';
@@ -46,6 +47,7 @@ import {
   calculateParcelArea,
   computeAutoGridIntersection,
   computeGridBoundsForPaperAndScale,
+  computeRoadAreaBreakdown,
   generateBoundarySchedule,
   CadastralTableColumn,
   CustomTableRow,
@@ -86,7 +88,7 @@ interface CadastralPlanModalProps {
   } | null;
   initialPaperSize?: CadastralPaperSize;
   initialScaleRatio?: number;
-  initialTab?: 'preview' | 'details' | 'grid' | 'table';
+  initialTab?: 'preview' | 'details' | 'grid' | 'table' | 'roads';
   onDatasetParsed?: (dataset: MapDataset) => void;
   onOpenUserGuide?: () => void;
 }
@@ -112,7 +114,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   onOpenUserGuide,
 }) => {
   const printRef = useRef<HTMLDivElement>(null);
-  const [activeTab, setActiveTab] = useState<'preview' | 'details' | 'grid' | 'table'>(initialTab || 'preview');
+  const [activeTab, setActiveTab] = useState<'preview' | 'details' | 'grid' | 'table' | 'roads'>(initialTab || 'preview');
 
   useEffect(() => {
     if (initialTab) {
@@ -453,6 +455,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       ],
       customColumns: saved?.customColumns || [],
       customRows: saved?.customRows || [],
+      roads: saved?.roads || [],
       // Grid lines and coordinate values visible by default (Ghana Survey Standard)
       showGridLines: (saved?.showGridLines === false && (saved as any)?.version === '3.3.0') ? false : true,
       showGridValues: (saved?.showGridValues === false && (saved as any)?.version === '3.3.0') ? false : true,
@@ -561,6 +564,10 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   }, [isOpen, drawnBox, datasetPoints, initialPaperSize, initialScaleRatio]);
 
   const area = calculateParcelArea(config.beacons);
+  const roadAreaBreakdown = useMemo(
+    () => computeRoadAreaBreakdown(config.beacons, config.roads),
+    [config.beacons, config.roads]
+  );
   const boundarySchedule = generateBoundarySchedule(config.beacons);
 
   // Auto-save cadastral plan configuration whenever it changes (v3.2.0)
@@ -1434,6 +1441,25 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                 <Sliders className="w-3.5 h-3.5" />
                 <span>Grid Setup</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('roads')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
+                  activeTab === 'roads'
+                    ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Route className="w-3.5 h-3.5" />
+                <span>Roads</span>
+                {config.roads && config.roads.length > 0 && (
+                  <span className={`ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                    activeTab === 'roads' ? 'bg-slate-900 text-amber-300' : 'bg-slate-800 text-amber-400'
+                  }`}>
+                    {config.roads.length}
+                  </span>
+                )}
+              </button>
             </div>
           </div>
 
@@ -1682,7 +1708,11 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                       showEditHints={showEditHints}
                       customAreaText={customAreaText}
                       onUpdateAreaText={setCustomAreaText}
-                      calculatedAreaText={`Area = ${area.acres.toFixed(2)} Acres Or ${area.hectares.toFixed(2)} Hectares`}
+                      calculatedAreaText={
+                        roadAreaBreakdown.innerRoadAcres > 0
+                          ? `Net Area = ${roadAreaBreakdown.netAcres.toFixed(2)} Acres Or ${roadAreaBreakdown.netHectares.toFixed(2)} Hectares (Gross: ${roadAreaBreakdown.grossAcres.toFixed(2)} Ac | Road: ${roadAreaBreakdown.innerRoadAcres.toFixed(2)} Ac)`
+                          : `Area = ${area.acres.toFixed(2)} Acres Or ${area.hectares.toFixed(2)} Hectares`
+                      }
                     />
 
                     {/* Main Cadastral Map Canvas & 4-Line Grid Intersections */}

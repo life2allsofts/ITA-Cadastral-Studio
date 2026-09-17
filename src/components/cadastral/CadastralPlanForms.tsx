@@ -33,9 +33,10 @@ import {
   getGridIntervalForScale,
   getGridLinesForPaperSize,
 } from '../../utils/cadastralPlan';
+import { RoadReservationEditor } from './RoadReservationEditor';
 
 interface CadastralPlanFormsProps {
-  activeTab: 'details' | 'grid' | 'table';
+  activeTab: 'details' | 'grid' | 'table' | 'roads';
   config: CadastralPlanConfig;
   onUpdateConfig: (updated: Partial<CadastralPlanConfig>) => void;
   onAutoCenterGrid: (interval?: number, scaleRatio?: number, paperSize?: CadastralPaperSize) => void;
@@ -1323,6 +1324,15 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
           </div>
         </div>
       </div>
+    );
+  }
+
+  if (activeTab === 'roads') {
+    return (
+      <RoadReservationEditor
+        config={config}
+        onUpdateConfig={onUpdateConfig}
+      />
     );
   }
 

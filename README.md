@@ -3,8 +3,8 @@
 **The Professional Web GIS & Cadastral Surveying CAD Studio — with Seamless Ghana Grid (EPSG:2136), Surveyor COGO Suite, Bowditch Traverse Adjustment, AutoCAD DXF Interoperability, Advanced CAD OSNAP Tools, and Statutory Lands Commission Site Plan Generator**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-3.1.8-emerald.svg)](https://github.com/life2allsofts/MapForge)
-[![Tests](https://img.shields.io/badge/Tests-42%20Passing-brightgreen.svg)](https://github.com/life2allsofts/MapForge)
+[![Version](https://img.shields.io/badge/Version-3.2.2-emerald.svg)](https://github.com/life2allsofts/MapForge)
+[![Tests](https://img.shields.io/badge/Tests-51%20Passing-brightgreen.svg)](https://github.com/life2allsofts/MapForge)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Leaflet](https://img.shields.io/badge/Leaflet-GIS_Mapping-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com/)
@@ -19,6 +19,10 @@
 ## 📋 Table of Contents
 
 - [Overview](#-overview)
+- [What's New in Version 3.2.2](#-whats-new-in-version-322)
+- [What's New in Version 3.2.1](#-whats-new-in-version-321)
+- [What's New in Version 3.2.0](#-whats-new-in-version-320)
+- [What's New in Version 3.1.9](#-whats-new-in-version-319)
 - [What's New in Version 3.1.8](#-whats-new-in-version-318)
 - [What's New in Version 3.1.7](#-whats-new-in-version-317)
 - [What's New in Version 3.1.6](#-whats-new-in-version-316)
@@ -52,7 +56,65 @@
 - 🎯 **Interactive Building Corner Coordinate Extraction**: Instant point-and-click probing of building corners on the map to extract high-precision Ghana National Grid (EPSG:2136) Eastings/Northings (in survey feet and meters) and WGS84 coordinates, with 1-click clipboard copying and direct `+ Add to Dataset` point integration.
 - 🔍 **Ghana Town & Locality Geocoding Search (`MapSearchBar`)**: Instant geocoding and smooth bounding-box zoom for Ghanaian towns and communities (Tema, Mankessim, Dawhenya, Dodowa, Accra, Kumasi, Prampram, Aburi, etc.) with animated coordinate pins and recent search history.
 - 📏 **Live Building & Parcel Area Measurement Tool**: Point-to-point corner placement with real-time HUD computing Acres, Sq Ft, Sq Meters, Hectares, Perches, and Perimeter in Feet & Meters with complete Undo/Redo (`Ctrl+Z` / `Ctrl+Y`) and Save Polygon actions.
+- 🛣️ **Road Reservation & Right-of-Way System (v3.2.2)**: Define statutory roadways along any parcel boundary with per-side custom widths, inner/outer offsets, auto-offset parallel lines, deeded area deductions, and export to AutoCAD DXF `ROADS` layer.
+- 🔄 **Real-Time Auto-Save & Session Recovery (v3.2.1)**: Instant workspace persistence to `localStorage` preventing data loss across accidental browser refreshes.
 - 💻 **Surveyor CLI Terminal**: Resizable, floating command console for radiating points, executing traverse adjustments, and computing inverse bearings.
+
+---
+
+## 🚀 What's New in Version 3.2.2
+
+1. **Professional Road Reservation & Right-of-Way System**:
+   - **Per-Side Custom Road Widths**: Define independent road reservation widths on any parcel side (e.g., 50 ft on Side 1, 100 ft on Side 2) with quick-step adjustments (+5 / -5 ft) and direct numerical entry.
+   - **Inner vs. Outer Offset Logic**:
+     - **Inner (Right-of-Way)**: Road area sits inside parcel boundaries and is automatically deducted from gross parcel acreage to establish statutory Net Deeded Area.
+     - **Outer (Adjacent Road Frontage)**: Road sits outside parcel boundaries as public access frontage without altering title parcel area.
+   - **Vector Mathematics Engine**:
+     - Calculates edge unit vectors $\vec{u} = \frac{\Delta E}{\text{Dist}}\hat{i} + \frac{\Delta N}{\text{Dist}}\hat{j}$ and perpendicular normal vectors $\vec{n} = (\mp \frac{\Delta N}{\text{Dist}}, \pm \frac{\Delta E}{\text{Dist}})$.
+     - Automatically generates parallel offset limit lines matching the parcel edge length and offset corner coordinates ($P_1' = P_1 + \text{width} \cdot \vec{n}$, $P_2' = P_2 + \text{width} \cdot \vec{n}$).
+     - Generates dashed centerlines at $\frac{\text{width}}{2}$ and corner cross marks ($+$) for precise cadastral registration.
+   - **Interactive Tab & Editor (`RoadReservationEditor.tsx`)**:
+     - Dedicated **Roads** tab in the Cadastral Plan Studio modal with statutory preset buttons: **Access Road (50 ft)**, **Main Road (100 ft)**, **Service Road (30 ft)**, **Footpath (10 ft)**, and **Drainage Reserve (15 ft)**.
+     - Live side selection, custom road naming (e.g., "ACCRA - TEMA HIGHWAY", "50 FT PROPOSED ROAD"), and quick clearing.
+   - **Live Net Area Breakdown**:
+     - Instant computation of Gross Area, Total Road Area (Inner vs Outer), and Net Deeded Area in Acres, Hectares, Sq Metres, and Sq Feet.
+     - Title header on the Cadastral Plan dynamically reflects Net Deeded Area when inner roads are active.
+   - **Vector SVG & High-DPI Canvas Rendering (`CadastralMapCanvas.tsx`)**:
+     - Renders translucent road polygons with boundary borders, dashed centerlines, parallel offset lines, and bearing-aligned road name text labels.
+   - **AutoCAD DXF Dedicated `ROADS` Layer (`cadastralDxf.ts`)**:
+     - Exports road reservations to a dedicated `ROADS` layer in AutoCAD R12 DXF format, including 4-point closed polylines, parallel limit lines, dashed centerlines, and oriented text labels.
+   - **Comprehensive Automated Test Suite (`tests/roadReservation.test.ts`)**:
+     - 7 unit tests verifying vector geometry, perpendicular offset normals, area calculations, net area deductions, and centroid placements (bringing total passing test suite to 51 tests).
+
+---
+
+## 🚀 What's New in Version 3.2.1
+
+1. **Real-Time Auto-Save & Session Recovery Engine (`autoSaveManager.ts`)**:
+   - Automatically and seamlessly persists full workspace state to `localStorage` (active dataset, beacons, lines, cadastral plan configuration, road reservations, workspace mode, and drawing tools).
+   - Accidental page refreshes, tab closures, or browser restarts restore exact user work instantly with zero data loss.
+   - Active status indicator in header: `<Auto-Save Active (v3.2.2)>`.
+2. **Clean Default GIS Map View**:
+   - Both Ghana Grid (EPSG:2136) and Geographic Grid (WGS84) lines and numeric labels on the Web GIS map are **OFF by default**, keeping satellite and street basemaps clean and uncluttered. Surveyors can toggle them on as needed via the Overlays menu.
+
+---
+
+## 🚀 What's New in Version 3.2.0
+
+1. **Cadastral Plan Sheet DXF Export with Layered Grid Controls**:
+   - Complete statutory Cadastral Plan Sheet layout exported to standard AutoCAD ASCII DXF (AC1009 / R12-2000).
+   - Includes master borders, title headers, parcel boundary polylines, coordinate schedule table, and certification block.
+   - Grid lines and coordinate annotations placed on dedicated CAD layers (`GRID_LINES`, `GRID_LABELS`), turned OFF by default for modern clean drafting.
+
+---
+
+## 🚀 What's New in Version 3.1.9
+
+1. **Movable Spatial UI & Drag-and-Drop Floating HUDs**:
+   - **Interactive User Guide**: Freely movable anywhere across the screen via header drag handle with persistent position memory and 1-click position reset.
+   - **Coordinate Extraction HUD**: Movable drag handle to prevent obscuring parcel corners during field probing.
+   - **Area Measurement HUD**: Movable live perimeter and acreage calculation card.
+   - **Movable Menu Bar**: Reorder top navigation items or float the entire toolbar anywhere on screen.
 
 ---
 
