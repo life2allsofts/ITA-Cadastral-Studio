@@ -242,7 +242,6 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   // Close dropdown on outside click
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent | TouchEvent) => {
-      console.log('handleClickOutside fired. target:', (e.target as HTMLElement)?.tagName, 'contains:', menuRef.current?.contains(e.target as Node));
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setOpenDropdown(null);
         setIsCustomizeOpen(false);
@@ -257,12 +256,8 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   }, []);
 
   const toggleDropdown = (e: React.MouseEvent, menuId: string) => {
-    console.log('toggleDropdown called for menuId:', menuId);
     e.stopPropagation();
-    setOpenDropdown((prev) => {
-      console.log('toggleDropdown setting openDropdown from', prev, 'to', prev === menuId ? null : menuId);
-      return prev === menuId ? null : menuId;
-    });
+    setOpenDropdown((prev) => (prev === menuId ? null : menuId));
   };
 
   if (!isVisible) {
@@ -839,7 +834,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   );
 
   const renderCoordinatesInspector = () => {
-    if (settings.showNavInspector === false) return null;
+    if (settings?.showNavInspector === false) return null;
     return (
       <div
         onClick={handleCopyCoordinates}
@@ -940,7 +935,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
         >
           <div className="flex items-center gap-1.5 text-amber-400 text-xs font-bold font-mono">
             <GripHorizontal className="w-3.5 h-3.5" />
-            <span>MapForge Menu Bar (v3.2.0)</span>
+            <span>MapForge Menu Bar (v3.2.1)</span>
           </div>
           <div className="flex items-center gap-1.5" data-no-drag>
             {menuBarDrag.position && (
@@ -975,7 +970,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
         {/* Dynamic Movable Menu Items */}
         <div className="flex items-center gap-1.5 flex-wrap py-0.5 overflow-visible">
           {itemOrder.map((itemId) => {
-            if (itemId === 'coords' && settings.showNavInspector === false) return null;
+            if (itemId === 'coords' && settings?.showNavInspector === false) return null;
             if (itemId === 'guide' && !onOpenUserGuide) return null;
 
             return (

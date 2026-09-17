@@ -37,7 +37,7 @@ const EMPTY_DATASET: MapDataset = {
 };
 
 export default function App() {
-  // Load saved session on initialization (v3.2.0: Auto-Save / Session Recovery)
+  // Load saved session on initialization (v3.2.1: Auto-Save / Session Recovery)
   const initialSavedWork = useRef(loadSavedWork()).current;
 
   // Application Workspace Mode: 'gis' (GIS Map & Layers default) or 'cad' (Full Cadastral CAD Studio)
@@ -195,27 +195,39 @@ export default function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [datasetHistory, datasetFuture, dataset, isCadastralPlanOpen, isExportModalOpen, isUserGuideOpen, isInquiryOpen]);
 
-  // Settings
-  const [settings, setSettings] = useState<AppSettings>(() => ({
-    theme: 'slate',
-    darkMode: true,
-    defaultBasemap: 'osm',
-    coordDisplayMode: 'both',
-    autoConnectTransect: false,
-    showGridOverlay: true,
-    gridOverlayMode: 'both',
-    showGeoGrid: true,
-    showGhanaGrid: true,
-    showPointLabels: true,
-    showCanvasInspector: false,
-    showCanvasLegend: true,
-    showCanvasControls: false,
-    showNavInspector: true,
-    exportDpi: 300,
-    ...(initialSavedWork?.settings || {}),
-  }));
+  // Settings (v3.2.1: Ghana Grid and Geo Grid lines & values on GIS map are OFF by default)
+  const [settings, setSettings] = useState<AppSettings>(() => {
+    const savedSettings = initialSavedWork?.settings || {};
+    const isPreV321 = !initialSavedWork?.version || initialSavedWork.version < '3.2.1';
+    return {
+      theme: 'slate',
+      darkMode: true,
+      defaultBasemap: 'osm',
+      coordDisplayMode: 'both',
+      autoConnectTransect: false,
+      showGridOverlay: false,
+      gridOverlayMode: 'none',
+      showGeoGrid: false,
+      showGhanaGrid: false,
+      showPointLabels: true,
+      showCanvasInspector: false,
+      showCanvasLegend: true,
+      showCanvasControls: false,
+      showNavInspector: true,
+      exportDpi: 300,
+      ...savedSettings,
+      ...(isPreV321
+        ? {
+            showGridOverlay: false,
+            gridOverlayMode: 'none' as const,
+            showGeoGrid: false,
+            showGhanaGrid: false,
+          }
+        : {}),
+    };
+  });
 
-  // Automatically persist workspace state on changes (v3.2.0: Auto-Save)
+  // Automatically persist workspace state on changes (v3.2.1: Auto-Save)
   useEffect(() => {
     autoSaveWork({
       appMode,

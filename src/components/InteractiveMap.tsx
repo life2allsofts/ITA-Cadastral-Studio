@@ -662,12 +662,12 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   const [localIsFullscreen, setLocalIsFullscreen] = useState(false);
   const isFullscreen = propIsFullscreen ?? localIsFullscreen;
 
-  // Grid Overlay Toggle states (Geo Grid & Ghana National Grid)
+  // Grid Overlay Toggle states (Geo Grid & Ghana National Grid - v3.2.1: Off by default)
   const [showGeoGrid, setShowGeoGrid] = useState<boolean>(
-    settings.showGeoGrid ?? (settings.showGridOverlay ?? true)
+    settings.showGeoGrid ?? (settings.showGridOverlay ?? false)
   );
   const [showGhanaGrid, setShowGhanaGrid] = useState<boolean>(
-    settings.showGhanaGrid ?? (settings.showGridOverlay ?? true)
+    settings.showGhanaGrid ?? (settings.showGridOverlay ?? false)
   );
   const [isGridMenuOpen, setIsGridMenuOpen] = useState(false);
 

@@ -69,14 +69,14 @@ export const Header: React.FC<HeaderProps> = ({
               MapForge
             </h1>
             <span className="px-1.5 py-0.2 text-[9px] font-extrabold rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono">
-              v3.2.0
+              v3.2.1
             </span>
             <span className="px-1 py-0.2 text-[8px] font-bold rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-mono hidden xl:inline-block">
               EPSG:2136
             </span>
             <span
               className="hidden lg:inline-flex items-center gap-1 px-1.5 py-0.2 text-[8px] font-bold rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono"
-              title="Auto-Save Active (v3.2.0): All changes are automatically preserved against accidental browser refresh"
+              title="Auto-Save Active (v3.2.1): All changes are automatically preserved against accidental browser refresh"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
               Auto-Save Active

@@ -1,5 +1,5 @@
 /**
- * MapForge v3.2.0 - Auto-Save & Session Recovery Service
+ * MapForge v3.2.1 - Auto-Save & Session Recovery Service
  * Automatically persists user work to localStorage and provides safe recovery
  * so accidental browser refreshes never cause data loss.
  */
@@ -42,10 +42,14 @@ export interface MapForgeAutoSaveData {
   settings?: Partial<AppSettings>;
 }
 
-const STORAGE_KEY = 'mapforge_autosave_v320';
-const CADASTRAL_STORAGE_KEY = 'mapforge_cadastral_config_v320';
-const CAD_PROJECT_STORAGE_KEY = 'mapforge_cad_project_v320';
-const CORNERS_STORAGE_KEY = 'mapforge_extracted_corners_v320';
+const STORAGE_KEY = 'mapforge_autosave_v321';
+const PREV_STORAGE_KEY = 'mapforge_autosave_v320';
+const CADASTRAL_STORAGE_KEY = 'mapforge_cadastral_config_v321';
+const PREV_CADASTRAL_STORAGE_KEY = 'mapforge_cadastral_config_v320';
+const CAD_PROJECT_STORAGE_KEY = 'mapforge_cad_project_v321';
+const PREV_CAD_PROJECT_STORAGE_KEY = 'mapforge_cad_project_v320';
+const CORNERS_STORAGE_KEY = 'mapforge_extracted_corners_v321';
+const PREV_CORNERS_STORAGE_KEY = 'mapforge_extracted_corners_v320';
 
 let saveTimeout: ReturnType<typeof setTimeout> | null = null;
 
@@ -57,7 +61,7 @@ export function autoSaveWork(data: Partial<MapForgeAutoSaveData>, immediate: boo
     try {
       const existing: Partial<MapForgeAutoSaveData> = loadSavedWork() || {};
       const updated: MapForgeAutoSaveData = {
-        version: '3.2.0',
+        version: '3.2.1',
         timestamp: new Date().toISOString(),
         appMode: data.appMode ?? existing.appMode ?? 'gis',
         dataset: data.dataset ?? existing.dataset ?? {
@@ -101,9 +105,27 @@ export function autoSaveWork(data: Partial<MapForgeAutoSaveData>, immediate: boo
  */
 export function loadSavedWork(): MapForgeAutoSaveData | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    let raw = localStorage.getItem(STORAGE_KEY);
+    let isPrev = false;
+    if (!raw) {
+      raw = localStorage.getItem(PREV_STORAGE_KEY);
+      isPrev = true;
+    }
     if (!raw) return null;
     const parsed = JSON.parse(raw) as MapForgeAutoSaveData;
+    if (isPrev && parsed) {
+      // Migrate from pre-v3.2.1: Turn Ghana grid and Geo grid off by default
+      parsed.version = '3.2.1';
+      if (parsed.settings) {
+        parsed.settings = {
+          ...parsed.settings,
+          showGridOverlay: false,
+          gridOverlayMode: 'none',
+          showGeoGrid: false,
+          showGhanaGrid: false,
+        };
+      }
+    }
     return parsed;
   } catch (err) {
     console.warn('Failed to parse auto-saved session:', err);
@@ -129,7 +151,10 @@ export function autoSaveCadastralConfig(config: CadastralPlanConfig) {
  */
 export function loadSavedCadastralConfig(): CadastralPlanConfig | null {
   try {
-    const raw = localStorage.getItem(CADASTRAL_STORAGE_KEY);
+    let raw = localStorage.getItem(CADASTRAL_STORAGE_KEY);
+    if (!raw) {
+      raw = localStorage.getItem(PREV_CADASTRAL_STORAGE_KEY);
+    }
     if (!raw) {
       // Fallback to main session config
       const session = loadSavedWork();
@@ -159,7 +184,10 @@ export function autoSaveExtractedCorners(corners: any[]) {
  */
 export function loadSavedExtractedCorners(): any[] | null {
   try {
-    const raw = localStorage.getItem(CORNERS_STORAGE_KEY);
+    let raw = localStorage.getItem(CORNERS_STORAGE_KEY);
+    if (!raw) {
+      raw = localStorage.getItem(PREV_CORNERS_STORAGE_KEY);
+    }
     if (!raw) {
       const session = loadSavedWork();
       return session?.extractedCorners || null;
@@ -188,7 +216,10 @@ export function autoSaveCadProject(project: CadProject) {
  */
 export function loadSavedCadProject(): CadProject | null {
   try {
-    const raw = localStorage.getItem(CAD_PROJECT_STORAGE_KEY);
+    let raw = localStorage.getItem(CAD_PROJECT_STORAGE_KEY);
+    if (!raw) {
+      raw = localStorage.getItem(PREV_CAD_PROJECT_STORAGE_KEY);
+    }
     if (!raw) {
       const session = loadSavedWork();
       return session?.cadProject || null;
@@ -206,9 +237,13 @@ export function loadSavedCadProject(): CadProject | null {
 export function clearAutoSavedWork() {
   try {
     localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(PREV_STORAGE_KEY);
     localStorage.removeItem(CADASTRAL_STORAGE_KEY);
+    localStorage.removeItem(PREV_CADASTRAL_STORAGE_KEY);
     localStorage.removeItem(CAD_PROJECT_STORAGE_KEY);
+    localStorage.removeItem(PREV_CAD_PROJECT_STORAGE_KEY);
     localStorage.removeItem(CORNERS_STORAGE_KEY);
+    localStorage.removeItem(PREV_CORNERS_STORAGE_KEY);
   } catch (err) {
     console.warn('Failed to clear auto-saved work:', err);
   }
