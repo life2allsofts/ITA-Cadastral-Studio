@@ -64,27 +64,35 @@
 
 ## 🚀 What's New in Version 3.2.2
 
-1. **Professional Road Reservation & Right-of-Way System**:
-   - **Per-Side Custom Road Widths**: Define independent road reservation widths on any parcel side (e.g., 50 ft on Side 1, 100 ft on Side 2) with quick-step adjustments (+5 / -5 ft) and direct numerical entry.
+1. **Lands Commission Statutory Road Reservation & Right-of-Way System**:
+   - **Transparent Road Corridor (No Color Fill)**: In compliance with Lands Commission cartographic policy, roads are drawn with no color fill, establishing a clean statutory line and open space between the plot side and the parallel road line.
+   - **Lands Commission Labeling Standards**:
+     - **Proposed Roads**: Drafted as clean parallel lines and space with **no text label**. Eliminates unsolicited generic placeholders such as "ACCESS ROAD - 50 feet road".
+     - **Urban Roads**: Surveyors can label urban roads with their gazetted name (e.g., "ACCRA - TEMA MOTORWAY", "HIGH STREET").
+     - **Live Label Management**: Full capabilities to update, edit, or delete/clear road labels in real time.
+   - **Road Continuity & Corner Extensions**:
+     - **Ends at Plot Boundary (0 ft)**: Road boundary lines terminate flush with parcel corner beacons.
+     - **Continuous Road Extension**: Extend road ends by a specified distance (e.g., 20 ft, 30 ft, 50 ft, 100 ft) past the parcel corners to indicate ongoing public roadways. Supports asymmetric start/end extensions.
+   - **Per-Side Custom Road Widths**: Define independent road reservation widths on any parcel side with quick-step adjustments (+5 / -5 ft), preset widths (50 ft, 100 ft, 30 ft, 15 ft, 10 ft), and direct numerical entry.
    - **Inner vs. Outer Offset Logic**:
      - **Inner (Right-of-Way)**: Road area sits inside parcel boundaries and is automatically deducted from gross parcel acreage to establish statutory Net Deeded Area.
      - **Outer (Adjacent Road Frontage)**: Road sits outside parcel boundaries as public access frontage without altering title parcel area.
    - **Vector Mathematics Engine**:
      - Calculates edge unit vectors $\vec{u} = \frac{\Delta E}{\text{Dist}}\hat{i} + \frac{\Delta N}{\text{Dist}}\hat{j}$ and perpendicular normal vectors $\vec{n} = (\mp \frac{\Delta N}{\text{Dist}}, \pm \frac{\Delta E}{\text{Dist}})$.
-     - Automatically generates parallel offset limit lines matching the parcel edge length and offset corner coordinates ($P_1' = P_1 + \text{width} \cdot \vec{n}$, $P_2' = P_2 + \text{width} \cdot \vec{n}$).
-     - Generates dashed centerlines at $\frac{\text{width}}{2}$ and corner cross marks ($+$) for precise cadastral registration.
+     - Automatically generates parallel offset limit lines matching the parcel edge length or extended continuous length, and offset corner coordinates ($P_1' = P_1 + \text{width} \cdot \vec{n}$, $P_2' = P_2 + \text{width} \cdot \vec{n}$).
+     - Optional dashed centerlines at $\frac{\text{width}}{2}$.
    - **Interactive Tab & Editor (`RoadReservationEditor.tsx`)**:
      - Dedicated **Roads** tab in the Cadastral Plan Studio modal with statutory preset buttons: **Access Road (50 ft)**, **Main Road (100 ft)**, **Service Road (30 ft)**, **Footpath (10 ft)**, and **Drainage Reserve (15 ft)**.
-     - Live side selection, custom road naming (e.g., "ACCRA - TEMA HIGHWAY", "50 FT PROPOSED ROAD"), and quick clearing.
+     - Live classification toggle between **Proposed Road (No Label)** and **Urban Road (Named)**, live label editing and "Delete Label" button, and road extension controls.
    - **Live Net Area Breakdown**:
      - Instant computation of Gross Area, Total Road Area (Inner vs Outer), and Net Deeded Area in Acres, Hectares, Sq Metres, and Sq Feet.
      - Title header on the Cadastral Plan dynamically reflects Net Deeded Area when inner roads are active.
    - **Vector SVG & High-DPI Canvas Rendering (`CadastralMapCanvas.tsx`)**:
-     - Renders translucent road polygons with boundary borders, dashed centerlines, parallel offset lines, and bearing-aligned road name text labels.
+     - Renders clean parallel road lines with no color fill, extended continuous endpoints, and upright urban road text labels.
    - **AutoCAD DXF Dedicated `ROADS` Layer (`cadastralDxf.ts`)**:
-     - Exports road reservations to a dedicated `ROADS` layer in AutoCAD R12 DXF format, including 4-point closed polylines, parallel limit lines, dashed centerlines, and oriented text labels.
+     - Exports road reservations to a dedicated `ROADS` layer in AutoCAD R12 DXF format, including continuous parallel offset lines with extended endpoints, optional centerlines, and upright text labels.
    - **Comprehensive Automated Test Suite (`tests/roadReservation.test.ts`)**:
-     - 7 unit tests verifying vector geometry, perpendicular offset normals, area calculations, net area deductions, and centroid placements (bringing total passing test suite to 51 tests).
+     - 10 unit tests verifying vector geometry, perpendicular offset normals, continuous corner extensions, flush terminations, Lands Commission labeling logic, transparent fills, and area deductions (bringing total passing test suite to 54 tests).
 
 ---
 

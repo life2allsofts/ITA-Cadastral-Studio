@@ -199,5 +199,106 @@ describe('Road Reservation Tool & Vector Mathematics', () => {
     expect(ROAD_PRESETS.service.defaultWidthFt).toBe(30);
     expect(ROAD_PRESETS.drainage.defaultWidthFt).toBe(15);
     expect(ROAD_PRESETS.footpath.defaultWidthFt).toBe(10);
+    // Lands Commission requirement: Roads should not be filled with any color (transparent)
+    expect(ROAD_PRESETS.access.fillColor).toBe('transparent');
+    expect(ROAD_PRESETS.main.fillColor).toBe('transparent');
+  });
+
+  it('calculates extended road coordinates when continuous road extension is specified', () => {
+    // Edge b1 -> b2 is from (902000, 116000) to (902300, 116000) [300 ft heading East]
+    // Outer offset is 50 ft South (Northing = 115950)
+    const continuousRoad: RoadReservation = {
+      id: 'road_cont',
+      name: '',
+      type: 'access',
+      fromBeaconId: 'b1',
+      toBeaconId: 'b2',
+      widthFt: 50,
+      side: 'outer',
+      extensionFt: 50, // 50 ft continuous extension past each end
+    };
+
+    const geom = computeRoadGeometry(continuousRoad, sampleBeacons);
+    expect(geom).not.toBeNull();
+    if (!geom) return;
+
+    expect(geom.isExtended).toBe(true);
+    expect(geom.extendStartFt).toBe(50);
+    expect(geom.extendEndFt).toBe(50);
+
+    // Original offset line ends at plot boundaries: Easting 902000 to 902300
+    expect(geom.offsetLine.start.eastingFt).toBeCloseTo(902000, 1);
+    expect(geom.offsetLine.end.eastingFt).toBeCloseTo(902300, 1);
+
+    // Extended offset line extends 50 ft West of b1 and 50 ft East of b2
+    expect(geom.offsetLine.extendedStart.eastingFt).toBeCloseTo(901950, 1);
+    expect(geom.offsetLine.extendedEnd.eastingFt).toBeCloseTo(902350, 1);
+    expect(geom.offsetLine.extendedStart.northingFt).toBeCloseTo(115950, 1);
+    expect(geom.offsetLine.extendedEnd.northingFt).toBeCloseTo(115950, 1);
+
+    // Extended centerline also extends 50 ft on each side
+    expect(geom.centerline.extendedStart.eastingFt).toBeCloseTo(901950, 1);
+    expect(geom.centerline.extendedEnd.eastingFt).toBeCloseTo(902350, 1);
+  });
+
+  it('terminates road line flush at parcel boundary corners when extension is 0 ft', () => {
+    const flushRoad: RoadReservation = {
+      id: 'road_flush',
+      name: '',
+      type: 'access',
+      fromBeaconId: 'b1',
+      toBeaconId: 'b2',
+      widthFt: 50,
+      side: 'outer',
+      extensionFt: 0,
+    };
+
+    const geom = computeRoadGeometry(flushRoad, sampleBeacons);
+    expect(geom).not.toBeNull();
+    if (!geom) return;
+
+    expect(geom.isExtended).toBe(false);
+    expect(geom.offsetLine.extendedStart.eastingFt).toBeCloseTo(geom.offsetLine.start.eastingFt, 1);
+    expect(geom.offsetLine.extendedEnd.eastingFt).toBeCloseTo(geom.offsetLine.end.eastingFt, 1);
+  });
+
+  it('implements Lands Commission labeling: no label for proposed road, custom label for urban road', () => {
+    // Proposed road should have NO label, even if a generic preset name was present
+    const proposedRoad: RoadReservation = {
+      id: 'p1',
+      name: '50 ft Access Road',
+      type: 'access',
+      fromBeaconId: 'b1',
+      toBeaconId: 'b2',
+      widthFt: 50,
+      side: 'outer',
+      roadCategory: 'proposed',
+    };
+    const geomProposed = computeRoadGeometry(proposedRoad, sampleBeacons);
+    expect(geomProposed?.effectiveLabel).toBe('');
+
+    // Urban road displays the user-entered road name without unsolicited suffix
+    const urbanRoad: RoadReservation = {
+      id: 'u1',
+      name: 'Ring Road Central',
+      label: 'Ring Road Central',
+      type: 'main',
+      fromBeaconId: 'b1',
+      toBeaconId: 'b2',
+      widthFt: 100,
+      side: 'outer',
+      roadCategory: 'urban',
+    };
+    const geomUrban = computeRoadGeometry(urbanRoad, sampleBeacons);
+    expect(geomUrban?.effectiveLabel).toBe('Ring Road Central');
+
+    // Deleting/clearing label results in empty label
+    const deletedLabelRoad: RoadReservation = {
+      ...urbanRoad,
+      label: '',
+      name: '',
+    };
+    const geomDeleted = computeRoadGeometry(deletedLabelRoad, sampleBeacons);
+    expect(geomDeleted?.effectiveLabel).toBe('');
   });
 });

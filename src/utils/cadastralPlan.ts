@@ -202,43 +202,43 @@ export const ROAD_PRESETS: Record<RoadReservationType, RoadPresetConfig> = {
     name: 'Access Road',
     defaultWidthFt: 50,
     type: 'access',
-    fillColor: 'rgba(245, 158, 11, 0.15)', // Amber 15%
-    strokeColor: '#f59e0b',
+    fillColor: 'transparent',
+    strokeColor: '#0f172a',
   },
   main: {
     name: 'Main Road',
     defaultWidthFt: 100,
     type: 'main',
-    fillColor: 'rgba(239, 68, 68, 0.15)', // Red 15%
-    strokeColor: '#ef4444',
+    fillColor: 'transparent',
+    strokeColor: '#0f172a',
   },
   service: {
     name: 'Service Road',
     defaultWidthFt: 30,
     type: 'service',
-    fillColor: 'rgba(59, 130, 246, 0.15)', // Blue 15%
-    strokeColor: '#3b82f6',
+    fillColor: 'transparent',
+    strokeColor: '#0f172a',
   },
   footpath: {
     name: 'Footpath',
     defaultWidthFt: 10,
     type: 'footpath',
-    fillColor: 'rgba(168, 85, 247, 0.15)', // Purple 15%
-    strokeColor: '#a855f7',
+    fillColor: 'transparent',
+    strokeColor: '#0f172a',
   },
   drainage: {
     name: 'Drainage',
     defaultWidthFt: 15,
     type: 'drainage',
-    fillColor: 'rgba(14, 165, 233, 0.15)', // Cyan 15%
-    strokeColor: '#0ea5e9',
+    fillColor: 'transparent',
+    strokeColor: '#0f172a',
   },
   custom: {
     name: 'Custom Road',
     defaultWidthFt: 50,
     type: 'custom',
-    fillColor: 'rgba(100, 116, 139, 0.15)', // Slate 15%
-    strokeColor: '#64748b',
+    fillColor: 'transparent',
+    strokeColor: '#0f172a',
   },
 };
 
@@ -252,6 +252,48 @@ export interface RoadReservation {
   side: RoadOffsetSide;
   color?: string;
   fillColor?: string;
+
+  // Lands Commission Road Standards:
+  // - Proposed Road: No label shown (just a line and space)
+  // - Urban Road: Surveyor-provided road name label only (no "ACCESS ROAD - 50 FT" text)
+  roadCategory?: 'proposed' | 'urban';
+  label?: string; // Custom urban road name (e.g. "RING ROAD CENTRAL", "ACCRA ROAD")
+  extensionFt?: number; // Extension beyond plot corners (0 = ends at plot, >0 = continuous road)
+  extendStartFt?: number; // Specific extension at start beacon (ft)
+  extendEndFt?: number; // Specific extension at end beacon (ft)
+  showCenterline?: boolean; // Optional centerline (default false for clean line & space)
+}
+
+/**
+ * Determines the effective label to display along the road.
+ * Lands Commission Standard:
+ * - Proposed roads: NO label (empty string).
+ * - Urban roads: Custom road name only (e.g. "RING ROAD CENTRAL"). Never generic "ACCESS ROAD - 50 feet".
+ */
+export function getEffectiveRoadLabel(road: RoadReservation): string {
+  if (road.roadCategory === 'proposed') {
+    return '';
+  }
+  if (road.label !== undefined) {
+    return road.label.trim();
+  }
+  if (road.roadCategory === 'urban') {
+    return (road.name || '').trim();
+  }
+  // Generic preset names are never displayed as urban labels
+  const genericNames = [
+    'access road',
+    'main road',
+    'service road',
+    'footpath',
+    'drainage',
+    'custom road',
+    'proposed road',
+  ];
+  if (!road.name || genericNames.includes(road.name.trim().toLowerCase())) {
+    return '';
+  }
+  return road.name.trim();
 }
 
 export interface ComputedRoadGeometry {
@@ -277,11 +319,19 @@ export interface ComputedRoadGeometry {
   offsetLine: {
     start: { eastingFt: number; northingFt: number };
     end: { eastingFt: number; northingFt: number };
+    extendedStart: { eastingFt: number; northingFt: number };
+    extendedEnd: { eastingFt: number; northingFt: number };
   };
   centerline: {
     start: { eastingFt: number; northingFt: number };
     end: { eastingFt: number; northingFt: number };
+    extendedStart: { eastingFt: number; northingFt: number };
+    extendedEnd: { eastingFt: number; northingFt: number };
   };
+  extendStartFt: number;
+  extendEndFt: number;
+  isExtended: boolean;
+  effectiveLabel: string;
 }
 
 export interface RoadAreaBreakdown {
@@ -912,10 +962,37 @@ export function computeRoadGeometry(
   const centerA = { eastingFt: e1 + offE * 0.5, northingFt: n1 + offN * 0.5 };
   const centerB = { eastingFt: e2 + offE * 0.5, northingFt: n2 + offN * 0.5 };
 
+  // Extended Offset line & Centerline calculations (v3.2.3 Lands Commission Road Extensions)
+  const extStart = road.extendStartFt !== undefined ? Math.max(0, road.extendStartFt) : Math.max(0, road.extensionFt || 0);
+  const extEnd = road.extendEndFt !== undefined ? Math.max(0, road.extendEndFt) : Math.max(0, road.extensionFt || 0);
+  const isExtended = extStart > 0 || extEnd > 0;
+
+  // Extend start backward along unit vector (away from end):
+  const extAprime = {
+    eastingFt: Aprime.eastingFt - extStart * uE,
+    northingFt: Aprime.northingFt - extStart * uN,
+  };
+  // Extend end forward along unit vector (away from start):
+  const extBprime = {
+    eastingFt: Bprime.eastingFt + extEnd * uE,
+    northingFt: Bprime.northingFt + extEnd * uN,
+  };
+
+  const extCenterA = {
+    eastingFt: centerA.eastingFt - extStart * uE,
+    northingFt: centerA.northingFt - extStart * uN,
+  };
+  const extCenterB = {
+    eastingFt: centerB.eastingFt + extEnd * uE,
+    northingFt: centerB.northingFt + extEnd * uN,
+  };
+
+  const effectiveLabel = getEffectiveRoadLabel(road);
+
   // Bearing calculation
   const bearingInfo = calculateBearingAndDistance(e1, n1, e2, n2);
 
-  // Area: Length * Width
+  // Area: Length * Width (deeded reservation area along parcel edge)
   const sqFt = Math.round(lengthFt * road.widthFt * 100) / 100;
   const acres = Math.round((sqFt / 43560) * 1000) / 1000;
   const hectares = Math.round(acres * 0.404685642 * 1000) / 1000;
@@ -938,11 +1015,19 @@ export function computeRoadGeometry(
     offsetLine: {
       start: Aprime,
       end: Bprime,
+      extendedStart: extAprime,
+      extendedEnd: extBprime,
     },
     centerline: {
       start: centerA,
       end: centerB,
+      extendedStart: extCenterA,
+      extendedEnd: extCenterB,
     },
+    extendStartFt: extStart,
+    extendEndFt: extEnd,
+    isExtended,
+    effectiveLabel,
   };
 }
 

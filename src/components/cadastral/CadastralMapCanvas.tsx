@@ -1031,132 +1031,94 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           </>
         )}
 
-        {/* Render Road Reservations (Color-coded overlay, dashed borders, centerline, offset lines, and labels) */}
+        {/* Render Road Reservations (Lands Commission Standard: Line and Space, No color fill, Extended or flush line, Clean urban label only) */}
         {computedRoads.map((geom, rIdx) => {
-          const ptsSvg = geom.polygonCoords
-            .map((p) => `${toSvgX(p.eastingFt)},${toSvgY(p.northingFt)}`)
-            .join(' ');
+          // Use extended offset line coordinates (ends at plot if extension is 0, or extends beyond plot)
+          const ox1 = toSvgX(geom.offsetLine.extendedStart.eastingFt);
+          const oy1 = toSvgY(geom.offsetLine.extendedStart.northingFt);
+          const ox2 = toSvgX(geom.offsetLine.extendedEnd.eastingFt);
+          const oy2 = toSvgY(geom.offsetLine.extendedEnd.northingFt);
 
-          const cx1 = toSvgX(geom.centerline.start.eastingFt);
-          const cy1 = toSvgY(geom.centerline.start.northingFt);
-          const cx2 = toSvgX(geom.centerline.end.eastingFt);
-          const cy2 = toSvgY(geom.centerline.end.northingFt);
+          // Centerline coordinates
+          const cx1 = toSvgX(geom.centerline.extendedStart.eastingFt);
+          const cy1 = toSvgY(geom.centerline.extendedStart.northingFt);
+          const cx2 = toSvgX(geom.centerline.extendedEnd.eastingFt);
+          const cy2 = toSvgY(geom.centerline.extendedEnd.northingFt);
 
-          const ox1 = toSvgX(geom.offsetLine.start.eastingFt);
-          const oy1 = toSvgY(geom.offsetLine.start.northingFt);
-          const ox2 = toSvgX(geom.offsetLine.end.eastingFt);
-          const oy2 = toSvgY(geom.offsetLine.end.northingFt);
+          // Label placement in the road corridor between parcel edge and offset line
+          const b1x = toSvgX(geom.fromBeacon.eastingFt);
+          const b1y = toSvgY(geom.fromBeacon.northingFt);
+          const b2x = toSvgX(geom.toBeacon.eastingFt);
+          const b2y = toSvgY(geom.toBeacon.northingFt);
 
-          const midX = (cx1 + cx2) / 2;
-          const midY = (cy1 + cy2) / 2;
+          const midParcelX = (b1x + b2x) / 2;
+          const midParcelY = (b1y + b2y) / 2;
+          const midOffsetX = (toSvgX(geom.offsetLine.start.eastingFt) + toSvgX(geom.offsetLine.end.eastingFt)) / 2;
+          const midOffsetY = (toSvgY(geom.offsetLine.start.northingFt) + toSvgY(geom.offsetLine.end.northingFt)) / 2;
 
-          // Road angle for text label
-          const dx = cx2 - cx1;
-          const dy = cy2 - cy1;
+          // Exact midpoint in the road corridor space
+          const labelX = (midParcelX + midOffsetX) / 2;
+          const labelY = (midParcelY + midOffsetY) / 2;
+
+          // Road angle along the corridor for upright readable text
+          const dx = b2x - b1x;
+          const dy = b2y - b1y;
           let angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
           if (angleDeg > 90) angleDeg -= 180;
           if (angleDeg < -90) angleDeg += 180;
 
-          const preset = ROAD_PRESETS[geom.road.type] || ROAD_PRESETS.custom;
-          const strokeColor = geom.road.color || preset.strokeColor;
-          const fillColor = geom.road.fillColor || preset.fillColor;
-          const crossSize = 3 * scaleFactor;
+          // Line stroke color (default to crisp statutory black/slate ink)
+          const strokeColor = geom.road.color && geom.road.color !== '#f59e0b' ? geom.road.color : '#0f172a';
 
           return (
             <g key={geom.road.id || `road_${rIdx}`} className="cadastral-road-reservation">
-              {/* Road Polygon Fill */}
-              <polygon
-                points={ptsSvg}
-                fill={fillColor}
-                stroke={strokeColor}
-                strokeWidth={`${(1.4 * scaleFactor).toFixed(1)}`}
-                strokeDasharray={`${5 * scaleFactor}, ${3 * scaleFactor}`}
-                strokeLinejoin="round"
-              />
-
-              {/* Parallel Offset Boundary Line (Solid outer edge of road) */}
+              {/* Parallel Road Line (Line and Space without color fill) */}
               <line
                 x1={ox1}
                 y1={oy1}
                 x2={ox2}
                 y2={oy2}
                 stroke={strokeColor}
-                strokeWidth={`${(1.6 * scaleFactor).toFixed(1)}`}
+                strokeWidth={`${(1.5 * scaleFactor).toFixed(1)}`}
+                strokeLinecap="round"
               />
 
-              {/* Centerline */}
-              <line
-                x1={cx1}
-                y1={cy1}
-                x2={cx2}
-                y2={cy2}
-                stroke={strokeColor}
-                strokeWidth={`${(0.8 * scaleFactor).toFixed(1)}`}
-                strokeDasharray={`${6 * scaleFactor}, ${4 * scaleFactor}`}
-                opacity="0.75"
-              />
-
-              {/* Corner cross markers (+) at offset vertices */}
-              <line
-                x1={ox1 - crossSize}
-                y1={oy1}
-                x2={ox1 + crossSize}
-                y2={oy1}
-                stroke={strokeColor}
-                strokeWidth={`${(1.2 * scaleFactor).toFixed(1)}`}
-              />
-              <line
-                x1={ox1}
-                y1={oy1 - crossSize}
-                x2={ox1}
-                y2={oy1 + crossSize}
-                stroke={strokeColor}
-                strokeWidth={`${(1.2 * scaleFactor).toFixed(1)}`}
-              />
-              <line
-                x1={ox2 - crossSize}
-                y1={oy2}
-                x2={ox2 + crossSize}
-                y2={oy2}
-                stroke={strokeColor}
-                strokeWidth={`${(1.2 * scaleFactor).toFixed(1)}`}
-              />
-              <line
-                x1={ox2}
-                y1={oy2 - crossSize}
-                x2={ox2}
-                y2={oy2 + crossSize}
-                stroke={strokeColor}
-                strokeWidth={`${(1.2 * scaleFactor).toFixed(1)}`}
-              />
-
-              {/* Road Label Badge */}
-              <g transform={`translate(${midX}, ${midY}) rotate(${angleDeg})`}>
-                <rect
-                  x={-60 * scaleFactor}
-                  y={-7 * scaleFactor}
-                  width={120 * scaleFactor}
-                  height={14 * scaleFactor}
-                  rx={3 * scaleFactor}
-                  fill="#ffffff"
-                  fillOpacity="0.88"
-                  stroke={strokeColor}
-                  strokeWidth={`${(0.7 * scaleFactor).toFixed(1)}`}
+              {/* Optional Centerline (if toggled on) */}
+              {geom.road.showCenterline && (
+                <line
+                  x1={cx1}
+                  y1={cy1}
+                  x2={cx2}
+                  y2={cy2}
+                  stroke="#64748b"
+                  strokeWidth={`${(0.8 * scaleFactor).toFixed(1)}`}
+                  strokeDasharray={`${6 * scaleFactor}, ${4 * scaleFactor}`}
+                  opacity="0.75"
                 />
-                <text
-                  x={0}
-                  y={0}
-                  textAnchor="middle"
-                  dominantBaseline="central"
-                  fontSize={`${(7.5 * scaleFactor).toFixed(1)}px`}
-                  fontWeight="bold"
-                  fill={strokeColor}
-                  letterSpacing="0.04em"
-                  className="select-none font-mono pointer-events-none"
-                >
-                  {geom.road.name.toUpperCase()} • {geom.widthFt} FT ({geom.side === 'inner' ? 'RES.' : 'ADJ.'})
-                </text>
-              </g>
+              )}
+
+              {/* Clean Urban Road Name Label (Lands Commission: Only show label if urban road; No label if proposed road) */}
+              {geom.effectiveLabel ? (
+                <g transform={`translate(${labelX}, ${labelY}) rotate(${angleDeg})`}>
+                  <text
+                    x={0}
+                    y={0}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fontSize={`${(8 * scaleFactor).toFixed(1)}px`}
+                    fontWeight="bold"
+                    fill="#0f172a"
+                    letterSpacing="0.08em"
+                    paintOrder="stroke"
+                    stroke="#ffffff"
+                    strokeWidth={`${(2.2 * scaleFactor).toFixed(1)}`}
+                    strokeLinejoin="round"
+                    className="select-none font-mono pointer-events-none"
+                  >
+                    {geom.effectiveLabel.toUpperCase()}
+                  </text>
+                </g>
+              ) : null}
             </g>
           );
         })}

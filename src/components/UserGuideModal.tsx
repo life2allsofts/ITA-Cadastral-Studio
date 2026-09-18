@@ -765,37 +765,56 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         categoryLabel: 'Cadastral Plan (v3.2.2)',
         title: '16. Road Reservation & Right-of-Way Tool (v3.2.2)',
         icon: <Waypoints className="w-5 h-5 text-amber-400" />,
-        summary: 'Define parallel road reservations along any parcel boundary with custom widths, inner/outer offsets, live geometry, and DXF export.',
+        summary: 'Lands Commission compliant road corridors: transparent fill, line & space drafting, proposed vs. urban road labels, continuous corner extensions, and DXF export.',
         content: (
           <div className="space-y-3 text-xs leading-relaxed text-slate-300">
             <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-500/40 space-y-1.5">
               <div className="text-amber-300 font-bold flex items-center gap-1.5 text-xs">
                 <Waypoints className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>Road Reservation System — Professional SMD Standard</span>
+                <span>Road Reservation System — Lands Commission Statutory Standard (v3.2.2)</span>
               </div>
               <p className="text-slate-300 text-[11px]">
-                In <strong className="text-amber-300">v3.2.2</strong>, surveyors can define statutory roadways and reservations along any parcel edge with real-time vector geometry and automatic deeded area deductions:
+                In <strong className="text-amber-300">v3.2.2</strong>, road reservations strictly adhere to the Survey & Mapping Division (SMD) and Lands Commission cartographic guidelines:
               </p>
             </div>
 
             <ul className="list-disc pl-4 space-y-1.5 text-slate-300 text-[11px]">
               <li>
-                <strong className="text-amber-400">Per-Side Road Widths:</strong> Configure custom widths on any parcel side (e.g. 50 ft on Side 1, 100 ft on Side 2) with quick-step (+5 / -5 ft) adjustments.
+                <strong className="text-amber-400">Transparent Corridor (No Color Fill):</strong> Roads are rendered with no color fill. The Lands Commission requires a clean statutory line and open space between the plot boundary and the parallel road line.
               </li>
               <li>
-                <strong className="text-cyan-400">Inner vs. Outer Offsets:</strong> Toggle between <em className="text-cyan-200 font-semibold">Inner (Right-of-Way)</em> which is deducted from title acreage, and <em className="text-emerald-200 font-semibold">Outer (Adjacent Road)</em> for public road frontage representation.
+                <strong className="text-cyan-400">Strict Lands Commission Labeling:</strong>
+                <ul className="list-circle pl-4 mt-1 space-y-1 text-[10.5px]">
+                  <li>
+                    <strong className="text-emerald-300">Proposed Road:</strong> Displays <em>no text label</em> at all on the plan. Eliminates unsolicited generic labels like &ldquo;ACCESS ROAD - 50 feet road&rdquo;.
+                  </li>
+                  <li>
+                    <strong className="text-blue-300">Urban Road:</strong> Displays only the surveyor&apos;s custom entered road name (e.g. &ldquo;RING ROAD CENTRAL&rdquo;).
+                  </li>
+                  <li>
+                    <strong className="text-rose-300">Update & Delete Controls:</strong> Easily edit or delete the road label at any time with the dedicated &ldquo;Delete Label&rdquo; button.
+                  </li>
+                </ul>
               </li>
               <li>
-                <strong className="text-emerald-400">Vector Math Engine:</strong> Automatically calculates parallel offset limit lines matching the parcel edge length, centerline alignments, perpendicular normals, and corner cross marks (+).
+                <strong className="text-purple-400">Road Continuity & Corner Extensions:</strong>
+                <ul className="list-circle pl-4 mt-1 space-y-1 text-[10.5px]">
+                  <li>
+                    <strong className="text-slate-200">Ends at Plot Boundary (0 ft):</strong> The road line terminates flush with the parcel corner beacons.
+                  </li>
+                  <li>
+                    <strong className="text-purple-300">Continuous Road:</strong> Extend the road ends past the corner beacons by any specified distance (e.g. 30 ft, 50 ft, 100 ft) to clearly demonstrate that it is an ongoing public thoroughfare. Supports asymmetric start/end extensions.
+                  </li>
+                </ul>
               </li>
               <li>
-                <strong className="text-indigo-400">Statutory Presets:</strong> One-click presets for Access Roads (50 ft), Main Roads (100 ft), Service Roads (30 ft), Footpaths (10 ft), and Drainage Reserves (15 ft).
+                <strong className="text-indigo-400">Inner vs. Outer Offsets:</strong> Toggle between <em className="text-cyan-200 font-semibold">Inner (Right-of-Way)</em> which is deducted from deeded title acreage, and <em className="text-emerald-200 font-semibold">Outer (Adjacent Frontage)</em> for public road frontage representation.
               </li>
               <li>
                 <strong className="text-yellow-400">Live Area Breakdown:</strong> Instant calculation of Gross Area, Road Area (Inner vs Outer), and Net Deeded Area, seamlessly updated on the Cadastral Plan title header.
               </li>
               <li>
-                <strong className="text-pink-400">AutoCAD DXF Export:</strong> Exported directly to a dedicated <span className="font-mono text-amber-300 font-bold">ROADS</span> layer with closed polylines, parallel limit lines, centerlines, and bearing-aligned text labels.
+                <strong className="text-pink-400">AutoCAD DXF Export:</strong> Exported directly to a dedicated <span className="font-mono text-amber-300 font-bold">ROADS</span> layer with continuous extended parallel lines, optional centerlines, and upright text labels.
               </li>
             </ul>
           </div>

@@ -733,56 +733,56 @@ export function exportCadastralPlanToDXF(
   }
 
   // -------------------------------------------------------------
-  // 4B. ROAD RESERVATIONS & RIGHT-OF-WAY (Layer: ROADS, Orange, Dashed)
+  // 4B. ROAD RESERVATIONS & RIGHT-OF-WAY (Layer: ROADS, Continuous Parallel Line & Space)
   // -------------------------------------------------------------
   if (config.roads && config.roads.length > 0 && beacons.length >= 2) {
     const computedRoads = computeAllRoadGeometries(config.roads, beacons);
     for (const geom of computedRoads) {
-      // 1. Closed 4-point polygon: A -> B -> B' -> A'
-      const roadPoly: [number, number][] = geom.polygonCoords.map((pt) => [pt.eastingFt, pt.northingFt]);
-      builder.addPolyline('ROADS', roadPoly, true);
-
-      // 2. Parallel Offset Line (Outer boundary of road reservation)
+      // 1. Parallel Offset Road Line (Clean line & space, extended past corners if continuous road)
       builder.addLine(
         'ROADS',
-        geom.offsetLine.start.eastingFt,
-        geom.offsetLine.start.northingFt,
-        geom.offsetLine.end.eastingFt,
-        geom.offsetLine.end.northingFt,
+        geom.offsetLine.extendedStart.eastingFt,
+        geom.offsetLine.extendedStart.northingFt,
+        geom.offsetLine.extendedEnd.eastingFt,
+        geom.offsetLine.extendedEnd.northingFt,
         'CONTINUOUS'
       );
 
-      // 3. Centerline of road reservation
-      builder.addLine(
-        'ROADS',
-        geom.centerline.start.eastingFt,
-        geom.centerline.start.northingFt,
-        geom.centerline.end.eastingFt,
-        geom.centerline.end.northingFt,
-        'DASHED'
-      );
-
-      // 4. Text annotation along the centerline
-      const midE = (geom.centerline.start.eastingFt + geom.centerline.end.eastingFt) / 2;
-      const midN = (geom.centerline.start.northingFt + geom.centerline.end.northingFt) / 2;
-      const dE = geom.centerline.end.eastingFt - geom.centerline.start.eastingFt;
-      const dN = geom.centerline.end.northingFt - geom.centerline.start.northingFt;
-      let rot = (Math.atan2(dN, dE) * 180) / Math.PI;
-      if (rot < 0) rot += 360;
-      if (rot > 90 && rot < 270) {
-        rot = (rot + 180) % 360; // Keep text readable upright
+      // 2. Optional Centerline of road (only if toggled on)
+      if (geom.road.showCenterline) {
+        builder.addLine(
+          'ROADS',
+          geom.centerline.extendedStart.eastingFt,
+          geom.centerline.extendedStart.northingFt,
+          geom.centerline.extendedEnd.eastingFt,
+          geom.centerline.extendedEnd.northingFt,
+          'DASHED'
+        );
       }
 
-      builder.addText(
-        'ROADS',
-        midE,
-        midN,
-        `${geom.road.name.toUpperCase()} - ${geom.widthFt} FT (${geom.side === 'inner' ? 'RIGHT-OF-WAY' : 'ADJACENT ROAD'})`,
-        5.5 * scaleFactor * feetPerPx,
-        'center',
-        'middle',
-        rot
-      );
+      // 3. Text annotation along the road corridor (Lands Commission: Urban road label only, no label for proposed road)
+      if (geom.effectiveLabel) {
+        const midE = (geom.centerline.start.eastingFt + geom.centerline.end.eastingFt) / 2;
+        const midN = (geom.centerline.start.northingFt + geom.centerline.end.northingFt) / 2;
+        const dE = geom.centerline.end.eastingFt - geom.centerline.start.eastingFt;
+        const dN = geom.centerline.end.northingFt - geom.centerline.start.northingFt;
+        let rot = (Math.atan2(dN, dE) * 180) / Math.PI;
+        if (rot < 0) rot += 360;
+        if (rot > 90 && rot < 270) {
+          rot = (rot + 180) % 360; // Keep text readable upright
+        }
+
+        builder.addText(
+          'ROADS',
+          midE,
+          midN,
+          geom.effectiveLabel.toUpperCase(),
+          5.5 * scaleFactor * feetPerPx,
+          'center',
+          'middle',
+          rot
+        );
+      }
     }
   }
 
