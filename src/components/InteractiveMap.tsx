@@ -662,7 +662,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     const maxN = Math.max(...cornerBeacons.map((b) => b.northingFt));
     const span = Math.max(maxE - minE, maxN - minN);
     const targetScale = span > 5000 ? 10000 : span > 2500 ? 5000 : span > 1000 ? 2500 : 1250;
-    const targetInterval = getGridIntervalForScale(targetScale);
+    const targetInterval = 1000;
     const autoGrid = computeGridBoundsForPaperAndScale(cornerBeacons, 'A4', targetScale, targetInterval);
 
     // 4. Trigger Cadastral Plan Studio with the generated beacons and grid
@@ -2163,7 +2163,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
           const minN = Math.min(...northings);
           const maxN = Math.max(...northings);
 
-          const gridInterval = (maxE - minE > 900 || maxN - minN > 900) ? 1000 : 500;
+          const gridInterval = 1000;
           const eMin = Math.floor(minE / gridInterval) * gridInterval;
           const eMax = Math.ceil(maxE / gridInterval) * gridInterval;
           const nMin = Math.floor(minN / gridInterval) * gridInterval;
@@ -2177,6 +2177,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
               eastingMax: eMax,
               northingMin: nMin,
               northingMax: nMax,
+              gridInterval,
             });
           }
         } else {
@@ -2968,7 +2969,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
                   const maxE = Math.max(...eastings);
                   const minN = Math.min(...northings);
                   const maxN = Math.max(...northings);
-                  const gridInterval = (maxE - minE > 900 || maxN - minN > 900) ? 1000 : 500;
+                  const gridInterval = 1000;
                   const eMin = Math.floor(minE / gridInterval) * gridInterval;
                   const eMax = Math.ceil(maxE / gridInterval) * gridInterval;
                   const nMin = Math.floor(minN / gridInterval) * gridInterval;
@@ -2980,6 +2981,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
                       eastingMax: eMax,
                       northingMin: nMin,
                       northingMax: nMax,
+                      gridInterval,
                     });
                   }
                 }

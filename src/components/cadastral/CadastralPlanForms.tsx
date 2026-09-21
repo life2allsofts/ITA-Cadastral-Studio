@@ -454,15 +454,117 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
           </div>
         </div>
 
-        {/* Section 1: Cadastral Scale & Auto Grid Interval (v3.1.6) */}
+        {/* Section 1: Cadastral Grid Interval Setup (Type or Select) */}
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
               <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
-                <Scale className="w-4 h-4" /> Cadastral Scale & Grid Interval (v3.1.6)
+                <Grid className="w-4 h-4" /> Grid Interval Setup (Default: 1,000 ft)
               </h3>
               <p className="text-xs text-slate-400 mt-1">
-                Select standard scale (1:1,250 to 1:100,000). Grid intervals automatically calculate from scale (Default: 1:2,500 with 1,000 ft grid).
+                Cadastral grid interval is 1,000 ft by default for all plans. Type your custom interval or select a preset. Grid lines generate from corner coordinates and the plot automatically centers within four grid lines.
+              </p>
+            </div>
+            <div className="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 font-mono text-xs font-extrabold flex items-center gap-1.5 shadow-sm">
+              <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+              <span>{interval.toLocaleString()} ft Grid Active</span>
+            </div>
+          </div>
+
+          {/* Quick Interval Presets */}
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center justify-between">
+              <span>Select Grid Interval Preset</span>
+              <span className="text-[10px] text-amber-400/80 font-normal">Click preset to auto-apply & center</span>
+            </div>
+            <div className="grid grid-cols-3 sm:grid-cols-7 gap-2">
+              {[
+                { val: 250, label: '250 ft' },
+                { val: 500, label: '500 ft' },
+                { val: 1000, label: '1,000 ft', isDefault: true },
+                { val: 1500, label: '1,500 ft' },
+                { val: 2000, label: '2,000 ft' },
+                { val: 2500, label: '2,500 ft' },
+                { val: 5000, label: '5,000 ft' },
+              ].map((p) => {
+                const isSelected = interval === p.val;
+                return (
+                  <button
+                    key={p.val}
+                    type="button"
+                    onClick={() => {
+                      onUpdateConfig({ gridInterval: p.val });
+                      onAutoCenterGrid(p.val, activeScaleRatio, paper);
+                    }}
+                    className={`py-2 px-1 rounded-xl text-center border transition-all cursor-pointer flex flex-col items-center justify-center relative ${
+                      isSelected
+                        ? 'bg-amber-500 text-slate-950 border-amber-400 font-extrabold shadow-md shadow-amber-500/20'
+                        : 'bg-slate-950 hover:bg-slate-800 text-slate-300 border-slate-800 font-medium'
+                    }`}
+                  >
+                    <span className="text-xs font-mono font-bold">{p.label}</span>
+                    {p.isDefault && (
+                      <span className={`text-[8px] font-mono uppercase mt-0.5 px-1 rounded ${
+                        isSelected ? 'bg-slate-950/20 text-slate-950 font-bold' : 'bg-amber-500/20 text-amber-300'
+                      }`}>
+                        Default
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Type Custom Grid Interval */}
+          <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-end gap-3">
+            <div className="flex-1">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-300 mb-1.5 flex items-center justify-between">
+                <span>Type Custom Grid Interval</span>
+                <span className="text-[10px] text-slate-500 font-mono font-normal">Min 10 ft</span>
+              </label>
+              <div className="relative">
+                <input
+                  type="number"
+                  min="10"
+                  max="100000"
+                  step="50"
+                  value={config.gridInterval ?? 1000}
+                  onChange={(e) => {
+                    const typed = Number(e.target.value);
+                    if (!isNaN(typed) && typed > 0) {
+                      onUpdateConfig({ gridInterval: typed });
+                      onAutoCenterGrid(typed, activeScaleRatio, paper);
+                    }
+                  }}
+                  className="w-full bg-slate-900 border border-slate-700 focus:border-amber-400 rounded-xl px-3.5 py-2 text-xs text-amber-300 font-mono font-bold focus:outline-none"
+                  placeholder="e.g. 1000"
+                />
+                <span className="absolute right-3 top-2 text-[11px] text-slate-400 font-mono">ft</span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onAutoCenterGrid(config.gridInterval || 1000, activeScaleRatio, paper)}
+              className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 cursor-pointer transition-colors"
+              title="Generate grid lines from coordinates and center plot within 4 grid lines"
+            >
+              <Crosshair className="w-4 h-4 stroke-[2.5]" />
+              <span>Center Within 4 Grid Lines</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Section 2: Cadastral Scale & Paper Format (v3.1.6) */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-5">
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
+                <Scale className="w-4 h-4" /> Cadastral Scale & Paper Format
+              </h3>
+              <p className="text-xs text-slate-400 mt-1">
+                Select standard scale (1:1,250 to 1:100,000). Grid interval ({interval.toLocaleString()} ft) is maintained.
               </p>
             </div>
             <div className="px-2.5 py-1 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 font-mono text-xs font-bold">
@@ -479,8 +581,7 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
                   key={s.ratio}
                   type="button"
                   onClick={() => {
-                    const newInterval = s.interval;
-                    onAutoCenterGrid(newInterval, s.ratio, paper);
+                    onAutoCenterGrid(interval, s.ratio, paper);
                   }}
                   className={`p-2.5 rounded-xl text-center border transition-all cursor-pointer flex flex-col items-center justify-between ${
                     isSelected
@@ -490,7 +591,7 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
                 >
                   <div className="text-xs font-mono font-bold">{s.label}</div>
                   <div className={`text-[10px] mt-1 font-mono ${isSelected ? 'text-slate-900 font-bold' : 'text-amber-400'}`}>
-                    {s.interval.toLocaleString()} ft
+                    {interval.toLocaleString()} ft
                   </div>
                 </button>
               );

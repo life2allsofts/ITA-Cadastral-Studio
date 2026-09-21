@@ -97,6 +97,7 @@ interface CadastralPlanModalProps {
   initialBeacons?: BeaconEntry[];
   initialPaperSize?: CadastralPaperSize;
   initialScaleRatio?: number;
+  initialGridInterval?: number;
   initialTab?: 'preview' | 'details' | 'grid' | 'table' | 'roads';
   onDatasetParsed?: (dataset: MapDataset) => void;
   onOpenUserGuide?: () => void;
@@ -119,6 +120,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   initialBeacons: propInitialBeacons,
   initialPaperSize,
   initialScaleRatio,
+  initialGridInterval,
   initialTab,
   onDatasetParsed,
   onOpenUserGuide,
@@ -143,6 +145,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   const [importCsvText, setImportCsvText] = useState<string>(SAMPLE_GHANA_GRID_CSV);
   const [importPaperSize, setImportPaperSize] = useState<CadastralPaperSize>(initialPaperSize || 'A4');
   const [importScaleRatio, setImportScaleRatio] = useState<number>(initialScaleRatio || 2500);
+  const [importGridInterval, setImportGridInterval] = useState<number>(1000);
   const [importError, setImportError] = useState<string | null>(null);
   const [importSuccess, setImportSuccess] = useState<string | null>(null);
 
@@ -447,13 +450,13 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       ];
     }
 
-    const targetInitPaper = initialPaperSize || 'A4';
-    const targetInitScale = initialScaleRatio || 2500;
-    const targetInitInterval = getGridIntervalForScale(targetInitScale);
-    const gridBox = drawnBox || computeGridBoundsForPaperAndScale(initialBeacons, targetInitPaper, targetInitScale, targetInitInterval);
-
     // v3.2.0: Check for saved work to restore session
     const saved = loadSavedCadastralConfig();
+
+    const targetInitPaper = initialPaperSize || 'A4';
+    const targetInitScale = initialScaleRatio || 2500;
+    const targetInitInterval = initialGridInterval || saved?.gridInterval || 1000;
+    const gridBox = drawnBox || computeGridBoundsForPaperAndScale(initialBeacons, targetInitPaper, targetInitScale, targetInitInterval);
 
     return {
       title: saved?.title || 'PLAN OF LAND',
@@ -522,7 +525,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       if (propInitialBeacons && propInitialBeacons.length >= 3) {
         const targetPaper = initialPaperSize || config.paperSize || 'A4';
         const targetScale = initialScaleRatio || config.scaleRatio || 2500;
-        const targetInterval = getGridIntervalForScale(targetScale);
+        const targetInterval = initialGridInterval || config.gridInterval || 1000;
         const autoGrid = drawnBox || computeGridBoundsForPaperAndScale(
           propInitialBeacons,
           targetPaper,
@@ -616,7 +619,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
 
         const targetPaper = initialPaperSize || config.paperSize || 'A4';
         const targetScale = initialScaleRatio || config.scaleRatio || 2500;
-        const targetInterval = getGridIntervalForScale(targetScale);
+        const targetInterval = initialGridInterval || config.gridInterval || 1000;
         const autoGrid = computeGridBoundsForPaperAndScale(
           beacons,
           targetPaper,
@@ -638,7 +641,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         }));
       }
     }
-  }, [isOpen, drawnBox, datasetPoints, propInitialBeacons, initialPaperSize, initialScaleRatio]);
+  }, [isOpen, drawnBox, datasetPoints, propInitialBeacons, initialPaperSize, initialScaleRatio, initialGridInterval]);
 
   const area = calculateParcelArea(config.beacons);
   const roadAreaBreakdown = useMemo(
@@ -694,7 +697,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         if (!prev.isGridLocked) {
           const targetPaper = updated.paperSize || prev.paperSize || 'A4';
           const targetScale = updated.scaleRatio || prev.scaleRatio || 2500;
-          const targetInterval = updated.gridInterval || prev.gridInterval || getGridIntervalForScale(targetScale);
+          const targetInterval = updated.gridInterval || prev.gridInterval || 1000;
           const autoGrid = computeGridBoundsForPaperAndScale(
             prev.beacons,
             targetPaper,
@@ -767,7 +770,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     setConfig((prev) => {
       const targetPaper = paperSize || prev.paperSize || 'A4';
       const targetScale = scaleRatio || prev.scaleRatio || 2500;
-      const targetInterval = interval || prev.gridInterval || getGridIntervalForScale(targetScale);
+      const targetInterval = interval !== undefined ? interval : (prev.gridInterval || 1000);
 
       const autoGrid = computeGridBoundsForPaperAndScale(
         prev.beacons,
@@ -985,7 +988,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         };
       }
 
-      const targetInterval = getGridIntervalForScale(importScaleRatio);
+      const targetInterval = importGridInterval || 1000;
       const autoGrid = computeGridBoundsForPaperAndScale(
         beacons,
         importPaperSize,
@@ -2101,6 +2104,59 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                         </button>
                       );
                     })}
+                  </div>
+                </div>
+
+                {/* Grid Interval Selector for CSV Import */}
+                <div className="bg-slate-950 border border-slate-800 rounded-2xl p-3 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                      <Grid className="w-3.5 h-3.5 text-amber-400" /> Grid Interval (ft)
+                    </label>
+                    <span className="text-[10px] font-mono text-amber-400">
+                      Default: 1,000 ft
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1">
+                    {[
+                      { label: '500 ft', val: 500 },
+                      { label: '1,000 ft', val: 1000 },
+                      { label: '1,500 ft', val: 1500 },
+                      { label: '2,000 ft', val: 2000 },
+                    ].map((gi) => {
+                      const isSel = importGridInterval === gi.val;
+                      return (
+                        <button
+                          key={gi.val}
+                          type="button"
+                          onClick={() => setImportGridInterval(gi.val)}
+                          className={`py-1.5 px-1 rounded-xl text-center border text-[11px] font-bold font-mono transition-all cursor-pointer ${
+                            isSel
+                              ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-sm'
+                              : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-800'
+                          }`}
+                        >
+                          {gi.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="flex items-center gap-2 pt-1">
+                    <span className="text-[10px] text-slate-400">Custom Interval:</span>
+                    <input
+                      type="number"
+                      min="10"
+                      max="50000"
+                      step="50"
+                      value={importGridInterval}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        if (!isNaN(v) && v > 0) setImportGridInterval(v);
+                      }}
+                      className="w-28 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-amber-300 font-mono font-bold focus:outline-none focus:border-amber-400"
+                      placeholder="1000"
+                    />
+                    <span className="text-[10px] text-slate-500 font-mono">ft</span>
                   </div>
                 </div>
               </div>

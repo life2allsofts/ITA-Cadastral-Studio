@@ -471,40 +471,21 @@ export interface CadastralScaleOption {
 }
 
 export const CADASTRAL_SCALES: CadastralScaleOption[] = [
-  { ratio: 1250, label: '1 : 1,250', interval: 2000, desc: 'Large Detail • 2,000 ft Grid' },
+  { ratio: 1250, label: '1 : 1,250', interval: 1000, desc: 'Large Detail • 1,000 ft Grid (Standard)' },
   { ratio: 2500, label: '1 : 2,500', interval: 1000, desc: 'Standard Cadastral • 1,000 ft Grid (Default)' },
-  { ratio: 5000, label: '1 : 5,000', interval: 500, desc: 'Medium Scale • 500 ft Grid' },
-  { ratio: 10000, label: '1 : 10,000', interval: 250, desc: 'Town / Sector • 250 ft Grid' },
-  { ratio: 25000, label: '1 : 25,000', interval: 100, desc: 'District Map • 100 ft Grid' },
-  { ratio: 50000, label: '1 : 50,000', interval: 50, desc: 'Regional Sheet • 50 ft Grid' },
-  { ratio: 100000, label: '1 : 100,000', interval: 25, desc: 'Territory Overview • 25 ft Grid' },
+  { ratio: 5000, label: '1 : 5,000', interval: 1000, desc: 'Medium Scale • 1,000 ft Grid' },
+  { ratio: 10000, label: '1 : 10,000', interval: 1000, desc: 'Town / Sector • 1,000 ft Grid' },
+  { ratio: 25000, label: '1 : 25,000', interval: 1000, desc: 'District Map • 1,000 ft Grid' },
+  { ratio: 50000, label: '1 : 50,000', interval: 1000, desc: 'Regional Sheet • 1,000 ft Grid' },
+  { ratio: 100000, label: '1 : 100,000', interval: 1000, desc: 'Territory Overview • 1,000 ft Grid' },
 ];
 
 /**
- * Automatically calculate grid interval based on scale ratio.
- * Formula: 1:1,250 -> 2,000 ft, 1:2,500 -> 1,000 ft, 1:5,000 -> 500 ft, 1:10,000 -> 250 ft, etc.
+ * Cadastral grid interval helper. Defaults to 1,000 ft for all cadastral plans.
  */
 export function getGridIntervalForScale(scaleRatio: number): number {
-  switch (scaleRatio) {
-    case 1250:
-      return 2000;
-    case 2500:
-      return 1000;
-    case 5000:
-      return 500;
-    case 10000:
-      return 250;
-    case 25000:
-      return 100;
-    case 50000:
-      return 50;
-    case 100000:
-      return 25;
-    default: {
-      const computed = Math.round(2500000 / scaleRatio);
-      return Math.max(10, computed);
-    }
-  }
+  // 1,000 ft is the statutory Ghanaian default interval for cadastral plans
+  return 1000;
 }
 
 /**
@@ -669,29 +650,24 @@ export function computeGridBoundsForPaperAndScale(
   scaleRatio: number = 2500,
   customInterval?: number
 ): AutoCentralizationResult {
-  const interval = customInterval || getGridIntervalForScale(scaleRatio);
-  const { cellsX, cellsY } = getGridCellCountForPaperSize(paperSize);
+  const interval = Math.max(10, customInterval || 1000);
 
   if (beacons.length === 0) {
     const defaultCenterE = 1311500;
     const defaultCenterN = 390500;
-    const nearestE = Math.round(defaultCenterE / interval) * interval;
-    const nearestN = Math.round(defaultCenterN / interval) * interval;
-    const extraLeft = Math.floor((cellsX - 1) / 2);
-    const extraBottom = Math.floor((cellsY - 1) / 2);
-    const startE = Math.floor(defaultCenterE / interval) * interval - extraLeft * interval;
-    const startN = Math.floor(defaultCenterN / interval) * interval - extraBottom * interval;
+    const startE = Math.floor(defaultCenterE / interval) * interval;
+    const startN = Math.floor(defaultCenterN / interval) * interval;
     return {
       eastingMin: startE,
-      eastingMax: startE + cellsX * interval,
+      eastingMax: startE + interval,
       northingMin: startN,
-      northingMax: startN + cellsY * interval,
+      northingMax: startN + interval,
       interval,
       plotExtents: { minE: defaultCenterE, maxE: defaultCenterE, minN: defaultCenterN, maxN: defaultCenterN },
       plotCenter: { easting: defaultCenterE, northing: defaultCenterN },
-      nearestGridIntersection: { easting: nearestE, northing: nearestN },
-      cellsX,
-      cellsY,
+      nearestGridIntersection: { easting: startE, northing: startN },
+      cellsX: 1,
+      cellsY: 1,
     };
   }
 
@@ -707,64 +683,77 @@ export function computeGridBoundsForPaperAndScale(
   // 2. Calculate plot center
   const centerE = (minE + maxE) / 2;
   const centerN = (minN + maxN) / 2;
+  const spanE = maxE - minE;
+  const spanN = maxN - minN;
 
-  // 3. Determine nearest grid intersection
-  const nearestIntersectionE = Math.round(centerE / interval) * interval;
-  const nearestIntersectionN = Math.round(centerN / interval) * interval;
-
-  // 4. Position grid boundaries symmetrically based on paper cell count (A4=1x1, A3=2x2, A2=3x3, A1=5x5, A0=7x7)
+  // 3. Generate Easting grid bounds (2 Easting grid lines if span <= interval)
   let eastingMin: number;
   let eastingMax: number;
+
+  if (spanE <= interval) {
+    // Exactly 1 cell = 2 Easting lines
+    const baseCenter = Math.floor(centerE / interval) * interval;
+    const baseMin = Math.floor(minE / interval) * interval;
+
+    if (baseCenter <= minE && baseCenter + interval >= maxE) {
+      eastingMin = baseCenter;
+    } else if (baseMin <= minE && baseMin + interval >= maxE) {
+      eastingMin = baseMin;
+    } else {
+      // If plot straddles an interval multiple, center it on a clean round step
+      const step = interval >= 1000 ? 100 : interval >= 500 ? 50 : 10;
+      let e = Math.round((centerE - interval / 2) / step) * step;
+      while (e > minE) e -= step;
+      while (e + interval < maxE) e += step;
+      eastingMin = e;
+    }
+    eastingMax = eastingMin + interval;
+  } else {
+    // Multi-cell if parcel span exceeds interval
+    const cellsRequiredX = Math.ceil(spanE / interval);
+    const extraSpan = cellsRequiredX * interval - spanE;
+    const step = interval >= 1000 ? 100 : 50;
+    let e = Math.floor((minE - extraSpan / 2) / step) * step;
+    while (e > minE) e -= step;
+    while (e + cellsRequiredX * interval < maxE) e += step;
+    eastingMin = e;
+    eastingMax = eastingMin + cellsRequiredX * interval;
+  }
+
+  // 4. Generate Northing grid bounds (2 Northing grid lines if span <= interval)
   let northingMin: number;
   let northingMax: number;
 
-  if (cellsX === 1) {
-    // Single 1x1 cell (Standard A4): Place containing cell so plot center is inside
-    const baseE = Math.floor(centerE / interval) * interval;
-    eastingMin = baseE;
-    eastingMax = baseE + interval;
-  } else if (cellsX % 2 === 0) {
-    // Even cells (e.g. A3: 2x2): Center the nearest grid intersection exactly at the layout's center crosshair
-    const halfSpanX = (cellsX / 2) * interval;
-    eastingMin = nearestIntersectionE - halfSpanX;
-    eastingMax = nearestIntersectionE + halfSpanX;
+  if (spanN <= interval) {
+    // Exactly 1 cell = 2 Northing lines
+    const baseCenter = Math.floor(centerN / interval) * interval;
+    const baseMin = Math.floor(minN / interval) * interval;
+
+    if (baseCenter <= minN && baseCenter + interval >= maxN) {
+      northingMin = baseCenter;
+    } else if (baseMin <= minN && baseMin + interval >= maxN) {
+      northingMin = baseMin;
+    } else {
+      const step = interval >= 1000 ? 100 : interval >= 500 ? 50 : 10;
+      let n = Math.round((centerN - interval / 2) / step) * step;
+      while (n > minN) n -= step;
+      while (n + interval < maxN) n += step;
+      northingMin = n;
+    }
+    northingMax = northingMin + interval;
   } else {
-    // Odd multi-cell (e.g. A2: 3x3, A1: 5x5, A0: 7x7): Center symmetrically around nearest grid line
-    const extraLeft = Math.floor((cellsX - 1) / 2);
-    const baseE = Math.floor(centerE / interval) * interval;
-    eastingMin = baseE - extraLeft * interval;
-    eastingMax = eastingMin + cellsX * interval;
+    const cellsRequiredY = Math.ceil(spanN / interval);
+    const extraSpan = cellsRequiredY * interval - spanN;
+    const step = interval >= 1000 ? 100 : 50;
+    let n = Math.floor((minN - extraSpan / 2) / step) * step;
+    while (n > minN) n -= step;
+    while (n + cellsRequiredY * interval < maxN) n += step;
+    northingMin = n;
+    northingMax = northingMin + cellsRequiredY * interval;
   }
 
-  if (cellsY === 1) {
-    const baseN = Math.floor(centerN / interval) * interval;
-    northingMin = baseN;
-    northingMax = baseN + interval;
-  } else if (cellsY % 2 === 0) {
-    const halfSpanY = (cellsY / 2) * interval;
-    northingMin = nearestIntersectionN - halfSpanY;
-    northingMax = nearestIntersectionN + halfSpanY;
-  } else {
-    const extraBottom = Math.floor((cellsY - 1) / 2);
-    const baseN = Math.floor(centerN / interval) * interval;
-    northingMin = baseN - extraBottom * interval;
-    northingMax = northingMin + cellsY * interval;
-  }
-
-  // Expand boundaries if plot extents extend outside current grid boundaries
-  while (minE < eastingMin) {
-    eastingMin -= interval;
-  }
-  while (maxE > eastingMax) {
-    eastingMax += interval;
-  }
-
-  while (minN < northingMin) {
-    northingMin -= interval;
-  }
-  while (maxN > northingMax) {
-    northingMax += interval;
-  }
+  const nearestIntersectionE = Math.round(centerE / interval) * interval;
+  const nearestIntersectionN = Math.round(centerN / interval) * interval;
 
   return {
     eastingMin,

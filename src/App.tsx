@@ -106,6 +106,7 @@ export default function App() {
     northingMax: number;
   } | null>(() => initialSavedWork?.drawnCadastralBox || null);
   const [cadastralInitialBeacons, setCadastralInitialBeacons] = useState<BeaconEntry[] | null>(null);
+  const [cadastralInitialGridInterval, setCadastralInitialGridInterval] = useState<number | null>(null);
 
   const handleOpenCadastralPlan = (
     boxOrPaperSize?: any,
@@ -130,14 +131,18 @@ export default function App() {
       }
       if (boxOrPaperSize.paperSize) setCadastralInitialPaperSize(boxOrPaperSize.paperSize);
       if (boxOrPaperSize.scaleRatio) setCadastralInitialScaleRatio(boxOrPaperSize.scaleRatio);
+      if (boxOrPaperSize.gridInterval) setCadastralInitialGridInterval(boxOrPaperSize.gridInterval);
+      else setCadastralInitialGridInterval(1000);
     } else if (typeof boxOrPaperSize === 'string') {
       setCadastralInitialBeacons(null);
       setDrawnCadastralBox(null);
       setCadastralInitialPaperSize(boxOrPaperSize as any);
       if (scaleRatio) setCadastralInitialScaleRatio(scaleRatio);
+      setCadastralInitialGridInterval(1000);
     } else {
       setCadastralInitialBeacons(null);
       setDrawnCadastralBox(null);
+      setCadastralInitialGridInterval(1000);
     }
     if (tab) {
       setCadastralInitialTab(tab);
@@ -651,6 +656,7 @@ export default function App() {
           setIsCadastralPlanOpen(false);
           setDrawnCadastralBox(null);
           setCadastralInitialBeacons(null);
+          setCadastralInitialGridInterval(null);
         }}
         datasetPoints={dataset.points}
         datasetLines={dataset.lines}
@@ -658,6 +664,7 @@ export default function App() {
         initialBeacons={cadastralInitialBeacons || undefined}
         initialPaperSize={cadastralInitialPaperSize}
         initialScaleRatio={cadastralInitialScaleRatio}
+        initialGridInterval={cadastralInitialGridInterval || undefined}
         initialTab={cadastralInitialTab}
         onDatasetParsed={(newDs) => updateDatasetWithHistory(() => newDs)}
         onOpenUserGuide={() => setIsUserGuideOpen(true)}
