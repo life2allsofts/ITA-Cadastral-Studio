@@ -63,6 +63,8 @@ import {
   getMapBoxDimensionsForPaper,
   getPaperScaleRatio,
   CADASTRAL_SCALES,
+  DEFAULT_SNAP_SETTINGS,
+  SnapSettings,
 } from '../utils/cadastralPlan';
 import { wgs84ToGhanaGrid, ghanaGridToWGS84 } from '../utils/ghanaGrid';
 import { parseCSV, inspectRawCsvRows } from '../utils/parsers';
@@ -72,6 +74,11 @@ import { CadastralPlanFooter } from './cadastral/CadastralPlanFooter';
 import { CadastralPlanDataTable } from './cadastral/CadastralPlanDataTable';
 import { CadastralMapCanvas } from './cadastral/CadastralMapCanvas';
 import { CadastralPlanForms } from './cadastral/CadastralPlanForms';
+import {
+  CadastralCommandBar,
+  CommandBarPosition,
+  CadastralToolMode,
+} from './cadastral/CadastralCommandBar';
 import { CadastralInquiryTerminal } from './cadastral/CadastralInquiryTerminal';
 import { InquiryMode, InquiryPoint, InquiryLog } from './cadastral/inquiryTypes';
 
@@ -223,6 +230,22 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   const [elementDragStartPos, setElementDragStartPos] = useState<{ x: number; y: number } | null>(null);
   const [elementInitialPos, setElementInitialPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
 
+  // Movable Command Bar & Pan/Select State (v3.2.3)
+  const [commandBarPosition, setCommandBarPosition] = useState<CommandBarPosition>('top');
+  const [isCommandBarLocked, setIsCommandBarLocked] = useState<boolean>(true);
+  const [toolMode, setToolMode] = useState<CadastralToolMode>('select');
+  const [snapSettings, setSnapSettings] = useState<SnapSettings>(DEFAULT_SNAP_SETTINGS);
+  const [panOffset, setPanOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [isPanning, setIsPanning] = useState(false);
+  const panStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const initialPanRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  const handleStartPan = (e: React.MouseEvent) => {
+    setIsPanning(true);
+    panStartRef.current = { x: e.clientX, y: e.clientY };
+    initialPanRef.current = { ...panOffset };
+  };
+
   // Reset all movable element and label positions back to default
   const handleResetLabelOffsets = () => {
     setConfig((prev) => ({
@@ -233,6 +256,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       layoutShiftY: 0,
       beacons: prev.beacons.map((b) => ({ ...b, offsetX: 0, offsetY: 0 })),
     }));
+    setPanOffset({ x: 0, y: 0 });
   };
 
   // Dragging event handlers for Beacon Labels
@@ -278,6 +302,16 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   };
 
   const handleMouseMove = useCallback((e: MouseEvent) => {
+    if (isPanning) {
+      const dx = e.clientX - panStartRef.current.x;
+      const dy = e.clientY - panStartRef.current.y;
+      setPanOffset({
+        x: initialPanRef.current.x + dx,
+        y: initialPanRef.current.y + dy,
+      });
+      return;
+    }
+
     if (draggingBeaconId && dragStartPos) {
       const dx = e.clientX - dragStartPos.x;
       const dy = e.clientY - dragStartPos.y;
@@ -325,9 +359,12 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         }));
       }
     }
-  }, [draggingBeaconId, dragStartPos, initialOffset, draggingElement, elementDragStartPos, elementInitialPos]);
+  }, [isPanning, draggingBeaconId, dragStartPos, initialOffset, draggingElement, elementDragStartPos, elementInitialPos]);
 
   const handleMouseUp = useCallback(() => {
+    if (isPanning) {
+      setIsPanning(false);
+    }
     if (draggingBeaconId) {
       setDraggingBeaconId(null);
       setDragStartPos(null);
@@ -336,10 +373,10 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       setDraggingElement(null);
       setElementDragStartPos(null);
     }
-  }, [draggingBeaconId, draggingElement]);
+  }, [isPanning, draggingBeaconId, draggingElement]);
 
   useEffect(() => {
-    if (draggingBeaconId || draggingElement) {
+    if (draggingBeaconId || draggingElement || isPanning) {
       window.addEventListener('mousemove', handleMouseMove);
       window.addEventListener('mouseup', handleMouseUp);
       return () => {
@@ -347,7 +384,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         window.removeEventListener('mouseup', handleMouseUp);
       };
     }
-  }, [draggingBeaconId, draggingElement, handleMouseMove, handleMouseUp]);
+  }, [draggingBeaconId, draggingElement, isPanning, handleMouseMove, handleMouseUp]);
 
   // Initialize Cadastral Plan Configuration with standard Survey & Mapping Division defaults
   const [config, setConfig] = useState<CadastralPlanConfig>(() => {
@@ -1560,207 +1597,258 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
           )}
 
           {/* Cadastral Sheet Preview & Print Container */}
-          <div className={`flex flex-col items-center justify-center ${activeTab === 'preview' ? 'block' : 'hidden print:block'}`}>
-            {/* Interactive Editing & Movable Layout/Table Notice Banner + Zoom Bar (Hidden during print) */}
-            <div className="no-print mb-3 px-4 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs flex flex-wrap items-center justify-between gap-2 w-full max-w-[794px]">
-              <div className="flex items-center gap-2">
-                <Move className="w-4 h-4 text-amber-400 flex-shrink-0" />
-                <span className="text-[11px] sm:text-xs">
-                  <strong>Movable Plan Canvas (v3.1.9):</strong> Scroll mouse wheel to zoom in/out. Drag layout, table, or grid text freely.
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                {/* Zoom Controls */}
-                <div className="flex items-center bg-slate-900 border border-slate-700 rounded-lg p-0.5 gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setPreviewZoom((prev) => Math.max(0.15, prev - 0.1))}
-                    className="p-1 hover:bg-slate-800 text-slate-300 hover:text-white rounded cursor-pointer"
-                    title="Zoom Out"
-                  >
-                    <ZoomOut className="w-3.5 h-3.5" />
-                  </button>
-                  <span className="text-[10px] font-mono font-bold text-amber-300 px-1 select-none min-w-[38px] text-center">
-                    {Math.round(previewZoom * 100)}%
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setPreviewZoom((prev) => Math.min(3.0, prev + 0.1))}
-                    className="p-1 hover:bg-slate-800 text-slate-300 hover:text-white rounded cursor-pointer"
-                    title="Zoom In"
-                  >
-                    <ZoomIn className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPreviewZoom(previewFitScale)}
-                    className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-cyan-300 rounded font-semibold transition-colors cursor-pointer"
-                    title="Fit Complete Plan to Screen (Mobile Minimum View)"
-                  >
-                    Fit Plan
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPreviewZoom(1)}
-                    className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 rounded font-semibold transition-colors cursor-pointer"
-                    title="100% 1:1 Scale"
-                  >
-                    100%
-                  </button>
-                </div>
-
-                {/* v3.2.0: Quick Grid Visibility Toggles on Preview Header */}
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => handleUpdateConfig({ showGridLines: !config.showGridLines })}
-                    className={`px-2 py-1 text-[11px] rounded-lg flex items-center gap-1 font-semibold transition-all cursor-pointer border ${
-                      config.showGridLines
-                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 hover:bg-amber-500/30'
-                        : 'bg-slate-900 text-slate-400 border-slate-700 hover:text-slate-200'
-                    }`}
-                    title={config.showGridLines ? 'Grid Lines: Visible (Click to turn off)' : 'Grid Lines: Hidden (Click to turn on)'}
-                  >
-                    {config.showGridLines ? <Eye className="w-3 h-3 text-amber-400" /> : <EyeOff className="w-3 h-3 text-slate-500" />}
-                    <span>Grid Lines: {config.showGridLines ? 'ON' : 'OFF'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleUpdateConfig({ showGridValues: !config.showGridValues })}
-                    className={`px-2 py-1 text-[11px] rounded-lg flex items-center gap-1 font-semibold transition-all cursor-pointer border ${
-                      config.showGridValues
-                        ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40 hover:bg-cyan-500/30'
-                        : 'bg-slate-900 text-slate-400 border-slate-700 hover:text-slate-200'
-                    }`}
-                    title={config.showGridValues ? 'Grid Values: Visible (Click to turn off)' : 'Grid Values: Hidden (Click to turn on)'}
-                  >
-                    {config.showGridValues ? <Eye className="w-3 h-3 text-cyan-400" /> : <EyeOff className="w-3 h-3 text-slate-500" />}
-                    <span>Values: {config.showGridValues ? 'ON' : 'OFF'}</span>
-                  </button>
-                </div>
-
-                <button
-                  onClick={() =>
-                    handleUpdateConfig({
-                      layoutShiftX: 0,
-                      layoutShiftY: 0,
-                      tablePosition: undefined,
-                    })
-                  }
-                  className="text-[11px] px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 flex items-center gap-1 cursor-pointer transition-colors"
-                  title="Reset layout shift and table position to defaults"
-                >
-                  <RotateCcw className="w-3 h-3" /> Reset
-                </button>
-                <button
-                  onClick={() => setShowEditHints(!showEditHints)}
-                  className="text-[11px] underline text-amber-400 hover:text-amber-300 cursor-pointer hidden sm:inline"
-                >
-                  {showEditHints ? 'Hide Highlights' : 'Highlights'}
-                </button>
-              </div>
-            </div>
-
-            {/* Scrollable / Zoomable Viewport */}
+          <div className={`w-full ${activeTab === 'preview' ? 'block' : 'hidden print:block'}`}>
             <div
-              ref={previewViewportRef}
-              onWheel={handlePreviewWheel}
-              className="w-full flex flex-col items-center justify-start overflow-auto relative touch-pan-x touch-pan-y py-2"
+              className={`w-full flex ${
+                commandBarPosition === 'left'
+                  ? 'flex-row'
+                  : commandBarPosition === 'right'
+                  ? 'flex-row-reverse'
+                  : 'flex-col'
+              } items-stretch`}
             >
-              {/* Scalable Container */}
-              <div
-                style={{
-                  transform: `scale(${previewZoom})`,
-                  transformOrigin: 'top center',
-                  width: `${paperDim.previewWidthPx}px`,
-                  height: `${paperDim.previewHeightPx}px`,
-                  marginBottom:
-                    previewZoom < 1
-                      ? `${-(paperDim.previewHeightPx * (1 - previewZoom))}px`
-                      : '16px',
-                }}
-                className="transition-transform duration-75 print:transform-none print:m-0 flex-shrink-0"
-              >
-                {/* Printable Standard Cadastral Plan Sheet Container */}
-                <div
-                  ref={printRef}
-                  id="cadastral-print-sheet"
-                  data-paper={config.paperSize || 'A4'}
-                  style={{
-                    width: `${paperDim.previewWidthPx}px`,
-                    height: `${paperDim.previewHeightPx}px`,
-                    padding: `${Math.round(24 * scaleFactor)}px`,
-                  }}
-                  className="bg-white text-black font-serif shadow-2xl relative select-none border border-neutral-300 box-border flex flex-col justify-between"
-                >
-                  {/* 1. Master Outer Border with Crisp 2.5px Neatline & Clean Intersecting Margins */}
-                  <div
-                    style={{
-                      borderWidth: `${Math.max(2, Math.round(2.5 * scaleFactor))}px`,
-                    }}
-                    className="border-black w-full h-full flex flex-col justify-between box-border relative"
-                  >
-                    {/* Header: Title, Client, Scale, Area, Locality/District/Region */}
-                    <CadastralPlanHeader
-                      config={config}
-                      onUpdateConfig={handleUpdateConfig}
-                      showEditHints={showEditHints}
-                      customAreaText={customAreaText}
-                      onUpdateAreaText={setCustomAreaText}
-                      calculatedAreaText={
-                        roadAreaBreakdown.innerRoadAcres > 0
-                          ? `Net Area = ${roadAreaBreakdown.netAcres.toFixed(2)} Acres Or ${roadAreaBreakdown.netHectares.toFixed(2)} Hectares (Gross: ${roadAreaBreakdown.grossAcres.toFixed(2)} Ac | Road: ${roadAreaBreakdown.innerRoadAcres.toFixed(2)} Ac)`
-                          : `Area = ${area.acres.toFixed(2)} Acres Or ${area.hectares.toFixed(2)} Hectares`
-                      }
-                    />
+              {/* Movable Command Bar (Docked at Top, Left, or Right by Default) */}
+              {commandBarPosition !== 'bottom' && (
+                <CadastralCommandBar
+                  position={commandBarPosition}
+                  isLocked={isCommandBarLocked}
+                  onToggleLock={() => setIsCommandBarLocked((prev) => !prev)}
+                  onChangePosition={(pos) => setCommandBarPosition(pos)}
+                  toolMode={toolMode}
+                  onSelectToolMode={(mode) => setToolMode(mode)}
+                  snapSettings={snapSettings}
+                  onUpdateSnapSettings={(updated) => setSnapSettings((prev) => ({ ...prev, ...updated }))}
+                  isGridLocked={config.isGridLocked || false}
+                  onToggleGridLock={() => handleUpdateConfig({ isGridLocked: !config.isGridLocked })}
+                  isDraggingLayout={draggingElement === 'layout'}
+                  onStartDragLayout={handleLayoutMouseDown}
+                  layoutShiftX={config.layoutShiftX || 0}
+                  layoutShiftY={config.layoutShiftY || 0}
+                  onUpdateLayoutShift={(x, y) => handleUpdateConfig({ layoutShiftX: x, layoutShiftY: y })}
+                  onResetLayoutShift={() => handleUpdateConfig({ layoutShiftX: 0, layoutShiftY: 0 })}
+                />
+              )}
 
-                    {/* Main Cadastral Map Canvas & 4-Line Grid Intersections */}
-                    <div className="relative flex-1 flex flex-col items-center justify-center overflow-visible">
-                      <CadastralMapCanvas
-                        config={config}
-                        showEditHints={showEditHints}
-                        onUpdateConfig={handleUpdateConfig}
-                        onRenameBeacon={handleRenameBeacon}
-                        editingBeaconId={editingBeaconId}
-                        setEditingBeaconId={setEditingBeaconId}
-                        draggingBeaconId={draggingBeaconId}
-                        onLabelMouseDown={handleLabelMouseDown}
-                        onNorthArrowMouseDown={handleNorthArrowMouseDown}
-                        onLayoutMouseDown={handleLayoutMouseDown}
-                        isDraggingLayout={draggingElement === 'layout'}
-                        inquiryMode={inquiryMode}
-                        clickedInquiryPoints={clickedInquiryPoints}
-                        onCanvasClick={handleCanvasClick}
-                        onBeaconClick={handleBeaconClick}
-                      />
+              {/* Main Preview Workspace */}
+              <div className="flex-1 flex flex-col items-center justify-start min-w-0 w-full overflow-hidden">
+                {/* Compact Zoom & Quick View Bar (Streamlined, No Clutter Banner) */}
+                <div className="no-print mb-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs flex flex-wrap items-center justify-between gap-2 w-full max-w-[794px] shadow-sm">
+                  {/* Grid Lines & Values Visibility Toggles */}
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleUpdateConfig({ showGridLines: !config.showGridLines })}
+                      className={`px-2 py-1 text-[11px] rounded-lg flex items-center gap-1 font-semibold transition-all cursor-pointer border ${
+                        config.showGridLines
+                          ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 hover:bg-amber-500/30'
+                          : 'bg-slate-900 text-slate-400 border-slate-700 hover:text-slate-200'
+                      }`}
+                      title={config.showGridLines ? 'Grid Lines: Visible (Click to turn off)' : 'Grid Lines: Hidden (Click to turn on)'}
+                    >
+                      {config.showGridLines ? <Eye className="w-3 h-3 text-amber-400" /> : <EyeOff className="w-3 h-3 text-slate-500" />}
+                      <span>Grid Lines: {config.showGridLines ? 'ON' : 'OFF'}</span>
+                    </button>
 
-                      {/* Plan Data Table Overlay */}
-                      <CadastralPlanDataTable
-                        config={config}
-                        boundarySchedule={boundarySchedule}
-                        showEditHints={showEditHints}
-                        onRenameBeacon={handleRenameBeacon}
-                        onAddTableColumn={handleAddTableColumn}
-                        onAddTableRow={handleAddTableRow}
-                        onUpdateCustomRowCell={handleUpdateCustomRowCell}
-                        onUpdateTieLineBeacon={handleUpdateTieLineBeacon}
-                        onUpdateTieLineCustomValue={handleUpdateTieLineCustomValue}
-                        onUpdateScheduleCustomValue={handleUpdateScheduleCustomValue}
-                        onTableMouseDown={handleTableMouseDown}
-                      />
+                    <button
+                      type="button"
+                      onClick={() => handleUpdateConfig({ showGridValues: !config.showGridValues })}
+                      className={`px-2 py-1 text-[11px] rounded-lg flex items-center gap-1 font-semibold transition-all cursor-pointer border ${
+                        config.showGridValues
+                          ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40 hover:bg-cyan-500/30'
+                          : 'bg-slate-900 text-slate-400 border-slate-700 hover:text-slate-200'
+                      }`}
+                      title={config.showGridValues ? 'Grid Values: Visible (Click to turn off)' : 'Grid Values: Hidden (Click to turn on)'}
+                    >
+                      {config.showGridValues ? <Eye className="w-3 h-3 text-cyan-400" /> : <EyeOff className="w-3 h-3 text-slate-500" />}
+                      <span>Values: {config.showGridValues ? 'ON' : 'OFF'}</span>
+                    </button>
+                  </div>
+
+                  {/* Zoom Controls & Reset */}
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center bg-slate-950 border border-slate-700 rounded-lg p-0.5 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewZoom((prev) => Math.max(0.15, prev - 0.1))}
+                        className="p-1 hover:bg-slate-800 text-slate-300 hover:text-white rounded cursor-pointer"
+                        title="Zoom Out"
+                      >
+                        <ZoomOut className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="text-[10px] font-mono font-bold text-amber-300 px-1 select-none min-w-[38px] text-center">
+                        {Math.round(previewZoom * 100)}%
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewZoom((prev) => Math.min(3.0, prev + 0.1))}
+                        className="p-1 hover:bg-slate-800 text-slate-300 hover:text-white rounded cursor-pointer"
+                        title="Zoom In"
+                      >
+                        <ZoomIn className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewZoom(previewFitScale)}
+                        className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-cyan-300 rounded font-semibold transition-colors cursor-pointer"
+                        title="Fit Complete Plan to Screen"
+                      >
+                        Fit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewZoom(1)}
+                        className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 rounded font-semibold transition-colors cursor-pointer"
+                        title="100% 1:1 Scale"
+                      >
+                        100%
+                      </button>
                     </div>
 
-                    {/* Official Cadastral Footer Block */}
-                    <CadastralPlanFooter
-                      config={config}
-                      onUpdateConfig={handleUpdateConfig}
-                      showEditHints={showEditHints}
-                    />
+                    <button
+                      onClick={() => handleResetLabelOffsets()}
+                      className="text-[11px] px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 flex items-center gap-1 cursor-pointer transition-colors"
+                      title="Reset layout shift, pan, and table position to defaults"
+                    >
+                      <RotateCcw className="w-3 h-3" /> Reset
+                    </button>
+                    <button
+                      onClick={() => setShowEditHints(!showEditHints)}
+                      className="text-[11px] underline text-amber-400 hover:text-amber-300 cursor-pointer hidden sm:inline"
+                    >
+                      {showEditHints ? 'Hide Highlights' : 'Highlights'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Scrollable / Zoomable / Pannable Viewport */}
+                <div
+                  ref={previewViewportRef}
+                  onWheel={handlePreviewWheel}
+                  onMouseDown={toolMode === 'pan' ? handleStartPan : undefined}
+                  className={`w-full flex flex-col items-center justify-start overflow-auto relative touch-pan-x touch-pan-y py-2 ${
+                    toolMode === 'pan' ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'
+                  }`}
+                >
+                  {/* Scalable Container with Pan Translation */}
+                  <div
+                    style={{
+                      transform: `translate(${panOffset.x}px, ${panOffset.y}px) scale(${previewZoom})`,
+                      transformOrigin: 'top center',
+                      width: `${paperDim.previewWidthPx}px`,
+                      height: `${paperDim.previewHeightPx}px`,
+                      marginBottom:
+                        previewZoom < 1
+                          ? `${-(paperDim.previewHeightPx * (1 - previewZoom))}px`
+                          : '16px',
+                    }}
+                    className="transition-transform duration-75 print:transform-none print:m-0 flex-shrink-0"
+                  >
+                    {/* Printable Standard Cadastral Plan Sheet Container */}
+                    <div
+                      ref={printRef}
+                      id="cadastral-print-sheet"
+                      data-paper={config.paperSize || 'A4'}
+                      style={{
+                        width: `${paperDim.previewWidthPx}px`,
+                        height: `${paperDim.previewHeightPx}px`,
+                        padding: `${Math.round(24 * scaleFactor)}px`,
+                      }}
+                      className="bg-white text-black font-serif shadow-2xl relative select-none border border-neutral-300 box-border flex flex-col justify-between"
+                    >
+                      {/* 1. Master Outer Border with Crisp 2.5px Neatline & Clean Intersecting Margins */}
+                      <div
+                        style={{
+                          borderWidth: `${Math.max(2, Math.round(2.5 * scaleFactor))}px`,
+                        }}
+                        className="border-black w-full h-full flex flex-col justify-between box-border relative"
+                      >
+                        {/* Header: Title, Client, Scale, Area, Locality/District/Region */}
+                        <CadastralPlanHeader
+                          config={config}
+                          onUpdateConfig={handleUpdateConfig}
+                          showEditHints={showEditHints}
+                          customAreaText={customAreaText}
+                          onUpdateAreaText={setCustomAreaText}
+                          calculatedAreaText={
+                            roadAreaBreakdown.innerRoadAcres > 0
+                              ? `Net Area = ${roadAreaBreakdown.netAcres.toFixed(2)} Acres Or ${roadAreaBreakdown.netHectares.toFixed(2)} Hectares (Gross: ${roadAreaBreakdown.grossAcres.toFixed(2)} Ac | Road: ${roadAreaBreakdown.innerRoadAcres.toFixed(2)} Ac)`
+                              : `Area = ${area.acres.toFixed(2)} Acres Or ${area.hectares.toFixed(2)} Hectares`
+                          }
+                        />
+
+                        {/* Main Cadastral Map Canvas & 4-Line Grid Intersections */}
+                        <div className="relative flex-1 flex flex-col items-center justify-center overflow-visible">
+                          <CadastralMapCanvas
+                            config={config}
+                            showEditHints={showEditHints}
+                            onUpdateConfig={handleUpdateConfig}
+                            onRenameBeacon={handleRenameBeacon}
+                            editingBeaconId={editingBeaconId}
+                            setEditingBeaconId={setEditingBeaconId}
+                            draggingBeaconId={draggingBeaconId}
+                            onLabelMouseDown={handleLabelMouseDown}
+                            onNorthArrowMouseDown={handleNorthArrowMouseDown}
+                            onLayoutMouseDown={handleLayoutMouseDown}
+                            isDraggingLayout={draggingElement === 'layout'}
+                            inquiryMode={inquiryMode}
+                            clickedInquiryPoints={clickedInquiryPoints}
+                            onCanvasClick={handleCanvasClick}
+                            onBeaconClick={handleBeaconClick}
+                            snapSettings={snapSettings}
+                            onUpdateSnapSettings={(updated) => setSnapSettings((prev) => ({ ...prev, ...updated }))}
+                          />
+
+                          {/* Plan Data Table Overlay */}
+                          <CadastralPlanDataTable
+                            config={config}
+                            boundarySchedule={boundarySchedule}
+                            showEditHints={showEditHints}
+                            onRenameBeacon={handleRenameBeacon}
+                            onAddTableColumn={handleAddTableColumn}
+                            onAddTableRow={handleAddTableRow}
+                            onUpdateCustomRowCell={handleUpdateCustomRowCell}
+                            onUpdateTieLineBeacon={handleUpdateTieLineBeacon}
+                            onUpdateTieLineCustomValue={handleUpdateTieLineCustomValue}
+                            onUpdateScheduleCustomValue={handleUpdateScheduleCustomValue}
+                            onTableMouseDown={handleTableMouseDown}
+                          />
+                        </div>
+
+                        {/* Official Cadastral Footer Block */}
+                        <CadastralPlanFooter
+                          config={config}
+                          onUpdateConfig={handleUpdateConfig}
+                          showEditHints={showEditHints}
+                        />
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
+
+              {/* Movable Command Bar (Docked at Bottom if chosen by user) */}
+              {commandBarPosition === 'bottom' && (
+                <CadastralCommandBar
+                  position={commandBarPosition}
+                  isLocked={isCommandBarLocked}
+                  onToggleLock={() => setIsCommandBarLocked((prev) => !prev)}
+                  onChangePosition={(pos) => setCommandBarPosition(pos)}
+                  toolMode={toolMode}
+                  onSelectToolMode={(mode) => setToolMode(mode)}
+                  snapSettings={snapSettings}
+                  onUpdateSnapSettings={(updated) => setSnapSettings((prev) => ({ ...prev, ...updated }))}
+                  isGridLocked={config.isGridLocked || false}
+                  onToggleGridLock={() => handleUpdateConfig({ isGridLocked: !config.isGridLocked })}
+                  isDraggingLayout={draggingElement === 'layout'}
+                  onStartDragLayout={handleLayoutMouseDown}
+                  layoutShiftX={config.layoutShiftX || 0}
+                  layoutShiftY={config.layoutShiftY || 0}
+                  onUpdateLayoutShift={(x, y) => handleUpdateConfig({ layoutShiftX: x, layoutShiftY: y })}
+                  onResetLayoutShift={() => handleUpdateConfig({ layoutShiftX: 0, layoutShiftY: 0 })}
+                />
+              )}
             </div>
+          </div>
 
             {/* INQUIRY & INSPECTION TERMINAL AT BOTTOM */}
             <CadastralInquiryTerminal
@@ -1776,7 +1864,6 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
               onUpdateDatumElevation={setDatumElevation}
             />
           </div>
-        </div>
 
         {/* Modal Bottom Footer Actions */}
         <div className="no-print px-6 py-3.5 bg-slate-950 border-t border-slate-800 flex items-center justify-between flex-shrink-0">
