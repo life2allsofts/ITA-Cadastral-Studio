@@ -2,7 +2,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet';
 import { MapDataset, AppSettings, BasemapStyle, MapPoint, MapLine, DrawToolType } from '../types';
 import { wgs84ToGhanaGrid, ghanaGridToWGS84 } from '../utils/ghanaGrid';
-import { calculateParcelArea } from '../utils/cadastralPlan';
+import {
+  calculateParcelArea,
+  computeGridBoundsForPaperAndScale,
+  getGridIntervalForScale,
+  BeaconEntry,
+} from '../utils/cadastralPlan';
 import {
   Layers,
   Compass,
@@ -531,6 +536,12 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
   const handleClosePolygon = () => {
     if (activeVertices.length < 3) return;
+    setIsClosePolyConfirmOpen(true);
+  };
+
+  // Option 1: Show in Canvas (Plot parcel polygon & corner beacons on GIS map canvas)
+  const handleShowInCanvas = () => {
+    if (activeVertices.length < 3) return;
     const count = (dataset.lines?.length || 0) + 1;
     const nameToUse = drawLabel.trim() || `Polygon #${count}`;
 
@@ -541,24 +552,140 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       finalCoords.push([first[0], first[1]]);
     }
 
+    // Generate corner beacon points for each unique vertex of the polygon
+    const cornerPoints: MapPoint[] = activeVertices.map((v, idx) => {
+      const ghana = wgs84ToGhanaGrid(v[0], v[1]);
+      return {
+        id: `pt_corner_${Date.now()}_${idx + 1}`,
+        name: `SGGA.C3335/26/${idx + 1}`,
+        lat: Math.round(v[0] * 1000000) / 1000000,
+        lon: Math.round(v[1] * 1000000) / 1000000,
+        eastingFt: Math.round(ghana.eastingFt * 100) / 100,
+        northingFt: Math.round(ghana.northingFt * 100) / 100,
+        eastingM: Math.round(ghana.eastingM * 100) / 100,
+        northingM: Math.round(ghana.northingM * 100) / 100,
+        group: 'Parcel Corner Beacons',
+        description: `Corner beacon ${idx + 1} of closed parcel`,
+        timestamp: new Date().toISOString(),
+      };
+    });
+
     const newPoly: MapLine = {
       id: `poly_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       name: nameToUse,
       coordinates: finalCoords,
-      strokeColor: drawColor,
-      strokeWidth: drawWidth,
+      strokeColor: drawColor || '#ec4899',
+      strokeWidth: drawWidth || 3,
       isPolygon: true,
-      fillColor: drawColor,
+      fillColor: drawColor || '#ec4899',
     };
 
     if (onAddLine) {
-      onAddLine(newPoly);
+      onAddLine(newPoly, cornerPoints);
       setAddedLineHistory((prev) => [...prev, newPoly]);
       setUndoneLineStack([]);
-      setLastDrawnNotice(`Closed Polygon "${nameToUse}" (${finalCoords.length - 1} vertices)`);
+      setLastDrawnNotice(`Closed Polygon "${nameToUse}" (${activeVertices.length} corners) shown on canvas`);
     }
     setActiveVertices([]);
     setVertexRedoStack([]);
+    if (onSelectDrawTool) {
+      onSelectDrawTool('none');
+    }
+    setActiveDrawTool('none');
+    setIsClosePolyConfirmOpen(false);
+  };
+
+  // Option 2: Generate Cadastral Plan (Generate parcel, grid lines, values, and boundary schedule according to coordinates of the corners)
+  const handleGenerateCadastralPlan = () => {
+    if (activeVertices.length < 3) return;
+    const count = (dataset.lines?.length || 0) + 1;
+    const nameToUse = drawLabel.trim() || `Cadastral Parcel #${count}`;
+
+    // 1. Convert vertices to standard Cadastral Beacons with Ghana Grid coordinates
+    const cornerBeacons: BeaconEntry[] = activeVertices.map((v, idx) => {
+      const ghana = wgs84ToGhanaGrid(v[0], v[1]);
+      return {
+        id: `beacon_poly_${Date.now()}_${idx + 1}`,
+        name: `SGGA.C3335/26/${idx + 1}`,
+        lat: Math.round(v[0] * 1000000) / 1000000,
+        lon: Math.round(v[1] * 1000000) / 1000000,
+        eastingFt: Math.round(ghana.eastingFt * 100) / 100,
+        northingFt: Math.round(ghana.northingFt * 100) / 100,
+      };
+    });
+
+    // 2. Also register line and corner markers on the canvas dataset so user work is preserved
+    const finalCoords = [...activeVertices];
+    const first = finalCoords[0];
+    const last = finalCoords[finalCoords.length - 1];
+    if (first[0] !== last[0] || first[1] !== last[1]) {
+      finalCoords.push([first[0], first[1]]);
+    }
+
+    const cornerPoints: MapPoint[] = activeVertices.map((v, idx) => {
+      const ghana = wgs84ToGhanaGrid(v[0], v[1]);
+      return {
+        id: `pt_corner_${Date.now()}_${idx + 1}`,
+        name: `SGGA.C3335/26/${idx + 1}`,
+        lat: Math.round(v[0] * 1000000) / 1000000,
+        lon: Math.round(v[1] * 1000000) / 1000000,
+        eastingFt: Math.round(ghana.eastingFt * 100) / 100,
+        northingFt: Math.round(ghana.northingFt * 100) / 100,
+        eastingM: Math.round(ghana.eastingM * 100) / 100,
+        northingM: Math.round(ghana.northingM * 100) / 100,
+        group: 'Cadastral Corner Beacons',
+        description: `Corner beacon ${idx + 1} of parcel`,
+        timestamp: new Date().toISOString(),
+      };
+    });
+
+    const newPoly: MapLine = {
+      id: `poly_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+      name: nameToUse,
+      coordinates: finalCoords,
+      strokeColor: '#ec4899',
+      strokeWidth: 3,
+      isPolygon: true,
+      fillColor: '#ec4899',
+    };
+
+    if (onAddLine) {
+      onAddLine(newPoly, cornerPoints);
+      setAddedLineHistory((prev) => [...prev, newPoly]);
+      setUndoneLineStack([]);
+    }
+
+    // 3. Compute statutory grid bounds and scale interval according to corner coordinates
+    const minE = Math.min(...cornerBeacons.map((b) => b.eastingFt));
+    const maxE = Math.max(...cornerBeacons.map((b) => b.eastingFt));
+    const minN = Math.min(...cornerBeacons.map((b) => b.northingFt));
+    const maxN = Math.max(...cornerBeacons.map((b) => b.northingFt));
+    const span = Math.max(maxE - minE, maxN - minN);
+    const targetScale = span > 5000 ? 10000 : span > 2500 ? 5000 : span > 1000 ? 2500 : 1250;
+    const targetInterval = getGridIntervalForScale(targetScale);
+    const autoGrid = computeGridBoundsForPaperAndScale(cornerBeacons, 'A4', targetScale, targetInterval);
+
+    // 4. Trigger Cadastral Plan Studio with the generated beacons and grid
+    if (onOpenCadastralPlan) {
+      onOpenCadastralPlan({
+        beacons: cornerBeacons,
+        eastingMin: autoGrid.eastingMin,
+        eastingMax: autoGrid.eastingMax,
+        northingMin: autoGrid.northingMin,
+        northingMax: autoGrid.northingMax,
+        gridInterval: targetInterval,
+        paperSize: 'A4',
+        scaleRatio: targetScale,
+      });
+    }
+
+    setLastDrawnNotice(`Generated Cadastral Plan from ${cornerBeacons.length} corner coordinates`);
+    setActiveVertices([]);
+    setVertexRedoStack([]);
+    if (onSelectDrawTool) {
+      onSelectDrawTool('none');
+    }
+    setActiveDrawTool('none');
     setIsClosePolyConfirmOpen(false);
   };
 
@@ -3067,10 +3194,11 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
               <button
                 type="button"
                 onClick={handleClosePolygon}
-                className="px-3 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-500 text-white font-black text-xs shadow-lg flex items-center gap-1 transition-all cursor-pointer animate-pulse ml-auto"
+                className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-pink-600 to-purple-600 hover:from-pink-500 hover:to-purple-500 text-white font-extrabold text-xs shadow-lg flex items-center gap-1.5 transition-all cursor-pointer animate-pulse ml-auto"
+                title="Close shape and choose Show in Canvas or Generate Cadastral Plan"
               >
-                <Check className="w-3.5 h-3.5" />
-                <span>Save Polygon</span>
+                <CheckCircle2 className="w-3.5 h-3.5 text-pink-200" />
+                <span>Close Shape ({activeVertices.length})</span>
               </button>
             )}
 
@@ -3790,45 +3918,128 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         </div>
       )}
 
-      {/* Close Polygon Prompt Modal */}
+      {/* Close Polygon Feature Choice Modal (v3.2.3) */}
       {isClosePolyConfirmOpen && (
-        <div data-export-hide="true" className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-slate-900 border border-purple-500/50 rounded-2xl p-5 max-w-sm w-full shadow-2xl space-y-4 text-slate-100">
-            <div className="flex items-center gap-3">
+        <div data-export-hide="true" className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-slate-900 border border-slate-700/80 rounded-2xl p-5 max-w-lg w-full shadow-2xl space-y-4 text-slate-100 max-h-[90vh] flex flex-col">
+            {/* Header */}
+            <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
               <div className="p-2.5 rounded-xl bg-purple-500/20 text-purple-400 border border-purple-500/30">
                 <Pentagon className="w-6 h-6 animate-pulse" />
               </div>
               <div>
-                <h3 className="font-extrabold text-sm text-white">Close Polygon Feature?</h3>
+                <h3 className="font-extrabold text-base text-white flex items-center gap-2">
+                  <span>Close Polygon Shape</span>
+                  <span className="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-xs font-semibold border border-purple-500/30">
+                    {activeVertices.length} Corners
+                  </span>
+                </h3>
                 <p className="text-xs text-slate-400">
-                  You have placed <span className="text-purple-300 font-bold">{activeVertices.length}</span> vertices. Close and save to dataset?
+                  Select an option to either display this parcel on the canvas or generate an official Cadastral Plan.
                 </p>
               </div>
             </div>
 
-            <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 text-xs font-mono space-y-1">
-              <div className="flex justify-between text-slate-400">
-                <span>Label:</span>
-                <span className="text-purple-300 font-bold">{drawLabel.trim() || `Polygon #${(dataset.lines?.length || 0) + 1}`}</span>
+            {/* Corner Coordinates & Summary */}
+            <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 text-xs space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800/80 text-[11px]">
+                <div className="flex items-center gap-1.5 text-slate-300">
+                  <span className="text-slate-400">Parcel:</span>
+                  <span className="font-bold text-white">{drawLabel.trim() || `Polygon #${(dataset.lines?.length || 0) + 1}`}</span>
+                </div>
+                {measuredArea && (
+                  <div className="flex items-center gap-2 text-cyan-300 font-mono font-bold">
+                    <span>{measuredArea.acres.toFixed(3)} Acres</span>
+                    <span className="text-slate-600">•</span>
+                    <span>{measuredArea.hectares.toFixed(4)} Ha</span>
+                    <span className="text-slate-600">•</span>
+                    <span>{measuredArea.perimeterFt.toLocaleString()} ft Perim</span>
+                  </div>
+                )}
               </div>
-              <div className="flex justify-between text-slate-400">
-                <span>Vertices:</span>
-                <span className="text-cyan-300 font-bold">{activeVertices.length} points</span>
+
+              {/* Corner Coordinates Table Preview */}
+              <div>
+                <div className="text-[10px] uppercase font-bold tracking-wider text-slate-400 mb-1 flex items-center justify-between">
+                  <span>Corner Coordinates (Ghana National Grid):</span>
+                  <span className="text-slate-500 font-mono">{activeVertices.length} Beacons</span>
+                </div>
+                <div className="max-h-28 overflow-y-auto space-y-1 pr-1 font-mono text-[11px]">
+                  {activeVertices.map((v, idx) => {
+                    const ghana = wgs84ToGhanaGrid(v[0], v[1]);
+                    return (
+                      <div
+                        key={idx}
+                        className="flex items-center justify-between px-2 py-1 rounded bg-slate-900 border border-slate-800/80 text-slate-300"
+                      >
+                        <span className="font-bold text-cyan-400">SGGA.C3335/26/{idx + 1}</span>
+                        <div className="flex items-center gap-2 text-[10px] text-slate-400">
+                          <span>E: <strong className="text-slate-200">{ghana.eastingFt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> ft</span>
+                          <span>N: <strong className="text-slate-200">{ghana.northingFt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong> ft</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2">
+            {/* Action Cards: Show in Canvas vs Generate Cadastral Plan */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              {/* Option 1: Show in Canvas */}
               <button
-                onClick={() => setIsClosePolyConfirmOpen(false)}
-                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition-colors cursor-pointer"
+                type="button"
+                onClick={handleShowInCanvas}
+                className="p-3.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 hover:border-cyan-500/50 text-left transition-all group cursor-pointer flex flex-col justify-between"
               >
-                Keep Editing
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2 text-cyan-400 font-bold text-xs">
+                    <Layers className="w-4 h-4 text-cyan-400 group-hover:scale-110 transition-transform" />
+                    <span>Show in Canvas</span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 leading-relaxed">
+                    Close the polygon and plot the parcel boundary with numbered corner beacons directly on the GIS map canvas.
+                  </p>
+                </div>
+                <div className="mt-3 pt-2 border-t border-slate-700/50 flex items-center justify-between text-[11px] font-bold text-cyan-300">
+                  <span>Display on Map</span>
+                  <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
+                </div>
               </button>
+
+              {/* Option 2: Generate Cadastral Plan */}
               <button
-                onClick={handleClosePolygon}
-                className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-500 hover:from-purple-400 hover:to-indigo-400 text-white text-xs font-extrabold shadow-lg transition-all cursor-pointer"
+                type="button"
+                onClick={handleGenerateCadastralPlan}
+                className="p-3.5 rounded-xl bg-gradient-to-br from-purple-950/40 via-indigo-950/40 to-slate-900 hover:from-purple-900/50 hover:to-indigo-900/50 border border-purple-500/50 hover:border-purple-400 text-left transition-all group cursor-pointer flex flex-col justify-between shadow-lg shadow-purple-950/20"
               >
-                Close & Complete
+                <div className="space-y-1.5">
+                  <div className="flex items-center gap-2 text-purple-300 font-extrabold text-xs">
+                    <FileSpreadsheet className="w-4 h-4 text-purple-400 group-hover:scale-110 transition-transform" />
+                    <span>Generate Cadastral Plan</span>
+                  </div>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    Generate the official Cadastral Plan with parcel, statutory grid lines, values, and plan data table matching these corner coordinates.
+                  </p>
+                </div>
+                <div className="mt-3 pt-2 border-t border-purple-800/40 flex items-center justify-between text-[11px] font-extrabold text-purple-200">
+                  <span>Generate Plan & Grid</span>
+                  <Sparkles className="w-3.5 h-3.5 text-purple-300 group-hover:rotate-12 transition-transform" />
+                </div>
+              </button>
+            </div>
+
+            {/* Footer / Cancel */}
+            <div className="flex items-center justify-between pt-2 border-t border-slate-800">
+              <span className="text-[11px] text-slate-500">
+                Ghana Survey & Mapping Division Cadastral Standard
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsClosePolyConfirmOpen(false)}
+                className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Keep Editing Shape
               </button>
             </div>
           </div>

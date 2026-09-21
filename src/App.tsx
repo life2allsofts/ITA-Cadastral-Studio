@@ -16,6 +16,7 @@ import { CadastralPlanModal } from './components/CadastralPlanModal';
 import { CadastralStudioWorkspace } from './components/cad/CadastralStudioWorkspace';
 
 import { MapDataset, AppSettings, SourceFormat, MapPoint, MapLine, DrawToolType } from './types';
+import { BeaconEntry } from './utils/cadastralPlan';
 import { parsePythonCode } from './utils/parsers';
 import { SAMPLE_PYTHON_CODE } from './data/sampleDatasets';
 import { X, ChevronLeft, ChevronRight, Layers, Table, Compass, Code, FileSpreadsheet, MapPin, Globe } from 'lucide-react';
@@ -104,19 +105,38 @@ export default function App() {
     northingMin: number;
     northingMax: number;
   } | null>(() => initialSavedWork?.drawnCadastralBox || null);
+  const [cadastralInitialBeacons, setCadastralInitialBeacons] = useState<BeaconEntry[] | null>(null);
 
   const handleOpenCadastralPlan = (
-    boxOrPaperSize?: { eastingMin: number; eastingMax: number; northingMin: number; northingMax: number } | string,
+    boxOrPaperSize?: any,
     scaleRatio?: number,
     tab?: 'preview' | 'details' | 'grid' | 'table' | 'roads'
   ) => {
-    if (typeof boxOrPaperSize === 'object' && boxOrPaperSize !== null && 'eastingMin' in boxOrPaperSize) {
-      setDrawnCadastralBox(boxOrPaperSize);
+    if (typeof boxOrPaperSize === 'object' && boxOrPaperSize !== null) {
+      if ('beacons' in boxOrPaperSize && Array.isArray(boxOrPaperSize.beacons)) {
+        setCadastralInitialBeacons(boxOrPaperSize.beacons);
+      } else {
+        setCadastralInitialBeacons(null);
+      }
+      if ('eastingMin' in boxOrPaperSize) {
+        setDrawnCadastralBox({
+          eastingMin: boxOrPaperSize.eastingMin,
+          eastingMax: boxOrPaperSize.eastingMax,
+          northingMin: boxOrPaperSize.northingMin,
+          northingMax: boxOrPaperSize.northingMax,
+        });
+      } else {
+        setDrawnCadastralBox(null);
+      }
+      if (boxOrPaperSize.paperSize) setCadastralInitialPaperSize(boxOrPaperSize.paperSize);
+      if (boxOrPaperSize.scaleRatio) setCadastralInitialScaleRatio(boxOrPaperSize.scaleRatio);
     } else if (typeof boxOrPaperSize === 'string') {
+      setCadastralInitialBeacons(null);
       setDrawnCadastralBox(null);
-      setCadastralInitialPaperSize(boxOrPaperSize);
+      setCadastralInitialPaperSize(boxOrPaperSize as any);
       if (scaleRatio) setCadastralInitialScaleRatio(scaleRatio);
     } else {
+      setCadastralInitialBeacons(null);
       setDrawnCadastralBox(null);
     }
     if (tab) {
@@ -630,10 +650,12 @@ export default function App() {
         onClose={() => {
           setIsCadastralPlanOpen(false);
           setDrawnCadastralBox(null);
+          setCadastralInitialBeacons(null);
         }}
         datasetPoints={dataset.points}
         datasetLines={dataset.lines}
         drawnBox={drawnCadastralBox}
+        initialBeacons={cadastralInitialBeacons || undefined}
         initialPaperSize={cadastralInitialPaperSize}
         initialScaleRatio={cadastralInitialScaleRatio}
         initialTab={cadastralInitialTab}

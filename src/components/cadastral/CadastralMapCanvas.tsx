@@ -601,14 +601,14 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           );
         })}
 
-        {/* Draw Parcel Polygon with Standard Edging */}
+        {/* Draw Parcel Polygon with Standard Edging (v3.2.3: No fill by default, toggleable to pink tint) */}
         {config.beacons.length >= 3 && (
           <>
             <polygon
               points={polygonPointsSvg}
-              fill="#fdf2f8"
-              fillOpacity="0.5"
-              stroke="#ec4899"
+              fill={config.fillParcel ? (config.fillColor || '#fdf2f8') : 'none'}
+              fillOpacity={config.fillParcel ? (config.fillOpacity !== undefined ? config.fillOpacity : 0.5) : 0}
+              stroke={config.colorEdge || '#ec4899'}
               strokeWidth={`${4 * scaleFactor}`}
               strokeLinejoin="round"
             />

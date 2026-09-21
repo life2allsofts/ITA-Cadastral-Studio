@@ -35,6 +35,7 @@ import {
   Eye,
   EyeOff,
   Route,
+  Paintbrush,
 } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import { MapPoint, MapLine, MapDataset } from '../types';
@@ -93,6 +94,7 @@ interface CadastralPlanModalProps {
     northingMin: number;
     northingMax: number;
   } | null;
+  initialBeacons?: BeaconEntry[];
   initialPaperSize?: CadastralPaperSize;
   initialScaleRatio?: number;
   initialTab?: 'preview' | 'details' | 'grid' | 'table' | 'roads';
@@ -114,6 +116,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   datasetPoints,
   datasetLines,
   drawnBox,
+  initialBeacons: propInitialBeacons,
   initialPaperSize,
   initialScaleRatio,
   initialTab,
@@ -390,7 +393,9 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   const [config, setConfig] = useState<CadastralPlanConfig>(() => {
     let initialBeacons: BeaconEntry[] = [];
 
-    if (datasetPoints && datasetPoints.length >= 3) {
+    if (propInitialBeacons && propInitialBeacons.length >= 3) {
+      initialBeacons = propInitialBeacons;
+    } else if (datasetPoints && datasetPoints.length >= 3) {
       initialBeacons = datasetPoints.map((p, idx) => {
         const ghana = p.eastingFt && p.northingFt ? { eastingFt: p.eastingFt, northingFt: p.northingFt } : wgs84ToGhanaGrid(p.lat, p.lon);
         return {
@@ -472,6 +477,9 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       directorOfSurveysName: saved?.directorOfSurveysName || 'KWAME ASAMOAH OWUSU',
       referenceMeridian: saved?.referenceMeridian || 'Meridian 1° West.\nNational Grid.',
       colorEdge: saved?.colorEdge || '#ec4899', // Pink
+      fillParcel: saved?.fillParcel ?? false, // v3.2.3: No fill by default; user selectable fill or no fill
+      fillColor: saved?.fillColor || '#fdf2f8',
+      fillOpacity: saved?.fillOpacity ?? 0.5,
       eastingMin: gridBox.eastingMin,
       eastingMax: gridBox.eastingMax,
       northingMin: gridBox.northingMin,
@@ -511,7 +519,39 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     if (!hasInitializedOpenRef.current) {
       hasInitializedOpenRef.current = true;
 
-      if (drawnBox) {
+      if (propInitialBeacons && propInitialBeacons.length >= 3) {
+        const targetPaper = initialPaperSize || config.paperSize || 'A4';
+        const targetScale = initialScaleRatio || config.scaleRatio || 2500;
+        const targetInterval = getGridIntervalForScale(targetScale);
+        const autoGrid = drawnBox || computeGridBoundsForPaperAndScale(
+          propInitialBeacons,
+          targetPaper,
+          targetScale,
+          targetInterval
+        );
+
+        const tieLines = [...(config.tieLines || [])];
+        if (tieLines.length > 0) {
+          tieLines[0] = {
+            ...tieLines[0],
+            beaconTo: propInitialBeacons[0].name,
+          };
+        }
+
+        setConfig((prev) => ({
+          ...prev,
+          paperSize: targetPaper,
+          scaleRatio: targetScale,
+          scaleText: `Scale 1 : ${targetScale.toLocaleString()}`,
+          gridInterval: targetInterval,
+          beacons: propInitialBeacons,
+          tieLines: tieLines.length > 0 ? tieLines : prev.tieLines,
+          eastingMin: autoGrid.eastingMin,
+          eastingMax: autoGrid.eastingMax,
+          northingMin: autoGrid.northingMin,
+          northingMax: autoGrid.northingMax,
+        }));
+      } else if (drawnBox) {
         setConfig((prev) => ({
           ...prev,
           eastingMin: drawnBox.eastingMin,
@@ -598,7 +638,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         }));
       }
     }
-  }, [isOpen, drawnBox, datasetPoints, initialPaperSize, initialScaleRatio]);
+  }, [isOpen, drawnBox, datasetPoints, propInitialBeacons, initialPaperSize, initialScaleRatio]);
 
   const area = calculateParcelArea(config.beacons);
   const roadAreaBreakdown = useMemo(
@@ -1661,6 +1701,21 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                     >
                       {config.showGridValues ? <Eye className="w-3 h-3 text-cyan-400" /> : <EyeOff className="w-3 h-3 text-slate-500" />}
                       <span>Values: {config.showGridValues ? 'ON' : 'OFF'}</span>
+                    </button>
+
+                    {/* Parcel Fill Option (v3.2.3: default No Fill, user selectable) */}
+                    <button
+                      type="button"
+                      onClick={() => handleUpdateConfig({ fillParcel: !config.fillParcel })}
+                      className={`px-2 py-1 text-[11px] rounded-lg flex items-center gap-1 font-semibold transition-all cursor-pointer border ${
+                        config.fillParcel
+                          ? 'bg-pink-500/20 text-pink-300 border-pink-500/40 hover:bg-pink-500/30'
+                          : 'bg-slate-900 text-slate-400 border-slate-700 hover:text-slate-200'
+                      }`}
+                      title={config.fillParcel ? 'Parcel Interior: Filled with Pink Tint (Click for No Fill)' : 'Parcel Interior: No Fill / Transparent (Default, Click to Fill)'}
+                    >
+                      <Paintbrush className="w-3 h-3 text-pink-400" />
+                      <span>Parcel Fill: {config.fillParcel ? 'Fill (Pink)' : 'No Fill'}</span>
                     </button>
                   </div>
 

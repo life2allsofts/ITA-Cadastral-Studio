@@ -1,5 +1,5 @@
 /**
- * MapForge Cadastral Plan DXF / DWG Export Generator (v3.2.2)
+ * MapForge Cadastral Plan DXF / DWG Export Generator (v3.2.3)
  * Generates standard AutoCAD ASCII DXF (AC1009 / R12-2000) representing
  * the complete Cadastral Plan Sheet layout exactly as seen in the print/PDF canvas:
  *   - Master Sheet Border & Margin Neatlines (A4 to A0)
@@ -9,7 +9,7 @@
  *   - Vector North Arrow
  *   - Coordinate Schedule Data Table (Vector grid lines, headers, rows)
  *   - 3-Column Statutory Surveyor Certification Footer
- *   - Conditional Grid Lines & Coordinate Values (Layered, hidden by default as per v3.2.2)
+ *   - Conditional Grid Lines & Coordinate Values (Layered, hidden by default as per v3.2.3)
  */
 
 import {

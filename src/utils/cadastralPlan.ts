@@ -129,6 +129,11 @@ export interface CadastralPlanConfig {
   referenceMeridian: string; // "Meridian 1° West.\nNational Grid."
   colorEdge: string; // "#ec4899" (Pink)
 
+  // Parcel Interior Fill (v3.2.3: No fill by default, user selectable fill or no fill)
+  fillParcel?: boolean; // false by default (no fill)
+  fillColor?: string; // default: '#fdf2f8' (pink tint)
+  fillOpacity?: number; // default: 0.5
+
   // 4 Grid Lines (Easting Min/Max, Northing Min/Max)
   eastingMin: number; // e.g. 1311000
   eastingMax: number; // e.g. 1312000

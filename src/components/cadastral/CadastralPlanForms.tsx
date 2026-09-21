@@ -24,6 +24,7 @@ import {
   Eye,
   EyeOff,
   Grid,
+  Paintbrush,
 } from 'lucide-react';
 import {
   CadastralPlanConfig,
@@ -134,6 +135,47 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
               onChange={(e) => onUpdateConfig({ legendDescription: e.target.value })}
               className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 italic focus:outline-none focus:border-amber-500"
             />
+          </div>
+
+          {/* Parcel Interior Fill Option (v3.2.3: default No Fill) */}
+          <div className="p-3 bg-slate-950/80 rounded-xl border border-slate-800 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                <Paintbrush className="w-3.5 h-3.5 text-pink-400" />
+                Parcel Interior Fill
+              </span>
+              <span className="text-[10px] font-mono text-slate-400">
+                {config.fillParcel ? 'Fill: Pink Tint' : 'No Fill (Default)'}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => onUpdateConfig({ fillParcel: false })}
+                className={`py-1.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer border flex items-center justify-center gap-1.5 ${
+                  !config.fillParcel
+                    ? 'bg-slate-800 text-white border-cyan-500/60 shadow-sm'
+                    : 'bg-slate-900/60 text-slate-400 border-slate-800 hover:text-slate-200'
+                }`}
+              >
+                <span>No Fill (Standard)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onUpdateConfig({ fillParcel: true })}
+                className={`py-1.5 px-3 rounded-lg text-xs font-bold transition-all cursor-pointer border flex items-center justify-center gap-1.5 ${
+                  config.fillParcel
+                    ? 'bg-pink-500/20 text-pink-300 border-pink-500/60 shadow-sm'
+                    : 'bg-slate-900/60 text-slate-400 border-slate-800 hover:text-slate-200'
+                }`}
+              >
+                <div className="w-2.5 h-2.5 rounded-full bg-pink-400" />
+                <span>Fill (Pink Tint)</span>
+              </button>
+            </div>
+            <p className="text-[10px] text-slate-500">
+              Statutory Cadastral Plans default to No Fill (transparent sheet interior) with standard pink perimeter edging.
+            </p>
           </div>
         </div>
 
