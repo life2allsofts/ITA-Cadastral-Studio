@@ -40,6 +40,7 @@ import {
 import { toPng } from 'html-to-image';
 import { MapPoint, MapLine, MapDataset } from '../types';
 import { downloadCadastralDXF, downloadCadastralDWG } from '../utils/cadastralDxf';
+import { CadExportModal } from './cadastral/CadExportModal';
 import { autoSaveCadastralConfig, loadSavedCadastralConfig } from '../utils/autoSaveManager';
 import {
   CadastralPlanConfig,
@@ -156,8 +157,9 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   const [isTerminalMinimized, setIsTerminalMinimized] = useState(false);
   const [datumElevation, setDatumElevation] = useState<number>(0);
 
-  // AutoCAD DXF / DWG Export Info Dialog State (v3.1.9)
+  // AutoCAD DXF / DWG Selective Export Modal State (v3.2.4)
   const [showCadExportModal, setShowCadExportModal] = useState(false);
+  const [cadExportFormat, setCadExportFormat] = useState<'dxf' | 'dwg'>('dxf');
 
   // Preview Canvas Zoom & Mobile View Fit State (v3.1.5)
   const [previewZoom, setPreviewZoom] = useState<number>(1);
@@ -1321,25 +1323,13 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   };
 
   const handleExportDXF = () => {
-    try {
-      const filename = downloadCadastralDXF(config, area, boundarySchedule);
-      setExportNotice(`AutoCAD DXF exported: ${filename}`);
-      setTimeout(() => setExportNotice(null), 4000);
-    } catch (err) {
-      console.error('DXF export error:', err);
-      setExportNotice('Failed to generate DXF file.');
-    }
+    setCadExportFormat('dxf');
+    setShowCadExportModal(true);
   };
 
   const handleExportDWG = () => {
-    try {
-      const filename = downloadCadastralDWG(config, area, boundarySchedule);
-      setExportNotice(`AutoCAD Drawing (DWG Interoperability) exported: ${filename}`);
-      setTimeout(() => setExportNotice(null), 4000);
-    } catch (err) {
-      console.error('DWG export error:', err);
-      setExportNotice('Failed to generate DWG/DXF file.');
-    }
+    setCadExportFormat('dwg');
+    setShowCadExportModal(true);
   };
 
   if (!isOpen) return null;
@@ -2183,6 +2173,20 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
           </div>
         </div>
       )}
+
+      {/* AutoCAD DXF / DWG Selective Export Modal (v3.2.4) */}
+      <CadExportModal
+        isOpen={showCadExportModal}
+        onClose={() => setShowCadExportModal(false)}
+        config={config}
+        areaStats={area}
+        boundarySchedule={boundarySchedule}
+        initialFormat={cadExportFormat}
+        onExportSuccess={(msg) => {
+          setExportNotice(msg);
+          setTimeout(() => setExportNotice(null), 4000);
+        }}
+      />
     </div>
   );
 };

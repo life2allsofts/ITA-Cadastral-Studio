@@ -2,9 +2,14 @@ import { CadProject, CadBeacon, CadLine, CadParcel, CadAnnotation } from '../typ
 import { calculateBearingAndDistance } from './cadastralPlan';
 
 /**
- * Generate standard AutoCAD ASCII DXF string from a CadProject in Ghana Grid EPSG:2136 coordinates
+ * Generate standard AutoCAD ASCII DXF string from a CadProject in Ghana Grid EPSG:2136 coordinates.
+ * In v3.2.4, control stations and tie lines are excluded by default to keep drawing extents tight.
  */
-export function exportProjectToDXF(project: CadProject): string {
+export function exportProjectToDXF(
+  project: CadProject,
+  options?: { includeControlPoints?: boolean }
+): string {
+  const includeControl = options?.includeControlPoints ?? false;
   const lines: string[] = [];
 
   // DXF Header
@@ -39,7 +44,11 @@ export function exportProjectToDXF(project: CadProject): string {
   lines.push('0', 'SECTION', '2', 'ENTITIES');
 
   // 1. Export Beacons as POINT & TEXT
-  project.beacons.forEach((b) => {
+  const exportedBeacons = includeControl
+    ? project.beacons
+    : project.beacons.filter((b) => !b.isControl && b.beaconType !== 'control_station');
+
+  exportedBeacons.forEach((b) => {
     // Point entity
     lines.push('0', 'POINT');
     lines.push('8', 'BEACONS');
@@ -101,7 +110,11 @@ export function exportProjectToDXF(project: CadProject): string {
   });
 
   // 3. Export standalone Lines
-  project.lines.forEach((line) => {
+  const exportedLines = includeControl
+    ? project.lines
+    : project.lines.filter((l) => l.lineType !== 'tie_line');
+
+  exportedLines.forEach((line) => {
     lines.push('0', 'LINE');
     lines.push('8', line.lineType === 'offset_setback' ? 'SETBACKS_BUFFERS' : 'SURVEY_BOUNDARY');
     lines.push('10', line.startEasting.toFixed(3));

@@ -1,5 +1,5 @@
 /**
- * MapForge v3.2.3 - Auto-Save & Session Recovery Service
+ * MapForge v3.2.4 - Auto-Save & Session Recovery Service
  * Automatically persists user work to localStorage and provides safe recovery
  * so accidental browser refreshes never cause data loss.
  */
@@ -61,7 +61,7 @@ export function autoSaveWork(data: Partial<MapForgeAutoSaveData>, immediate: boo
     try {
       const existing: Partial<MapForgeAutoSaveData> = loadSavedWork() || {};
       const updated: MapForgeAutoSaveData = {
-        version: '3.2.3',
+        version: '3.2.4',
         timestamp: new Date().toISOString(),
         appMode: data.appMode ?? existing.appMode ?? 'gis',
         dataset: data.dataset ?? existing.dataset ?? {
