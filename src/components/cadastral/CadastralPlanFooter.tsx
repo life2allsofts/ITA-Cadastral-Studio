@@ -259,38 +259,47 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
           </div>
         </div>
 
-        {/* Column 2: Approved Seal Official Stamping Box (Clean, empty, expanded to the right) */}
+        {/* Column 2: Approved Seal Official Stamping Box */}
         <div
           style={{
             width: `${columnWidths[1]}%`,
             borderRightWidth: `${borderThick}px`,
             padding: `${Math.round(8 * sf)}px`,
           }}
-          className="border-black flex flex-col items-center justify-center relative select-none"
+          className="border-black flex flex-col justify-between relative select-none overflow-hidden"
         >
-          {config.approvedSealText ? (
-            <div
-              style={{ fontSize: `${Math.round(9 * sf)}px` }}
-              className="font-serif text-neutral-800 text-center"
-            >
-              <InlineText
-                value={config.approvedSealText}
-                onChange={(val) => onUpdateConfig({ approvedSealText: val })}
-                isEditingGlobal={showEditHints}
-              />
-            </div>
-          ) : (
-            <div className="w-full h-full flex items-center justify-center">
-              {showEditHints && (
-                <span
-                  style={{ fontSize: `${Math.round(8 * sf)}px` }}
-                  className="no-print text-neutral-300 italic font-mono select-none"
-                >
-                  (Approved Seal Area - Clean for Official Stamping)
-                </span>
-              )}
-            </div>
-          )}
+          {/* Top Header: APPROVED SEAL */}
+          <div
+            style={{
+              fontSize: `${Math.round(9.5 * sf)}px`,
+              paddingBottom: `${Math.round(4 * sf)}px`,
+              borderBottomWidth: `${Math.max(1, Math.round(1 * sf))}px`,
+            }}
+            className="font-black uppercase tracking-wider text-neutral-900 border-black text-center"
+          >
+            <InlineText
+              value={config.approvedSealTitle || 'APPROVED SEAL'}
+              onChange={(val) => onUpdateConfig({ approvedSealTitle: val })}
+              className="font-black"
+              isEditingGlobal={showEditHints}
+            />
+          </div>
+
+          {/* Stamp area: Empty per statutory standard for physical Lands Commission seal stamp */}
+          <div className="flex-1 flex flex-col items-center justify-center py-1">
+            {config.approvedSealText ? (
+              <div
+                style={{ fontSize: `${Math.round(9 * sf)}px` }}
+                className="font-serif text-neutral-800 text-center"
+              >
+                <InlineText
+                  value={config.approvedSealText}
+                  onChange={(val) => onUpdateConfig({ approvedSealText: val })}
+                  isEditingGlobal={showEditHints}
+                />
+              </div>
+            ) : null}
+          </div>
 
           {/* Interactive Resize Handle between Col 2 & Col 3 (Hidden in Print) */}
           <div
@@ -304,7 +313,7 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
           </div>
         </div>
 
-        {/* Column 3: Regional Surveyor Endorsement & Approval Block */}
+        {/* Column 3: APPROVED BY, Regional Surveyor, for Director of surveys, GAR */}
         <div
           style={{
             width: `${columnWidths[2]}%`,
@@ -312,7 +321,7 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
           }}
           className="flex flex-col justify-between relative overflow-hidden"
         >
-          {/* Top Approval Header (Fully Editable) */}
+          {/* Top Approval Header: APPROVED BY */}
           <div
             style={{
               fontSize: `${Math.round(9.5 * sf)}px`,
@@ -322,15 +331,15 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
             className="font-black uppercase tracking-wider text-neutral-900 border-black text-center"
           >
             <InlineText
-              value={config.approvedHeaderText || 'APPROVED'}
+              value={config.approvedHeaderText || 'APPROVED BY'}
               onChange={(val) => onUpdateConfig({ approvedHeaderText: val })}
               className="font-black"
               isEditingGlobal={showEditHints}
             />
           </div>
 
-          {/* Approval Signature Line & Position Subtitle (Fully Editable) */}
-          <div style={{ paddingTop: `${Math.round(12 * sf)}px` }} className="flex flex-col items-center text-center">
+          {/* Approval Signature Line & Subtitle Hierarchy */}
+          <div style={{ paddingTop: `${Math.round(8 * sf)}px` }} className="flex flex-col items-center text-center">
             <div
               style={{ fontSize: `${Math.round(10 * sf)}px` }}
               className="font-mono text-neutral-800 w-full text-center"
@@ -344,31 +353,39 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
             </div>
             <div
               style={{
-                fontSize: `${Math.round(8.5 * sf)}px`,
+                fontSize: `${Math.round(9 * sf)}px`,
                 marginTop: `${Math.round(2 * sf)}px`,
               }}
-              className="font-bold uppercase tracking-wider text-neutral-900"
+              className="font-bold text-neutral-900"
             >
               <InlineText
-                value={config.forDirectorTitle || 'FOR: DIRECTOR OF SURVEYS'}
-                onChange={(val) => onUpdateConfig({ forDirectorTitle: val })}
-                className="font-bold"
+                value={config.regionalSurveyorTitle || 'Regional Surveyor,'}
+                onChange={(val) => onUpdateConfig({ regionalSurveyorTitle: val })}
+                className="font-bold mr-1"
                 isEditingGlobal={showEditHints}
               />
             </div>
             <div
               style={{
-                fontSize: `${Math.round(9 * sf)}px`,
-                marginTop: `${Math.round(2 * sf)}px`,
+                fontSize: `${Math.round(8.5 * sf)}px`,
+                marginTop: `${Math.round(1 * sf)}px`,
               }}
-              className="font-semibold text-neutral-800"
+              className="font-semibold uppercase tracking-wider text-neutral-800"
             >
               <InlineText
-                value={config.regionalSurveyorTitle || 'Regional Surveyor,'}
-                onChange={(val) => onUpdateConfig({ regionalSurveyorTitle: val })}
-                className="font-semibold mr-1"
+                value={config.forDirectorTitle || 'for Director of Surveys'}
+                onChange={(val) => onUpdateConfig({ forDirectorTitle: val })}
+                className="font-semibold"
                 isEditingGlobal={showEditHints}
               />
+            </div>
+            <div
+              style={{
+                fontSize: `${Math.round(9.5 * sf)}px`,
+                marginTop: `${Math.round(2 * sf)}px`,
+              }}
+              className="font-black font-mono tracking-wider underline text-neutral-950"
+            >
               <span className="font-bold underline">
                 <InlineText
                   value={config.regionalSurveyorCode || 'GAR'}

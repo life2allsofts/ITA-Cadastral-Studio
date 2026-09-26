@@ -25,6 +25,8 @@ import {
 import {
   CadastralAreaStats,
   CadastralDxfExportOptions,
+  CadTablePlacement,
+  CadNorthArrowPlacement,
   downloadCadastralDXF,
   downloadCadastralDWG
 } from '../../utils/cadastralDxf';
@@ -50,12 +52,12 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
 }) => {
   const [format, setFormat] = useState<'dxf' | 'dwg'>(initialFormat);
 
-  // Export selection options (v3.2.4: Control points unchecked by default!)
+  // Export selection options (v3.2.4: Control points & edge bearings unchecked by default!)
   const [includeLayoutBorder, setIncludeLayoutBorder] = useState(true);
   const [includeHeader, setIncludeHeader] = useState(true);
   const [includeParcelBoundary, setIncludeParcelBoundary] = useState(true);
   const [includeBeacons, setIncludeBeacons] = useState(true);
-  const [includeBearingsDistances, setIncludeBearingsDistances] = useState(true);
+  const [includeBearingsDistances, setIncludeBearingsDistances] = useState(false); // False by default per standard cadastral format!
   const [includeDataTable, setIncludeDataTable] = useState(true);
   const [includeNorthArrow, setIncludeNorthArrow] = useState(true);
   const [includeFooter, setIncludeFooter] = useState(true);
@@ -63,6 +65,10 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
   const [includeGridLines, setIncludeGridLines] = useState(false);
   const [includeGridLabels, setIncludeGridLabels] = useState(false);
   const [includeControlPoints, setIncludeControlPoints] = useState(false); // Unchecked by default!
+
+  // Table & North Arrow placement customization (v3.2.4)
+  const [tablePlacement, setTablePlacement] = useState<CadTablePlacement>('top');
+  const [northArrowPlacement, setNorthArrowPlacement] = useState<CadNorthArrowPlacement>('top_right');
 
   // Custom Filename
   const defaultBaseName = `Cadastral_Plan_${(config.locality || 'Site').replace(/[^a-zA-Z0-9_-]/g, '_')}_EPSG2136`;
@@ -94,7 +100,7 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
       setIncludeHeader(false);
       setIncludeParcelBoundary(true);
       setIncludeBeacons(true);
-      setIncludeBearingsDistances(true);
+      setIncludeBearingsDistances(false); // False by default; bearings & distances are in the schedule
       setIncludeDataTable(false);
       setIncludeNorthArrow(false);
       setIncludeFooter(false);
@@ -107,7 +113,7 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
       setIncludeHeader(true);
       setIncludeParcelBoundary(true);
       setIncludeBeacons(true);
-      setIncludeBearingsDistances(true);
+      setIncludeBearingsDistances(false); // False by default per statutory plan format
       setIncludeDataTable(true);
       setIncludeNorthArrow(true);
       setIncludeFooter(true);
@@ -120,7 +126,7 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
       setIncludeHeader(true);
       setIncludeParcelBoundary(true);
       setIncludeBeacons(true);
-      setIncludeBearingsDistances(true);
+      setIncludeBearingsDistances(false);
       setIncludeDataTable(true);
       setIncludeNorthArrow(true);
       setIncludeFooter(true);
@@ -155,6 +161,8 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
       includeGridLabels,
       includeControlPoints,
       format,
+      tablePlacement,
+      northArrowPlacement,
     };
 
     try {
@@ -375,14 +383,19 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
                   <span>Corner Beacons & Name Labels</span>
                 </label>
 
-                <label className="flex items-center gap-2.5 text-xs text-slate-200 cursor-pointer select-none hover:text-slate-100">
-                  <input
-                    type="checkbox"
-                    checked={includeBearingsDistances}
-                    onChange={(e) => setIncludeBearingsDistances(e.target.checked)}
-                    className="rounded border-slate-700 text-cyan-500 focus:ring-0 focus:ring-offset-0 bg-slate-800 w-4 h-4"
-                  />
-                  <span>Bearings & Distances on Edges</span>
+                <label className="flex items-center justify-between text-xs text-slate-200 cursor-pointer select-none hover:text-slate-100">
+                  <div className="flex items-center gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={includeBearingsDistances}
+                      onChange={(e) => setIncludeBearingsDistances(e.target.checked)}
+                      className="rounded border-slate-700 text-cyan-500 focus:ring-0 focus:ring-offset-0 bg-slate-800 w-4 h-4"
+                    />
+                    <span>Parcel Edge Bearings & Distances</span>
+                  </div>
+                  <span className="text-[10px] text-slate-400 font-mono">
+                    {includeBearingsDistances ? 'Active on Edge' : 'Off (Standard: in Plan Data Table)'}
+                  </span>
                 </label>
 
                 <label className="flex items-center gap-2.5 text-xs text-slate-200 cursor-pointer select-none hover:text-slate-100">
@@ -453,6 +466,81 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
                   />
                   <span>Vector North Arrow</span>
                 </label>
+
+                {/* Placement controls for Plan Data Table & North Arrow */}
+                {(includeDataTable || includeNorthArrow) && (
+                  <div className="col-span-1 sm:col-span-2 pt-2 border-t border-slate-800/80 space-y-2.5">
+                    {includeDataTable && (
+                      <div className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs">
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="font-bold text-slate-200 flex items-center gap-1.5">
+                            <Table className="w-3.5 h-3.5 text-cyan-400" />
+                            Plan Data Table Placement
+                          </span>
+                          <span className="text-[10px] text-cyan-400 font-medium">Spacious & No Text Overlap</span>
+                        </div>
+                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                          {[
+                            { id: 'top', label: 'Top (Default)' },
+                            { id: 'bottom', label: 'Bottom' },
+                            { id: 'top_right', label: 'Top-Right' },
+                            { id: 'top_left', label: 'Top-Left' },
+                            { id: 'bottom_right', label: 'Btm-Right' },
+                            { id: 'bottom_left', label: 'Btm-Left' },
+                          ].map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setTablePlacement(opt.id as CadTablePlacement)}
+                              className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all text-center ${
+                                tablePlacement === opt.id
+                                  ? 'bg-cyan-500 text-slate-950 font-bold shadow-sm'
+                                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700/80 hover:text-white border border-slate-700/60'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                        <p className="text-[10px] text-slate-400 mt-1.5 leading-tight">
+                          Positioned cleanly relative to the 4 corner grid lines with proportional columns to prevent merging.
+                        </p>
+                      </div>
+                    )}
+
+                    {includeNorthArrow && (
+                      <div className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs">
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="font-bold text-slate-200 flex items-center gap-1.5">
+                            <Compass className="w-3.5 h-3.5 text-amber-400" />
+                            Vector North Arrow Placement
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                          {[
+                            { id: 'top_right', label: 'Top-Right (Std)' },
+                            { id: 'top_left', label: 'Top-Left' },
+                            { id: 'bottom_right', label: 'Bottom-Right' },
+                            { id: 'bottom_left', label: 'Bottom-Left' },
+                          ].map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setNorthArrowPlacement(opt.id as CadNorthArrowPlacement)}
+                              className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all text-center ${
+                                northArrowPlacement === opt.id
+                                  ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
+                                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700/80 hover:text-white border border-slate-700/60'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 

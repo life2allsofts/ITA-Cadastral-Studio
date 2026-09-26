@@ -178,8 +178,9 @@ export interface CadastralPlanConfig {
   surveyorSignLine?: string; // "..................................................."
   surveyorDateLabel?: string; // "DATE."
   surveyorLicenseLabel?: string; // "LICENSED SURVEYOR NO."
+  approvedSealTitle?: string; // "APPROVED SEAL"
   approvedSealText?: string; // default empty
-  approvedHeaderText?: string; // "APPROVED"
+  approvedHeaderText?: string; // "APPROVED BY"
   regionalSignLine?: string; // "..................................................."
   forDirectorTitle?: string; // "FOR: DIRECTOR OF SURVEYS"
   regionalSurveyorTitle?: string; // "Regional Surveyor,"

@@ -381,8 +381,8 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
         </div>
       </div>
 
-      {/* Header in Print Mode */}
-      <div className="hidden print:block text-[8px] font-bold font-serif text-center uppercase tracking-wider border-b border-black pb-0.5 mb-1">
+      {/* Header in Both Interactive Canvas and Print Mode */}
+      <div className="text-[9px] font-bold font-serif text-center uppercase tracking-widest border-b-2 border-black pb-1 mb-0.5 text-neutral-900 bg-neutral-100/90 select-none">
         PLAN DATA
       </div>
 
@@ -393,28 +393,30 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
       >
         <thead>
           <tr className="border-b border-black bg-neutral-100/90 text-neutral-900">
-            <th className="border-r border-black font-bold" style={{ padding: fontSizeStyle.padding, textAlign: 'left' }}>
+            <th className="border-r border-black font-bold text-center" style={{ padding: fontSizeStyle.padding }}>
               <InlineText value="BEACON FROM" onChange={() => {}} isEditingGlobal={showEditHints} />
             </th>
-            <th className="border-r border-black font-bold" style={{ padding: fontSizeStyle.padding, textAlign: 'right' }}>
-              <InlineText value="NORTHINGS (X) (FEET)" onChange={() => {}} isEditingGlobal={showEditHints} />
+            <th className="border-r border-black font-bold text-center" style={{ padding: fontSizeStyle.padding }}>
+              <div>NORTHINGS (X)</div>
+              <div className="text-[0.85em] font-normal leading-tight">(FEET)</div>
             </th>
-            <th className="border-r border-black font-bold" style={{ padding: fontSizeStyle.padding, textAlign: 'right' }}>
-              <InlineText value="EASTINGS (Y) (FEET)" onChange={() => {}} isEditingGlobal={showEditHints} />
+            <th className="border-r border-black font-bold text-center" style={{ padding: fontSizeStyle.padding }}>
+              <div>EASTINGS (Y)</div>
+              <div className="text-[0.85em] font-normal leading-tight">(FEET)</div>
             </th>
-            <th className="border-r border-black font-bold" style={{ padding: fontSizeStyle.padding, textAlign: 'center' }}>
-              <InlineText
-                value={bearingFormat === 'dm' ? "BEARING DEG. MIN." : "BEARING DEG. MIN. SEC."}
-                onChange={() => {}}
-                isEditingGlobal={showEditHints}
-              />
+            <th className="border-r border-black font-bold text-center" style={{ padding: fontSizeStyle.padding }}>
+              <div>BEARING DEG.</div>
+              <div className="text-[0.85em] font-normal leading-tight">
+                {bearingFormat === 'dm' ? "MIN." : "MIN. SEC."}
+              </div>
             </th>
-            <th className="border-r border-black font-bold" style={{ padding: fontSizeStyle.padding, textAlign: 'right' }}>
-              <InlineText value="DISTANCE (FEET)" onChange={() => {}} isEditingGlobal={showEditHints} />
+            <th className="border-r border-black font-bold text-center" style={{ padding: fontSizeStyle.padding }}>
+              <div>DISTANCE</div>
+              <div className="text-[0.85em] font-normal leading-tight">(FEET)</div>
             </th>
             <th
-              className={`font-bold ${customColsCount > 0 ? 'border-r border-black' : ''}`}
-              style={{ padding: fontSizeStyle.padding, textAlign: 'right' }}
+              className={`font-bold text-center ${customColsCount > 0 ? 'border-r border-black' : ''}`}
+              style={{ padding: fontSizeStyle.padding }}
             >
               <InlineText value="BEACON TO" onChange={() => {}} isEditingGlobal={showEditHints} />
             </th>
