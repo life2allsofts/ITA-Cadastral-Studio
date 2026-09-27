@@ -17,14 +17,14 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const [resizingDivider, setResizingDivider] = useState<1 | 2 | null>(null);
   const [dragStartX, setDragStartX] = useState<number>(0);
-  const [initialWidths, setInitialWidths] = useState<[number, number, number]>([38, 36, 26]);
+  const [initialWidths, setInitialWidths] = useState<[number, number, number]>([56, 18, 26]);
 
   const sf = getPaperScaleRatio(config.paperSize);
   const borderThick = Math.max(2, Math.round(2.5 * sf));
 
-  // Current column widths (percentages: Column 1, Column 2 (Approved Seal), Column 3)
-  // Default has Column 2 expanded to the right: [38, 36, 26]
-  const columnWidths: [number, number, number] = config.footerColumnWidths || [38, 36, 26];
+  // Current column widths (percentages: Column 1 Surveyor, Column 2 Approved Seal, Column 3 Regional Approval)
+  // Default Statutory division: Surveyor 56%, APPROVED SEAL 18%, APPROVED BY 26%
+  const columnWidths: [number, number, number] = config.footerColumnWidths || [56, 18, 26];
 
   const handleStartResize = (dividerIndex: 1 | 2, e: React.MouseEvent) => {
     e.preventDefault();
@@ -50,12 +50,12 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
         let newW2 = Math.round(initialWidths[1] - deltaPercent);
         const w3 = initialWidths[2];
 
-        // Boundaries: col1 min 18%, col2 min 18%
+        // Boundaries: col1 min 18%, col2 min 12%
         if (newW1 < 18) {
           newW1 = 18;
           newW2 = 100 - newW1 - w3;
-        } else if (newW2 < 18) {
-          newW2 = 18;
+        } else if (newW2 < 12) {
+          newW2 = 12;
           newW1 = 100 - newW2 - w3;
         }
 
@@ -66,12 +66,12 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
         let newW2 = Math.round(initialWidths[1] + deltaPercent);
         let newW3 = Math.round(initialWidths[2] - deltaPercent);
 
-        // Boundaries: col2 min 18%, col3 min 18%
-        if (newW2 < 18) {
-          newW2 = 18;
+        // Boundaries: col2 min 12%, col3 min 16%
+        if (newW2 < 12) {
+          newW2 = 12;
           newW3 = 100 - w1 - newW2;
-        } else if (newW3 < 18) {
-          newW3 = 18;
+        } else if (newW3 < 16) {
+          newW3 = 16;
           newW2 = 100 - w1 - newW3;
         }
 
@@ -103,7 +103,7 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
         <div className="flex items-center gap-1">
           <span className="font-semibold text-slate-700">Footer Columns:</span>
           <span className="font-mono text-[8px] bg-white px-1 py-0.2 rounded border border-slate-300">
-            {columnWidths[0]}% | {columnWidths[1]}% (Seal) | {columnWidths[2]}%
+            {columnWidths[0]}% (Surveyor) | {columnWidths[1]}% (Seal) | {columnWidths[2]}% (Approved)
           </span>
           <span className="text-[8px] text-slate-400 italic hidden sm:inline">
             (Drag vertical borders to resize)
@@ -111,25 +111,25 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
         </div>
         <div className="flex items-center gap-1">
           <button
-            onClick={() => onUpdateConfig({ footerColumnWidths: [36, 40, 24] })}
+            onClick={() => onUpdateConfig({ footerColumnWidths: [56, 18, 26] })}
             className="px-1.5 py-0.2 rounded bg-white hover:bg-slate-200 border border-slate-300 text-slate-700 text-[8px] flex items-center gap-0.5 transition-colors cursor-pointer"
-            title="Expand Approved Seal Column to 40%"
+            title="Statutory Standard: Surveyor 56%, Approved Seal 18%, Approved By 26%"
           >
-            <Maximize2 className="w-2.5 h-2.5" /> Extra Wide Seal
+            Statutory Default (56/18/26)
           </button>
           <button
-            onClick={() => onUpdateConfig({ footerColumnWidths: [38, 36, 26] })}
+            onClick={() => onUpdateConfig({ footerColumnWidths: [48, 26, 26] })}
             className="px-1.5 py-0.2 rounded bg-white hover:bg-slate-200 border border-slate-300 text-slate-700 text-[8px] flex items-center gap-0.5 transition-colors cursor-pointer"
-            title="Standard Expanded Seal Layout"
+            title="Expanded Approved Seal Column to 26%"
           >
-            Expanded (36%)
+            <Maximize2 className="w-2.5 h-2.5" /> Expanded Seal (48/26/26)
           </button>
           <button
-            onClick={() => onUpdateConfig({ footerColumnWidths: [38, 36, 26] })}
+            onClick={() => onUpdateConfig({ footerColumnWidths: [56, 18, 26] })}
             className="px-1.5 py-0.2 rounded bg-white hover:bg-slate-200 border border-slate-300 text-slate-500 hover:text-slate-800 text-[8px] flex items-center gap-0.5 transition-colors cursor-pointer"
-            title="Reset footer columns to default expanded seal width"
+            title="Reset footer columns to standard statutory width (56% / 18% / 26%)"
           >
-            <RotateCcw className="w-2.5 h-2.5" /> Reset
+            <RotateCcw className="w-2.5 h-2.5" /> Reset (56/18/26)
           </button>
         </div>
       </div>
@@ -152,7 +152,7 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
           }}
           className="border-black flex flex-col justify-between relative overflow-hidden"
         >
-          {/* Declaration Statement (Every single word/field is editable) */}
+          {/* Declaration Statement: No dashes after surveyor name per Lands Commission specification */}
           <div
             style={{
               fontSize: `${Math.round(9.5 * sf)}px`,
@@ -173,15 +173,8 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
                 className="font-bold"
                 isEditingGlobal={showEditHints}
               />
-            </span>{' '}
-            <span style={{ fontSize: `${Math.round(9 * sf)}px` }} className="font-mono">
-              <InlineText
-                value={config.surveyorDots || '...........................'}
-                onChange={(val) => onUpdateConfig({ surveyorDots: val })}
-                className="font-mono"
-                isEditingGlobal={showEditHints}
-              />
-            </span>{' '}
+            </span>
+            {', '}
             <InlineText
               multiline
               value={
@@ -194,51 +187,65 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
             />
           </div>
 
-          {/* Surveyor Signature & Number (Fully Editable) */}
-          <div style={{ paddingTop: `${Math.round(6 * sf)}px` }}>
-            <div
-              style={{ fontSize: `${Math.round(10 * sf)}px`, paddingRight: `${Math.round(8 * sf)}px` }}
-              className="font-mono text-neutral-800 text-right"
-            >
-              <InlineText
-                value={config.surveyorSignLine || '...................................................'}
-                onChange={(val) => onUpdateConfig({ surveyorSignLine: val })}
-                className="font-mono"
-                isEditingGlobal={showEditHints}
-              />
-            </div>
+          {/* Surveyor Signing Section: Date at bottom-left, Signature line & License No. at right */}
+          <div
+            style={{
+              paddingTop: `${Math.round(8 * sf)}px`,
+            }}
+            className="flex items-end justify-between w-full"
+          >
+            {/* Bottom Left Corner: Date */}
             <div
               style={{
                 fontSize: `${Math.round(9 * sf)}px`,
-                marginTop: `${Math.round(2 * sf)}px`,
               }}
-              className="flex items-center justify-between uppercase font-bold text-neutral-900"
+              className="uppercase font-bold text-neutral-900 pb-0.5"
             >
-              <div>
+              <InlineText
+                value={config.surveyorDateLabel || 'DATE:'}
+                onChange={(val) => onUpdateConfig({ surveyorDateLabel: val })}
+                className="font-bold mr-1"
+                isEditingGlobal={showEditHints}
+              />
+              <span className="underline font-semibold">
                 <InlineText
-                  value={config.surveyorDateLabel || 'DATE.'}
-                  onChange={(val) => onUpdateConfig({ surveyorDateLabel: val })}
-                  className="font-bold mr-1"
+                  value={config.surveyDate}
+                  onChange={(val) => onUpdateConfig({ surveyDate: val })}
+                  className="font-semibold"
                   isEditingGlobal={showEditHints}
                 />
-                <span className="underline font-semibold">
-                  <InlineText
-                    value={config.surveyDate}
-                    onChange={(val) => onUpdateConfig({ surveyDate: val })}
-                    className="font-semibold"
-                    isEditingGlobal={showEditHints}
-                  />
-                </span>
+              </span>
+            </div>
+
+            {/* Bottom Right: Signature Dotted Line & LICENSED SURVEYOR No. */}
+            <div className="flex flex-col items-end text-right">
+              <div
+                style={{
+                  fontSize: `${Math.round(10 * sf)}px`,
+                }}
+                className="font-mono text-neutral-800 tracking-wider mb-0.5"
+              >
+                <InlineText
+                  value={config.surveyorSignLine || '.................................................'}
+                  onChange={(val) => onUpdateConfig({ surveyorSignLine: val })}
+                  className="font-mono"
+                  isEditingGlobal={showEditHints}
+                />
               </div>
-              <div className="text-right">
+              <div
+                style={{
+                  fontSize: `${Math.round(9 * sf)}px`,
+                }}
+                className="uppercase font-bold text-neutral-900 flex items-center justify-end gap-1"
+              >
                 <InlineText
-                  value={config.surveyorLicenseLabel || 'LICENSED SURVEYOR NO.'}
+                  value={config.surveyorLicenseLabel || 'LICENSED SURVEYOR No.'}
                   onChange={(val) => onUpdateConfig({ surveyorLicenseLabel: val })}
-                  className="font-bold mr-1"
+                  className="font-bold"
                   isEditingGlobal={showEditHints}
                 />
                 <InlineText
-                  value={config.surveyorLicenseNo}
+                  value={config.surveyorLicenseNo || '334'}
                   onChange={(val) => onUpdateConfig({ surveyorLicenseNo: val })}
                   className="font-bold font-mono"
                   isEditingGlobal={showEditHints}

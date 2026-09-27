@@ -121,7 +121,7 @@ export const LeftMenuDrawer: React.FC<LeftMenuDrawerProps> = ({
             <Layers className="w-5 h-5 text-amber-400" />
             <div>
               <h2 className="font-bold text-sm text-white tracking-tight">Workspace & Spatial Tools</h2>
-              <p className="text-[10px] text-slate-400 font-mono">MapForge v3.2.4</p>
+              <p className="text-[10px] text-slate-400 font-mono">MapForge v3.2.5</p>
             </div>
           </div>
           <button

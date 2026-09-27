@@ -25,6 +25,7 @@ import {
   EyeOff,
   Grid,
   Paintbrush,
+  Columns,
 } from 'lucide-react';
 import {
   CadastralPlanConfig,
@@ -247,33 +248,277 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
             />
           </div>
 
-          <div>
-            <label className="block text-slate-400 text-xs font-medium mb-1">
-              Footer Columns Layout (Surveyor / Approved Seal / Regional Approval)
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={() => onUpdateConfig({ footerColumnWidths: [38, 36, 26] })}
-                className="px-2 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs text-amber-300 font-medium transition-colors cursor-pointer text-center"
-              >
-                Expanded Seal (38/36/26)
-              </button>
-              <button
-                type="button"
-                onClick={() => onUpdateConfig({ footerColumnWidths: [34, 42, 24] })}
-                className="px-2 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs text-amber-300 font-medium transition-colors cursor-pointer text-center"
-              >
-                Wide Seal (34/42/24)
-              </button>
-              <button
-                type="button"
-                onClick={() => onUpdateConfig({ footerColumnWidths: [42, 30, 28] })}
-                className="px-2 py-1.5 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 font-medium transition-colors cursor-pointer text-center"
-              >
-                Standard (42/30/28)
-              </button>
+          <div className="bg-slate-900/60 p-4 rounded-xl border border-slate-800 space-y-3.5">
+            <div className="flex items-center justify-between">
+              <label className="block text-slate-200 text-xs font-bold flex items-center gap-1.5">
+                <Columns className="w-3.5 h-3.5 text-amber-400" /> Footer Columns Division (%)
+              </label>
+              {(() => {
+                const widths = config.footerColumnWidths || [56, 18, 26];
+                const isDefault = widths[0] === 56 && widths[1] === 18 && widths[2] === 26;
+                return (
+                  <span className={`text-[10px] font-mono px-2 py-0.5 rounded border ${
+                    isDefault
+                      ? 'text-emerald-300 bg-emerald-500/10 border-emerald-500/30 font-bold'
+                      : 'text-amber-400 bg-amber-400/10 border-amber-400/20'
+                  }`}>
+                    {isDefault ? '✓ Statutory Default (56/18/26)' : `Custom: ${widths[0]}% / ${widths[1]}% / ${widths[2]}%`}
+                  </span>
+                );
+              })()}
             </div>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              Standard statutory footer proportion: Licensed Surveyor Certification 56%, APPROVED SEAL 18%, Regional Approvals 26%.
+            </p>
+
+            {/* Visual Column Width Preview Bar */}
+            {(() => {
+              const widths = config.footerColumnWidths || [56, 18, 26];
+              return (
+                <div className="space-y-1">
+                  <div className="w-full h-5 rounded-lg overflow-hidden flex text-[10px] font-mono font-bold select-none border border-slate-700 shadow-inner">
+                    <div
+                      style={{ width: `${widths[0]}%` }}
+                      className="bg-amber-600/70 text-amber-100 flex items-center justify-center truncate border-r border-slate-900 px-1"
+                    >
+                      1. Surveyor {widths[0]}%
+                    </div>
+                    <div
+                      style={{ width: `${widths[1]}%` }}
+                      className="bg-cyan-600/70 text-cyan-100 flex items-center justify-center truncate border-r border-slate-900 px-1"
+                    >
+                      2. Seal {widths[1]}%
+                    </div>
+                    <div
+                      style={{ width: `${widths[2]}%` }}
+                      className="bg-emerald-600/70 text-emerald-100 flex items-center justify-center truncate px-1"
+                    >
+                      3. Approved {widths[2]}%
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Quick Presets Bar */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {(() => {
+                const widths = config.footerColumnWidths || [56, 18, 26];
+                const isDefault = widths[0] === 56 && widths[1] === 18 && widths[2] === 26;
+                const isExpandedSeal = widths[0] === 48 && widths[1] === 26 && widths[2] === 26;
+                const isBalanced = widths[0] === 34 && widths[1] === 33 && widths[2] === 33;
+                const isWideSurveyor = widths[0] === 60 && widths[1] === 15 && widths[2] === 25;
+
+                return (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateConfig({ footerColumnWidths: [56, 18, 26] })}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
+                        isDefault
+                          ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-sm'
+                          : 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border-amber-500/30'
+                      }`}
+                    >
+                      ★ Statutory Standard (56/18/26)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateConfig({ footerColumnWidths: [48, 26, 26] })}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer border ${
+                        isExpandedSeal
+                          ? 'bg-cyan-500 text-slate-950 border-cyan-400'
+                          : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+                      }`}
+                    >
+                      Expanded Seal (48/26/26)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateConfig({ footerColumnWidths: [60, 15, 25] })}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer border ${
+                        isWideSurveyor
+                          ? 'bg-emerald-500 text-slate-950 border-emerald-400'
+                          : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+                      }`}
+                    >
+                      Wide Surveyor (60/15/25)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateConfig({ footerColumnWidths: [34, 33, 33] })}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer border ${
+                        isBalanced
+                          ? 'bg-purple-500 text-slate-950 border-purple-400'
+                          : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700'
+                      }`}
+                    >
+                      Equalized (34/33/33)
+                    </button>
+                  </>
+                );
+              })()}
+            </div>
+
+            {/* 3 Column Numeric & Slider Stepper Inputs */}
+            {(() => {
+              const widths = config.footerColumnWidths || [56, 18, 26];
+
+              const applyW1 = (rawVal: number) => {
+                const w1 = Math.max(20, Math.min(75, Math.round(rawVal)));
+                const remaining = 100 - w1;
+                const curOtherTotal = widths[1] + widths[2] || 44;
+                const sealRatio = widths[1] / curOtherTotal;
+                const w2 = Math.max(10, Math.round(remaining * sealRatio));
+                const w3 = 100 - w1 - w2;
+                onUpdateConfig({ footerColumnWidths: [w1, w2, w3] });
+              };
+
+              const applyW2 = (rawVal: number) => {
+                const w2 = Math.max(10, Math.min(50, Math.round(rawVal)));
+                const w1 = Math.max(20, Math.min(75, widths[0]));
+                let w3 = 100 - w1 - w2;
+                let finalW1 = w1;
+                if (w3 < 10) {
+                  w3 = 10;
+                  finalW1 = 100 - w2 - w3;
+                }
+                onUpdateConfig({ footerColumnWidths: [finalW1, w2, w3] });
+              };
+
+              const applyW3 = (rawVal: number) => {
+                const w3 = Math.max(10, Math.min(50, Math.round(rawVal)));
+                const w1 = Math.max(20, Math.min(75, widths[0]));
+                let w2 = 100 - w1 - w3;
+                let finalW1 = w1;
+                if (w2 < 10) {
+                  w2 = 10;
+                  finalW1 = 100 - w2 - w3;
+                }
+                onUpdateConfig({ footerColumnWidths: [finalW1, w2, w3] });
+              };
+
+              return (
+                <div className="grid grid-cols-3 gap-2.5 pt-1">
+                  <div className="space-y-1 bg-slate-950/50 p-2 rounded-lg border border-slate-800">
+                    <div className="flex items-center justify-between">
+                      <label className="text-[10px] text-amber-300 font-semibold block truncate">1. Surveyor</label>
+                      <span className="text-[10px] font-mono font-bold text-amber-400">{widths[0]}%</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => applyW1(widths[0] - 1)}
+                        className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs"
+                      >
+                        -
+                      </button>
+                      <input
+                        type="number"
+                        min="20"
+                        max="75"
+                        value={widths[0]}
+                        onChange={(e) => applyW1(Number(e.target.value))}
+                        className="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-xs text-center text-amber-300 font-mono font-bold focus:outline-none focus:border-amber-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => applyW1(widths[0] + 1)}
+                        className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <input
+                      type="range"
+                      min="20"
+                      max="75"
+                      value={widths[0]}
+                      onChange={(e) => applyW1(Number(e.target.value))}
+                      className="w-full accent-amber-500 cursor-pointer h-1"
+                    />
+                  </div>
+
+                  <div className="space-y-1 bg-slate-950/50 p-2 rounded-lg border border-slate-800">
+                    <div className="flex items-center justify-between">
+                      <label className="text-[10px] text-cyan-300 font-semibold block truncate">2. Seal</label>
+                      <span className="text-[10px] font-mono font-bold text-cyan-400">{widths[1]}%</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => applyW2(widths[1] - 1)}
+                        className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs"
+                      >
+                        -
+                      </button>
+                      <input
+                        type="number"
+                        min="10"
+                        max="50"
+                        value={widths[1]}
+                        onChange={(e) => applyW2(Number(e.target.value))}
+                        className="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-xs text-center text-cyan-300 font-mono font-bold focus:outline-none focus:border-cyan-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => applyW2(widths[1] + 1)}
+                        className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <input
+                      type="range"
+                      min="10"
+                      max="50"
+                      value={widths[1]}
+                      onChange={(e) => applyW2(Number(e.target.value))}
+                      className="w-full accent-cyan-500 cursor-pointer h-1"
+                    />
+                  </div>
+
+                  <div className="space-y-1 bg-slate-950/50 p-2 rounded-lg border border-slate-800">
+                    <div className="flex items-center justify-between">
+                      <label className="text-[10px] text-emerald-300 font-semibold block truncate">3. Approval</label>
+                      <span className="text-[10px] font-mono font-bold text-emerald-400">{widths[2]}%</span>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => applyW3(widths[2] - 1)}
+                        className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs"
+                      >
+                        -
+                      </button>
+                      <input
+                        type="number"
+                        min="10"
+                        max="50"
+                        value={widths[2]}
+                        onChange={(e) => applyW3(Number(e.target.value))}
+                        className="w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-xs text-center text-emerald-300 font-mono font-bold focus:outline-none focus:border-emerald-500"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => applyW3(widths[2] + 1)}
+                        className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <input
+                      type="range"
+                      min="10"
+                      max="50"
+                      value={widths[2]}
+                      onChange={(e) => applyW3(Number(e.target.value))}
+                      className="w-full accent-emerald-500 cursor-pointer h-1"
+                    />
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       </div>

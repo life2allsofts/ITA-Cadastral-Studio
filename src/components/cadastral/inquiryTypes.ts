@@ -8,6 +8,10 @@ export interface InquiryPoint {
   elevationFt?: number;
   svgX: number;
   svgY: number;
+  screenX?: number;
+  screenY?: number;
+  sheetXmm?: number;
+  sheetYmm?: number;
 }
 
 export interface InquiryLog {

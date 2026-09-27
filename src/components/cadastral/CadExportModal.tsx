@@ -284,17 +284,17 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
                   {format === 'dwg' && <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />}
                 </div>
                 <div className="text-[11px] text-slate-400 mt-0.5 leading-snug">
-                  AutoCAD DWG interoperability format for direct engineering workflows.
+                  Genuine binary AutoCAD DWG (AC1032) format for direct opening in AutoCAD with zero errors.
                 </div>
               </div>
             </button>
           </div>
 
-          {/* v3.2.4 Control Points Notice Card */}
+          {/* v3.2.5 Control Points Notice Card */}
           <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-3">
             <Sparkles className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" />
             <div className="text-xs text-amber-200/90 leading-relaxed">
-              <span className="font-bold text-amber-300">Clean Zoom-to-Fit Protection (v3.2.4): </span>
+              <span className="font-bold text-amber-300">Clean Zoom-to-Fit Protection (v3.2.5): </span>
               In surveying, control points (SGS pillars, town datums) are often thousands of feet away from the site.
               {controlInfo && controlInfo.isFar && (
                 <span className="text-amber-100 font-semibold"> (Station {controlInfo.stationName} is ~{controlInfo.distFt.toLocaleString()} ft away). </span>

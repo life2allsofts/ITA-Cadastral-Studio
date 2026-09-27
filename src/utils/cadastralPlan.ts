@@ -171,9 +171,9 @@ export interface CadastralPlanConfig {
   selectedGridTextRef?: string | null; // Selected grid text reference identifier
 
   // Footer Column Widths & Editable Bottom Section Elements
-  footerColumnWidths?: [number, number, number]; // e.g. [38, 36, 26] (Column 2 expanded to the right)
+  footerColumnWidths?: [number, number, number]; // [56, 18, 26] (Surveyor 56%, Approved Seal 18%, Approved By 26%)
   surveyorDeclarationPrefix?: string; // "I,"
-  surveyorDots?: string; // "..........................."
+  surveyorDots?: string; // "..........................." (omitted in standard layout)
   surveyorDeclarationBody?: string; // "licensed surveyor, certify that this plan is faithfully and correctly executed and accurately shows the land within the limits of the description given to me by my client."
   surveyorSignLine?: string; // "..................................................."
   surveyorDateLabel?: string; // "DATE."
@@ -1258,7 +1258,17 @@ export function computeCadastralCanvasLayout(
 }
 
 export interface SnapTarget {
-  type: 'grid_intersection' | 'corner' | 'midpoint' | 'grid_line';
+  type:
+    | 'grid_intersection'
+    | 'corner'
+    | 'midpoint'
+    | 'grid_line'
+    | 'layout_corner'
+    | 'layout_edge'
+    | 'neatline'
+    | 'table'
+    | 'road'
+    | 'object';
   eastingFt: number;
   northingFt: number;
   svgX: number;
@@ -1267,6 +1277,8 @@ export interface SnapTarget {
   name: string;
   distancePx: number;
   beaconId?: string;
+  paperXmm?: number;
+  paperYmm?: number;
 }
 
 export interface SnapSettings {
@@ -1275,6 +1287,7 @@ export interface SnapSettings {
   snapToCorners: boolean;
   snapToMidpoints: boolean;
   snapToGridLines: boolean;
+  snapToLayoutObjects?: boolean;
   tolerance: number; // in screen SVG pixels
 }
 
@@ -1284,6 +1297,7 @@ export const DEFAULT_SNAP_SETTINGS: SnapSettings = {
   snapToCorners: true,
   snapToMidpoints: true,
   snapToGridLines: true,
+  snapToLayoutObjects: true,
   tolerance: 18,
 };
 
@@ -1301,8 +1315,9 @@ export function findNearestSnapTarget(
   if (!settings.enabled) return null;
 
   const candidates: SnapTarget[] = [];
-  const { toSvgX, toSvgY, gridLeft, gridRight, gridTop, gridBottom } = layout;
+  const { toSvgX, toSvgY, fromSvgX, fromSvgY, gridLeft, gridRight, gridTop, gridBottom, gridInnerWidth, gridInnerHeight } = layout;
   const tol = settings.tolerance;
+  const snapLayout = settings.snapToLayoutObjects ?? true;
 
   // 1. Snap to Grid Intersections (Crosshairs)
   if (settings.snapToGridIntersections && gridInfo.crosshairs) {
@@ -1392,7 +1407,7 @@ export function findNearestSnapTarget(
             svgY: clampedY,
             label: `Grid Easting ${e.toLocaleString()} ft`,
             name: `Grid Line E=${e}`,
-            distancePx: dist + 2, // slightly lower priority than vertex
+            distancePx: dist + 2,
           });
         }
       }
@@ -1416,6 +1431,182 @@ export function findNearestSnapTarget(
             name: `Grid Line N=${n}`,
             distancePx: dist + 2,
           });
+        }
+      }
+    }
+  }
+
+  // 5. Snap to Layout Objects (Sheet Borders, Neatlines, Table, North Arrow, Roads, Tie Lines)
+  if (snapLayout) {
+    // A. Grid Neatline Corners
+    const neatlineCorners = [
+      { x: gridLeft, y: gridTop, label: 'Neatline Top-Left Corner' },
+      { x: gridRight, y: gridTop, label: 'Neatline Top-Right Corner' },
+      { x: gridLeft, y: gridBottom, label: 'Neatline Bottom-Left Corner' },
+      { x: gridRight, y: gridBottom, label: 'Neatline Bottom-Right Corner' },
+    ];
+    for (const nc of neatlineCorners) {
+      const d = Math.hypot(svgX - nc.x, svgY - nc.y);
+      if (d <= tol) {
+        candidates.push({
+          type: 'neatline',
+          eastingFt: Math.round(fromSvgX(nc.x) * 10) / 10,
+          northingFt: Math.round(fromSvgY(nc.y) * 10) / 10,
+          svgX: nc.x,
+          svgY: nc.y,
+          label: nc.label,
+          name: nc.label,
+          distancePx: d,
+        });
+      }
+    }
+
+    // B. Grid Neatline Edges (Top, Bottom, Left, Right)
+    const neatlineEdges = [
+      {
+        dist: Math.abs(svgY - gridTop),
+        clampX: Math.min(Math.max(svgX, gridLeft), gridRight),
+        y: gridTop,
+        label: 'Grid Top Neatline',
+        valid: svgX >= gridLeft - tol && svgX <= gridRight + tol,
+      },
+      {
+        dist: Math.abs(svgY - gridBottom),
+        clampX: Math.min(Math.max(svgX, gridLeft), gridRight),
+        y: gridBottom,
+        label: 'Grid Bottom Neatline',
+        valid: svgX >= gridLeft - tol && svgX <= gridRight + tol,
+      },
+      {
+        dist: Math.abs(svgX - gridLeft),
+        x: gridLeft,
+        clampY: Math.min(Math.max(svgY, gridTop), gridBottom),
+        label: 'Grid Left Neatline',
+        valid: svgY >= gridTop - tol && svgY <= gridBottom + tol,
+      },
+      {
+        dist: Math.abs(svgX - gridRight),
+        x: gridRight,
+        clampY: Math.min(Math.max(svgY, gridTop), gridBottom),
+        label: 'Grid Right Neatline',
+        valid: svgY >= gridTop - tol && svgY <= gridBottom + tol,
+      },
+    ];
+    for (const ne of neatlineEdges) {
+      if (ne.valid && ne.dist <= tol) {
+        const sx = 'clampX' in ne ? ne.clampX : ne.x;
+        const sy = 'clampY' in ne ? ne.clampY : ne.y;
+        candidates.push({
+          type: 'neatline',
+          eastingFt: Math.round(fromSvgX(sx) * 10) / 10,
+          northingFt: Math.round(fromSvgY(sy) * 10) / 10,
+          svgX: sx,
+          svgY: sy,
+          label: ne.label,
+          name: ne.label,
+          distancePx: ne.dist + 1,
+        });
+      }
+    }
+
+    // C. Plan Data Table Corners & Edges
+    const paperSf = getPaperScaleRatio(config.paperSize);
+    const tableW = Math.round(480 * paperSf);
+    const tableH = Math.round(180 * paperSf);
+    const tX = config.tablePosition ? config.tablePosition.x : (layout.gridInnerWidth > 0 ? (gridLeft + gridRight - tableW) / 2 : 20);
+    const tY = config.tablePosition ? config.tablePosition.y : Math.round(6 * paperSf);
+
+    const tablePoints = [
+      { x: tX, y: tY, label: 'Plan Data Table Top-Left Corner' },
+      { x: tX + tableW, y: tY, label: 'Plan Data Table Top-Right Corner' },
+      { x: tX, y: tY + tableH, label: 'Plan Data Table Bottom-Left Corner' },
+      { x: tX + tableW, y: tY + tableH, label: 'Plan Data Table Bottom-Right Corner' },
+      { x: tX + tableW / 2, y: tY, label: 'Plan Data Table Top Edge' },
+      { x: tX + tableW / 2, y: tY + tableH, label: 'Plan Data Table Bottom Edge' },
+    ];
+    for (const tp of tablePoints) {
+      const d = Math.hypot(svgX - tp.x, svgY - tp.y);
+      if (d <= tol) {
+        candidates.push({
+          type: 'table',
+          eastingFt: Math.round(fromSvgX(tp.x) * 10) / 10,
+          northingFt: Math.round(fromSvgY(tp.y) * 10) / 10,
+          svgX: tp.x,
+          svgY: tp.y,
+          label: tp.label,
+          name: tp.label,
+          distancePx: d,
+        });
+      }
+    }
+
+    // D. North Arrow Position
+    const naX = config.northArrowPosition ? config.northArrowPosition.x + 14 * paperSf : gridLeft + 25 * paperSf;
+    const naY = config.northArrowPosition ? config.northArrowPosition.y + 25 * paperSf : gridTop + 35 * paperSf;
+    const dNa = Math.hypot(svgX - naX, svgY - naY);
+    if (dNa <= tol * 1.2) {
+      candidates.push({
+        type: 'object',
+        eastingFt: Math.round(fromSvgX(naX) * 10) / 10,
+        northingFt: Math.round(fromSvgY(naY) * 10) / 10,
+        svgX: naX,
+        svgY: naY,
+        label: 'North Arrow Position',
+        name: 'North Arrow',
+        distancePx: dNa,
+      });
+    }
+
+    // E. Roads Corridors & Centerlines
+    if (config.roads && config.roads.length > 0) {
+      for (const r of config.roads) {
+        if (r.fromBeaconId && r.toBeaconId) {
+          const b1 = config.beacons.find((b) => b.name === r.fromBeaconId || b.id === r.fromBeaconId);
+          const b2 = config.beacons.find((b) => b.name === r.toBeaconId || b.id === r.toBeaconId);
+          if (b1 && b2) {
+            const rx1 = toSvgX(b1.eastingFt);
+            const ry1 = toSvgY(b1.northingFt);
+            const rx2 = toSvgX(b2.eastingFt);
+            const ry2 = toSvgY(b2.northingFt);
+            const rMidX = (rx1 + rx2) / 2;
+            const rMidY = (ry1 + ry2) / 2;
+            const dMid = Math.hypot(svgX - rMidX, svgY - rMidY);
+            if (dMid <= tol) {
+              candidates.push({
+                type: 'road',
+                eastingFt: Math.round(((b1.eastingFt + b2.eastingFt) / 2) * 10) / 10,
+                northingFt: Math.round(((b1.northingFt + b2.northingFt) / 2) * 10) / 10,
+                svgX: rMidX,
+                svgY: rMidY,
+                label: `Road Center: ${r.name || 'Road'}`,
+                name: r.name || 'Road',
+                distancePx: dMid,
+              });
+            }
+          }
+        }
+      }
+    }
+
+    // F. Tie Lines & Remote Stations
+    if (config.tieLines && config.tieLines.length > 0) {
+      for (const tie of config.tieLines) {
+        if (typeof tie.eastingY === 'number' && typeof tie.northingX === 'number') {
+          const tx = toSvgX(tie.eastingY);
+          const ty = toSvgY(tie.northingX);
+          const dTie = Math.hypot(svgX - tx, svgY - ty);
+          if (dTie <= tol) {
+            candidates.push({
+              type: 'object',
+              eastingFt: tie.eastingY,
+              northingFt: tie.northingX,
+              svgX: tx,
+              svgY: ty,
+              label: `Tie Station ${tie.beaconFrom}`,
+              name: tie.beaconFrom,
+              distancePx: dTie,
+            });
+          }
         }
       }
     }

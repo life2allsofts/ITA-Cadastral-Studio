@@ -1,7 +1,7 @@
 {
   "name": "react-example",
   "private": true,
-  "version": "3.2.3",
+  "version": "3.2.5",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
+    "@node-projects/acad-ts": "^3.2.0",
     "@tailwindcss/vite": "^4.1.14",
     "@vitejs/plugin-react": "^5.0.4",
     "dotenv": "^17.2.3",
@@ -42,12 +43,5 @@
     "typescript": "~5.8.2",
     "vite": "^6.2.3",
     "vitest": "^4.1.11"
-  },
-  "allowScripts": {
-    "@google/genai@2.16.0": true,
-    "esbuild@0.25.12": true,
-    "esbuild@0.28.1": true,
-    "fsevents@2.3.3": true,
-    "protobufjs@7.6.5": true
   }
 }

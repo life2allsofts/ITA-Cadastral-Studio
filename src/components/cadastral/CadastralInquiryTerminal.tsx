@@ -62,11 +62,11 @@ export const CadastralInquiryTerminal: React.FC<CadastralInquiryTerminalProps> =
                 Inquiry & Inspection Terminal
               </span>
               <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                v2.0.4
+                v3.2.5
               </span>
             </div>
             <p className="text-[10.5px] text-slate-400">
-              Interactive cadastral analysis, 1000 ft grid interval checks, polygon area, point coordinate inspector & volume calculator
+              Interactive ground & layout size measurement for any object, polygon area, coordinate generator & volume calculator
             </p>
           </div>
         </div>

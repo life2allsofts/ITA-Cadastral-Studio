@@ -295,6 +295,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
     <div className="relative flex-1 flex flex-col items-center justify-center min-h-[500px] w-full overflow-visible">
       {/* SVG Map Rendering with Exact Intersecting Grid Lines & Crosshairs */}
       <svg
+        id="cadastral-map-svg"
         ref={svgMapRef}
         width={mapBoxWidth}
         height={mapBoxHeight}

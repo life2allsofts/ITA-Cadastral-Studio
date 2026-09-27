@@ -67,6 +67,7 @@ import {
   CADASTRAL_SCALES,
   DEFAULT_SNAP_SETTINGS,
   SnapSettings,
+  findNearestSnapTarget,
 } from '../utils/cadastralPlan';
 import { wgs84ToGhanaGrid, ghanaGridToWGS84 } from '../utils/ghanaGrid';
 import { parseCSV, inspectRawCsvRows } from '../utils/parsers';
@@ -156,6 +157,28 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   const [inquiryLogs, setInquiryLogs] = useState<InquiryLog[]>([]);
   const [isTerminalMinimized, setIsTerminalMinimized] = useState(false);
   const [datumElevation, setDatumElevation] = useState<number>(0);
+
+  // Full-Sheet Inquiry magnetic snap and hover cursor state (v3.2.5)
+  const [activeSheetSnap, setActiveSheetSnap] = useState<{
+    screenX: number;
+    screenY: number;
+    svgX: number;
+    svgY: number;
+    eastingFt: number;
+    northingFt: number;
+    label: string;
+    sheetXmm?: number;
+    sheetYmm?: number;
+  } | null>(null);
+
+  const [sheetHoverPos, setSheetHoverPos] = useState<{
+    screenX: number;
+    screenY: number;
+    svgX: number;
+    svgY: number;
+    eastingFt: number;
+    northingFt: number;
+  } | null>(null);
 
   // AutoCAD DXF / DWG Selective Export Modal State (v3.2.4)
   const [showCadExportModal, setShowCadExportModal] = useState(false);
@@ -506,6 +529,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       customColumns: saved?.customColumns || [],
       customRows: saved?.customRows || [],
       roads: saved?.roads || [],
+      footerColumnWidths: (!saved?.footerColumnWidths || (saved.footerColumnWidths[0] === 38 && saved.footerColumnWidths[1] === 36)) ? [56, 18, 26] : saved.footerColumnWidths,
       // Grid lines and coordinate values visible by default (Ghana Survey Standard)
       showGridLines: (saved?.showGridLines === false && (saved as any)?.version === '3.3.0') ? false : true,
       showGridValues: (saved?.showGridValues === false && (saved as any)?.version === '3.3.0') ? false : true,
@@ -1101,23 +1125,50 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     };
   };
 
-  const handleInquiryPointSelect = (pt: InquiryPoint) => {
+  const handleInquiryPointSelect = (rawPt: InquiryPoint) => {
     if (inquiryMode === 'none') return;
 
+    let screenX = rawPt.screenX;
+    let screenY = rawPt.screenY;
+    if ((screenX === undefined || screenY === undefined) && printRef.current) {
+      const mapSvg = document.getElementById('cadastral-map-svg');
+      if (mapSvg) {
+        const mapRect = mapSvg.getBoundingClientRect();
+        const sheetRect = printRef.current.getBoundingClientRect();
+        screenX = (rawPt.svgX * mapRect.width) / mapBoxWidth + (mapRect.left - sheetRect.left);
+        screenY = (rawPt.svgY * mapRect.height) / mapBoxHeight + (mapRect.top - sheetRect.top);
+      }
+    }
+
+    const sheetRect = printRef.current?.getBoundingClientRect();
+    const sheetXmm = rawPt.sheetXmm ?? (screenX !== undefined && sheetRect && sheetRect.width > 0 ? (screenX / sheetRect.width) * paperDim.widthMm : 0);
+    const sheetYmm = rawPt.sheetYmm ?? (screenY !== undefined && sheetRect && sheetRect.height > 0 ? (screenY / sheetRect.height) * paperDim.heightMm : 0);
+
+    const pt: InquiryPoint = {
+      ...rawPt,
+      screenX,
+      screenY,
+      sheetXmm,
+      sheetYmm,
+    };
+
     if (inquiryMode === 'coordinate') {
-      // Single click coordinate inspect & compare with Plan Data table
       const matchedBeacon = config.beacons.find(
         (b) => Math.abs(b.eastingFt - pt.eastingFt) < 1 && Math.abs(b.northingFt - pt.northingFt) < 1
       );
 
       const tableMatch = matchedBeacon
         ? `Matched Table Beacon: ${matchedBeacon.name} (E: ${matchedBeacon.eastingFt.toFixed(2)} ft, N: ${matchedBeacon.northingFt.toFixed(2)} ft)`
-        : `Free-clicked Location (Near Grid Interval: ${(config.eastingMax - config.eastingMin).toLocaleString()} ft)`;
+        : `Location on Sheet / Layout: Easting = ${pt.eastingFt.toFixed(2)} ft, Northing = ${pt.northingFt.toFixed(2)} ft`;
+
+      const sheetPosStr = pt.sheetXmm !== undefined && pt.sheetYmm !== undefined
+        ? `\nSheet Position: X = ${pt.sheetXmm.toFixed(1)} mm, Y = ${pt.sheetYmm.toFixed(1)} mm (${config.paperSize} layout)`
+        : '';
 
       addInquiryLog(
         'coordinate',
         `Coordinates at ${pt.label}`,
-        `EASTING (Y): ${pt.eastingFt.toFixed(2)} ft  |  NORTHING (X): ${pt.northingFt.toFixed(2)} ft`,
+        `EASTING (Y): ${pt.eastingFt.toFixed(2)} ft  |  NORTHING (X): ${pt.northingFt.toFixed(2)} ft${sheetPosStr}`,
         tableMatch
       );
       setClickedInquiryPoints([pt]);
@@ -1131,7 +1182,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         addInquiryLog(
           'distance',
           `Point 1 Selected: ${pt.label}`,
-          `E: ${pt.eastingFt.toFixed(2)} ft, N: ${pt.northingFt.toFixed(2)} ft. Click 2nd point/grid line to measure.`
+          `E: ${pt.eastingFt.toFixed(2)} ft, N: ${pt.northingFt.toFixed(2)} ft. Click 2nd point, neatline, or layout edge to measure.`
         );
       } else if (nextPoints.length >= 2) {
         const p1 = nextPoints[0];
@@ -1143,18 +1194,35 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
           p2.northingFt
         );
 
+        const activeScale = config.scaleRatio || 2500;
+        const distM = distanceFt * 0.3048;
+        const paperMm = (distM / activeScale) * 1000;
+        const paperIn = paperMm / 25.4;
+
+        const dEFt = Math.abs(p2.eastingFt - p1.eastingFt);
+        const dNFt = Math.abs(p2.northingFt - p1.northingFt);
+        const dEMm = (dEFt * 0.3048 / activeScale) * 1000;
+        const dNMm = (dNFt * 0.3048 / activeScale) * 1000;
+
         const isGridInterval =
           Math.abs(distanceFt - 1000) < 5 ||
           Math.abs(distanceFt - 500) < 5 ||
           Math.abs(distanceFt - 2000) < 5;
 
+        let contextDesc = '';
+        if (isGridInterval) {
+          contextDesc = `Grid Check Verified: Distance matches standard ${Math.round(distanceFt)} ft Grid Interval!`;
+        } else if (p1.label.includes('Sheet') || p2.label.includes('Sheet') || p1.label.includes('Neatline') || p2.label.includes('Neatline') || p1.label.includes('Border') || p2.label.includes('Border')) {
+          contextDesc = `Layout Sheet Measurement: Full paper size ${paperMm.toFixed(1)} mm (${paperIn.toFixed(2)} in) on ${config.paperSize} sheet.`;
+        } else {
+          contextDesc = `Plot / Object Check: Compare with Boundary Schedule table.`;
+        }
+
         addInquiryLog(
           'distance',
           `Distance: ${p1.label} → ${p2.label}`,
-          `Distance = ${distanceFt.toFixed(1)} ft (${(distanceFt * 0.3048).toFixed(1)} m) | Bearing = ${bearingFormatted}`,
-          isGridInterval
-            ? ` Grid Check Verified: Distance matches standard ${Math.round(distanceFt)} ft Grid Interval!`
-            : `Plot corner check: Compare with Boundary Schedule table.`
+          `Ground Distance = ${distanceFt.toFixed(1)} ft (${distM.toFixed(1)} m) | Bearing = ${bearingFormatted}\nLayout / Paper Size = ${paperMm.toFixed(1)} mm (${paperIn.toFixed(2)} in) | ΔWidth = ${dEMm.toFixed(1)} mm, ΔHeight = ${dNMm.toFixed(1)} mm`,
+          contextDesc
         );
         setClickedInquiryPoints(nextPoints.slice(0, 2));
       }
@@ -1166,16 +1234,19 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       // Check if user clicked back on the first point to close polygon
       if (
         nextPoints.length >= 3 &&
-        Math.abs(pt.svgX - nextPoints[0].svgX) < 12 &&
-        Math.abs(pt.svgY - nextPoints[0].svgY) < 12
+        Math.abs(pt.svgX - nextPoints[0].svgX) < 14 &&
+        Math.abs(pt.svgY - nextPoints[0].svgY) < 14
       ) {
         const polyPts = nextPoints.slice(0, -1);
         const polyArea = calculateParcelArea(polyPts);
+        const activeScale = config.scaleRatio || 2500;
+        const paperAreaMm2 = (polyArea.sqMeters / (activeScale * activeScale)) * 1_000_000;
+
         addInquiryLog(
           'area',
           `Polygon Area (${polyPts.length} Corners Closed)`,
-          `Area = ${polyArea.acres.toFixed(3)} Acres | ${polyArea.hectares.toFixed(3)} Hectares | ${polyArea.sqFt.toLocaleString()} Sq. Ft (${polyArea.sqMeters.toLocaleString()} m²)`,
-          `Computed directly from closed polygon perimeter sequence.`
+          `Ground Area = ${polyArea.acres.toFixed(3)} Acres | ${polyArea.hectares.toFixed(3)} Ha | ${polyArea.sqFt.toLocaleString()} Sq. Ft (${polyArea.sqMeters.toLocaleString()} m²)\nLayout Sheet Area = ${Math.round(paperAreaMm2).toLocaleString()} mm² (${(paperAreaMm2 / 100).toFixed(1)} cm²)`,
+          `Computed directly from closed polygon perimeter sequence across canvas and layout.`
         );
         setClickedInquiryPoints([]);
         return;
@@ -1187,7 +1258,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         addInquiryLog(
           'area',
           `Area Polygon: ${nextPoints.length} points`,
-          `Current Intermediate Area: ${tempArea.acres.toFixed(3)} Acres (${tempArea.sqFt.toLocaleString()} sq ft). Click first corner to close.`
+          `Current Intermediate Ground Area: ${tempArea.acres.toFixed(3)} Acres (${tempArea.sqFt.toLocaleString()} sq ft). Click first corner to close.`
         );
       } else {
         addInquiryLog(
@@ -1262,6 +1333,222 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       northingFt: beacon.northingFt,
       svgX: toSvgX(beacon.eastingFt),
       svgY: toSvgY(beacon.northingFt),
+    });
+  };
+
+  // Full-Sheet Inquiry handlers: mouse movements and clicks over the entire layout sheet
+  const handleSheetInquiryMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (inquiryMode === 'none' || !printRef.current) return;
+    const sheetRect = printRef.current.getBoundingClientRect();
+    const screenX = e.clientX - sheetRect.left;
+    const screenY = e.clientY - sheetRect.top;
+
+    const mapSvg = document.getElementById('cadastral-map-svg');
+    let svgX = screenX;
+    let svgY = screenY;
+    if (mapSvg) {
+      const mapRect = mapSvg.getBoundingClientRect();
+      svgX = (e.clientX - mapRect.left) * (mapBoxWidth / mapRect.width);
+      svgY = (e.clientY - mapRect.top) * (mapBoxHeight / mapRect.height);
+    }
+
+    const { eastingFt, northingFt } = fromSvgCoords(svgX, svgY);
+    const sheetXmm = (screenX / sheetRect.width) * paperDim.widthMm;
+    const sheetYmm = (screenY / sheetRect.height) * paperDim.heightMm;
+
+    setSheetHoverPos({ screenX, screenY, svgX, svgY, eastingFt, northingFt });
+
+    if (snapSettings.enabled) {
+      const tol = snapSettings.tolerance || 18;
+      const candidates: {
+        screenX: number;
+        screenY: number;
+        svgX: number;
+        svgY: number;
+        eastingFt: number;
+        northingFt: number;
+        label: string;
+        dist: number;
+        sheetXmm?: number;
+        sheetYmm?: number;
+      }[] = [];
+
+      // 1. Layout Sheet Outer Corners
+      const sheetCorners = [
+        { sx: 0, sy: 0, label: 'Layout Sheet Top-Left Corner', xmm: 0, ymm: 0 },
+        { sx: sheetRect.width, sy: 0, label: 'Layout Sheet Top-Right Corner', xmm: paperDim.widthMm, ymm: 0 },
+        { sx: 0, sy: sheetRect.height, label: 'Layout Sheet Bottom-Left Corner', xmm: 0, ymm: paperDim.heightMm },
+        { sx: sheetRect.width, sy: sheetRect.height, label: 'Layout Sheet Bottom-Right Corner', xmm: paperDim.widthMm, ymm: paperDim.heightMm },
+      ];
+      for (const sc of sheetCorners) {
+        const d = Math.hypot(screenX - sc.sx, screenY - sc.sy);
+        if (d <= tol) {
+          let cSvgX = svgX;
+          let cSvgY = svgY;
+          if (mapSvg) {
+            const mapRect = mapSvg.getBoundingClientRect();
+            cSvgX = (sheetRect.left + sc.sx - mapRect.left) * (mapBoxWidth / mapRect.width);
+            cSvgY = (sheetRect.top + sc.sy - mapRect.top) * (mapBoxHeight / mapRect.height);
+          }
+          const ground = fromSvgCoords(cSvgX, cSvgY);
+          candidates.push({
+            screenX: sc.sx,
+            screenY: sc.sy,
+            svgX: cSvgX,
+            svgY: cSvgY,
+            eastingFt: ground.eastingFt,
+            northingFt: ground.northingFt,
+            label: sc.label,
+            dist: d,
+            sheetXmm: sc.xmm,
+            sheetYmm: sc.ymm,
+          });
+        }
+      }
+
+      // 2. Layout Sheet Borders (Top, Bottom, Left, Right)
+      if (Math.abs(screenY) <= tol) {
+        candidates.push({
+          screenX,
+          screenY: 0,
+          svgX,
+          svgY: mapSvg ? (sheetRect.top - mapSvg.getBoundingClientRect().top) * (mapBoxHeight / mapSvg.getBoundingClientRect().height) : 0,
+          eastingFt,
+          northingFt: fromSvgCoords(svgX, mapSvg ? (sheetRect.top - mapSvg.getBoundingClientRect().top) * (mapBoxHeight / mapSvg.getBoundingClientRect().height) : 0).northingFt,
+          label: 'Layout Sheet Top Border',
+          dist: Math.abs(screenY) + 2,
+          sheetXmm,
+          sheetYmm: 0,
+        });
+      }
+      if (Math.abs(screenY - sheetRect.height) <= tol) {
+        candidates.push({
+          screenX,
+          screenY: sheetRect.height,
+          svgX,
+          svgY: mapSvg ? (sheetRect.bottom - mapSvg.getBoundingClientRect().top) * (mapBoxHeight / mapSvg.getBoundingClientRect().height) : mapBoxHeight,
+          eastingFt,
+          northingFt: fromSvgCoords(svgX, mapSvg ? (sheetRect.bottom - mapSvg.getBoundingClientRect().top) * (mapBoxHeight / mapSvg.getBoundingClientRect().height) : mapBoxHeight).northingFt,
+          label: 'Layout Sheet Bottom Border',
+          dist: Math.abs(screenY - sheetRect.height) + 2,
+          sheetXmm,
+          sheetYmm: paperDim.heightMm,
+        });
+      }
+      if (Math.abs(screenX) <= tol) {
+        candidates.push({
+          screenX: 0,
+          screenY,
+          svgX: mapSvg ? (sheetRect.left - mapSvg.getBoundingClientRect().left) * (mapBoxWidth / mapSvg.getBoundingClientRect().width) : 0,
+          svgY,
+          eastingFt: fromSvgCoords(mapSvg ? (sheetRect.left - mapSvg.getBoundingClientRect().left) * (mapBoxWidth / mapSvg.getBoundingClientRect().width) : 0, svgY).eastingFt,
+          northingFt,
+          label: 'Layout Sheet Left Border',
+          dist: Math.abs(screenX) + 2,
+          sheetXmm: 0,
+          sheetYmm,
+        });
+      }
+      if (Math.abs(screenX - sheetRect.width) <= tol) {
+        candidates.push({
+          screenX: sheetRect.width,
+          screenY,
+          svgX: mapSvg ? (sheetRect.right - mapSvg.getBoundingClientRect().left) * (mapBoxWidth / mapSvg.getBoundingClientRect().width) : mapBoxWidth,
+          svgY,
+          eastingFt: fromSvgCoords(mapSvg ? (sheetRect.right - mapSvg.getBoundingClientRect().left) * (mapBoxWidth / mapSvg.getBoundingClientRect().width) : mapBoxWidth, svgY).eastingFt,
+          northingFt,
+          label: 'Layout Sheet Right Border',
+          dist: Math.abs(screenX - sheetRect.width) + 2,
+          sheetXmm: paperDim.widthMm,
+          sheetYmm,
+        });
+      }
+
+      // 3. Inner Map Objects (Beacons, Grid, Neatlines, Midpoints)
+      const mapSnap = findNearestSnapTarget(svgX, svgY, config, gridInfo, layout, snapSettings);
+      if (mapSnap && mapSvg) {
+        const mapRect = mapSvg.getBoundingClientRect();
+        const mapScreenX = (mapSnap.svgX * mapRect.width) / mapBoxWidth + (mapRect.left - sheetRect.left);
+        const mapScreenY = (mapSnap.svgY * mapRect.height) / mapBoxHeight + (mapRect.top - sheetRect.top);
+        const d = Math.hypot(screenX - mapScreenX, screenY - mapScreenY);
+        if (d <= tol) {
+          candidates.push({
+            screenX: mapScreenX,
+            screenY: mapScreenY,
+            svgX: mapSnap.svgX,
+            svgY: mapSnap.svgY,
+            eastingFt: mapSnap.eastingFt,
+            northingFt: mapSnap.northingFt,
+            label: mapSnap.label,
+            dist: d,
+            sheetXmm: (mapScreenX / sheetRect.width) * paperDim.widthMm,
+            sheetYmm: (mapScreenY / sheetRect.height) * paperDim.heightMm,
+          });
+        }
+      }
+
+      if (candidates.length > 0) {
+        candidates.sort((a, b) => a.dist - b.dist);
+        setActiveSheetSnap(candidates[0]);
+      } else {
+        setActiveSheetSnap(null);
+      }
+    } else {
+      setActiveSheetSnap(null);
+    }
+  };
+
+  const handleSheetInquiryMouseLeave = () => {
+    setActiveSheetSnap(null);
+    setSheetHoverPos(null);
+  };
+
+  const handleSheetInquiryClick = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (inquiryMode === 'none' || !printRef.current) return;
+    const sheetRect = printRef.current.getBoundingClientRect();
+    const screenX = e.clientX - sheetRect.left;
+    const screenY = e.clientY - sheetRect.top;
+
+    const sheetXmm = (screenX / sheetRect.width) * paperDim.widthMm;
+    const sheetYmm = (screenY / sheetRect.height) * paperDim.heightMm;
+
+    if (activeSheetSnap) {
+      handleInquiryPointSelect({
+        id: `snap_${Date.now()}`,
+        label: activeSheetSnap.label,
+        eastingFt: activeSheetSnap.eastingFt,
+        northingFt: activeSheetSnap.northingFt,
+        svgX: activeSheetSnap.svgX,
+        svgY: activeSheetSnap.svgY,
+        screenX: activeSheetSnap.screenX,
+        screenY: activeSheetSnap.screenY,
+        sheetXmm: activeSheetSnap.sheetXmm ?? sheetXmm,
+        sheetYmm: activeSheetSnap.sheetYmm ?? sheetYmm,
+      });
+      return;
+    }
+
+    const mapSvg = document.getElementById('cadastral-map-svg');
+    let svgX = screenX;
+    let svgY = screenY;
+    if (mapSvg) {
+      const mapRect = mapSvg.getBoundingClientRect();
+      svgX = (e.clientX - mapRect.left) * (mapBoxWidth / mapRect.width);
+      svgY = (e.clientY - mapRect.top) * (mapBoxHeight / mapRect.height);
+    }
+
+    const { eastingFt, northingFt } = fromSvgCoords(svgX, svgY);
+    handleInquiryPointSelect({
+      id: `pt_${Date.now()}`,
+      label: `Sheet Pt(${Math.round(sheetXmm)}mm, ${Math.round(sheetYmm)}mm)`,
+      eastingFt,
+      northingFt,
+      svgX,
+      svgY,
+      screenX,
+      screenY,
+      sheetXmm,
+      sheetYmm,
     });
   };
 
@@ -1869,6 +2156,215 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                           showEditHints={showEditHints}
                         />
                       </div>
+
+                      {/* Interactive Full-Sheet Inquiry Overlay (v3.2.5: enables measuring any object, layout border, table, north arrow, roads, or canvas points) */}
+                      {inquiryMode !== 'none' && (
+                        <svg
+                          className="absolute inset-0 w-full h-full z-40 cursor-crosshair no-print pointer-events-auto select-none"
+                          onMouseMove={handleSheetInquiryMouseMove}
+                          onMouseLeave={handleSheetInquiryMouseLeave}
+                          onClick={handleSheetInquiryClick}
+                        >
+                          <defs>
+                            <filter id="inquiryGlow" x="-50%" y="-50%" width="200%" height="200%">
+                              <feDropShadow dx="0" dy="1" stdDeviation="2.5" floodColor="#000000" floodOpacity="0.6" />
+                            </filter>
+                          </defs>
+
+                          {/* 1. Polygon preview for Area and Volume calculation modes */}
+                          {(inquiryMode === 'area' || inquiryMode === 'volume') && clickedInquiryPoints.length >= 2 && (
+                            <polygon
+                              points={[
+                                ...clickedInquiryPoints.map((p) => `${p.screenX ?? 0},${p.screenY ?? 0}`),
+                                ...(sheetHoverPos ? [`${sheetHoverPos.screenX},${sheetHoverPos.screenY}`] : []),
+                              ].join(' ')}
+                              fill={inquiryMode === 'area' ? 'rgba(16, 185, 129, 0.18)' : 'rgba(168, 85, 247, 0.18)'}
+                              stroke={inquiryMode === 'area' ? '#10b981' : '#a855f7'}
+                              strokeWidth="2.5"
+                              strokeDasharray="6,4"
+                            />
+                          )}
+
+                          {/* 2. Rubber-band line for Distance mode (1 point selected, hovering to second point) */}
+                          {inquiryMode === 'distance' && clickedInquiryPoints.length === 1 && sheetHoverPos && (
+                            <g>
+                              <line
+                                x1={clickedInquiryPoints[0].screenX ?? 0}
+                                y1={clickedInquiryPoints[0].screenY ?? 0}
+                                x2={activeSheetSnap ? activeSheetSnap.screenX : sheetHoverPos.screenX}
+                                y2={activeSheetSnap ? activeSheetSnap.screenY : sheetHoverPos.screenY}
+                                stroke="#f59e0b"
+                                strokeWidth="2.5"
+                                strokeDasharray="6,4"
+                                filter="url(#inquiryGlow)"
+                              />
+                              {(() => {
+                                const p1 = clickedInquiryPoints[0];
+                                const curE = activeSheetSnap ? activeSheetSnap.eastingFt : sheetHoverPos.eastingFt;
+                                const curN = activeSheetSnap ? activeSheetSnap.northingFt : sheetHoverPos.northingFt;
+                                const { distanceFt, bearingFormatted } = calculateBearingAndDistance(
+                                  p1.eastingFt,
+                                  p1.northingFt,
+                                  curE,
+                                  curN
+                                );
+                                const activeScale = config.scaleRatio || 2500;
+                                const distM = distanceFt * 0.3048;
+                                const paperMm = (distM / activeScale) * 1000;
+                                const mx = ((p1.screenX ?? 0) + (activeSheetSnap ? activeSheetSnap.screenX : sheetHoverPos.screenX)) / 2;
+                                const my = ((p1.screenY ?? 0) + (activeSheetSnap ? activeSheetSnap.screenY : sheetHoverPos.screenY)) / 2;
+
+                                return (
+                                  <g transform={`translate(${mx}, ${my - 14})`}>
+                                    <rect
+                                      x="-85"
+                                      y="-13"
+                                      width="170"
+                                      height="24"
+                                      rx="6"
+                                      fill="#0f172a"
+                                      stroke="#f59e0b"
+                                      strokeWidth="1.5"
+                                      opacity="0.95"
+                                    />
+                                    <text
+                                      x="0"
+                                      y="3"
+                                      textAnchor="middle"
+                                      fill="#fbbf24"
+                                      fontSize="10"
+                                      fontWeight="bold"
+                                      fontFamily="ui-monospace, monospace"
+                                    >
+                                      {distanceFt.toFixed(1)} ft ({paperMm.toFixed(1)} mm)
+                                    </text>
+                                  </g>
+                                );
+                              })()}
+                            </g>
+                          )}
+
+                          {/* 3. Completed Distance measurement line (2 points) */}
+                          {inquiryMode === 'distance' && clickedInquiryPoints.length >= 2 && (
+                            <g>
+                              <line
+                                x1={clickedInquiryPoints[0].screenX ?? 0}
+                                y1={clickedInquiryPoints[0].screenY ?? 0}
+                                x2={clickedInquiryPoints[1].screenX ?? 0}
+                                y2={clickedInquiryPoints[1].screenY ?? 0}
+                                stroke="#f59e0b"
+                                strokeWidth="3"
+                                filter="url(#inquiryGlow)"
+                              />
+                              {(() => {
+                                const p1 = clickedInquiryPoints[0];
+                                const p2 = clickedInquiryPoints[1];
+                                const { distanceFt, bearingFormatted } = calculateBearingAndDistance(
+                                  p1.eastingFt,
+                                  p1.northingFt,
+                                  p2.eastingFt,
+                                  p2.northingFt
+                                );
+                                const activeScale = config.scaleRatio || 2500;
+                                const distM = distanceFt * 0.3048;
+                                const paperMm = (distM / activeScale) * 1000;
+                                const mx = ((p1.screenX ?? 0) + (p2.screenX ?? 0)) / 2;
+                                const my = ((p1.screenY ?? 0) + (p2.screenY ?? 0)) / 2;
+
+                                return (
+                                  <g transform={`translate(${mx}, ${my - 16})`}>
+                                    <rect
+                                      x="-105"
+                                      y="-14"
+                                      width="210"
+                                      height="26"
+                                      rx="6"
+                                      fill="#0f172a"
+                                      stroke="#10b981"
+                                      strokeWidth="1.5"
+                                      opacity="0.95"
+                                    />
+                                    <text
+                                      x="0"
+                                      y="3"
+                                      textAnchor="middle"
+                                      fill="#34d399"
+                                      fontSize="10"
+                                      fontWeight="bold"
+                                      fontFamily="ui-monospace, monospace"
+                                    >
+                                      {distanceFt.toFixed(1)} ft | {paperMm.toFixed(1)} mm | {bearingFormatted}
+                                    </text>
+                                  </g>
+                                );
+                              })()}
+                            </g>
+                          )}
+
+                          {/* 4. Clicked Inquiry Points Markers with numbering */}
+                          {clickedInquiryPoints.map((pt, idx) => {
+                            const px = pt.screenX ?? 0;
+                            const py = pt.screenY ?? 0;
+                            return (
+                              <g key={pt.id || idx} transform={`translate(${px}, ${py})`}>
+                                <circle r="7.5" fill="#f59e0b" stroke="#ffffff" strokeWidth="2.5" filter="url(#inquiryGlow)" />
+                                <circle r="2.5" fill="#0f172a" />
+                                <text
+                                  x="0"
+                                  y="-11"
+                                  textAnchor="middle"
+                                  fill="#0f172a"
+                                  stroke="#ffffff"
+                                  strokeWidth="3.5"
+                                  paintOrder="stroke"
+                                  fontSize="10"
+                                  fontWeight="bold"
+                                  fontFamily="ui-monospace, monospace"
+                                >
+                                  {idx + 1}. {pt.label}
+                                </text>
+                              </g>
+                            );
+                          })}
+
+                          {/* 5. Live Magnetic Snap Reticle and Tooltip for ANY object on the canvas */}
+                          {activeSheetSnap && (
+                            <g transform={`translate(${activeSheetSnap.screenX}, ${activeSheetSnap.screenY})`} className="pointer-events-none">
+                              <polygon
+                                points="0,-9 9,0 0,9 -9,0"
+                                fill="none"
+                                stroke="#06b6d4"
+                                strokeWidth="2.5"
+                                filter="url(#inquiryGlow)"
+                              />
+                              <circle r="3.5" fill="#06b6d4" />
+                              <g transform="translate(14, -14)">
+                                <rect
+                                  x="0"
+                                  y="-13"
+                                  width={Math.max(120, activeSheetSnap.label.length * 6.8 + 20)}
+                                  height="22"
+                                  rx="5"
+                                  fill="#0f172a"
+                                  stroke="#06b6d4"
+                                  strokeWidth="1.2"
+                                  opacity="0.95"
+                                />
+                                <text
+                                  x="9"
+                                  y="2.5"
+                                  fill="#67e8f9"
+                                  fontSize="10"
+                                  fontWeight="bold"
+                                  fontFamily="ui-monospace, monospace"
+                                >
+                                  {activeSheetSnap.label}
+                                </text>
+                              </g>
+                            </g>
+                          )}
+                        </svg>
+                      )}
                     </div>
                   </div>
                 </div>

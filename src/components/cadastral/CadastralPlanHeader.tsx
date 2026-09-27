@@ -61,14 +61,14 @@ export const CadastralPlanHeader: React.FC<CadastralPlanHeaderProps> = ({
           style={{ fontSize: `${Math.round(11 * sf)}px`, marginTop: `${Math.round(2 * sf)}px` }}
           className="italic font-serif text-neutral-800"
         >
-          —{' '}
+          -{' '}
           <InlineText
             value={config.legendDescription}
             onChange={(val) => onUpdateConfig({ legendDescription: val })}
             className="italic"
             isEditingGlobal={showEditHints}
           />{' '}
-          —
+          -
         </div>
 
         {/* Scale & Computed Area Bar */}
