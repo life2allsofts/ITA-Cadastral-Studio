@@ -555,10 +555,30 @@ export function getGridLinesForPaperSize(config: CadastralPlanConfig): GridLines
   const interval = config.gridInterval || getGridIntervalForScale(config.scaleRatio || 2500);
   const safeInterval = Math.max(5, interval);
 
-  let startE = Math.min(config.eastingMin, config.eastingMax);
-  let endE = Math.max(config.eastingMin, config.eastingMax);
-  let startN = Math.min(config.northingMin, config.northingMax);
-  let endN = Math.max(config.northingMin, config.northingMax);
+  const hasExplicitE = Number.isFinite(config.eastingMin) && Number.isFinite(config.eastingMax);
+  const hasExplicitN = Number.isFinite(config.northingMin) && Number.isFinite(config.northingMax);
+
+  let startE = hasExplicitE
+    ? Math.min(config.eastingMin, config.eastingMax)
+    : (config.beacons && config.beacons.length > 0
+        ? Math.floor(Math.min(...config.beacons.map((b) => b.eastingFt)) / safeInterval) * safeInterval
+        : 900000);
+  let endE = hasExplicitE
+    ? Math.max(config.eastingMin, config.eastingMax)
+    : (config.beacons && config.beacons.length > 0
+        ? Math.ceil(Math.max(...config.beacons.map((b) => b.eastingFt)) / safeInterval) * safeInterval
+        : startE + safeInterval);
+
+  let startN = hasExplicitN
+    ? Math.min(config.northingMin, config.northingMax)
+    : (config.beacons && config.beacons.length > 0
+        ? Math.floor(Math.min(...config.beacons.map((b) => b.northingFt)) / safeInterval) * safeInterval
+        : 100000);
+  let endN = hasExplicitN
+    ? Math.max(config.northingMin, config.northingMax)
+    : (config.beacons && config.beacons.length > 0
+        ? Math.ceil(Math.max(...config.beacons.map((b) => b.northingFt)) / safeInterval) * safeInterval
+        : startN + safeInterval);
 
   // Guarantee at least 1 full grid interval if start and end are equal
   if (endE <= startE) {
@@ -687,71 +707,28 @@ export function computeGridBoundsForPaperAndScale(
   const spanE = maxE - minE;
   const spanN = maxN - minN;
 
-  // 3. Generate Easting grid bounds (2 Easting grid lines if span <= interval)
-  let eastingMin: number;
-  let eastingMax: number;
+  // 3. Determine target cells based on paper size and parcel extent
+  const paperCells = getGridCellCountForPaperSize(paperSize);
+  const targetCellsX = Math.max(paperCells.cellsX, Math.ceil(spanE / interval) || 1);
+  const targetCellsY = Math.max(paperCells.cellsY, Math.ceil(spanN / interval) || 1);
 
-  if (spanE <= interval) {
-    // Exactly 1 cell = 2 Easting lines
-    const baseCenter = Math.floor(centerE / interval) * interval;
-    const baseMin = Math.floor(minE / interval) * interval;
+  // 4. Generate Easting grid bounds (symmetric multi-cell framing)
+  const totalSpanE = targetCellsX * interval;
+  const extraSpanE = totalSpanE - spanE;
+  const stepE = interval >= 1000 ? 100 : interval >= 500 ? 50 : 10;
+  let eastingMin = Math.floor((minE - extraSpanE / 2) / stepE) * stepE;
+  while (eastingMin > minE) eastingMin -= stepE;
+  while (eastingMin + totalSpanE < maxE) eastingMin += stepE;
+  const eastingMax = eastingMin + totalSpanE;
 
-    if (baseCenter <= minE && baseCenter + interval >= maxE) {
-      eastingMin = baseCenter;
-    } else if (baseMin <= minE && baseMin + interval >= maxE) {
-      eastingMin = baseMin;
-    } else {
-      // If plot straddles an interval multiple, center it on a clean round step
-      const step = interval >= 1000 ? 100 : interval >= 500 ? 50 : 10;
-      let e = Math.round((centerE - interval / 2) / step) * step;
-      while (e > minE) e -= step;
-      while (e + interval < maxE) e += step;
-      eastingMin = e;
-    }
-    eastingMax = eastingMin + interval;
-  } else {
-    // Multi-cell if parcel span exceeds interval
-    const cellsRequiredX = Math.ceil(spanE / interval);
-    const extraSpan = cellsRequiredX * interval - spanE;
-    const step = interval >= 1000 ? 100 : 50;
-    let e = Math.floor((minE - extraSpan / 2) / step) * step;
-    while (e > minE) e -= step;
-    while (e + cellsRequiredX * interval < maxE) e += step;
-    eastingMin = e;
-    eastingMax = eastingMin + cellsRequiredX * interval;
-  }
-
-  // 4. Generate Northing grid bounds (2 Northing grid lines if span <= interval)
-  let northingMin: number;
-  let northingMax: number;
-
-  if (spanN <= interval) {
-    // Exactly 1 cell = 2 Northing lines
-    const baseCenter = Math.floor(centerN / interval) * interval;
-    const baseMin = Math.floor(minN / interval) * interval;
-
-    if (baseCenter <= minN && baseCenter + interval >= maxN) {
-      northingMin = baseCenter;
-    } else if (baseMin <= minN && baseMin + interval >= maxN) {
-      northingMin = baseMin;
-    } else {
-      const step = interval >= 1000 ? 100 : interval >= 500 ? 50 : 10;
-      let n = Math.round((centerN - interval / 2) / step) * step;
-      while (n > minN) n -= step;
-      while (n + interval < maxN) n += step;
-      northingMin = n;
-    }
-    northingMax = northingMin + interval;
-  } else {
-    const cellsRequiredY = Math.ceil(spanN / interval);
-    const extraSpan = cellsRequiredY * interval - spanN;
-    const step = interval >= 1000 ? 100 : 50;
-    let n = Math.floor((minN - extraSpan / 2) / step) * step;
-    while (n > minN) n -= step;
-    while (n + cellsRequiredY * interval < maxN) n += step;
-    northingMin = n;
-    northingMax = northingMin + cellsRequiredY * interval;
-  }
+  // 5. Generate Northing grid bounds (symmetric multi-cell framing)
+  const totalSpanN = targetCellsY * interval;
+  const extraSpanN = totalSpanN - spanN;
+  const stepN = interval >= 1000 ? 100 : interval >= 500 ? 50 : 10;
+  let northingMin = Math.floor((minN - extraSpanN / 2) / stepN) * stepN;
+  while (northingMin > minN) northingMin -= stepN;
+  while (northingMin + totalSpanN < maxN) northingMin += stepN;
+  const northingMax = northingMin + totalSpanN;
 
   const nearestIntersectionE = Math.round(centerE / interval) * interval;
   const nearestIntersectionN = Math.round(centerN / interval) * interval;

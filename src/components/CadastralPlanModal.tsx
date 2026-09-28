@@ -804,6 +804,13 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
           }
           return;
         }
+      } else {
+        // Standard Windows Esc key to close dialog window
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          onClose();
+          return;
+        }
       }
 
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
@@ -819,7 +826,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, handleUndo, handleRedo, inquiryMode, showInquiryExitPrompt]);
+  }, [isOpen, handleUndo, handleRedo, inquiryMode, showInquiryExitPrompt, onClose]);
 
   // Auto-center Grid Lines calculations with paper format and scale support (v3.1.4)
   const handleAutoCenterGrid = (interval?: number, scaleRatio?: number, paperSize?: CadastralPaperSize) => {
@@ -1665,32 +1672,46 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       className="cadastral-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200"
     >
       <div className="cadastral-modal-container bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-6xl max-h-[96vh] flex flex-col shadow-2xl overflow-hidden">
-        {/* Cute Compact Top Navigation Bar (Hidden during print) */}
-        <div className="no-print px-3 sm:px-4 py-2 bg-slate-950/95 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 flex-shrink-0">
-          {/* Left: Cute Brand & Heading */}
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-bold shadow-sm shadow-amber-500/20 flex-shrink-0">
+        {/* Standard Windows Title Bar with Top-Right Close Button (Hidden during print) */}
+        <div className="no-print px-3 sm:px-4 py-2 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-2 flex-shrink-0 select-none">
+          {/* Left: Brand, Heading, Version Badge & Hints */}
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-bold shadow-sm shadow-amber-500/20 flex-shrink-0">
               <Compass className="w-4 h-4" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-serif text-sm sm:text-base font-bold text-slate-100 tracking-tight">
-                  Cadastral Plan Generator
-                </h2>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-amber-500/25 text-amber-300 border border-amber-500/40 shadow-sm">
-                  v3.2.5
-                </span>
-                <span className="hidden sm:inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-                  EPSG:2136
-                </span>
-                <span className="hidden md:inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 items-center gap-1">
-                  <Edit3 className="w-2.5 h-2.5" /> Double-Click Text to Edit
-                </span>
-              </div>
+            <div className="flex items-center gap-2 flex-wrap min-w-0">
+              <h2 className="font-serif text-sm sm:text-base font-bold text-slate-100 tracking-tight whitespace-nowrap">
+                Cadastral Plan Generator
+              </h2>
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-amber-500/25 text-amber-300 border border-amber-500/40 shadow-sm">
+                v3.2.6
+              </span>
+              <span className="hidden sm:inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                EPSG:2136
+              </span>
+              <span className="hidden md:inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 items-center gap-1">
+                <Edit3 className="w-2.5 h-2.5" /> Double-Click Text to Edit
+              </span>
             </div>
           </div>
 
-          {/* Center: Canvas Size Dropdown Menu + Cute Tab Navigation */}
+          {/* Right: Standard Windows Application Top-Right Close Button */}
+          <div className="flex items-center gap-1 flex-shrink-0">
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-red-600 transition-colors cursor-pointer group shadow-sm"
+              title="Close Cadastral Plan Generator (Esc)"
+              aria-label="Close Cadastral Plan Generator"
+            >
+              <X className="w-4 h-4 transition-transform group-hover:scale-110" />
+            </button>
+          </div>
+        </div>
+
+        {/* Dedicated Tool Ribbon & Navigation Bar (Hidden during print) */}
+        <div className="no-print px-3 sm:px-4 py-2 bg-slate-900/95 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 flex-shrink-0">
+          {/* Left: Controls & Tabs */}
           <div className="flex items-center gap-2 flex-wrap">
             {/* Undo / Redo & Lock Buttons */}
             <div className="flex items-center bg-slate-900/90 rounded-xl p-0.5 border border-slate-800 gap-0.5">
@@ -1861,7 +1882,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
             </div>
           </div>
 
-          {/* Right: Quick Action Tools (Import CSV, Print, Export, Close) */}
+          {/* Right: Quick Action Tools (Import CSV, Print, Export) */}
           <div className="flex items-center gap-1.5">
             {/* Quick CSV Import Trigger */}
             <button
@@ -1929,15 +1950,6 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
             >
               <Download className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">{isExporting ? 'Exporting...' : 'PNG'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer ml-1"
-              title="Close Generator"
-            >
-              <X className="w-4 h-4" />
             </button>
           </div>
         </div>

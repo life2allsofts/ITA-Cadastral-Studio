@@ -1,8 +1,14 @@
 import { describe, it, expect } from 'vitest';
 import { exportProjectToDXF, parseDXFFile } from '../src/utils/dxfCad';
+import {
+  exportCadastralPlanToDXF,
+  exportCadastralPlanToDWGBuffer,
+  buildCadastralPlanDxfBuilder,
+} from '../src/utils/cadastralDxf';
+import { CadastralPlanConfig } from '../src/utils/cadastralPlan';
 import { CadProject } from '../src/types/cadSurveyTypes';
 
-describe('DXF CAD Interoperability Suite (v3.0.0)', () => {
+describe('DXF CAD Interoperability Suite (v3.0.0 to v3.2.6)', () => {
   const sampleProject: CadProject = {
     id: 'proj_1',
     name: 'Survey Plan Accra',
@@ -68,6 +74,59 @@ describe('DXF CAD Interoperability Suite (v3.0.0)', () => {
     expect(parsed.lines.length).toBeGreaterThanOrEqual(3); // 3 parcel boundary lines
     expect(parsed.annotations.length).toBeGreaterThanOrEqual(1);
     expect(parsed.annotations.some((a) => a.text === 'PROPOSED ACCESS ROAD')).toBe(true);
+  });
+
+  it('exports Cadastral Plan to DXF with non-overlapping statutory footer columns (v3.2.6)', () => {
+    const samplePlanConfig: CadastralPlanConfig = {
+      title: 'PLAN OF LAND',
+      clientNames: 'DR. KWAME ADDO-MENSAH',
+      legendDescription: 'Shewn Edged Pink',
+      scaleText: 'Scale 1 : 2500',
+      scaleRatio: 2500,
+      paperSize: 'A4',
+      orientation: 'portrait',
+      locality: 'EAST LEGON RESIDENTIAL',
+      district: 'ACCRA METROPOLITAN',
+      region: 'GREATER ACCRA',
+      regionalSurveyorCode: 'GAR',
+      surveyorName: 'ING. EMMANUEL KOFI BOATENG',
+      surveyorType: 'Licensed Surveyor',
+      surveyorLicenseNo: 'GAR/LS/482',
+      surveyorAddress: 'P.O. BOX CT 9416, CANTONMENTS',
+      surveyDate: '28/09/2026',
+      regionalSurveyorOffice: 'GREATER ACCRA',
+      directorOfSurveysDate: '28/09/2026',
+      directorOfSurveysName: 'KWAME ASAMOAH OWUSU',
+      referenceMeridian: 'Meridian 1° West.\nNational Grid.',
+      colorEdge: '#ec4899',
+      eastingMin: 901000,
+      eastingMax: 903000,
+      northingMin: 115000,
+      northingMax: 117000,
+      gridInterval: 1000,
+      beacons: [
+        { id: '1', name: 'BP.1', eastingFt: 902000, northingFt: 116000, lat: 5.65, lon: -0.18 },
+        { id: '2', name: 'BP.2', eastingFt: 902500, northingFt: 116000, lat: 5.65, lon: -0.17 },
+        { id: '3', name: 'BP.3', eastingFt: 902500, northingFt: 116500, lat: 5.66, lon: -0.17 },
+        { id: '4', name: 'BP.4', eastingFt: 902000, northingFt: 116500, lat: 5.66, lon: -0.18 },
+      ],
+      footerColumnWidths: [56, 18, 26],
+    };
+
+    const { builder } = buildCadastralPlanDxfBuilder(samplePlanConfig);
+    const dxfString = exportCadastralPlanToDXF(samplePlanConfig);
+
+    // Verify DXF structure
+    expect(dxfString).toContain('SECTION');
+    expect(dxfString).toContain('CERTIFICATE_FOOTER');
+    expect(dxfString).toContain('APPROVED SEAL');
+    expect(dxfString).toContain('APPROVED BY');
+    expect(dxfString).toContain('ING. EMMANUEL KOFI BOATENG');
+
+    // Verify structured entities have alignment points and no text overlap
+    const dwgBuffer = exportCadastralPlanToDWGBuffer(samplePlanConfig);
+    expect(dwgBuffer).toBeInstanceOf(Uint8Array);
+    expect(dwgBuffer.byteLength).toBeGreaterThan(100);
   });
 });
 

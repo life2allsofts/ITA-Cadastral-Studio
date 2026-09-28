@@ -3,8 +3,8 @@
 **The Professional Web GIS & Cadastral Surveying CAD Studio — with Seamless Ghana Grid (EPSG:2136), Surveyor COGO Suite, Bowditch Traverse Adjustment, AutoCAD DXF Interoperability, Advanced CAD OSNAP Tools, and Statutory Lands Commission Site Plan Generator**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-3.2.2-emerald.svg)](https://github.com/life2allsofts/MapForge)
-[![Tests](https://img.shields.io/badge/Tests-51%20Passing-brightgreen.svg)](https://github.com/life2allsofts/MapForge)
+[![Version](https://img.shields.io/badge/Version-3.2.6-emerald.svg)](https://github.com/life2allsofts/MapForge)
+[![Tests](https://img.shields.io/badge/Tests-55%20Passing-brightgreen.svg)](https://github.com/life2allsofts/MapForge)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Leaflet](https://img.shields.io/badge/Leaflet-GIS_Mapping-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com/)
@@ -19,6 +19,10 @@
 ## 📋 Table of Contents
 
 - [Overview](#-overview)
+- [What's New in Version 3.2.6](#-whats-new-in-version-326)
+- [What's New in Version 3.2.5](#-whats-new-in-version-325)
+- [What's New in Version 3.2.4](#-whats-new-in-version-324)
+- [What's New in Version 3.2.3](#-whats-new-in-version-323)
 - [What's New in Version 3.2.2](#-whats-new-in-version-322)
 - [What's New in Version 3.2.1](#-whats-new-in-version-321)
 - [What's New in Version 3.2.0](#-whats-new-in-version-320)
@@ -45,6 +49,29 @@
 ## 🎯 Overview
 
 **MapForge** bridges the desktop-mobile and GIS-CAD divide for geomatics engineers, licensed surveyors, cartographers, and land administrators. It brings desktop-caliber CAD surveying workflows directly into a fast, modern browser interface while preserving statutory compliance with the **Survey and Mapping Division of the Lands Commission (Ghana)** and standard CAD tools (AutoCAD, Civil 3D, QGIS, Carlson Survey).
+
+---
+
+## 🚀 What's New in Version 3.2.6
+
+1. **Standard Windows Application Top-Right Close Button & Clean Window Header**:
+   - Pinned Windows-standard close button (`hover:bg-red-600 hover:text-white`) located strictly at the top-right corner of the Cadastral Plan Generator dialog.
+   - Separated from the quick action toolbar icons (`Import CSV`, `Guide`, `Print`, `DXF`, `DWG`, `PNG`), eliminating visual crowding and ensuring the close action is immediately recognizable.
+   - Two-tier header design: Tier 1 houses the application title bar, version badge (`v3.2.6`), coordinate system badge (`EPSG:2136`), and Windows close button; Tier 2 hosts the tool ribbon, undo/redo/lock controls, canvas paper size selector, view navigation tabs, and export tools.
+   - Native `Escape` keyboard shortcut closes the dialog window cleanly when not in active spatial measurement inquiry mode.
+
+2. **Statutory 3-Column Footer Non-Overlapping DWG & DXF Placement**:
+   - **Intelligent Multi-Line Word-Wrapping**: Column 1 Licensed Surveyor certification text (`I, [SURVEYOR NAME], licensed surveyor, certify that this plan is...`) dynamically wraps into clean, bounded lines that strictly terminate before the Column 1 divider line (`fCol1Right`), eliminating text spillage into Column 2 (`APPROVED SEAL`) and Column 3 (`APPROVED BY`).
+   - **Native AutoCAD Binary DWG Alignment Point Fix (`alignmentPoint`)**: Resolved bug in binary DWG exports (`@node-projects/acad-ts`) where `alignmentPoint` was unassigned for centered and right-aligned entities, causing AutoCAD to default to left-alignment at `insertPoint` and bleed across adjacent columns. Setting `txt.alignmentPoint = new XYZ(x, y, 0)` guarantees perfect right-alignment for signature/license lines and center-alignment for seals and approval titles.
+   - **Standardized Signature Dotted Line**: Calibrated dotted signature line length to prevent overlap with the bottom-left survey Date field.
+
+3. **Statutory 1,000 ft Cadastral Grid Interval Standardization & Paper Multi-Cell Auto-Framing**:
+   - Standardized Ghanaian default statutory grid interval across all cadastral scales to 1,000 ft (`getGridIntervalForScale`).
+   - Enhanced `computeGridBoundsForPaperAndScale` to respect paper format cell counts (A4 = 1×1 cell, A3 = 2×2 cells, A2 = 3×3 cells, A1 = 5×5 cells, A0 = 7×7 cells) with symmetric multi-cell framing around plot extents.
+   - Resilient fallback in `getGridLinesForPaperSize` ensuring automatic calculation even when coordinate boundary overrides are omitted.
+
+4. **Automated Test Suite Expansion (55 Passing Tests)**:
+   - Full Vitest suite passing with updated tests verifying non-overlapping footer DXF/DWG layout, binary DWG buffer generation, and statutory 1,000 ft grid intervals.
 
 ### Key Highlights
 - 📐 **Dedicated Cadastral Studio CAD Workspace**: Vector CAD stage with grid snaps (1,000 ft / 500 ft / 100 ft), vertex snapping, distance measuring, movable beacons, rubber-band polylines, and pan/zoom navigation.
@@ -573,13 +600,16 @@ MapForge/
 ├── README.md                   # Comprehensive platform documentation & guide
 ├── tsconfig.json               # TypeScript compiler configuration
 ├── vite.config.ts              # Vite bundler setup and aliases
-├── tests/                      # Automated Vitest Test Suite (39 passing tests)
+├── tests/                      # Automated Vitest Test Suite (55 passing tests)
 │   ├── ghanaGrid.test.ts       # EPSG:2136 War Office TM conversions & validation
 │   ├── cadastralPlan.test.ts   # Bearings, area, grid bounds, scale intervals, regions, custom precision
+│   ├── roadReservation.test.ts # Statutory road reservations, right-of-way offsets, area deductions
+│   ├── geoSearch.test.ts       # Ghana town geocoding search, boundary filters, coordinate HUD
+│   ├── topMenuBarDropdown.test.tsx # Top navigation dropdowns and movable toolbar state
 │   ├── cogoTraverse.test.ts    # Forward radiation, Bowditch adjustment, setbacks, subdivision
 │   ├── cadEditingTools.test.ts # Move, copy, rotate, trim, extend, offset, split, join
 │   ├── cadSnapEngine.test.ts   # Endpoint, midpoint, intersection, polar tracking, grid snaps
-│   ├── dxfCad.test.ts          # AutoCAD R12 DXF export structure and entity parser
+│   ├── dxfCad.test.ts          # AutoCAD R12 DXF & DWG export structure and entity parser
 │   ├── elevationProfile.test.ts# Chainage stationing and terrain slope cross-sections
 │   └── parsers.test.ts         # Python code, CSV, GeoJSON, and KML parsers
 └── src/

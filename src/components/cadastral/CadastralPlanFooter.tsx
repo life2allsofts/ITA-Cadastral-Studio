@@ -226,7 +226,7 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
                 className="font-mono text-neutral-800 tracking-wider mb-0.5"
               >
                 <InlineText
-                  value={config.surveyorSignLine || '.................................................'}
+                  value={config.surveyorSignLine || '...........................................'}
                   onChange={(val) => onUpdateConfig({ surveyorSignLine: val })}
                   className="font-mono"
                   isEditingGlobal={showEditHints}

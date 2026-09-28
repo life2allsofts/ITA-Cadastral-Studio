@@ -55,17 +55,13 @@ describe('Cadastral Plan Geometry & Surveyor Calculations', () => {
     expect(schedule[3].beaconTo).toBe('BP.1');
   });
 
-  it('computes scale-based grid intervals and paper grid bounds (v3.1.4)', () => {
-    // 1:1,250 -> 2,000 ft grid
-    expect(getGridIntervalForScale(1250)).toBe(2000);
-    // 1:2,500 -> 1,000 ft grid
+  it('computes scale-based grid intervals and paper grid bounds (v3.2.6)', () => {
+    // 1,000 ft is the statutory Ghanaian default interval for cadastral plans across scales
+    expect(getGridIntervalForScale(1250)).toBe(1000);
     expect(getGridIntervalForScale(2500)).toBe(1000);
-    // 1:5,000 -> 500 ft grid
-    expect(getGridIntervalForScale(5000)).toBe(500);
-    // 1:10,000 -> 250 ft grid
-    expect(getGridIntervalForScale(10000)).toBe(250);
-    // 1:25,000 -> 100 ft grid
-    expect(getGridIntervalForScale(25000)).toBe(100);
+    expect(getGridIntervalForScale(5000)).toBe(1000);
+    expect(getGridIntervalForScale(10000)).toBe(1000);
+    expect(getGridIntervalForScale(25000)).toBe(1000);
 
     // Compute grid bounds on A4 (2x2 grid lines = 1x1 cell) vs A3 (3x3 grid lines = 2x2 cells)
     const boundsA4 = computeGridBoundsForPaperAndScale(sampleBeacons, 'A4', 2500, 1000);

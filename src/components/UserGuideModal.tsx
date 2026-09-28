@@ -892,7 +892,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               Direct interoperability with AutoCAD, Civil 3D, QGIS, and ArcGIS:
             </p>
             <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li><strong className="text-emerald-300">AutoCAD DXF & DWG Export (v3.2.5):</strong> Features a layer selection pop-up allowing you to toggle Layout Border, Plan Data Table, North Arrow, Beacons, and Control Points. Distant control stations (SGS pillars) are <em>excluded by default</em> so AutoCAD Zoom-to-Fit immediately frames the parcel.</li>
+              <li><strong className="text-emerald-300">AutoCAD DXF & DWG Export (v3.2.6):</strong> Features standard binary DWG alignment points and intelligent multi-line word-wrapping for Column 1 Licensed Surveyor certification, ensuring zero overlap between footer columns. Layer selection pop-up allows toggling Layout Border, Plan Data Table, North Arrow, Beacons, and Control Points. Distant control stations (SGS pillars) are <em>excluded by default</em> so AutoCAD Zoom-to-Fit immediately frames the parcel.</li>
               <li><strong className="text-cyan-300">Custom Table & North Arrow Placement:</strong> Choose exact placement for the Plan Data Table (Top of Grid [recommended], Bottom, Top-Right, Top-Left, etc.) and Vector North Arrow. Table columns are widened with dedicated center-aligned cell bounds to completely prevent text or column merging.</li>
               <li><strong className="text-amber-300">Statutory 3-Column Official Footer:</strong> Column 1 (Licensed Surveyor's Certificate), Column 2 (APPROVED SEAL dedicated official stamping area), and Column 3 (APPROVED BY, Regional Surveyor, for Director of Surveys, GAR).</li>
               <li><strong className="text-blue-300">DXF Import:</strong> Import existing survey CAD drawings directly into MapForge.</li>
@@ -1434,7 +1434,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               <div className="flex items-center gap-2">
                 <h2 className="font-extrabold text-sm text-white tracking-tight">Interactive User Guide</h2>
                 <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  v3.2.5
+                  v3.2.6
                 </span>
                 <span className="px-1.5 py-0.2 rounded text-[10px] font-mono text-cyan-300 bg-cyan-500/20 border border-cyan-500/30 hidden sm:inline-block">
                   23 Complete Feature Guides

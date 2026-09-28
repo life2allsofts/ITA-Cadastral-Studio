@@ -1,4 +1,4 @@
-# MapForge & Cadastral Studio (v3.2.2) — Technical Design, Architecture & Testing Guide
+# MapForge & Cadastral Studio (v3.2.6) — Technical Design, Architecture & Testing Guide
 
 ---
 
@@ -8,23 +8,26 @@
 
 Historically, geomatics engineers and licensed surveyors across Ghana and West Africa relied on heavyweight desktop CAD suites (AutoCAD, Civil 3D, Carlson Survey) or desktop GIS (ArcGIS, QGIS) alongside standalone coordinate transformation utilities to draft statutory site plans for the **Lands Commission (Survey and Mapping Division)**. 
 
-MapForge v3.2.2 transforms this landscape by integrating:
-1. **Professional Road Reservation & Right-of-Way System (v3.2.2):** Define roadways along any parcel boundary with custom per-side widths, inner right-of-way deductions, outer road frontage, parallel offset vectors, dashed centerlines, live net area recalculation, and AutoCAD DXF `ROADS` layer export.
-2. **Real-Time Auto-Save & Session Persistence (v3.2.1):** Continuous background state synchronization to `localStorage` ensuring zero data loss upon accidental page refreshes.
-3. **Full-Featured Surveying CAD Canvas:** Complete with grid snapping (1,000 ft / 500 ft / 100 ft), vertex snapping, live distance measurements, boundary polylines, movable beacons, and pan/zoom navigation.
-4. **Advanced CAD Modification & OSNAP Suite:** Move, Copy, Rotate around base points, Trim lines at intersecting boundaries, Extend lines to targets, Offset / Setbacks, Split lines with intermediate beacons, Join connected segments, plus visual Object Snaps (Endpoints 🟩, Midpoints 🔺, Intersections ❌, Polar Tracking 🔶 at $15^\circ/30^\circ/45^\circ/90^\circ$).
-5. **COGO & Traverse Surveying Engine:** Forward traverse radiation ($dE = \text{Dist} \cdot \sin(\theta)$, $dN = \text{Dist} \cdot \cos(\theta)$), inverse bearing and distance calculations with back-bearings, Bowditch (Compass) Rule traverse closure adjustment, 50 ft statutory road setbacks, and proportional parcel subdivisions.
-6. **AutoCAD DXF Interoperability:** Full bidirectional export and import of standard AutoCAD R12 ASCII DXF files with structured survey layers (`SURVEY_BOUNDARY`, `BEACONS`, `BEACON_LABELS`, `BEARINGS_DISTANCES`, `GRID_NET`, `SETBACKS_BUFFERS`, `ROADS`).
-7. **Statutory Cadastral Site Plan Studio (A4–A0 with Scale Grid Controls):** Standard site plans featuring dynamic scale selector ($1:1,250$ to $1:100,000$), automatic grid interval calibration ($2,000\text{ ft}$, $1,000\text{ ft}$, $500\text{ ft}$, $250\text{ ft}$, $100\text{ ft}$), custom starting/ending Eastings and Northings ($E_{\min}, E_{\max}, N_{\min}, N_{\max}$), paper size auto-centralization (3-step extent, centroid, and grid intersection math), movable True North arrow, movable boundary data table with custom distance decimal precision and DMS/DM bearing formatting, movable grid text annotations with grid line extensions, and editable licensed surveyor marginalia.
-8. **Ghana Town & Locality Geocoding Search (`MapSearchBar`, v3.1.8):** Instant geocoding and smooth bounding-box zoom for Ghanaian towns and communities (Tema, Mankessim, Dawhenya, Dodowa, Accra, Kumasi, Prampram, Aburi, Kasoa, Cape Coast, Takoradi, Tamale, etc.) with animated coordinate pins, recent search history, and browser geolocation.
-9. **Cadastral Canvas Transition & Crash Hardening (v3.1.8):** Error boundary wrapper (`ErrorBoundary.tsx`) and strict dataset metadata/perimeter safety preventing blank-screen crash states.
-10. **Z-Index & Stacking Layer Hierarchy (v3.1.7):** Explicit stacking hierarchy (`Header z-50` > `Top Navigation Bar z-30` > `Dropdowns z-[100]`), resolving menu clipping beneath secondary navigation bars and guaranteeing unobstructed popover rendering.
-11. **Mobile-First Header & Consolidated Drawer Architecture (v3.1.7):** Clean, uncrowded header layout with duplicate actions removed. Full tools and spatial inquiry suites are centralized into dedicated slide-out drawers (`LeftMenuDrawer` & `RightMenuDrawer`), keeping top-right settings easily accessible without horizontal clipping.
-12. **Interactive Building Corner Coordinate Extraction (`coord_extract`):** Crosshair probing of building corners and map features to extract Ghana National Grid (EPSG:2136) Eastings/Northings in survey feet and meters and WGS84 coordinates with 1-click copying and `+ Add to Dataset` point generation.
-13. **Live Precision Area Measurement Suite (`measure_area`):** Real-time polygon drafting with floating HUD displaying Acres (4 decimal places), Square Feet, Square Meters, Hectares, Perches, and Perimeter in Feet and Meters with Undo/Redo (`Ctrl+Z`/`Ctrl+Y`) and Save Polygon actions.
-14. **Cadastral Canvas Mouse Scroll Zoom & Mobile Auto-Fit:** Smooth scroll wheel zooming on the plan preview canvas, responsive minimum complete view on mobile with 0 clipping, and touch long-press (450ms with haptics) for on-the-fly beacon label editing and repositioning.
-15. **Dual Mode Architecture & High-Resolution Tile Management:** Seamless toggle between **Web GIS Mode** (OpenStreetMap default, satellite imagery with zoom/resolution limit guards) and **Cadastral Studio (CAD)**.
-16. **Empirically Validated EPSG:2136 Engine:** Based on published research by **Isaac Tetteh-Apotey** (*"Bridging the Desktop-Mobile Divide: Regional Optimization of Ghana's National Grid for Mobile and Web Applications"*, **DOI: [10.5281/zenodo.18133088](https://zenodo.org/doi/10.5281/zenodo.18133088)**).
+MapForge v3.2.6 transforms this landscape by integrating:
+1. **Standard Windows Application Window Title Bar & Dedicated Top-Right Close Button (v3.2.6):** Pinned Windows-standard close button (`hover:bg-red-600 hover:text-white`) positioned strictly at the top-right corner of the Cadastral Plan Generator dialog, distinct from the tool icons, with native `Escape` key close handling.
+2. **Statutory 3-Column Footer Non-Overlapping DWG & DXF Placement (v3.2.6):** Intelligent multi-line word-wrapping for Column 1 Licensed Surveyor certification text (`I, [SURVEYOR NAME], licensed surveyor, certify that this plan is...`) strictly terminating before Column 1 divider line (`fCol1Right`), eliminating spillage into Column 2 (`APPROVED SEAL`) and Column 3 (`APPROVED BY`). Native binary DWG text alignment points (`txt.alignmentPoint = new XYZ(x, y, 0)`) in `@node-projects/acad-ts` guaranteeing center-aligned and right-aligned entities never revert to Left insertion alignment in AutoCAD.
+3. **Statutory 1,000 ft Cadastral Grid Interval Standardization & Paper Multi-Cell Auto-Framing (v3.2.6):** Standardized Ghanaian Lands Commission 1,000 ft default grid interval with symmetric multi-cell framing tailored to paper formats (A4 = 1×1 cell, A3 = 2×2 cells, A2 = 3×3 cells, A1 = 5×5 cells, A0 = 7×7 cells).
+4. **Professional Road Reservation & Right-of-Way System (v3.2.2):** Define roadways along any parcel boundary with custom per-side widths, inner right-of-way deductions, outer road frontage, parallel offset vectors, dashed centerlines, live net area recalculation, and AutoCAD DXF `ROADS` layer export.
+5. **Real-Time Auto-Save & Session Persistence (v3.2.1):** Continuous background state synchronization to `localStorage` ensuring zero data loss upon accidental page refreshes.
+6. **Full-Featured Surveying CAD Canvas:** Complete with grid snapping (1,000 ft / 500 ft / 100 ft), vertex snapping, live distance measurements, boundary polylines, movable beacons, and pan/zoom navigation.
+7. **Advanced CAD Modification & OSNAP Suite:** Move, Copy, Rotate around base points, Trim lines at intersecting boundaries, Extend lines to targets, Offset / Setbacks, Split lines with intermediate beacons, Join connected segments, plus visual Object Snaps (Endpoints 🟩, Midpoints 🔺, Intersections ❌, Polar Tracking 🔶 at $15^\circ/30^\circ/45^\circ/90^\circ$).
+8. **COGO & Traverse Surveying Engine:** Forward traverse radiation ($dE = \text{Dist} \cdot \sin(\theta)$, $dN = \text{Dist} \cdot \cos(\theta)$), inverse bearing and distance calculations with back-bearings, Bowditch (Compass) Rule traverse closure adjustment, 50 ft statutory road setbacks, and proportional parcel subdivisions.
+9. **AutoCAD DXF Interoperability:** Full bidirectional export and import of standard AutoCAD R12 ASCII DXF files with structured survey layers (`SURVEY_BOUNDARY`, `BEACONS`, `BEACON_LABELS`, `BEARINGS_DISTANCES`, `GRID_NET`, `SETBACKS_BUFFERS`, `ROADS`).
+10. **Statutory Cadastral Site Plan Studio (A4–A0 with Scale Grid Controls):** Standard site plans featuring dynamic scale selector ($1:1,250$ to $1:100,000$), automatic grid interval calibration, custom starting/ending Eastings and Northings ($E_{\min}, E_{\max}, N_{\min}, N_{\max}$), paper size auto-centralization (3-step extent, centroid, and grid intersection math), movable True North arrow, movable boundary data table with custom distance decimal precision and DMS/DM bearing formatting, movable grid text annotations with grid line extensions, and editable licensed surveyor marginalia.
+11. **Ghana Town & Locality Geocoding Search (`MapSearchBar`, v3.1.8):** Instant geocoding and smooth bounding-box zoom for Ghanaian towns and communities (Tema, Mankessim, Dawhenya, Dodowa, Accra, Kumasi, Prampram, Aburi, Kasoa, Cape Coast, Takoradi, Tamale, etc.) with animated coordinate pins, recent search history, and browser geolocation.
+12. **Cadastral Canvas Transition & Crash Hardening (v3.1.8):** Error boundary wrapper (`ErrorBoundary.tsx`) and strict dataset metadata/perimeter safety preventing blank-screen crash states.
+13. **Z-Index & Stacking Layer Hierarchy (v3.1.7):** Explicit stacking hierarchy (`Header z-50` > `Top Navigation Bar z-30` > `Dropdowns z-[100]`), resolving menu clipping beneath secondary navigation bars and guaranteeing unobstructed popover rendering.
+14. **Mobile-First Header & Consolidated Drawer Architecture (v3.1.7):** Clean, uncrowded header layout with duplicate actions removed. Full tools and spatial inquiry suites are centralized into dedicated slide-out drawers (`LeftMenuDrawer` & `RightMenuDrawer`), keeping top-right settings easily accessible without horizontal clipping.
+15. **Interactive Building Corner Coordinate Extraction (`coord_extract`):** Crosshair probing of building corners and map features to extract Ghana National Grid (EPSG:2136) Eastings/Northings in survey feet and meters and WGS84 coordinates with 1-click copying and `+ Add to Dataset` point generation.
+16. **Live Precision Area Measurement Suite (`measure_area`):** Real-time polygon drafting with floating HUD displaying Acres (4 decimal places), Square Feet, Square Meters, Hectares, Perches, and Perimeter in Feet and Meters with Undo/Redo (`Ctrl+Z`/`Ctrl+Y`) and Save Polygon actions.
+17. **Cadastral Canvas Mouse Scroll Zoom & Mobile Auto-Fit:** Smooth scroll wheel zooming on the plan preview canvas, responsive minimum complete view on mobile with 0 clipping, and touch long-press (450ms with haptics) for on-the-fly beacon label editing and repositioning.
+18. **Dual Mode Architecture & High-Resolution Tile Management:** Seamless toggle between **Web GIS Mode** (OpenStreetMap default, satellite imagery with zoom/resolution limit guards) and **Cadastral Studio (CAD)**.
+19. **Empirically Validated EPSG:2136 Engine:** Based on published research by **Isaac Tetteh-Apotey** (*"Bridging the Desktop-Mobile Divide: Regional Optimization of Ghana's National Grid for Mobile and Web Applications"*, **DOI: [10.5281/zenodo.18133088](https://zenodo.org/doi/10.5281/zenodo.18133088)**).
 
 ---
 
@@ -415,7 +418,10 @@ CMD ["nginx", "-g", "daemon off;"]
 | **v3.1.5** | *Canvas Zoom, Mobile Experience & Movable Grid Annotations* | - **Canvas Mouse Scroll Zoom & Mobile Auto-Fit**: Mouse wheel zooming inside the cadastral plan generator canvas with responsive auto-fit scaling on mobile guaranteeing zero plan clipping upon launch.<br/>- **Mobile Long-Tap Label Editing**: 450ms long-press with haptic vibration feedback for editing beacon names and dragging pillar positions away from dense geometry.<br/>- **Movable Grid Coordinate Text & Line Extension**: Freehand dragging of Easting/Northing grid numbers with automatic grid line extension to meet moved labels.<br/>- **3-Step Centroid & Grid Centralization**: Extent-centroid-grid mapping algorithm.<br/>- **Default OpenStreetMap Basemap**: Defaulting to OSM and protecting against Esri World Imagery maxZoom/resolution limits. |
 | **v3.1.6** | *Coordinate Extraction, Live Area Suite & Precision Formatting* | - **Building Corner Coordinate Extraction Tool (`coord_extract`)**: Crosshair map probing for Ghana National Grid (EPSG:2136) Easting/Northing in feet & meters alongside WGS84 Lat/Lon with 1-click clipboard copying and direct `+ Add to Dataset` point generator.<br/>- **Live Precision Area Measurement Suite (`measure_area`)**: Interactive polygon drafting with live floating HUD metrics (Acres to 4 decimals, Sq Ft, Sq Meters, Hectares, Perches, Perimeter ft/m) with Undo/Redo (`Ctrl+Z`/`Ctrl+Y`) and Save Polygon actions.<br/>- **Plan Data Table Custom Distance Precision & Bearing Formatting**: Surveyor controls for 0 to 4 distance decimal places and DMS (`057° 36' 15"`) vs DM (`057° 36.3'`) Whole Circle Bearing formatting.<br/>- **Streamlined Compact Header Layout**: Modernized icon-badged navigation with zero wrapping. |
 | **v3.1.7** | *UI/UX Layering & Mobile Header Redesign* | - **Z-Index & Stacking Layer Hierarchy Fix**: Enforced strict `z-50` for top header and `z-30` for navigation bar so enquiry dropdown menu items always overlay unobstructed.<br/>- **Mobile-First Header Refactoring**: Removed redundant header controls, ensuring top-right settings/specs drawer is 100% accessible on all mobile devices without horizontal overflow.<br/>- **Consolidated Drawer Tool Hubs**: Integrated the complete Spatial Inquiry & COGO Measurement Suite into `LeftMenuDrawer` and platform features into `RightMenuDrawer`.<br/>- **Responsive Top Menu Bar**: Implemented horizontal scrolling for secondary nav on mobile. |
-| **v3.1.8** *(Current)* | *Ghana Town Geocoding Search & Canvas Transition Hardening* | - **Ghana Town & Locality Geocoding Search (`MapSearchBar`)**: Integrated Nominatim geocoding restricted to Ghana (`countrycodes: 'gh'`) with debouncing, bounding-box framing, and pre-indexed Ghana hubs (Tema, Mankessim, Dawhenya, Dodowa, Accra, Kumasi, etc.).<br/>- **Animated Map Marker & Coordinate HUD**: High-visibility drop pin with live Ghana Grid (EPSG:2136) Easting/Northing in feet and auto-dismissal.<br/>- **Recent Search Caching & Geolocation**: Instant access to previous searches and GPS location pin.<br/>- **Cadastral Canvas Transition Fix**: Resolved `TypeError` crash when saving extracted corners to Cadastral Canvas with guaranteed `metadata` and `perimeterFt` schema safety.<br/>- **Global Application Error Boundary**: Graceful runtime exception recovery via `ErrorBoundary.tsx`. |
+| **v3.1.8** | *Ghana Town Geocoding Search & Canvas Transition Hardening* | - **Ghana Town & Locality Geocoding Search (`MapSearchBar`)**: Integrated Nominatim geocoding restricted to Ghana (`countrycodes: 'gh'`) with debouncing, bounding-box framing, and pre-indexed Ghana hubs (Tema, Mankessim, Dawhenya, Dodowa, Accra, Kumasi, etc.).<br/>- **Animated Map Marker & Coordinate HUD**: High-visibility drop pin with live Ghana Grid (EPSG:2136) Easting/Northing in feet and auto-dismissal.<br/>- **Recent Search Caching & Geolocation**: Instant access to previous searches and GPS location pin.<br/>- **Cadastral Canvas Transition Fix**: Resolved `TypeError` crash when saving extracted corners to Cadastral Canvas with guaranteed `metadata` and `perimeterFt` schema safety.<br/>- **Global Application Error Boundary**: Graceful runtime exception recovery via `ErrorBoundary.tsx`. |
+| **v3.1.9 – v3.2.2** | *Lands Commission Statutory Road Reservation & Right-of-Way Suite* | - **Road Reservation & Right-of-Way Engine**: Define roadways along any parcel boundary with custom per-side widths, continuous corner extensions, flush terminations, Lands Commission transparent fill standard, and live Net Deeded Area recalculations.<br/>- **AutoCAD DXF `ROADS` Layer**: Export road corridors, parallel offset limit lines, dashed centerlines, and upright text labels to dedicated AutoCAD layers.<br/>- **Real-Time Auto-Save (`autoSaveManager.ts`)**: Automatic workspace persistence to `localStorage` preserving all geometries, roads, and cadastral settings across refreshes. |
+| **v3.2.3 – v3.2.5** | *Clean Zoom-to-Fit & Spatial Inspection Terminal* | - **Clean CAD Zoom-to-Fit Protection**: Distant geodetic control stations (SGS pillars) excluded by default during DXF/DWG export, ensuring `Zoom Extents` tightly frames the parcel without blank miles.<br/>- **Full-Sheet Spatial Measurement & Inspection Suite**: Measure distances, areas, and volumes across any sheet element or layout component with crosshair snapping.<br/>- **Plan Data Table Separation**: Widened 6-column boundary schedule with crystal-clear header separation. |
+| **v3.2.6** *(Current)* | *Standard Windows Close Button & Non-Overlapping DWG/DXF Footer* | - **Standard Windows Application Window Title Bar & Dedicated Top-Right Close Button**: Pinned Windows-standard close button (`hover:bg-red-600 hover:text-white`) located strictly at the top-right corner of the Cadastral Plan Generator dialog, distinct from the tool icons, with native `Escape` key close handling.<br/>- **Statutory 3-Column Footer Non-Overlapping DWG & DXF Placement**: Intelligent multi-line word-wrapping for Column 1 Licensed Surveyor certification text (`I, [SURVEYOR NAME], licensed surveyor, certify that this plan is...`) strictly terminating before Column 1 divider line (`fCol1Right`), eliminating spillage into Column 2 (`APPROVED SEAL`) and Column 3 (`APPROVED BY`).<br/>- **Native AutoCAD Binary DWG Alignment Point Fix (`alignmentPoint`)**: Resolved bug in binary DWG exports (`@node-projects/acad-ts`) where `alignmentPoint` was unassigned for centered and right-aligned entities, causing AutoCAD to default to left-alignment at `insertPoint` and bleed across adjacent columns. Setting `txt.alignmentPoint = new XYZ(x, y, 0)` guarantees perfect right-alignment for signature/license lines and center-alignment for seals and approval titles.<br/>- **Statutory 1,000 ft Cadastral Grid Interval Standardization & Paper Multi-Cell Auto-Framing**: Standardized Ghanaian Lands Commission 1,000 ft default grid interval with symmetric multi-cell framing tailored to paper formats (A4 = 1×1 cell, A3 = 2×2 cells, A2 = 3×3 cells, A1 = 5×5 cells, A0 = 7×7 cells).<br/>- **Automated Vitest Test Suite (55 Tests Passing)**: 100% passing tests across 11 test suites including DXF/DWG non-overlapping footer columns, binary DWG buffer generation, and statutory 1,000 ft grid intervals. |
 
 ---
 
@@ -446,6 +452,10 @@ CMD ["nginx", "-g", "daemon off;"]
 - **Challenge**: Large datasets with dozens of beacons, boundary lines, grid lines, and labels caused lag and mouse-event clipping when pan/zoom transforms were applied to mixed HTML/SVG elements.
 - **Mitigation**: Consolidated all CAD graphics into a single unified SVG matrix transform layer in `CadCanvas.tsx`. Implemented screen-to-world coordinate inversions to guarantee that mouse interactions (vertex snaps, beacon drags, measurement clicks) operate seamlessly at any zoom level ($0.2\times$ to $10\times$).
 
+### 10.4 AutoCAD Binary DWG Text Alignment Point Requirements
+- **Challenge**: In AutoCAD DWG exports via `@node-projects/acad-ts`, setting `horizontalAlignment = TextHorizontalAlignment.Right` or `Center` while omitting `alignmentPoint` caused AutoCAD to default to Left-alignment from the insertion point. For statutory 3-column site plan footers, this caused the surveyor signature line and license number to bleed across Column 2 and Column 3.
+- **Mitigation**: Configured explicit `alignmentPoint = new XYZ(x, y, 0)` on all text entities and introduced intelligent word-wrapping in `cadastralDxf.ts` that computes max character thresholds per line relative to Column 1 width ($fCol1Right - footerLeft$), strictly containing certification text within Column 1.
+
 ---
 
 ## 11. Testing & Quality Assurance Suite
@@ -457,38 +467,38 @@ MapForge incorporates a comprehensive automated unit and regression test suite p
 | Test File | Test Suite Focus | Test Cases |
 | :--- | :--- | :--- |
 | `tests/ghanaGrid.test.ts` | EPSG:2136 transformations, Gold Coast Foot ratio, WGS84 round-trip, coordinate type detection | 4 |
-| `tests/cadastralPlan.test.ts` | Bearing & distance, Shoelace area, 4-grid intersection box, scale-based grid intervals, paper bounds, Ghanaian regions, custom precision & DMS/DM formats | 6 |
-| `tests/roadReservation.test.ts` | Vector road offsets, perpendicular normals, parallel limit lines, centroid positioning, deeded area deductions, inner vs outer reservations | 7 |
+| `tests/cadastralPlan.test.ts` | Bearing & distance, Shoelace area, 4-grid intersection box, statutory 1,000 ft grid intervals, paper bounds, Ghanaian regions, custom precision & DMS/DM formats | 6 |
+| `tests/roadReservation.test.ts` | Vector road offsets, perpendicular normals, parallel limit lines, centroid positioning, deeded area deductions, inner vs outer reservations | 10 |
 | `tests/geoSearch.test.ts` | Town & locality geocoding, bounding-box framing, Ghana boundary filtering, coordinate pin drop | 3 |
 | `tests/topMenuBarDropdown.test.tsx` | Top navigation dropdown interaction, floating toolbar states, item reordering | 2 |
 | `tests/cogoTraverse.test.ts` | Forward radiation, inverse calculations, Bowditch compass rule adjustment, multi-unit area, setback buffers, parcel subdivision | 7 |
 | `tests/cadEditingTools.test.ts` | Line-line intersections, element movement, copy/duplication, rotation, parallel offsets, line splits, line joins, trims, extends | 9 |
 | `tests/cadSnapEngine.test.ts` | Object Snaps (endpoint, midpoint, intersection), Polar tracking angles, Ghana Grid interval snapping | 5 |
-| `tests/dxfCad.test.ts` | AutoCAD R12 ASCII DXF export structure (HEADER, TABLES, ENTITIES), ROADS layer, and DXF entity parser | 2 |
+| `tests/dxfCad.test.ts` | AutoCAD R12 ASCII DXF export structure, non-overlapping statutory footer columns, DWG alignment points, ROADS layer, and DXF entity parser | 3 |
 | `tests/elevationProfile.test.ts` | Elevation transects, chainage stationing ($0+00$), slope gradient percentages, elevation extrema | 1 |
 | `tests/parsers.test.ts` | Python cluster parsing, CSV northing/easting/beacon inspector, GeoJSON FeatureCollections, KML placemarks | 5 |
-| **Total** | **All Core Modules Covered** | **51 Tests Passing** |
+| **Total** | **All Core Modules Covered** | **55 Tests Passing** |
 
 ### Executing the Tests
 ```bash
-npx vitest run
+npm test
 ```
 **Expected Output:**
 ```text
+ ✓ tests/cadastralPlan.test.ts (6 tests)
  ✓ tests/topMenuBarDropdown.test.tsx (2 tests)
  ✓ tests/geoSearch.test.ts (3 tests)
+ ✓ tests/dxfCad.test.ts (3 tests)
  ✓ tests/cogoTraverse.test.ts (7 tests)
  ✓ tests/parsers.test.ts (5 tests)
+ ✓ tests/roadReservation.test.ts (10 tests)
  ✓ tests/cadEditingTools.test.ts (9 tests)
- ✓ tests/roadReservation.test.ts (7 tests)
  ✓ tests/ghanaGrid.test.ts (4 tests)
- ✓ tests/cadastralPlan.test.ts (6 tests)
  ✓ tests/cadSnapEngine.test.ts (5 tests)
- ✓ tests/dxfCad.test.ts (2 tests)
  ✓ tests/elevationProfile.test.ts (1 test)
 
  Test Files  11 passed (11)
-      Tests  51 passed (51)
+      Tests  55 passed (55)
 ```
 
 ---

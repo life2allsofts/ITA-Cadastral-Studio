@@ -1,5 +1,5 @@
 /**
- * MapForge Cadastral Plan DXF / DWG Export Generator (v3.2.5)
+ * MapForge Cadastral Plan DXF / DWG Export Generator (v3.2.6)
  * Generates standard AutoCAD ASCII DXF (AC1009 / R12-2000) and native AutoCAD
  * binary DWG (AC1032 / 2018-2026) representing the complete Cadastral Plan Sheet layout:
  *   - Master Sheet Border & Margin Neatlines (A4 to A0)
@@ -8,7 +8,7 @@
  *   - Dedicated ROADS Layer (Closed boundary polylines, parallel offset lines, centerlines, text labels)
  *   - Vector North Arrow
  *   - Coordinate Schedule Data Table (Vector grid lines, headers, rows)
- *   - 3-Column Statutory Surveyor Certification Footer (56% / 18% / 26% default division)
+ *   - 3-Column Statutory Surveyor Certification Footer (56% / 18% / 26% default division with non-overlapping text wrapping)
  *   - Conditional Grid Lines & Coordinate Values (with E and N suffixes)
  *   - Remote Control Points & Tie Lines (OPTIONAL / EXCLUDED by default)
  */
@@ -475,6 +475,7 @@ export class DxfBuilder {
       } else if (item.kind === 'text') {
         const txt = new AcadText();
         txt.insertPoint = new XYZ(item.x, item.y, 0);
+        txt.alignmentPoint = new XYZ(item.x, item.y, 0);
         txt.value = item.text;
         txt.height = Math.max(0.5, item.height);
         txt.rotation = ((item.rotationDeg % 360) * Math.PI) / 180;
@@ -760,53 +761,76 @@ export function buildCadastralPlanDxfBuilder(
     builder.addLine('CERTIFICATE_FOOTER', fCol2Right, footerBottom, fCol2Right, footerTop);
 
     // Footer Column 1: Licensed Surveyor's Declaration (Starts with 'I, ...' without heading and without dashes after name)
-    const surveyorNameClean = (config.surveyorName || 'DANIEL ODOTEI BROWN').toUpperCase();
-    builder.addText(
-      'CERTIFICATE_FOOTER',
-      footerLeft + 15 * feetPerPx,
-      footerTop - 18 * scaleFactor * feetPerPx,
-      `I, ${surveyorNameClean}, licensed surveyor, certify that this plan is`,
-      7.5 * scaleFactor * feetPerPx,
-      'left',
-      'middle'
-    );
-    builder.addText(
-      'CERTIFICATE_FOOTER',
-      footerLeft + 15 * feetPerPx,
-      footerTop - 34 * scaleFactor * feetPerPx,
-      'faithfully and correctly executed and accurately shows the land within',
-      7.0 * scaleFactor * feetPerPx,
-      'left',
-      'middle'
-    );
-    builder.addText(
-      'CERTIFICATE_FOOTER',
-      footerLeft + 15 * feetPerPx,
-      footerTop - 48 * scaleFactor * feetPerPx,
-      'the limits of the description given to me by my client.',
-      7.0 * scaleFactor * feetPerPx,
-      'left',
-      'middle'
-    );
+    // Wrap and scale declaration text strictly within Column 1 so it NEVER overlaps Column 2 or Column 3
+    const prefix = (config.surveyorDeclarationPrefix || 'I,').trim();
+    const surveyorNameClean = (config.surveyorName || 'DANIEL ODOTEI BROWN').trim().toUpperCase();
+    const bodyText = (
+      config.surveyorDeclarationBody ||
+      'licensed surveyor, certify that this plan is faithfully and correctly executed and accurately shows the land within the limits of the description given to me by my client.'
+    ).trim();
+
+    const fullDeclaration = `${prefix} ${surveyorNameClean}, ${bodyText}`;
+    const col1Width = fCol1Right - footerLeft;
+    const col1Margin = 14 * feetPerPx;
+    const maxTextWidth = col1Width - 2 * col1Margin;
+
+    // Use crisp font size scaled to sheet dimensions
+    const decFontSize = 6.0 * scaleFactor * feetPerPx;
+    // Conservative character count per line to strictly prevent text from crossing fCol1Right in AutoCAD
+    const maxCharsPerLine = Math.max(34, Math.floor(maxTextWidth / (0.62 * decFontSize)));
+
+    // Word wrap into lines
+    const words = fullDeclaration.split(/\s+/);
+    const decLines: string[] = [];
+    let currentLine = '';
+
+    for (const word of words) {
+      const testLine = currentLine ? `${currentLine} ${word}` : word;
+      if (testLine.length <= maxCharsPerLine) {
+        currentLine = testLine;
+      } else {
+        if (currentLine) decLines.push(currentLine);
+        currentLine = word;
+      }
+    }
+    if (currentLine) decLines.push(currentLine);
+
+    // Place each declaration line with clean line spacing
+    const lineSpacing = 12.5 * scaleFactor * feetPerPx;
+    const textStartY = footerTop - 16 * scaleFactor * feetPerPx;
+
+    decLines.forEach((dLine, idx) => {
+      builder.addText(
+        'CERTIFICATE_FOOTER',
+        footerLeft + col1Margin,
+        textStartY - idx * lineSpacing,
+        dLine,
+        decFontSize,
+        'left',
+        'middle'
+      );
+    });
 
     // Signature dotted line and License number aligned to the right side of Column 1
-    const fCol1RightEdge = fCol1Right - 15 * feetPerPx;
+    const fCol1RightEdge = fCol1Right - col1Margin;
+    const signDottedLine = config.surveyorSignLine || '...........................................';
     builder.addText(
       'CERTIFICATE_FOOTER',
       fCol1RightEdge,
-      footerTop - 80 * scaleFactor * feetPerPx,
-      config.surveyorSignLine || '.................................................',
-      7.0 * scaleFactor * feetPerPx,
+      footerTop - 85 * scaleFactor * feetPerPx,
+      signDottedLine,
+      6.8 * scaleFactor * feetPerPx,
       'right',
       'middle'
     );
+    const licLabel = config.surveyorLicenseLabel || 'LICENSED SURVEYOR No.';
     const licNoClean = (config.surveyorLicenseNo || '334').replace(/^No\.?\s*/i, '');
     builder.addText(
       'CERTIFICATE_FOOTER',
       fCol1RightEdge,
-      footerTop - 100 * scaleFactor * feetPerPx,
-      `LICENSED SURVEYOR No. ${licNoClean}`,
-      7.5 * scaleFactor * feetPerPx,
+      footerTop - 105 * scaleFactor * feetPerPx,
+      `${licLabel} ${licNoClean}`,
+      7.0 * scaleFactor * feetPerPx,
       'right',
       'middle'
     );
@@ -814,10 +838,10 @@ export function buildCadastralPlanDxfBuilder(
     // Date at the bottom left corner
     builder.addText(
       'CERTIFICATE_FOOTER',
-      footerLeft + 15 * feetPerPx,
-      footerTop - 100 * scaleFactor * feetPerPx,
-      `DATE: ${config.surveyDate || ''}`,
-      7.5 * scaleFactor * feetPerPx,
+      footerLeft + col1Margin,
+      footerTop - 105 * scaleFactor * feetPerPx,
+      `${config.surveyorDateLabel || 'DATE:'} ${config.surveyDate || ''}`,
+      7.0 * scaleFactor * feetPerPx,
       'left',
       'middle'
     );
