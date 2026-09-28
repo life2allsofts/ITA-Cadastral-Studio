@@ -468,7 +468,10 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
         e.preventDefault();
         handleCancelTool();
       } else if (e.key === 'Enter' || e.key === ' ') {
-        if ((activeTool === 'move' || activeTool === 'copy' || activeTool === 'rotate') && toolStep === 1) {
+        if (activeTool === 'measure') {
+          e.preventDefault();
+          handleCancelTool();
+        } else if ((activeTool === 'move' || activeTool === 'copy' || activeTool === 'rotate') && toolStep === 1) {
           e.preventDefault();
           handleConfirmSelection();
         }

@@ -173,12 +173,34 @@ export const CadastralInquiryTerminal: React.FC<CadastralInquiryTerminalProps> =
             </div>
 
             <div className="flex items-center gap-2">
+              {inquiryMode !== 'none' && (
+                <div className="hidden sm:flex items-center gap-1 text-[10px] text-slate-400 font-mono">
+                  <span>Press</span>
+                  <kbd className="px-1 py-0.2 rounded bg-slate-800 border border-slate-700 text-amber-300">Esc</kbd>
+                  <span>to exit</span>
+                  <span>/</span>
+                  <kbd className="px-1 py-0.2 rounded bg-slate-800 border border-slate-700 text-amber-300">Enter</kbd>
+                  <span>options</span>
+                </div>
+              )}
               {clickedPoints.length > 0 && (
                 <button
                   onClick={onClearPoints}
                   className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-amber-400 hover:text-amber-300 text-[11px] font-mono flex items-center gap-1 border border-slate-700 cursor-pointer"
                 >
                   Clear Points ({clickedPoints.length})
+                </button>
+              )}
+              {inquiryMode !== 'none' && (
+                <button
+                  onClick={() => {
+                    onSetInquiryMode('none');
+                    onClearPoints();
+                  }}
+                  className="px-2 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-[11px] font-mono flex items-center gap-1 border border-rose-500/40 cursor-pointer"
+                  title="Exit inquiry tool (Esc)"
+                >
+                  <span>Exit Tool</span>
                 </button>
               )}
               {logs.length > 0 && (

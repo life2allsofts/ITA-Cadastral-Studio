@@ -35,6 +35,7 @@ import {
   Layer as AcadLayer,
   Color as AcadColor,
   XYZ,
+  XY,
   TextHorizontalAlignment,
   TextVerticalAlignmentType,
 } from '@node-projects/acad-ts';
@@ -261,6 +262,13 @@ export class DxfBuilder {
     const extMaxX = Number.isFinite(this.maxX) ? this.maxX + 20 : (fallbackExtMax ? fallbackExtMax[0] : 1000);
     const extMaxY = Number.isFinite(this.maxY) ? this.maxY + 20 : (fallbackExtMax ? fallbackExtMax[1] : 1000);
 
+    const centerX = (extMinX + extMaxX) / 2;
+    const centerY = (extMinY + extMaxY) / 2;
+    const spanX = Math.max(10, extMaxX - extMinX);
+    const spanY = Math.max(10, extMaxY - extMinY);
+    const viewHeight = spanY * 1.15;
+    const aspectRatio = spanX / (spanY || 1);
+
     // 1. HEADER SECTION
     lines.push('0', 'SECTION', '2', 'HEADER');
     lines.push('9', '$ACADVER', '1', 'AC1009'); // AutoCAD R12 / 2000 AC1009 universal
@@ -278,10 +286,71 @@ export class DxfBuilder {
       '20', extMaxY.toFixed(3),
       '30', '0.000'
     );
+    lines.push(
+      '9', '$LIMMIN',
+      '10', extMinX.toFixed(3),
+      '20', extMinY.toFixed(3)
+    );
+    lines.push(
+      '9', '$LIMMAX',
+      '10', extMaxX.toFixed(3),
+      '20', extMaxY.toFixed(3)
+    );
+    lines.push(
+      '9', '$VIEWCTR',
+      '10', centerX.toFixed(3),
+      '20', centerY.toFixed(3)
+    );
+    lines.push(
+      '9', '$VIEWSIZE',
+      '40', viewHeight.toFixed(3)
+    );
     lines.push('0', 'ENDSEC');
 
     // 2. TABLES SECTION
     lines.push('0', 'SECTION', '2', 'TABLES');
+
+    // Viewports Table (Active Viewport - opens directly framed & zoomed to fit on the layout)
+    lines.push('0', 'TABLE', '2', 'VPORT', '70', '1');
+    lines.push(
+      '0', 'VPORT',
+      '2', '*ACTIVE',
+      '70', '0',
+      '10', '0.0',
+      '20', '0.0',
+      '11', '1.0',
+      '21', '1.0',
+      '12', centerX.toFixed(3),
+      '22', centerY.toFixed(3),
+      '13', '0.0',
+      '23', '0.0',
+      '14', '10.0',
+      '24', '10.0',
+      '15', '10.0',
+      '25', '10.0',
+      '16', '0.0',
+      '26', '0.0',
+      '36', '1.0',
+      '17', '0.0',
+      '27', '0.0',
+      '37', '0.0',
+      '40', viewHeight.toFixed(3),
+      '41', aspectRatio.toFixed(4),
+      '42', '50.0',
+      '43', '0.0',
+      '44', '0.0',
+      '50', '0.0',
+      '51', '0.0',
+      '71', '0',
+      '72', '1000',
+      '73', '1',
+      '74', '3',
+      '75', '0',
+      '76', '0',
+      '77', '0',
+      '78', '0'
+    );
+    lines.push('0', 'ENDTAB');
 
     // Linetypes
     lines.push('0', 'TABLE', '2', 'LTYPE', '70', '2');
@@ -335,6 +404,34 @@ export class DxfBuilder {
   toDwgBuffer(): Uint8Array {
     const doc = new CadDocument();
     doc.header.version = ACadVersion.AC1032; // AutoCAD 2018-2026 binary standard
+    doc.header.showModelSpace = true; // Open directly in Model Space with dark background & drawing visible (prevents empty white paper space)
+    doc.header.tileModeEnabled = true; // TILEMODE = 1 (Model Space active)
+
+    const extMinX = Number.isFinite(this.minX) ? this.minX - 20 : 0;
+    const extMinY = Number.isFinite(this.minY) ? this.minY - 20 : 0;
+    const extMaxX = Number.isFinite(this.maxX) ? this.maxX + 20 : 1000;
+    const extMaxY = Number.isFinite(this.maxY) ? this.maxY + 20 : 1000;
+    const centerX = (extMinX + extMaxX) / 2;
+    const centerY = (extMinY + extMaxY) / 2;
+    const spanX = Math.max(10, extMaxX - extMinX);
+    const spanY = Math.max(10, extMaxY - extMinY);
+    const viewHeight = spanY * 1.15;
+    const aspectRatio = spanX / (spanY || 1);
+
+    // Frame the active viewport so DWG opens directly centered and zoomed to fit
+    const activeVp = Array.from(doc.vPorts).find((v) => v.name.toLowerCase() === '*active');
+    if (activeVp) {
+      activeVp.center = new XY(centerX, centerY);
+      activeVp.viewHeight = viewHeight;
+      activeVp.aspectRatio = aspectRatio;
+    }
+
+    if (doc.modelSpace && doc.modelSpace.layout) {
+      doc.modelSpace.layout.minExtents = new XYZ(extMinX, extMinY, 0);
+      doc.modelSpace.layout.maxExtents = new XYZ(extMaxX, extMaxY, 0);
+      doc.modelSpace.layout.minLimits = new XY(extMinX, extMinY);
+      doc.modelSpace.layout.maxLimits = new XY(extMaxX, extMaxY);
+    }
 
     const layerMap = new Map<string, AcadLayer>();
     for (const lyrDef of CAD_EXPORT_LAYERS) {

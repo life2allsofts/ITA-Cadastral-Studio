@@ -157,6 +157,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   const [inquiryLogs, setInquiryLogs] = useState<InquiryLog[]>([]);
   const [isTerminalMinimized, setIsTerminalMinimized] = useState(false);
   const [datumElevation, setDatumElevation] = useState<number>(0);
+  const [showInquiryExitPrompt, setShowInquiryExitPrompt] = useState(false);
 
   // Full-Sheet Inquiry magnetic snap and hover cursor state (v3.2.5)
   const [activeSheetSnap, setActiveSheetSnap] = useState<{
@@ -766,7 +767,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     setConfig(next);
   }, [future, config]);
 
-  // Global Keyboard Shortcuts for Cadastral Studio: Undo (Ctrl+Z / Cmd+Z) and Redo (Ctrl+Y / Ctrl+Shift+Z / Cmd+Shift+Z)
+  // Global Keyboard Shortcuts for Cadastral Studio: Undo (Ctrl+Z / Cmd+Z), Redo, and Exit for Distance/Area/Coordinates (Escape/Enter)
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -774,6 +775,35 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       const target = e.target as HTMLElement;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
         return;
+      }
+
+      // 1. Distance, Area, Coordinates & Volume Inquiry tool keyboard exit handlers
+      if (inquiryMode !== 'none') {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setShowInquiryExitPrompt(false);
+          setInquiryMode('none');
+          setClickedInquiryPoints([]);
+          setExportNotice(`Exited ${inquiryMode} tool`);
+          setTimeout(() => setExportNotice(null), 2500);
+          return;
+        }
+
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (showInquiryExitPrompt) {
+            // Already showing exit prompt: confirm exit
+            setShowInquiryExitPrompt(false);
+            setInquiryMode('none');
+            setClickedInquiryPoints([]);
+            setExportNotice(`Exited ${inquiryMode} tool`);
+            setTimeout(() => setExportNotice(null), 2500);
+          } else {
+            // Open exit option confirmation
+            setShowInquiryExitPrompt(true);
+          }
+          return;
+        }
       }
 
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
@@ -789,7 +819,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, handleUndo, handleRedo]);
+  }, [isOpen, handleUndo, handleRedo, inquiryMode, showInquiryExitPrompt]);
 
   // Auto-center Grid Lines calculations with paper format and scale support (v3.1.4)
   const handleAutoCenterGrid = (interval?: number, scaleRatio?: number, paperSize?: CadastralPaperSize) => {
@@ -1022,6 +1052,10 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         targetInterval
       );
 
+      const defaultTableRows = beacons.length + (controlPt ? tieLines.length : (config.tieLines?.length || 1));
+      const estimatedTableHeight = Math.min(220, Math.max(130, 45 + defaultTableRows * 17));
+      const assignedDefaultMarginTop = Math.max(165, estimatedTableHeight + 25);
+
       handleUpdateConfig({
         paperSize: importPaperSize,
         scaleRatio: importScaleRatio,
@@ -1033,6 +1067,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         eastingMax: autoGrid.eastingMax,
         northingMin: autoGrid.northingMin,
         northingMax: autoGrid.northingMax,
+        gridMarginTop: config.gridMarginTop ?? assignedDefaultMarginTop,
         layoutShiftX: 0,
         layoutShiftY: 0,
         tablePosition: undefined,
@@ -1083,7 +1118,10 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   );
   const layoutShiftX = config.layoutShiftX || 0;
   const layoutShiftY = config.layoutShiftY || 0;
-  const baseMarginTop = config.gridMarginTop !== undefined ? config.gridMarginTop : 100;
+  const defaultTableRows = (config.beacons?.length || 4) + (config.tieLines?.length || 1) + (config.customRows?.length || 0);
+  const estimatedTableHeight = Math.min(220, Math.max(130, 45 + defaultTableRows * 17));
+  const assignedDefaultMarginTop = Math.max(165, estimatedTableHeight + 25);
+  const baseMarginTop = config.gridMarginTop !== undefined ? config.gridMarginTop : assignedDefaultMarginTop;
   const baseMarginBottom = config.gridMarginBottom !== undefined ? config.gridMarginBottom : 40;
   const baseMarginLeft = config.gridMarginLeft !== undefined ? config.gridMarginLeft : 60;
   const baseMarginRight = config.gridMarginRight !== undefined ? config.gridMarginRight : 60;
@@ -1639,7 +1677,10 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                 <h2 className="font-serif text-sm sm:text-base font-bold text-slate-100 tracking-tight">
                   Cadastral Plan Generator
                 </h2>
-                <span className="hidden sm:inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-amber-500/25 text-amber-300 border border-amber-500/40 shadow-sm">
+                  v3.2.5
+                </span>
+                <span className="hidden sm:inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
                   EPSG:2136
                 </span>
                 <span className="hidden md:inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 items-center gap-1">
@@ -2364,6 +2405,66 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                             </g>
                           )}
                         </svg>
+                      )}
+
+                      {/* Inquiry Keyboard Prompt & Exit HUD */}
+                      {inquiryMode !== 'none' && (
+                        <div className="absolute top-3 right-3 z-50 flex items-center gap-2 bg-slate-900/95 backdrop-blur-md border border-amber-500/50 px-3 py-1.5 rounded-xl shadow-xl text-xs select-none no-print">
+                          <span className="font-mono text-amber-300 font-bold capitalize">{inquiryMode} Mode</span>
+                          <span className="text-slate-600">|</span>
+                          <span className="text-slate-300 text-[11px]">
+                            Press <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-amber-400 font-bold">Esc</kbd> to exit or <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-amber-400 font-bold">Enter</kbd> for options
+                          </span>
+                          <button
+                            onClick={() => {
+                              setInquiryMode('none');
+                              setClickedInquiryPoints([]);
+                              setShowInquiryExitPrompt(false);
+                            }}
+                            className="ml-1 p-1 hover:bg-slate-800 rounded text-slate-400 hover:text-white cursor-pointer"
+                            title="Exit Tool [Esc]"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Exit Options Confirmation Banner */}
+                      {showInquiryExitPrompt && inquiryMode !== 'none' && (
+                        <div className="absolute top-14 left-1/2 -translate-x-1/2 z-50 bg-slate-900/98 backdrop-blur-lg border border-amber-500 rounded-2xl p-4 shadow-2xl flex flex-col sm:flex-row items-center gap-3 animate-in fade-in zoom-in-95 text-xs text-slate-100 min-w-[320px] max-w-[95%] no-print">
+                          <div className="flex items-center gap-2.5">
+                            <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                              <Ruler className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <div className="font-bold text-sm text-white">
+                                Exit {inquiryMode === 'distance' ? 'Distance Measure' : inquiryMode === 'area' ? 'Area Calculation' : inquiryMode === 'coordinate' ? 'Coordinate Generator' : 'Volume Analysis'}?
+                              </div>
+                              <div className="text-[11px] text-slate-400">
+                                Press Enter or click Exit to finish, or Esc to keep measuring.
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 sm:ml-auto">
+                            <button
+                              onClick={() => setShowInquiryExitPrompt(false)}
+                              className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold cursor-pointer"
+                            >
+                              Resume (Esc)
+                            </button>
+                            <button
+                              onClick={() => {
+                                setInquiryMode('none');
+                                setClickedInquiryPoints([]);
+                                setShowInquiryExitPrompt(false);
+                              }}
+                              className="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow-md cursor-pointer flex items-center gap-1.5"
+                            >
+                              <span>Exit Tool</span>
+                              <kbd className="px-1 py-0.2 rounded bg-amber-600 font-mono text-[9px] text-white">Enter</kbd>
+                            </button>
+                          </div>
+                        </div>
                       )}
                     </div>
                   </div>

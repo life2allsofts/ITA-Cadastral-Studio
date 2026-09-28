@@ -45,6 +45,7 @@ import {
   ExternalLink,
   ArrowRight,
   GripHorizontal,
+  Ruler,
 } from 'lucide-react';
 import { useDraggable } from '../utils/useDraggable';
 import { CoordinateEntryTool, EntryMode } from './CoordinateEntryTool';
@@ -242,6 +243,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
   // Modal for Close Polygon prompt
   const [isClosePolyConfirmOpen, setIsClosePolyConfirmOpen] = useState(false);
+  const [showMeasureExitModal, setShowMeasureExitModal] = useState(false);
 
   // Point Edit Modal state
   const [editingPoint, setEditingPoint] = useState<MapPoint | null>(null);
@@ -485,6 +487,44 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         return;
       }
 
+      // Handle Escape & Enter for measurement and coordinate generator tools
+      const isMeasurementOrCoordActive =
+        activeDrawTool === 'measure_area' ||
+        activeDrawTool === 'coord_extract' ||
+        extractedCoordinate !== null;
+
+      if (isMeasurementOrCoordActive) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          if (showMeasureExitModal) {
+            setShowMeasureExitModal(false);
+          } else {
+            setActiveDrawTool('none');
+            setActiveVertices([]);
+            setExtractedCoordinate(null);
+            setShowMeasureExitModal(false);
+            setLastDrawnNotice('Exited measurement tool');
+          }
+          return;
+        }
+
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (showMeasureExitModal) {
+            // Already showing exit option: confirm exit
+            setActiveDrawTool('none');
+            setActiveVertices([]);
+            setExtractedCoordinate(null);
+            setShowMeasureExitModal(false);
+            setLastDrawnNotice('Exited measurement tool');
+          } else {
+            // Open exit option confirmation modal
+            setShowMeasureExitModal(true);
+          }
+          return;
+        }
+      }
+
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         if (e.shiftKey) {
           e.preventDefault();
@@ -507,7 +547,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [handleUndo, handleRedo, activeDrawTool, activeVertices]);
+  }, [handleUndo, handleRedo, activeDrawTool, activeVertices, extractedCoordinate, showMeasureExitModal]);
 
   // Finish Line & Close Polygon
   const handleFinishLine = () => {
@@ -4042,6 +4082,51 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
                 className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
               >
                 Keep Editing Shape
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Distance / Area / Coordinate Tool Exit Option Modal */}
+      {showMeasureExitModal && (
+        <div data-export-hide="true" className="fixed inset-0 z-[100] bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="bg-slate-900 border border-amber-500/50 rounded-2xl p-5 max-w-md w-full shadow-2xl space-y-4 text-slate-100">
+            <div className="flex items-center gap-3 border-b border-slate-800 pb-3">
+              <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                <Ruler className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-bold text-sm text-white">
+                  Exit {activeDrawTool === 'measure_area' ? 'Area Measurement' : activeDrawTool === 'coord_extract' || extractedCoordinate ? 'Coordinate Generator' : 'Distance Measurement'} Tool?
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Press Enter or click Exit to finish, or press Esc to keep measuring.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowMeasureExitModal(false)}
+                className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold cursor-pointer flex items-center gap-1.5"
+              >
+                <span>Resume (Esc)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveDrawTool('none');
+                  setActiveVertices([]);
+                  setExtractedCoordinate(null);
+                  setShowMeasureExitModal(false);
+                  setLastDrawnNotice('Exited measurement tool');
+                }}
+                className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold shadow-lg cursor-pointer flex items-center gap-1.5"
+              >
+                <span>Exit Tool</span>
+                <kbd className="px-1 py-0.2 rounded bg-amber-600 font-mono text-[9px] text-white">Enter</kbd>
               </button>
             </div>
           </div>

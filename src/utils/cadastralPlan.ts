@@ -159,7 +159,7 @@ export interface CadastralPlanConfig {
   // Movable Layout & Sheet Margin Framing (Moves layout frame/margins without altering ground coordinates or shifting the plot relative to grid lines)
   layoutShiftX?: number; // Shifts entire grid layout horizontally (px)
   layoutShiftY?: number; // Shifts entire grid layout vertically (px)
-  gridMarginTop?: number; // Custom top margin/headroom above grid lines (px, default: 100)
+  gridMarginTop?: number; // Custom top margin/headroom above grid lines (px, default: 165+ with assigned distance from Plan Data Table)
   gridMarginBottom?: number; // Custom bottom margin below grid lines (px, default: 40)
   gridMarginLeft?: number; // Custom left margin (px, default: 60)
   gridMarginRight?: number; // Custom right margin (px, default: 60)
@@ -1190,7 +1190,13 @@ export function computeCadastralCanvasLayout(
   const layoutShiftX = (config.layoutShiftX || 0) * scaleFactor;
   const layoutShiftY = (config.layoutShiftY || 0) * scaleFactor;
 
-  const baseMarginTop = (config.gridMarginTop !== undefined ? config.gridMarginTop : 90) * scaleFactor;
+  // In v3.2.5: Assigned default distance between Plan Data Table and grid lines.
+  // Standard table with title, headers, 4-6 boundary rows, and tie line is ~135-145px high.
+  // We guarantee at least 25px clear distance headroom so grid lines NEVER overlap with the plan data table by default.
+  const defaultTableRows = (config.beacons?.length || 4) + (config.tieLines?.length || 1) + (config.customRows?.length || 0);
+  const estimatedTableHeight = Math.min(220, Math.max(130, 45 + defaultTableRows * 17));
+  const assignedDefaultMarginTop = Math.max(165, estimatedTableHeight + 25);
+  const baseMarginTop = (config.gridMarginTop !== undefined ? config.gridMarginTop : assignedDefaultMarginTop) * scaleFactor;
   const baseMarginBottom = (config.gridMarginBottom !== undefined ? config.gridMarginBottom : 40) * scaleFactor;
   const baseMarginLeft = (config.gridMarginLeft !== undefined ? config.gridMarginLeft : 60) * scaleFactor;
   const baseMarginRight = (config.gridMarginRight !== undefined ? config.gridMarginRight : 60) * scaleFactor;

@@ -12,14 +12,115 @@ export function exportProjectToDXF(
   const includeControl = options?.includeControlPoints ?? false;
   const lines: string[] = [];
 
+  const exportedBeacons = includeControl
+    ? project.beacons
+    : project.beacons.filter((b) => !b.isControl && b.beaconType !== 'control_station');
+
+  let minE = Infinity, maxE = -Infinity, minN = Infinity, maxN = -Infinity;
+  for (const b of exportedBeacons) {
+    if (b.eastingFt < minE) minE = b.eastingFt;
+    if (b.eastingFt > maxE) maxE = b.eastingFt;
+    if (b.northingFt < minN) minN = b.northingFt;
+    if (b.northingFt > maxN) maxN = b.northingFt;
+  }
+  if (!Number.isFinite(minE)) {
+    minE = 1311000; maxE = 1312000;
+    minN = 390000; maxN = 391000;
+  }
+  const extMinX = minE - 50;
+  const extMinY = minN - 50;
+  const extMaxX = maxE + 50;
+  const extMaxY = maxN + 50;
+  const centerX = (extMinX + extMaxX) / 2;
+  const centerY = (extMinY + extMaxY) / 2;
+  const spanX = Math.max(10, extMaxX - extMinX);
+  const spanY = Math.max(10, extMaxY - extMinY);
+  const viewHeight = spanY * 1.15;
+  const aspectRatio = spanX / (spanY || 1);
+
   // DXF Header
   lines.push('0', 'SECTION', '2', 'HEADER');
   lines.push('9', '$ACADVER', '1', 'AC1009'); // AutoCAD R12 / R2000 compatibility
   lines.push('9', '$INSUNITS', '70', '2'); // 2 = Feet (Survey Feet)
+  lines.push('9', '$MEASUREMENT', '70', '0'); // English (Imperial / Survey Feet)
+  lines.push(
+    '9', '$EXTMIN',
+    '10', extMinX.toFixed(3),
+    '20', extMinY.toFixed(3),
+    '30', '0.000'
+  );
+  lines.push(
+    '9', '$EXTMAX',
+    '10', extMaxX.toFixed(3),
+    '20', extMaxY.toFixed(3),
+    '30', '0.000'
+  );
+  lines.push(
+    '9', '$LIMMIN',
+    '10', extMinX.toFixed(3),
+    '20', extMinY.toFixed(3)
+  );
+  lines.push(
+    '9', '$LIMMAX',
+    '10', extMaxX.toFixed(3),
+    '20', extMaxY.toFixed(3)
+  );
+  lines.push(
+    '9', '$VIEWCTR',
+    '10', centerX.toFixed(3),
+    '20', centerY.toFixed(3)
+  );
+  lines.push(
+    '9', '$VIEWSIZE',
+    '40', viewHeight.toFixed(3)
+  );
   lines.push('0', 'ENDSEC');
 
   // DXF Tables & Layers definition
   lines.push('0', 'SECTION', '2', 'TABLES');
+
+  // Viewports Table (Active Viewport - opens directly framed on the layout)
+  lines.push('0', 'TABLE', '2', 'VPORT', '70', '1');
+  lines.push(
+    '0', 'VPORT',
+    '2', '*ACTIVE',
+    '70', '0',
+    '10', '0.0',
+    '20', '0.0',
+    '11', '1.0',
+    '21', '1.0',
+    '12', centerX.toFixed(3),
+    '22', centerY.toFixed(3),
+    '13', '0.0',
+    '23', '0.0',
+    '14', '10.0',
+    '24', '10.0',
+    '15', '10.0',
+    '25', '10.0',
+    '16', '0.0',
+    '26', '0.0',
+    '36', '1.0',
+    '17', '0.0',
+    '27', '0.0',
+    '37', '0.0',
+    '40', viewHeight.toFixed(3),
+    '41', aspectRatio.toFixed(4),
+    '42', '50.0',
+    '43', '0.0',
+    '44', '0.0',
+    '50', '0.0',
+    '51', '0.0',
+    '71', '0',
+    '72', '1000',
+    '73', '1',
+    '74', '3',
+    '75', '0',
+    '76', '0',
+    '77', '0',
+    '78', '0'
+  );
+  lines.push('0', 'ENDTAB');
+
   lines.push('0', 'TABLE', '2', 'LAYER', '70', '7');
 
   const layerDefs = [
@@ -44,10 +145,6 @@ export function exportProjectToDXF(
   lines.push('0', 'SECTION', '2', 'ENTITIES');
 
   // 1. Export Beacons as POINT & TEXT
-  const exportedBeacons = includeControl
-    ? project.beacons
-    : project.beacons.filter((b) => !b.isControl && b.beaconType !== 'control_station');
-
   exportedBeacons.forEach((b) => {
     // Point entity
     lines.push('0', 'POINT');

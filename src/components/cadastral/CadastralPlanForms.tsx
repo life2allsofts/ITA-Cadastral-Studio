@@ -528,7 +528,7 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
   if (activeTab === 'grid') {
     const shiftX = config.layoutShiftX || 0;
     const shiftY = config.layoutShiftY || 0;
-    const mTop = config.gridMarginTop ?? 100;
+    const mTop = config.gridMarginTop ?? 165;
     const mBottom = config.gridMarginBottom ?? 40;
     const mLeft = config.gridMarginLeft ?? 60;
     const mRight = config.gridMarginRight ?? 60;
@@ -1119,7 +1119,7 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
                 onUpdateConfig({
                   layoutShiftX: 0,
                   layoutShiftY: 0,
-                  gridMarginTop: 100,
+                  gridMarginTop: 165,
                   gridMarginBottom: 40,
                   gridMarginLeft: 60,
                   gridMarginRight: 60,
@@ -1141,7 +1141,7 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
                   onUpdateConfig({
                     layoutShiftX: 0,
                     layoutShiftY: 0,
-                    gridMarginTop: 100,
+                    gridMarginTop: 165,
                     gridMarginBottom: 40,
                     gridMarginLeft: 60,
                     gridMarginRight: 60,
@@ -1149,7 +1149,7 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
                 }
                 className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs text-amber-300 font-medium text-center transition-colors cursor-pointer"
               >
-                Standard Balanced
+                Standard Balanced (Clean Table Distance)
               </button>
               <button
                 type="button"

@@ -175,6 +175,9 @@ export const CadTopMenu: React.FC<CadTopMenuProps> = ({
               className="bg-transparent font-bold text-xs text-slate-100 focus:outline-none focus:border-b focus:border-amber-400 w-32 sm:w-44"
               title="Click to rename project"
             />
+            <span className="px-1.5 py-0.2 text-[9px] font-extrabold rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-mono">
+              v3.2.5
+            </span>
           </div>
 
           {/* 1. File Menu */}

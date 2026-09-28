@@ -74,6 +74,26 @@ export const CoordinateEntryTool: React.FC<CoordinateEntryToolProps> = ({
     }
   }, [isOpen, entryMode, isMinimized]);
 
+  // Keyboard Escape / Enter exit handler
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      } else if (e.key === 'Enter') {
+        const target = e.target as HTMLElement;
+        const isTyping = target && target.tagName === 'INPUT' && (target as HTMLInputElement).value.trim();
+        if (!isTyping && !rawPair.trim() && !field1.trim() && !field2.trim()) {
+          e.preventDefault();
+          onClose();
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, rawPair, field1, field2, onClose]);
+
   // Auto-fill example or clear on mode switch
   const handleModeSwitch = (mode: EntryMode) => {
     setEntryMode(mode);
