@@ -152,39 +152,35 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
           }}
           className="border-black flex flex-col justify-between relative overflow-hidden"
         >
-          {/* Declaration Statement: No dashes after surveyor name per Lands Commission specification */}
+          {/* Declaration Statement: Exactly 5 lines matching statutory format and user reference image */}
           <div
             style={{
               fontSize: `${Math.round(9.5 * sf)}px`,
-              lineHeight: 1.35,
+              lineHeight: 1.45,
             }}
-            className="text-justify text-neutral-950 font-serif"
+            className="text-left text-neutral-950 font-serif"
           >
-            <InlineText
-              value={config.surveyorDeclarationPrefix || 'I,'}
-              onChange={(val) => onUpdateConfig({ surveyorDeclarationPrefix: val })}
-              className="font-serif mr-1"
-              isEditingGlobal={showEditHints}
-            />
-            <span className="font-bold underline decoration-1">
+            <div>
               <InlineText
-                value={config.surveyorName}
-                onChange={(val) => onUpdateConfig({ surveyorName: val })}
-                className="font-bold"
+                value={config.surveyorDeclarationPrefix || 'I,'}
+                onChange={(val) => onUpdateConfig({ surveyorDeclarationPrefix: val })}
+                className="font-serif italic mr-1.5"
                 isEditingGlobal={showEditHints}
               />
-            </span>
-            {', '}
-            <InlineText
-              multiline
-              value={
-                config.surveyorDeclarationBody ||
-                'licensed surveyor, certify that this plan is faithfully and correctly executed and accurately shows the land within the limits of the description given to me by my client.'
-              }
-              onChange={(val) => onUpdateConfig({ surveyorDeclarationBody: val })}
-              className="font-serif inline"
-              isEditingGlobal={showEditHints}
-            />
+              <span className="font-bold underline decoration-1 not-italic">
+                <InlineText
+                  value={config.surveyorName || 'DANIEL ODOTEI BROWN'}
+                  onChange={(val) => onUpdateConfig({ surveyorName: val })}
+                  className="font-bold uppercase"
+                  isEditingGlobal={showEditHints}
+                />
+              </span>
+              <span className="italic font-serif">,  licensed surveyor,</span>
+            </div>
+            <div className="italic font-serif">certify that this plan is faithfully and correctly</div>
+            <div className="italic font-serif">executed and accurately shows the land</div>
+            <div className="italic font-serif">within the limits of the description given</div>
+            <div className="italic font-serif">to me by my client.</div>
           </div>
 
           {/* Surveyor Signing Section: Date at bottom-left, Signature line & License No. at right */}
@@ -194,22 +190,22 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
             }}
             className="flex items-end justify-between w-full"
           >
-            {/* Bottom Left Corner: Date */}
+            {/* Bottom Left Corner: Date.19/07/2022 */}
             <div
               style={{
-                fontSize: `${Math.round(9 * sf)}px`,
+                fontSize: `${Math.round(9.5 * sf)}px`,
               }}
-              className="uppercase font-bold text-neutral-900 pb-0.5"
+              className="font-serif font-bold text-neutral-900 pb-0.5 whitespace-nowrap"
             >
               <InlineText
-                value={config.surveyorDateLabel || 'DATE:'}
+                value={config.surveyorDateLabel || 'Date.'}
                 onChange={(val) => onUpdateConfig({ surveyorDateLabel: val })}
-                className="font-bold mr-1"
+                className="font-bold mr-0.5"
                 isEditingGlobal={showEditHints}
               />
-              <span className="underline font-semibold">
+              <span className="font-semibold">
                 <InlineText
-                  value={config.surveyDate}
+                  value={config.surveyDate || '19/07/2022'}
                   onChange={(val) => onUpdateConfig({ surveyDate: val })}
                   className="font-semibold"
                   isEditingGlobal={showEditHints}
@@ -217,16 +213,16 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
               </span>
             </div>
 
-            {/* Bottom Right: Signature Dotted Line & LICENSED SURVEYOR No. */}
-            <div className="flex flex-col items-end text-right">
+            {/* Bottom Right: Signature Dotted Line & LICENSED SURVEYOR NO; 275 */}
+            <div className="flex flex-col items-center text-center">
               <div
                 style={{
-                  fontSize: `${Math.round(10 * sf)}px`,
+                  fontSize: `${Math.round(9.5 * sf)}px`,
                 }}
-                className="font-mono text-neutral-800 tracking-wider mb-0.5"
+                className="font-mono text-neutral-800 tracking-wider mb-0.5 whitespace-nowrap"
               >
                 <InlineText
-                  value={config.surveyorSignLine || '...........................................'}
+                  value={config.surveyorSignLine || '...................................'}
                   onChange={(val) => onUpdateConfig({ surveyorSignLine: val })}
                   className="font-mono"
                   isEditingGlobal={showEditHints}
@@ -234,18 +230,18 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
               </div>
               <div
                 style={{
-                  fontSize: `${Math.round(9 * sf)}px`,
+                  fontSize: `${Math.round(8.5 * sf)}px`,
                 }}
-                className="uppercase font-bold text-neutral-900 flex items-center justify-end gap-1"
+                className="uppercase font-bold text-neutral-900 flex items-center justify-center gap-1 whitespace-nowrap"
               >
                 <InlineText
-                  value={config.surveyorLicenseLabel || 'LICENSED SURVEYOR No.'}
+                  value={config.surveyorLicenseLabel || 'LICENSED SURVEYOR NO;'}
                   onChange={(val) => onUpdateConfig({ surveyorLicenseLabel: val })}
                   className="font-bold"
                   isEditingGlobal={showEditHints}
                 />
                 <InlineText
-                  value={config.surveyorLicenseNo || '334'}
+                  value={config.surveyorLicenseNo || '275'}
                   onChange={(val) => onUpdateConfig({ surveyorLicenseNo: val })}
                   className="font-bold font-mono"
                   isEditingGlobal={showEditHints}
@@ -347,53 +343,34 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
 
           {/* Approval Signature Line & Subtitle Hierarchy */}
           <div style={{ paddingTop: `${Math.round(8 * sf)}px` }} className="flex flex-col items-center text-center">
+            {/* 1. Dotted Signature Line */}
             <div
-              style={{ fontSize: `${Math.round(10 * sf)}px` }}
-              className="font-mono text-neutral-800 w-full text-center"
+              style={{ fontSize: `${Math.round(9.5 * sf)}px` }}
+              className="font-mono text-neutral-800 w-full text-center whitespace-nowrap"
             >
               <InlineText
-                value={config.regionalSignLine || '...................................................'}
+                value={config.regionalSignLine || '.......................................'}
                 onChange={(val) => onUpdateConfig({ regionalSignLine: val })}
                 className="font-mono"
                 isEditingGlobal={showEditHints}
               />
             </div>
+
+            {/* 2. Regional Surveyor, GAR (GAR is beside Regional Surveyor on same line) */}
             <div
               style={{
                 fontSize: `${Math.round(9 * sf)}px`,
-                marginTop: `${Math.round(2 * sf)}px`,
+                marginTop: `${Math.round(3 * sf)}px`,
               }}
-              className="font-bold text-neutral-900"
+              className="font-bold text-neutral-900 flex items-center justify-center gap-1 whitespace-nowrap"
             >
               <InlineText
                 value={config.regionalSurveyorTitle || 'Regional Surveyor,'}
                 onChange={(val) => onUpdateConfig({ regionalSurveyorTitle: val })}
-                className="font-bold mr-1"
+                className="font-bold"
                 isEditingGlobal={showEditHints}
               />
-            </div>
-            <div
-              style={{
-                fontSize: `${Math.round(8.5 * sf)}px`,
-                marginTop: `${Math.round(1 * sf)}px`,
-              }}
-              className="font-semibold uppercase tracking-wider text-neutral-800"
-            >
-              <InlineText
-                value={config.forDirectorTitle || 'for Director of Surveys'}
-                onChange={(val) => onUpdateConfig({ forDirectorTitle: val })}
-                className="font-semibold"
-                isEditingGlobal={showEditHints}
-              />
-            </div>
-            <div
-              style={{
-                fontSize: `${Math.round(9.5 * sf)}px`,
-                marginTop: `${Math.round(2 * sf)}px`,
-              }}
-              className="font-black font-mono tracking-wider underline text-neutral-950"
-            >
-              <span className="font-bold underline">
+              <span className="font-bold underline decoration-1">
                 <InlineText
                   value={config.regionalSurveyorCode || 'GAR'}
                   onChange={(val) => onUpdateConfig({ regionalSurveyorCode: val })}
@@ -402,6 +379,22 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
                   title="Double-click to edit Regional Surveyor Code"
                 />
               </span>
+            </div>
+
+            {/* 3. For Director of Surveys (Capitalize Each Word, NOT all caps) */}
+            <div
+              style={{
+                fontSize: `${Math.round(8.5 * sf)}px`,
+                marginTop: `${Math.round(2 * sf)}px`,
+              }}
+              className="font-medium text-neutral-800 text-center whitespace-nowrap"
+            >
+              <InlineText
+                value={config.forDirectorTitle || 'For Director of Surveys'}
+                onChange={(val) => onUpdateConfig({ forDirectorTitle: val })}
+                className="font-medium"
+                isEditingGlobal={showEditHints}
+              />
             </div>
           </div>
         </div>

@@ -122,6 +122,14 @@ describe('DXF CAD Interoperability Suite (v3.0.0 to v3.2.6)', () => {
     expect(dxfString).toContain('APPROVED SEAL');
     expect(dxfString).toContain('APPROVED BY');
     expect(dxfString).toContain('ING. EMMANUEL KOFI BOATENG');
+    expect(dxfString).toContain('certify that this plan is faithfully and correctly');
+    expect(dxfString).toContain('executed and accurately shows the land');
+    expect(dxfString).toContain('within the limits of the description given');
+    expect(dxfString).toContain('to me by my client.');
+    expect(dxfString).toContain('Regional Surveyor, GAR');
+    expect(dxfString).toContain('For Director of Surveys');
+    expect(dxfString).toContain('LICENSED SURVEYOR NO;');
+    expect(dxfString).toContain('Date.');
 
     // Verify structured entities have alignment points and no text overlap
     const dwgBuffer = exportCadastralPlanToDWGBuffer(samplePlanConfig);

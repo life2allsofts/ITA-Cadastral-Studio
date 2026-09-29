@@ -61,9 +61,10 @@
    - Native `Escape` keyboard shortcut closes the dialog window cleanly when not in active spatial measurement inquiry mode.
 
 2. **Statutory 3-Column Footer Non-Overlapping DWG & DXF Placement**:
-   - **Intelligent Multi-Line Word-Wrapping**: Column 1 Licensed Surveyor certification text (`I, [SURVEYOR NAME], licensed surveyor, certify that this plan is...`) dynamically wraps into clean, bounded lines that strictly terminate before the Column 1 divider line (`fCol1Right`), eliminating text spillage into Column 2 (`APPROVED SEAL`) and Column 3 (`APPROVED BY`).
+   - **Column 1 (Licensed Surveyor Declaration)**: Formatted into exact 5 statutory bounded lines matching Lands Commission standards and reference image (`I, [SURVEYOR NAME], licensed surveyor,` / `certify that this plan is faithfully and correctly` / `executed and accurately shows the land` / `within the limits of the description given` / `to me by my client.`). Positioned bottom-left `Date.[date]` and bottom-right signature block (`...................................` above `LICENSED SURVEYOR NO; [licenseNo]`), strictly terminating well before `fCol1Right`.
+   - **Column 2 (Approved Seal)**: Clear physical stamping box with centered `APPROVED SEAL` title.
+   - **Column 3 (Approved Section)**: Clean statutory hierarchy featuring dotted signature line `.......................................`, `Regional Surveyor, GAR` (regional code placed beside Regional Surveyor on the same line), and `For Director of Surveys` in title case (capitalize each word, not all caps).
    - **Native AutoCAD Binary DWG Alignment Point Fix (`alignmentPoint`)**: Resolved bug in binary DWG exports (`@node-projects/acad-ts`) where `alignmentPoint` was unassigned for centered and right-aligned entities, causing AutoCAD to default to left-alignment at `insertPoint` and bleed across adjacent columns. Setting `txt.alignmentPoint = new XYZ(x, y, 0)` guarantees perfect right-alignment for signature/license lines and center-alignment for seals and approval titles.
-   - **Standardized Signature Dotted Line**: Calibrated dotted signature line length to prevent overlap with the bottom-left survey Date field.
 
 3. **Statutory 1,000 ft Cadastral Grid Interval Standardization & Paper Multi-Cell Auto-Framing**:
    - Standardized Ghanaian default statutory grid interval across all cadastral scales to 1,000 ft (`getGridIntervalForScale`).

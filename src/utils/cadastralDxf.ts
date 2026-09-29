@@ -218,7 +218,7 @@ export class DxfBuilder {
       '10', x.toFixed(3),
       '20', y.toFixed(3),
       '30', '0.000',
-      '40', Math.max(1.0, height).toFixed(3),
+      '40', Math.max(0.2, height).toFixed(3),
       '1', text,
     ];
 
@@ -760,44 +760,31 @@ export function buildCadastralPlanDxfBuilder(
     builder.addLine('CERTIFICATE_FOOTER', fCol1Right, footerBottom, fCol1Right, footerTop);
     builder.addLine('CERTIFICATE_FOOTER', fCol2Right, footerBottom, fCol2Right, footerTop);
 
-    // Footer Column 1: Licensed Surveyor's Declaration (Starts with 'I, ...' without heading and without dashes after name)
-    // Wrap and scale declaration text strictly within Column 1 so it NEVER overlaps Column 2 or Column 3
+    // Footer Column 1: Licensed Surveyor's Declaration
+    // Strictly formatted into 5 bounded lines matching statutory standard and reference image:
+    // Line 1: I,  [SURVEYOR NAME],  licensed surveyor,
+    // Line 2: certify that this plan is faithfully and correctly
+    // Line 3: executed and accurately shows the land
+    // Line 4: within the limits of the description given
+    // Line 5: to me by my client.
     const prefix = (config.surveyorDeclarationPrefix || 'I,').trim();
     const surveyorNameClean = (config.surveyorName || 'DANIEL ODOTEI BROWN').trim().toUpperCase();
-    const bodyText = (
-      config.surveyorDeclarationBody ||
-      'licensed surveyor, certify that this plan is faithfully and correctly executed and accurately shows the land within the limits of the description given to me by my client.'
-    ).trim();
 
-    const fullDeclaration = `${prefix} ${surveyorNameClean}, ${bodyText}`;
+    const decLines = [
+      `${prefix}  ${surveyorNameClean},  licensed surveyor,`,
+      'certify that this plan is faithfully and correctly',
+      'executed and accurately shows the land',
+      'within the limits of the description given',
+      'to me by my client.',
+    ];
+
     const col1Width = fCol1Right - footerLeft;
-    const col1Margin = 14 * feetPerPx;
-    const maxTextWidth = col1Width - 2 * col1Margin;
+    const col1Margin = 14 * scaleFactor * feetPerPx;
 
     // Use crisp font size scaled to sheet dimensions
-    const decFontSize = 6.0 * scaleFactor * feetPerPx;
-    // Conservative character count per line to strictly prevent text from crossing fCol1Right in AutoCAD
-    const maxCharsPerLine = Math.max(34, Math.floor(maxTextWidth / (0.62 * decFontSize)));
-
-    // Word wrap into lines
-    const words = fullDeclaration.split(/\s+/);
-    const decLines: string[] = [];
-    let currentLine = '';
-
-    for (const word of words) {
-      const testLine = currentLine ? `${currentLine} ${word}` : word;
-      if (testLine.length <= maxCharsPerLine) {
-        currentLine = testLine;
-      } else {
-        if (currentLine) decLines.push(currentLine);
-        currentLine = word;
-      }
-    }
-    if (currentLine) decLines.push(currentLine);
-
-    // Place each declaration line with clean line spacing
-    const lineSpacing = 12.5 * scaleFactor * feetPerPx;
-    const textStartY = footerTop - 16 * scaleFactor * feetPerPx;
+    const decFontSize = 5.2 * scaleFactor * feetPerPx;
+    const lineSpacing = 11.0 * scaleFactor * feetPerPx;
+    const textStartY = footerTop - 18 * scaleFactor * feetPerPx;
 
     decLines.forEach((dLine, idx) => {
       builder.addText(
@@ -811,49 +798,62 @@ export function buildCadastralPlanDxfBuilder(
       );
     });
 
-    // Signature dotted line and License number aligned to the right side of Column 1
-    const fCol1RightEdge = fCol1Right - col1Margin;
-    const signDottedLine = config.surveyorSignLine || '...........................................';
-    builder.addText(
-      'CERTIFICATE_FOOTER',
-      fCol1RightEdge,
-      footerTop - 85 * scaleFactor * feetPerPx,
-      signDottedLine,
-      6.8 * scaleFactor * feetPerPx,
-      'right',
-      'middle'
-    );
-    const licLabel = config.surveyorLicenseLabel || 'LICENSED SURVEYOR No.';
-    const licNoClean = (config.surveyorLicenseNo || '334').replace(/^No\.?\s*/i, '');
-    builder.addText(
-      'CERTIFICATE_FOOTER',
-      fCol1RightEdge,
-      footerTop - 105 * scaleFactor * feetPerPx,
-      `${licLabel} ${licNoClean}`,
-      7.0 * scaleFactor * feetPerPx,
-      'right',
-      'middle'
-    );
+    // Bottom section of Column 1:
+    // Bottom Left: Date.19/07/2022
+    // Bottom Right: ................................... above LICENSED SURVEYOR NO; 275
+    const bottomBaselineY = footerBottom + 16 * scaleFactor * feetPerPx;
+    const dateLabel = (config.surveyorDateLabel || 'Date.').trim();
+    const dateValue = (config.surveyDate || '19/07/2022').trim();
+    const fullDateText = dateLabel.endsWith('.') || dateLabel.endsWith(':') || dateLabel.endsWith(' ')
+      ? `${dateLabel}${dateValue}`
+      : `${dateLabel}.${dateValue}`;
 
-    // Date at the bottom left corner
     builder.addText(
       'CERTIFICATE_FOOTER',
       footerLeft + col1Margin,
-      footerTop - 105 * scaleFactor * feetPerPx,
-      `${config.surveyorDateLabel || 'DATE:'} ${config.surveyDate || ''}`,
-      7.0 * scaleFactor * feetPerPx,
+      bottomBaselineY,
+      fullDateText,
+      6.2 * scaleFactor * feetPerPx,
       'left',
       'middle'
     );
 
-    // Footer Column 2: APPROVED SEAL (Empty stamping box with only the heading)
+    // Signature dotted line and License number aligned under signature in right half of Column 1
+    // Centered at 72% across Column 1 width with >45 ft safety margin before fCol1Right
+    const sigBlockCenterX = footerLeft + col1Width * 0.72;
+    const signDottedLine = config.surveyorSignLine || '...................................';
+    const licLabel = (config.surveyorLicenseLabel || 'LICENSED SURVEYOR NO;').trim();
+    const licNoClean = (config.surveyorLicenseNo || '275').replace(/^No\.?\s*/i, '').trim();
+    const fullLicText = `${licLabel} ${licNoClean}`.replace(';;', ';');
+
+    builder.addText(
+      'CERTIFICATE_FOOTER',
+      sigBlockCenterX,
+      bottomBaselineY + 16 * scaleFactor * feetPerPx,
+      signDottedLine,
+      6.2 * scaleFactor * feetPerPx,
+      'center',
+      'middle'
+    );
+
+    builder.addText(
+      'CERTIFICATE_FOOTER',
+      sigBlockCenterX,
+      bottomBaselineY,
+      fullLicText,
+      6.2 * scaleFactor * feetPerPx,
+      'center',
+      'middle'
+    );
+
+    // Footer Column 2: APPROVED SEAL (Empty stamping box with heading)
     const f2CenterX = (fCol1Right + fCol2Right) / 2;
     builder.addText(
       'CERTIFICATE_FOOTER',
       f2CenterX,
       footerTop - 18 * scaleFactor * feetPerPx,
       config.approvedSealTitle || 'APPROVED SEAL',
-      9.0 * scaleFactor * feetPerPx,
+      8.5 * scaleFactor * feetPerPx,
       'center',
       'middle'
     );
@@ -865,14 +865,17 @@ export function buildCadastralPlanDxfBuilder(
       footerTop - 28 * scaleFactor * feetPerPx
     );
 
-    // Footer Column 3: APPROVED BY, Regional Surveyor, for Director of surveys, GAR
+    // Footer Column 3: APPROVED BY
+    // .......................................
+    // Regional Surveyor, GAR
+    // For Director of Surveys
     const f3CenterX = (fCol2Right + footerRight) / 2;
     builder.addText(
       'CERTIFICATE_FOOTER',
       f3CenterX,
       footerTop - 18 * scaleFactor * feetPerPx,
       config.approvedHeaderText || 'APPROVED BY',
-      9.0 * scaleFactor * feetPerPx,
+      8.5 * scaleFactor * feetPerPx,
       'center',
       'middle'
     );
@@ -884,57 +887,47 @@ export function buildCadastralPlanDxfBuilder(
       footerTop - 28 * scaleFactor * feetPerPx
     );
 
-    // Signature line
+    // Signature dotted line: .......................................
+    const regSignLine = config.regionalSignLine || '.......................................';
     builder.addText(
       'CERTIFICATE_FOOTER',
       f3CenterX,
-      footerTop - 52 * scaleFactor * feetPerPx,
-      config.regionalSignLine || '...................................................',
-      7.0 * scaleFactor * feetPerPx,
+      footerTop - 56 * scaleFactor * feetPerPx,
+      regSignLine,
+      6.0 * scaleFactor * feetPerPx,
       'center',
       'middle'
     );
 
-    // Regional Surveyor
+    // Regional Surveyor, GAR (GAR is beside Regional Surveyor on same line)
+    const regSurveyorTitle = (config.regionalSurveyorTitle || 'Regional Surveyor,').trim();
+    const regCode = (config.regionalSurveyorCode || 'GAR').trim();
+    const regionalSurveyorLine = regSurveyorTitle.endsWith(',')
+      ? `${regSurveyorTitle} ${regCode}`
+      : `${regSurveyorTitle}, ${regCode}`;
+
     builder.addText(
       'CERTIFICATE_FOOTER',
       f3CenterX,
-      footerTop - 70 * scaleFactor * feetPerPx,
-      config.regionalSurveyorTitle || 'Regional Surveyor,',
-      7.5 * scaleFactor * feetPerPx,
+      footerTop - 76 * scaleFactor * feetPerPx,
+      regionalSurveyorLine,
+      6.2 * scaleFactor * feetPerPx,
       'center',
       'middle'
     );
 
-    // for Director of surveys
-    builder.addText(
-      'CERTIFICATE_FOOTER',
-      f3CenterX,
-      footerTop - 88 * scaleFactor * feetPerPx,
-      config.forDirectorTitle || 'for Director of Surveys',
-      7.5 * scaleFactor * feetPerPx,
-      'center',
-      'middle'
-    );
+    // For Director of Surveys (Capitalize Each Word, NOT all caps)
+    const forDirectorRaw = (config.forDirectorTitle || 'For Director of Surveys').trim();
+    const forDirectorTitle = (forDirectorRaw === forDirectorRaw.toUpperCase() && forDirectorRaw.length > 5)
+      ? 'For Director of Surveys'
+      : forDirectorRaw;
 
-    // GAR (Regional Surveyor Code)
     builder.addText(
       'CERTIFICATE_FOOTER',
       f3CenterX,
-      footerTop - 106 * scaleFactor * feetPerPx,
-      config.regionalSurveyorCode || 'GAR',
-      9.0 * scaleFactor * feetPerPx,
-      'center',
-      'middle'
-    );
-
-    // Date
-    builder.addText(
-      'CERTIFICATE_FOOTER',
-      f3CenterX,
-      footerTop - 124 * scaleFactor * feetPerPx,
-      `DATE: ${config.directorOfSurveysDate || config.surveyDate || ''}`,
-      6.5 * scaleFactor * feetPerPx,
+      footerTop - 96 * scaleFactor * feetPerPx,
+      forDirectorTitle,
+      6.0 * scaleFactor * feetPerPx,
       'center',
       'middle'
     );
