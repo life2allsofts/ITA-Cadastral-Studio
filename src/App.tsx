@@ -98,7 +98,7 @@ export default function App() {
   const [cadastralInitialScaleRatio, setCadastralInitialScaleRatio] = useState<number>(
     () => initialSavedWork?.cadastralScaleRatio || 2500
   );
-  const [cadastralInitialTab, setCadastralInitialTab] = useState<'preview' | 'details' | 'grid' | 'table' | 'roads'>('preview');
+  const [cadastralInitialTab, setCadastralInitialTab] = useState<'preview' | 'details' | 'grid' | 'table' | 'roads' | 'diagram'>('preview');
   const [drawnCadastralBox, setDrawnCadastralBox] = useState<{
     eastingMin: number;
     eastingMax: number;
@@ -107,17 +107,35 @@ export default function App() {
   } | null>(() => initialSavedWork?.drawnCadastralBox || null);
   const [cadastralInitialBeacons, setCadastralInitialBeacons] = useState<BeaconEntry[] | null>(null);
   const [cadastralInitialGridInterval, setCadastralInitialGridInterval] = useState<number | null>(null);
+  const [cadastralInitialControlPoint, setCadastralInitialControlPoint] = useState<any | null>(null);
+  const [cadastralInitialClosurePoint, setCadastralInitialClosurePoint] = useState<any | null>(null);
+  const [cadastralInitialDiagramViewMode, setCadastralInitialDiagramViewMode] = useState<'site-plan' | 'diagram' | 'side-by-side' | null>(null);
 
   const handleOpenCadastralPlan = (
     boxOrPaperSize?: any,
     scaleRatio?: number,
-    tab?: 'preview' | 'details' | 'grid' | 'table' | 'roads'
+    tab?: 'preview' | 'details' | 'grid' | 'table' | 'roads' | 'diagram'
   ) => {
     if (typeof boxOrPaperSize === 'object' && boxOrPaperSize !== null) {
       if ('beacons' in boxOrPaperSize && Array.isArray(boxOrPaperSize.beacons)) {
         setCadastralInitialBeacons(boxOrPaperSize.beacons);
       } else {
         setCadastralInitialBeacons(null);
+      }
+      if ('controlPoint' in boxOrPaperSize) {
+        setCadastralInitialControlPoint(boxOrPaperSize.controlPoint);
+      } else {
+        setCadastralInitialControlPoint(null);
+      }
+      if ('closurePoint' in boxOrPaperSize) {
+        setCadastralInitialClosurePoint(boxOrPaperSize.closurePoint);
+      } else {
+        setCadastralInitialClosurePoint(null);
+      }
+      if ('diagramViewMode' in boxOrPaperSize) {
+        setCadastralInitialDiagramViewMode(boxOrPaperSize.diagramViewMode);
+      } else {
+        setCadastralInitialDiagramViewMode(null);
       }
       if ('eastingMin' in boxOrPaperSize) {
         setDrawnCadastralBox({
@@ -133,14 +151,21 @@ export default function App() {
       if (boxOrPaperSize.scaleRatio) setCadastralInitialScaleRatio(boxOrPaperSize.scaleRatio);
       if (boxOrPaperSize.gridInterval) setCadastralInitialGridInterval(boxOrPaperSize.gridInterval);
       else setCadastralInitialGridInterval(1000);
+      if (boxOrPaperSize.tab) setCadastralInitialTab(boxOrPaperSize.tab);
     } else if (typeof boxOrPaperSize === 'string') {
       setCadastralInitialBeacons(null);
+      setCadastralInitialControlPoint(null);
+      setCadastralInitialClosurePoint(null);
+      setCadastralInitialDiagramViewMode(null);
       setDrawnCadastralBox(null);
       setCadastralInitialPaperSize(boxOrPaperSize as any);
       if (scaleRatio) setCadastralInitialScaleRatio(scaleRatio);
       setCadastralInitialGridInterval(1000);
     } else {
       setCadastralInitialBeacons(null);
+      setCadastralInitialControlPoint(null);
+      setCadastralInitialClosurePoint(null);
+      setCadastralInitialDiagramViewMode(null);
       setDrawnCadastralBox(null);
       setCadastralInitialGridInterval(1000);
     }
@@ -657,6 +682,9 @@ export default function App() {
           setDrawnCadastralBox(null);
           setCadastralInitialBeacons(null);
           setCadastralInitialGridInterval(null);
+          setCadastralInitialControlPoint(null);
+          setCadastralInitialClosurePoint(null);
+          setCadastralInitialDiagramViewMode(null);
         }}
         datasetPoints={dataset.points}
         datasetLines={dataset.lines}
@@ -666,6 +694,9 @@ export default function App() {
         initialScaleRatio={cadastralInitialScaleRatio}
         initialGridInterval={cadastralInitialGridInterval || undefined}
         initialTab={cadastralInitialTab}
+        initialControlPoint={cadastralInitialControlPoint}
+        initialClosurePoint={cadastralInitialClosurePoint}
+        initialDiagramViewMode={cadastralInitialDiagramViewMode || undefined}
         onDatasetParsed={(newDs) => updateDatasetWithHistory(() => newDs)}
         onOpenUserGuide={() => setIsUserGuideOpen(true)}
       />

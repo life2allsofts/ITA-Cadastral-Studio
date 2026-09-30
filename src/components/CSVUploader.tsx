@@ -24,7 +24,7 @@ import { CadastralPaperSize, CADASTRAL_SCALES } from '../utils/cadastralPlan';
 
 interface CSVUploaderProps {
   onDatasetParsed: (dataset: MapDataset) => void;
-  onOpenCadastralPlan?: (paperSize?: CadastralPaperSize, scaleRatio?: number) => void;
+  onOpenCadastralPlan?: (boxOrPaperSize?: any, scaleRatio?: number, tab?: any) => void;
   onOpenUserGuide?: () => void;
 }
 
@@ -48,6 +48,15 @@ export const CSVUploader: React.FC<CSVUploaderProps> = ({
   const [closurePointIdx, setClosurePointIdx] = useState<number | null>(5);
   const [selectedCorners, setSelectedCorners] = useState<number[]>([1, 2, 3, 4]);
   const [parsedRows, setParsedRows] = useState<RawParsedCsvRow[]>([]);
+
+  // Impute custom coordinates (when control/closure not in CSV)
+  const [showImputeCustom, setShowImputeCustom] = useState(false);
+  const [imputeControlName, setImputeControlName] = useState('SGGA C2600 17 6');
+  const [imputeControlN, setImputeControlN] = useState('364495.95');
+  const [imputeControlE, setImputeControlE] = useState('1199762.43');
+  const [imputeClosureName, setImputeClosureName] = useState('SGGA C2600 17 4');
+  const [imputeClosureN, setImputeClosureN] = useState('363758.63');
+  const [imputeClosureE, setImputeClosureE] = useState('1199747.88');
 
   // Update parsed preview rows whenever csv content changes
   useEffect(() => {
@@ -105,7 +114,7 @@ export const CSVUploader: React.FC<CSVUploaderProps> = ({
     }
   };
 
-  const handleParseAndOpenPlan = () => {
+  const handleParseAndOpenPlan = (targetTab: 'preview' | 'diagram' = 'preview', targetViewMode: 'site-plan' | 'diagram' | 'side-by-side' = 'side-by-side') => {
     try {
       setError(null);
       const dataset = parseCSV(csvContent, datasetTitle, {
@@ -120,11 +129,78 @@ export const CSVUploader: React.FC<CSVUploaderProps> = ({
         return;
       }
 
-      setSuccessInfo(`Loaded ${dataset.points.length} points into ${selectedPaperSize} Cadastral Plan.`);
+      // Extract corner beacons
+      const cornerRows = parsedRows.filter((r) => selectedCorners.includes(r.index));
+      const cornerBeacons = cornerRows.map((r, idx) => ({
+        id: `beacon_csv_${r.index + 1}`,
+        name: r.beaconName,
+        lat: r.lat,
+        lon: r.lon,
+        eastingFt: r.easting,
+        northingFt: r.northing,
+      }));
+
+      // Extract or Impute Control Point
+      let controlPoint: any = null;
+      if (showImputeCustom && imputeControlName.trim()) {
+        controlPoint = {
+          name: imputeControlName.trim(),
+          northingFt: parseFloat(imputeControlN) || 364495.95,
+          eastingFt: parseFloat(imputeControlE) || 1199762.43,
+          role: 'control',
+        };
+      } else if (controlPointIdx !== null && parsedRows[controlPointIdx]) {
+        const r = parsedRows[controlPointIdx];
+        controlPoint = {
+          name: r.beaconName,
+          northingFt: r.northing,
+          eastingFt: r.easting,
+          lat: r.lat,
+          lon: r.lon,
+          role: 'control',
+        };
+      }
+
+      // Extract or Impute Closure Point
+      let closurePoint: any = null;
+      if (showImputeCustom && imputeClosureName.trim()) {
+        closurePoint = {
+          name: imputeClosureName.trim(),
+          northingFt: parseFloat(imputeClosureN) || 363758.63,
+          eastingFt: parseFloat(imputeClosureE) || 1199747.88,
+          role: 'closure',
+        };
+      } else if (closurePointIdx !== null && parsedRows[closurePointIdx]) {
+        const r = parsedRows[closurePointIdx];
+        closurePoint = {
+          name: r.beaconName,
+          northingFt: r.northing,
+          eastingFt: r.easting,
+          lat: r.lat,
+          lon: r.lon,
+          role: 'closure',
+        };
+      }
+
+      setSuccessInfo(
+        `Loaded ${dataset.points.length} points into ${selectedPaperSize} Cadastral Plan${
+          controlPoint ? ` with Control Station (${controlPoint.name})` : ''
+        }.`
+      );
       onDatasetParsed(dataset);
+
       if (onOpenCadastralPlan) {
         setTimeout(() => {
-          onOpenCadastralPlan(selectedPaperSize, selectedScaleRatio);
+          onOpenCadastralPlan({
+            paperSize: selectedPaperSize,
+            scaleRatio: selectedScaleRatio,
+            beacons: cornerBeacons.length >= 3 ? cornerBeacons : undefined,
+            controlPoint,
+            closurePoint,
+            diagramViewMode: targetViewMode,
+            tab: targetTab,
+            showDiagramOfSurvey: !!controlPoint,
+          });
         }, 100);
       }
     } catch (err: any) {
@@ -330,6 +406,110 @@ export const CSVUploader: React.FC<CSVUploaderProps> = ({
             </div>
           </div>
 
+          {/* Toggle between CSV stations and Impute Custom Coordinates */}
+          <div className="pt-1 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setShowImputeCustom(!showImputeCustom)}
+              className="text-[11px] font-bold text-amber-400 hover:text-amber-300 underline cursor-pointer flex items-center gap-1"
+            >
+              <Compass className="w-3 h-3" />
+              <span>{showImputeCustom ? '← Use CSV Station Columns' : '+ Impute Custom Station Coordinates (if not in CSV)'}</span>
+            </button>
+            {showImputeCustom && (
+              <span className="text-[10px] text-emerald-400 font-semibold">Custom Impute Active</span>
+            )}
+          </div>
+
+          {/* Impute Custom Station Form */}
+          {showImputeCustom && (
+            <div className="p-3 bg-slate-900/90 rounded-xl border border-amber-500/30 space-y-3 animate-in fade-in duration-150">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* Control Point Impute */}
+                <div className="space-y-1.5 bg-slate-950 p-2.5 rounded-lg border border-red-500/30">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-red-400">
+                    Control Point (Radiation Base)
+                  </div>
+                  <div>
+                    <label className="text-[9px] text-slate-400">Station Name</label>
+                    <input
+                      type="text"
+                      value={imputeControlName}
+                      onChange={(e) => setImputeControlName(e.target.value)}
+                      placeholder="e.g. SGGA C2600 17 6"
+                      className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-[9px] text-slate-400">Northing X (ft)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={imputeControlN}
+                        onChange={(e) => setImputeControlN(e.target.value)}
+                        placeholder="364495.95"
+                        className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[9px] text-slate-400">Easting Y (ft)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={imputeControlE}
+                        onChange={(e) => setImputeControlE(e.target.value)}
+                        placeholder="1199762.43"
+                        className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Closure Point Impute */}
+                <div className="space-y-1.5 bg-slate-950 p-2.5 rounded-lg border border-purple-500/30">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-purple-400">
+                    Closure Check Station (Double Arrows)
+                  </div>
+                  <div>
+                    <label className="text-[9px] text-slate-400">Pillar Name</label>
+                    <input
+                      type="text"
+                      value={imputeClosureName}
+                      onChange={(e) => setImputeClosureName(e.target.value)}
+                      placeholder="e.g. SGGA C2600 17 4"
+                      className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-[9px] text-slate-400">Northing X (ft)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={imputeClosureN}
+                        onChange={(e) => setImputeClosureN(e.target.value)}
+                        placeholder="363758.63"
+                        className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[9px] text-slate-400">Easting Y (ft)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        value={imputeClosureE}
+                        onChange={(e) => setImputeClosureE(e.target.value)}
+                        placeholder="1199747.88"
+                        className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white font-mono"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Point Selection Checklist */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
@@ -491,9 +671,9 @@ export const CSVUploader: React.FC<CSVUploaderProps> = ({
 
       {/* Action Buttons */}
       <div className="space-y-2 pt-1">
-        {/* Main "Show Site Plan" button */}
+        {/* Main: Show Cadastral Site Plan & Table */}
         <button
-          onClick={handleParseAndOpenPlan}
+          onClick={() => handleParseAndOpenPlan('preview', 'side-by-side')}
           className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold text-xs shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer group"
         >
           <Building className="w-4 h-4 text-slate-950" />
@@ -501,10 +681,19 @@ export const CSVUploader: React.FC<CSVUploaderProps> = ({
           <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
         </button>
 
+        {/* Generate Diagram of Survey (Not to Scale) */}
+        <button
+          onClick={() => handleParseAndOpenPlan('diagram', 'diagram')}
+          className="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 font-extrabold text-xs border border-amber-500/40 shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer group hover:border-amber-400"
+        >
+          <Compass className="w-4 h-4 text-amber-400 group-hover:rotate-45 transition-transform" />
+          <span>Generate Diagram of Survey (Not to Scale)</span>
+        </button>
+
         {/* Secondary: Forge Map */}
         <button
           onClick={handleParse}
-          className="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-400 text-xs font-bold border border-slate-700 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+          className="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-emerald-400 text-xs font-bold border border-slate-800 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
         >
           <Sparkles className="w-3.5 h-3.5" />
           <span>Plot Points to Interactive GIS Map</span>

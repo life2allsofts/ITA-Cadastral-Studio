@@ -2,6 +2,16 @@ import React from 'react';
 import { wgs84ToGhanaGrid } from './ghanaGrid';
 import { GhanaGridConversionResult } from '../types';
 
+export interface SurveyControlPoint {
+  id?: string;
+  name: string; // e.g. "SGGA C2600 17 6"
+  northingFt: number;
+  eastingFt: number;
+  lat?: number;
+  lon?: number;
+  role?: 'control' | 'closure';
+}
+
 export interface BeaconEntry {
   id: string;
   name: string; // e.g. "SGGA.C3335/26/1"
@@ -184,6 +194,19 @@ export interface CadastralPlanConfig {
   regionalSignLine?: string; // "..................................................."
   forDirectorTitle?: string; // "FOR: DIRECTOR OF SURVEYS"
   regionalSurveyorTitle?: string; // "Regional Surveyor,"
+
+  // Diagram of Survey (Not to Scale) & Geodetic Control Stations
+  controlPoint?: SurveyControlPoint | null;
+  closurePoint?: SurveyControlPoint | null;
+  showDiagramOfSurvey?: boolean;
+  diagramViewMode?: 'site-plan' | 'diagram' | 'side-by-side';
+  includeControlInPlanData?: boolean;
+  diagramShowRayArrows?: boolean;
+  diagramShowDoubleArrows?: boolean;
+  diagramShowRayLabels?: boolean;
+  diagramScaleMultiplier?: number;
+  diagramPlotOffsetX?: number; // manual nudge in diagram px
+  diagramPlotOffsetY?: number; // manual nudge in diagram px
 
   beacons: BeaconEntry[];
   tieLines?: TieLineEntry[];
@@ -1101,10 +1124,36 @@ export function computeAutoGridIntersection(
 /**
  * Generate boundary schedule data rows from beacons
  */
-export function generateBoundarySchedule(beacons: BeaconEntry[]): CadastralBoundaryScheduleRow[] {
+export function generateBoundarySchedule(
+  beacons: BeaconEntry[],
+  controlPoint?: SurveyControlPoint | null,
+  includeControlTie?: boolean
+): CadastralBoundaryScheduleRow[] {
   if (beacons.length < 2) return [];
 
   const rows: CadastralBoundaryScheduleRow[] = [];
+
+  // If control point tie line is requested and control point coordinates exist, prepend tie row
+  if (includeControlTie && controlPoint && beacons.length > 0) {
+    const firstBeacon = beacons[0];
+    const { bearingDeg, bearingMin, bearingSec, distanceFt } = calculateBearingAndDistance(
+      controlPoint.eastingFt,
+      controlPoint.northingFt,
+      firstBeacon.eastingFt,
+      firstBeacon.northingFt
+    );
+    rows.push({
+      beaconFrom: controlPoint.name,
+      northingX: controlPoint.northingFt,
+      eastingY: controlPoint.eastingFt,
+      bearingDeg,
+      bearingMin,
+      bearingSec,
+      distanceFt,
+      beaconTo: firstBeacon.name,
+    });
+  }
+
   const count = beacons.length;
 
   for (let i = 0; i < count; i++) {
@@ -1600,4 +1649,468 @@ export function findNearestSnapTarget(
   // Sort by distance (closest wins)
   candidates.sort((a, b) => a.distancePx - b.distancePx);
   return candidates[0];
+}
+
+// ---------------------------------------------------------------------------
+// DIAGRAM OF SURVEY (NOT DRAWN TO SCALE) LAYOUT ENGINE & CONTROL DETECTION
+// ---------------------------------------------------------------------------
+
+export interface DiagramArrowGeometry {
+  x: number;
+  y: number;
+  angleRad: number;
+}
+
+export interface DiagramRayGeometry {
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+  targetName: string;
+  arrows: DiagramArrowGeometry[];
+  bearingFormatted?: string;
+  distanceFormatted?: string;
+  isClosureRay?: boolean;
+}
+
+export interface DiagramPointGeometry {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  labelX: number;
+  labelY: number;
+  textAnchor: 'start' | 'middle' | 'end';
+  northingFt: number;
+  eastingFt: number;
+  isControl?: boolean;
+  isClosure?: boolean;
+}
+
+export interface DiagramOfSurveyLayoutResult {
+  width: number;
+  height: number;
+  controlPoint: DiagramPointGeometry | null;
+  closurePoint: DiagramPointGeometry | null;
+  plotCorners: DiagramPointGeometry[];
+  plotCentroid: { x: number; y: number };
+  plotPolygonPath: string;
+  rays: DiagramRayGeometry[];
+  closureRay: DiagramRayGeometry | null;
+  azimuthDegToPlot: number;
+  groundDistToPlotFt: number;
+  azimuthDegToClosure?: number;
+  groundDistToClosureFt?: number;
+}
+
+/**
+ * Automatically detects Control Point, Closure Point, and Plot Corners from survey points
+ */
+export function detectControlAndPlotPoints(
+  rawPoints: { id?: string; name: string; northingFt?: number; eastingFt?: number; group?: string; lat?: number; lon?: number }[]
+): {
+  controlPoint: SurveyControlPoint | null;
+  closurePoint: SurveyControlPoint | null;
+  plotCorners: BeaconEntry[];
+} {
+  if (!rawPoints || rawPoints.length === 0) {
+    return { controlPoint: null, closurePoint: null, plotCorners: [] };
+  }
+
+  // Ensure all points have resolved Ghana Grid coordinates
+  const points = rawPoints.map((p) => {
+    let e = p.eastingFt;
+    let n = p.northingFt;
+    if ((e === undefined || n === undefined) && p.lat !== undefined && p.lon !== undefined) {
+      const g = wgs84ToGhanaGrid(p.lat, p.lon);
+      e = g.eastingFt;
+      n = g.northingFt;
+    }
+    return {
+      ...p,
+      eastingFt: e ?? 0,
+      northingFt: n ?? 0,
+    };
+  });
+
+  // 1. Check explicit group assignments from parser
+  const explicitControl = points.find((p) => p.group?.toLowerCase().includes('control (base)') || p.group?.toLowerCase() === 'control point');
+  const explicitClosure = points.find((p) => p.group?.toLowerCase().includes('closure'));
+
+  if (explicitControl || explicitClosure) {
+    const corners = points.filter((p) => p !== explicitControl && p !== explicitClosure);
+    return {
+      controlPoint: explicitControl ? {
+        id: explicitControl.id,
+        name: explicitControl.name,
+        northingFt: explicitControl.northingFt,
+        eastingFt: explicitControl.eastingFt,
+        lat: explicitControl.lat,
+        lon: explicitControl.lon,
+        role: 'control',
+      } : null,
+      closurePoint: explicitClosure ? {
+        id: explicitClosure.id,
+        name: explicitClosure.name,
+        northingFt: explicitClosure.northingFt,
+        eastingFt: explicitClosure.eastingFt,
+        lat: explicitClosure.lat,
+        lon: explicitClosure.lon,
+        role: 'closure',
+      } : null,
+      plotCorners: corners.map((p, idx) => ({
+        id: p.id || `b_${idx + 1}`,
+        name: p.name,
+        lat: p.lat || 0,
+        lon: p.lon || 0,
+        eastingFt: p.eastingFt,
+        northingFt: p.northingFt,
+      })),
+    };
+  }
+
+  // 2. Spatial analysis: In standard Ghanaian cadastral CSVs,
+  // Point 0 is Control Point, Last Point is Closure Point, and middle points form the parcel.
+  if (points.length >= 4) {
+    const ptFirst = points[0];
+    const ptLast = points[points.length - 1];
+    const middlePts = points.slice(1, points.length - 1);
+
+    // Compute centroid of middle points
+    const midCentroidE = middlePts.reduce((acc, p) => acc + p.eastingFt, 0) / middlePts.length;
+    const midCentroidN = middlePts.reduce((acc, p) => acc + p.northingFt, 0) / middlePts.length;
+
+    const distFirstToCluster = Math.hypot(ptFirst.eastingFt - midCentroidE, ptFirst.northingFt - midCentroidN);
+    const distLastToCluster = Math.hypot(ptLast.eastingFt - midCentroidE, ptLast.northingFt - midCentroidN);
+
+    // If point 0 or last point is distinctly separated (>1000 ft or > 3x middle span)
+    const middleSpan = Math.max(...middlePts.map((p) => Math.hypot(p.eastingFt - midCentroidE, p.northingFt - midCentroidN))) || 100;
+    const isFirstRemote = distFirstToCluster > 800 || distFirstToCluster > middleSpan * 2.5;
+    const isLastRemote = distLastToCluster > 800 || distLastToCluster > middleSpan * 2.5;
+
+    if (isFirstRemote || isLastRemote) {
+      return {
+        controlPoint: isFirstRemote ? {
+          id: ptFirst.id,
+          name: ptFirst.name,
+          northingFt: ptFirst.northingFt,
+          eastingFt: ptFirst.eastingFt,
+          lat: ptFirst.lat,
+          lon: ptFirst.lon,
+          role: 'control',
+        } : null,
+        closurePoint: isLastRemote ? {
+          id: ptLast.id,
+          name: ptLast.name,
+          northingFt: ptLast.northingFt,
+          eastingFt: ptLast.eastingFt,
+          lat: ptLast.lat,
+          lon: ptLast.lon,
+          role: 'closure',
+        } : null,
+        plotCorners: middlePts.map((p, idx) => ({
+          id: p.id || `b_${idx + 1}`,
+          name: p.name,
+          lat: p.lat || 0,
+          lon: p.lon || 0,
+          eastingFt: p.eastingFt,
+          northingFt: p.northingFt,
+        })),
+      };
+    }
+  }
+
+  // Fallback: all points are plot corners
+  return {
+    controlPoint: null,
+    closurePoint: null,
+    plotCorners: points.map((p, idx) => ({
+      id: p.id || `b_${idx + 1}`,
+      name: p.name,
+      lat: p.lat || 0,
+      lon: p.lon || 0,
+      eastingFt: p.eastingFt,
+      northingFt: p.northingFt,
+    })),
+  };
+}
+
+/**
+ * Computes exact cartographic layout for the statutory "Diagram of Survey (Not Drawn to Scale)".
+ * Orientates the control station, closure station, plot polygon, and radiation rays
+ * matching the true ground bearings while ensuring optimal visual clarity on the sheet.
+ */
+export function computeDiagramOfSurveyLayout(params: {
+  controlPoint: SurveyControlPoint;
+  closurePoint?: SurveyControlPoint | null;
+  beacons: BeaconEntry[];
+  width: number;
+  height: number;
+  scaleMultiplier?: number;
+  plotOffsetX?: number;
+  plotOffsetY?: number;
+}): DiagramOfSurveyLayoutResult {
+  const { controlPoint, closurePoint, beacons, width, height } = params;
+  const scaleMul = Math.max(0.4, Math.min(3.0, params.scaleMultiplier || 1.0));
+  const nudgeX = params.plotOffsetX || 0;
+  const nudgeY = params.plotOffsetY || 0;
+
+  // Safe sheet margins
+  const padX = Math.round(width * 0.08);
+  const padY = Math.round(height * 0.06);
+  const titleHeadroom = 48;
+  const labelFootroom = 36;
+  const usableW = Math.max(100, width - 2 * padX);
+  const usableH = Math.max(100, height - 2 * padY - titleHeadroom - labelFootroom);
+
+  // 1. Calculate Plot Centroid & Plot Ground Geometry
+  const n = beacons.length;
+  const sumE = beacons.reduce((acc, b) => acc + b.eastingFt, 0);
+  const sumN = beacons.reduce((acc, b) => acc + b.northingFt, 0);
+  const plotCentroidE = n > 0 ? sumE / n : 0;
+  const plotCentroidN = n > 0 ? sumN / n : 0;
+
+  const dE_plot = plotCentroidE - controlPoint.eastingFt;
+  const dN_plot = plotCentroidN - controlPoint.northingFt;
+  const groundDistToPlotFt = Math.hypot(dE_plot, dN_plot);
+  const radToPlot = Math.atan2(dE_plot, dN_plot); // 0 = North, pi/2 = East
+  const azimuthDegToPlot = ((radToPlot * 180 / Math.PI) + 360) % 360;
+
+  // 2. Closure Point Ground Geometry
+  let radToClosure = 0;
+  let groundDistToClosureFt = 0;
+  let azimuthDegToClosure: number | undefined;
+
+  if (closurePoint) {
+    const dE_close = closurePoint.eastingFt - controlPoint.eastingFt;
+    const dN_close = closurePoint.northingFt - controlPoint.northingFt;
+    groundDistToClosureFt = Math.hypot(dE_close, dN_close);
+    radToClosure = Math.atan2(dE_close, dN_close);
+    azimuthDegToClosure = ((radToClosure * 180 / Math.PI) + 360) % 360;
+  }
+
+  // 3. True Plot Shape Scaling
+  let minRelE = 0, maxRelE = 0, minRelN = 0, maxRelN = 0;
+  if (n > 0) {
+    const relEs = beacons.map((b) => b.eastingFt - plotCentroidE);
+    const relNs = beacons.map((b) => b.northingFt - plotCentroidN);
+    minRelE = Math.min(...relEs);
+    maxRelE = Math.max(...relEs);
+    minRelN = Math.min(...relNs);
+    maxRelN = Math.max(...relNs);
+  }
+  const plotSpanFt = Math.max(10, maxRelE - minRelE, maxRelN - minRelN);
+  const targetPlotPx = Math.min(usableW, usableH) * 0.22 * scaleMul;
+  const plotScale = targetPlotPx / plotSpanFt;
+
+  const localPlotVertices = beacons.map((b) => ({
+    beacon: b,
+    dx: (b.eastingFt - plotCentroidE) * plotScale,
+    dy: -(b.northingFt - plotCentroidN) * plotScale, // SVG Y is inverted
+  }));
+
+  // 4. Directional Offsets from Control Station (at relative (0,0))
+  // In the diagram, the plot is placed in the direction of radToPlot
+  const basePlotDist = Math.min(usableW, usableH) * 0.44;
+  const relPlotX = basePlotDist * Math.sin(radToPlot) + nudgeX;
+  const relPlotY = -basePlotDist * Math.cos(radToPlot) + nudgeY;
+
+  // Closure offset from control station
+  const baseCloseDist = Math.min(usableW, usableH) * 0.22;
+  const relCloseX = closurePoint ? baseCloseDist * Math.sin(radToClosure) : 0;
+  const relCloseY = closurePoint ? -baseCloseDist * Math.cos(radToClosure) : 0;
+
+  // 5. Compute Bounding Box of all elements relative to control (0,0)
+  const relPoints: { x: number; y: number }[] = [
+    { x: 0, y: 0 }, // Control point
+  ];
+  if (closurePoint) {
+    relPoints.push({ x: relCloseX, y: relCloseY });
+  }
+  localPlotVertices.forEach((v) => {
+    relPoints.push({ x: relPlotX + v.dx, y: relPlotY + v.dy });
+  });
+
+  const marginBuf = 45;
+  const minX = Math.min(...relPoints.map((p) => p.x)) - marginBuf;
+  const maxX = Math.max(...relPoints.map((p) => p.x)) + marginBuf;
+  const minY = Math.min(...relPoints.map((p) => p.y)) - marginBuf;
+  const maxY = Math.max(...relPoints.map((p) => p.y)) + marginBuf;
+  const spanX = Math.max(1, maxX - minX);
+  const spanY = Math.max(1, maxY - minY);
+
+  const fitScale = Math.min(1.0, usableW / spanX, usableH / spanY);
+
+  // Scaled relative points
+  const sRelPlotX = relPlotX * fitScale;
+  const sRelPlotY = relPlotY * fitScale;
+  const sRelCloseX = relCloseX * fitScale;
+  const sRelCloseY = relCloseY * fitScale;
+  const sVertices = localPlotVertices.map((v) => ({
+    beacon: v.beacon,
+    dx: v.dx * fitScale,
+    dy: v.dy * fitScale,
+  }));
+
+  const sMinX = (minX + marginBuf) * fitScale;
+  const sMaxX = (maxX - marginBuf) * fitScale;
+  const sMinY = (minY + marginBuf) * fitScale;
+  const sMaxY = (maxY - marginBuf) * fitScale;
+
+  const centerUsableX = width / 2;
+  const centerUsableY = padY + titleHeadroom + usableH / 2;
+
+  // Center the bounding box around centerUsable
+  const midScaledX = (sMinX + sMaxX) / 2;
+  const midScaledY = (sMinY + sMaxY) / 2;
+
+  const controlX = Math.round(centerUsableX - midScaledX);
+  const controlY = Math.round(centerUsableY - midScaledY);
+
+  const plotCenterX = controlX + sRelPlotX;
+  const plotCenterY = controlY + sRelPlotY;
+
+  // 6. Final Coordinates for Elements
+  const controlGeometry: DiagramPointGeometry = {
+    id: controlPoint.id || 'control_station',
+    name: controlPoint.name,
+    x: controlX,
+    y: controlY,
+    labelX: controlX + 12,
+    labelY: controlY + 4,
+    textAnchor: 'start',
+    northingFt: controlPoint.northingFt,
+    eastingFt: controlPoint.eastingFt,
+    isControl: true,
+  };
+
+  let closureGeometry: DiagramPointGeometry | null = null;
+  let closureRay: DiagramRayGeometry | null = null;
+
+  if (closurePoint) {
+    const closeX = controlX + sRelCloseX;
+    const closeY = controlY + sRelCloseY;
+    closureGeometry = {
+      id: closurePoint.id || 'closure_station',
+      name: closurePoint.name,
+      x: closeX,
+      y: closeY,
+      labelX: closeX + 12,
+      labelY: closeY + 4,
+      textAnchor: 'start',
+      northingFt: closurePoint.northingFt,
+      eastingFt: closurePoint.eastingFt,
+      isClosure: true,
+    };
+
+    // Double Arrowhead Ray from Control to Closure
+    const dx = closeX - controlX;
+    const dy = closeY - controlY;
+    const angleRad = Math.atan2(dy, dx);
+    const arrow1 = {
+      x: controlX + dx * 0.44,
+      y: controlY + dy * 0.44,
+      angleRad,
+    };
+    const arrow2 = {
+      x: controlX + dx * 0.64,
+      y: controlY + dy * 0.64,
+      angleRad,
+    };
+
+    const leg = calculateBearingAndDistance(
+      controlPoint.eastingFt,
+      controlPoint.northingFt,
+      closurePoint.eastingFt,
+      closurePoint.northingFt
+    );
+
+    closureRay = {
+      from: { x: controlX, y: controlY },
+      to: { x: closeX, y: closeY },
+      targetName: closurePoint.name,
+      arrows: [arrow1, arrow2],
+      bearingFormatted: leg.bearingFormatted,
+      distanceFormatted: `${leg.distanceFt.toFixed(1)}'`,
+      isClosureRay: true,
+    };
+  }
+
+  // 7. Plot Corner Geometries
+  const plotCorners: DiagramPointGeometry[] = sVertices.map((v, idx) => {
+    const vx = plotCenterX + v.dx;
+    const vy = plotCenterY + v.dy;
+    const distFromCenter = Math.hypot(v.dx, v.dy) || 1;
+    const dirX = v.dx / distFromCenter;
+    const dirY = v.dy / distFromCenter;
+
+    const labelOffset = 15;
+    const labelX = vx + dirX * labelOffset;
+    const labelY = vy + dirY * labelOffset + 3;
+    const textAnchor = dirX > 0.2 ? 'start' : dirX < -0.2 ? 'end' : 'middle';
+
+    return {
+      id: v.beacon.id || `corner_${idx + 1}`,
+      name: v.beacon.name,
+      x: vx,
+      y: vy,
+      labelX,
+      labelY,
+      textAnchor,
+      northingFt: v.beacon.northingFt,
+      eastingFt: v.beacon.eastingFt,
+    };
+  });
+
+  // Plot polygon SVG path
+  const plotPolygonPath =
+    plotCorners.length > 0
+      ? `M ${plotCorners.map((c) => `${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' L ')} Z`
+      : '';
+
+  // 8. Rays from Control to EACH Plot Corner
+  const rays: DiagramRayGeometry[] = plotCorners.map((corner) => {
+    const dx = corner.x - controlX;
+    const dy = corner.y - controlY;
+    const len = Math.hypot(dx, dy) || 1;
+    const angleRad = Math.atan2(dy, dx);
+
+    // Arrowhead located ~28px before the plot corner
+    const t = Math.max(0.35, Math.min(0.85, 1.0 - 28 / len));
+    const arrow = {
+      x: controlX + dx * t,
+      y: controlY + dy * t,
+      angleRad,
+    };
+
+    const leg = calculateBearingAndDistance(
+      controlPoint.eastingFt,
+      controlPoint.northingFt,
+      corner.eastingFt,
+      corner.northingFt
+    );
+
+    return {
+      from: { x: controlX, y: controlY },
+      to: { x: corner.x, y: corner.y },
+      targetName: corner.name,
+      arrows: [arrow],
+      bearingFormatted: leg.bearingFormatted,
+      distanceFormatted: `${leg.distanceFt.toFixed(1)}'`,
+    };
+  });
+
+  return {
+    width,
+    height,
+    controlPoint: controlGeometry,
+    closurePoint: closureGeometry,
+    plotCorners,
+    plotCentroid: { x: plotCenterX, y: plotCenterY },
+    plotPolygonPath,
+    rays,
+    closureRay,
+    azimuthDegToPlot,
+    groundDistToPlotFt,
+    azimuthDegToClosure,
+    groundDistToClosureFt,
+  };
 }

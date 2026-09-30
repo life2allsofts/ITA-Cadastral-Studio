@@ -68,6 +68,8 @@ import {
   DEFAULT_SNAP_SETTINGS,
   SnapSettings,
   findNearestSnapTarget,
+  SurveyControlPoint,
+  detectControlAndPlotPoints,
 } from '../utils/cadastralPlan';
 import { wgs84ToGhanaGrid, ghanaGridToWGS84 } from '../utils/ghanaGrid';
 import { parseCSV, inspectRawCsvRows } from '../utils/parsers';
@@ -77,6 +79,7 @@ import { CadastralPlanFooter } from './cadastral/CadastralPlanFooter';
 import { CadastralPlanDataTable } from './cadastral/CadastralPlanDataTable';
 import { CadastralMapCanvas } from './cadastral/CadastralMapCanvas';
 import { CadastralPlanForms } from './cadastral/CadastralPlanForms';
+import { CadastralDiagramOfSurvey } from './cadastral/CadastralDiagramOfSurvey';
 import {
   CadastralCommandBar,
   CommandBarPosition,
@@ -100,7 +103,10 @@ interface CadastralPlanModalProps {
   initialPaperSize?: CadastralPaperSize;
   initialScaleRatio?: number;
   initialGridInterval?: number;
-  initialTab?: 'preview' | 'details' | 'grid' | 'table' | 'roads';
+  initialTab?: 'preview' | 'details' | 'grid' | 'table' | 'roads' | 'diagram';
+  initialControlPoint?: SurveyControlPoint | null;
+  initialClosurePoint?: SurveyControlPoint | null;
+  initialDiagramViewMode?: 'site-plan' | 'diagram' | 'side-by-side';
   onDatasetParsed?: (dataset: MapDataset) => void;
   onOpenUserGuide?: () => void;
 }
@@ -124,11 +130,14 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   initialScaleRatio,
   initialGridInterval,
   initialTab,
+  initialControlPoint,
+  initialClosurePoint,
+  initialDiagramViewMode,
   onDatasetParsed,
   onOpenUserGuide,
 }) => {
   const printRef = useRef<HTMLDivElement>(null);
-  const [activeTab, setActiveTab] = useState<'preview' | 'details' | 'grid' | 'table' | 'roads'>(initialTab || 'preview');
+  const [activeTab, setActiveTab] = useState<'preview' | 'details' | 'grid' | 'table' | 'roads' | 'diagram'>(initialTab || 'preview');
 
   useEffect(() => {
     if (initialTab) {
@@ -461,6 +470,19 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       }
     }
 
+    // Detect Control & Closure Stations from dataset if provided
+    let initialControl: SurveyControlPoint | null = initialControlPoint || null;
+    let initialClosure: SurveyControlPoint | null = initialClosurePoint || null;
+
+    if (datasetPoints && datasetPoints.length > 0 && (!initialControl || !initialClosure)) {
+      const detected = detectControlAndPlotPoints(datasetPoints);
+      if (!initialControl && detected.controlPoint) initialControl = detected.controlPoint;
+      if (!initialClosure && detected.closurePoint) initialClosure = detected.closurePoint;
+      if (initialBeacons.length === 0 && detected.plotCorners.length >= 3) {
+        initialBeacons = detected.plotCorners;
+      }
+    }
+
     // Default sample beacons if dataset is empty
     if (initialBeacons.length === 0) {
       const sample1 = ghanaGridToWGS84(1311436.47, 390532.2);
@@ -521,6 +543,16 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       northingMax: gridBox.northingMax,
       gridInterval: targetInitInterval,
       beacons: initialBeacons,
+      controlPoint: initialControl || saved?.controlPoint || null,
+      closurePoint: initialClosure || saved?.closurePoint || null,
+      showDiagramOfSurvey: (initialControl !== null) || saved?.showDiagramOfSurvey || false,
+      diagramViewMode: initialDiagramViewMode || saved?.diagramViewMode || (initialControl ? 'side-by-side' : 'site-plan'),
+      includeControlInPlanData: saved?.includeControlInPlanData ?? true,
+      diagramShowRayArrows: saved?.diagramShowRayArrows ?? true,
+      diagramShowDoubleArrows: saved?.diagramShowDoubleArrows ?? true,
+      diagramScaleMultiplier: saved?.diagramScaleMultiplier || 1.0,
+      diagramPlotOffsetX: saved?.diagramPlotOffsetX || 0,
+      diagramPlotOffsetY: saved?.diagramPlotOffsetY || 0,
       tieLines: saved?.tieLines && saved.tieLines.length > 0 ? saved.tieLines : [
         {
           id: 'tie_1',
@@ -554,6 +586,28 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
 
     if (!hasInitializedOpenRef.current) {
       hasInitializedOpenRef.current = true;
+
+      // Sync control/closure points if passed in props
+      if (initialControlPoint !== undefined) {
+        setConfig((prev) => ({
+          ...prev,
+          controlPoint: initialControlPoint,
+          showDiagramOfSurvey: !!initialControlPoint,
+          diagramViewMode: initialDiagramViewMode || (initialControlPoint ? 'side-by-side' : prev.diagramViewMode),
+        }));
+      }
+      if (initialClosurePoint !== undefined) {
+        setConfig((prev) => ({
+          ...prev,
+          closurePoint: initialClosurePoint,
+        }));
+      }
+      if (initialDiagramViewMode !== undefined) {
+        setConfig((prev) => ({
+          ...prev,
+          diagramViewMode: initialDiagramViewMode,
+        }));
+      }
 
       if (propInitialBeacons && propInitialBeacons.length >= 3) {
         const targetPaper = initialPaperSize || config.paperSize || 'A4';
@@ -1885,6 +1939,25 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                   </span>
                 )}
               </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('diagram')}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
+                  activeTab === 'diagram'
+                    ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Compass className="w-3.5 h-3.5" />
+                <span>Diagram of Survey</span>
+                {config.controlPoint && (
+                  <span className={`ml-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold ${
+                    activeTab === 'diagram' ? 'bg-slate-900 text-amber-300' : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                  }`}>
+                    Active
+                  </span>
+                )}
+              </button>
             </div>
           </div>
 
@@ -2056,6 +2129,49 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                       <Paintbrush className="w-3 h-3 text-pink-400" />
                       <span>Parcel Fill: {config.fillParcel ? 'Fill (Pink)' : 'No Fill'}</span>
                     </button>
+
+                    {/* View Mode Switcher: Plan Sheet vs Diagram of Survey vs Side-by-Side */}
+                    <div className="flex bg-slate-950 p-0.5 rounded-lg border border-slate-700 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateConfig({ diagramViewMode: 'site-plan' })}
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                          (config.diagramViewMode || 'site-plan') === 'site-plan'
+                            ? 'bg-amber-500 text-slate-950 shadow-sm'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                        title="Display Standard Plan of Land"
+                      >
+                        <FileText className="w-3 h-3" />
+                        <span>Plan Only</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateConfig({ diagramViewMode: 'diagram', showDiagramOfSurvey: true })}
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                          config.diagramViewMode === 'diagram'
+                            ? 'bg-amber-500 text-slate-950 shadow-sm'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                        title="Display Diagram of Survey (Not Drawn to Scale)"
+                      >
+                        <Compass className="w-3 h-3" />
+                        <span>Diagram Only</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleUpdateConfig({ diagramViewMode: 'side-by-side', showDiagramOfSurvey: true })}
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                          config.diagramViewMode === 'side-by-side'
+                            ? 'bg-amber-500 text-slate-950 shadow-sm'
+                            : 'text-slate-400 hover:text-white'
+                        }`}
+                        title="Display Plan Sheet & Diagram of Survey Side-by-Side"
+                      >
+                        <Layers className="w-3 h-3" />
+                        <span>Side-by-Side</span>
+                      </button>
+                    </div>
                   </div>
 
                   {/* Zoom Controls & Reset */}
@@ -2137,18 +2253,40 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                     }}
                     className="transition-transform duration-75 print:transform-none print:m-0 flex-shrink-0"
                   >
-                    {/* Printable Standard Cadastral Plan Sheet Container */}
-                    <div
-                      ref={printRef}
-                      id="cadastral-print-sheet"
-                      data-paper={config.paperSize || 'A4'}
-                      style={{
-                        width: `${paperDim.previewWidthPx}px`,
-                        height: `${paperDim.previewHeightPx}px`,
-                        padding: `${Math.round(24 * scaleFactor)}px`,
-                      }}
-                      className="bg-white text-black font-serif shadow-2xl relative select-none border border-neutral-300 box-border flex flex-col justify-between"
-                    >
+                    {config.diagramViewMode === 'diagram' ? (
+                      <div
+                        ref={printRef}
+                        id="cadastral-print-sheet"
+                        data-paper={config.paperSize || 'A4'}
+                        style={{
+                          width: `${paperDim.previewWidthPx}px`,
+                          height: `${paperDim.previewHeightPx}px`,
+                        }}
+                        className="shadow-2xl relative select-none border border-neutral-300 box-border print:m-0"
+                      >
+                        <CadastralDiagramOfSurvey
+                          config={config}
+                          widthPx={paperDim.previewWidthPx}
+                          heightPx={paperDim.previewHeightPx}
+                          onUpdateConfig={handleUpdateConfig}
+                          showEditHints={showEditHints}
+                          isStandalone={true}
+                        />
+                      </div>
+                    ) : (
+                      <div className={config.diagramViewMode === 'side-by-side' ? 'flex flex-col xl:flex-row items-center gap-6 print:block' : ''}>
+                        {/* Printable Standard Cadastral Plan Sheet Container */}
+                        <div
+                          ref={printRef}
+                          id="cadastral-print-sheet"
+                          data-paper={config.paperSize || 'A4'}
+                          style={{
+                            width: `${paperDim.previewWidthPx}px`,
+                            height: `${paperDim.previewHeightPx}px`,
+                            padding: `${Math.round(24 * scaleFactor)}px`,
+                          }}
+                          className="bg-white text-black font-serif shadow-2xl relative select-none border border-neutral-300 box-border flex flex-col justify-between"
+                        >
                       {/* 1. Master Outer Border with Crisp 2.5px Neatline & Clean Intersecting Margins */}
                       <div
                         style={{
@@ -2484,7 +2622,27 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                           </div>
                         </div>
                       )}
-                    </div>
+                        </div>
+                        {config.diagramViewMode === 'side-by-side' && (
+                          <div
+                            style={{
+                              width: `${paperDim.previewWidthPx}px`,
+                              height: `${paperDim.previewHeightPx}px`,
+                            }}
+                            className="shadow-2xl relative select-none border border-neutral-300 box-border print:break-before-page"
+                          >
+                            <CadastralDiagramOfSurvey
+                              config={config}
+                              widthPx={paperDim.previewWidthPx}
+                              heightPx={paperDim.previewHeightPx}
+                              onUpdateConfig={handleUpdateConfig}
+                              showEditHints={showEditHints}
+                              isStandalone={true}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

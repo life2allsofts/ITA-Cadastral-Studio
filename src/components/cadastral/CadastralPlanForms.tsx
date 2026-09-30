@@ -26,6 +26,7 @@ import {
   Grid,
   Paintbrush,
   Columns,
+  MapPin,
 } from 'lucide-react';
 import {
   CadastralPlanConfig,
@@ -38,7 +39,7 @@ import {
 import { RoadReservationEditor } from './RoadReservationEditor';
 
 interface CadastralPlanFormsProps {
-  activeTab: 'details' | 'grid' | 'table' | 'roads';
+  activeTab: 'details' | 'grid' | 'table' | 'roads' | 'diagram';
   config: CadastralPlanConfig;
   onUpdateConfig: (updated: Partial<CadastralPlanConfig>) => void;
   onAutoCenterGrid: (interval?: number, scaleRatio?: number, paperSize?: CadastralPaperSize) => void;
@@ -1721,6 +1722,380 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
         config={config}
         onUpdateConfig={onUpdateConfig}
       />
+    );
+  }
+
+  if (activeTab === 'diagram') {
+    const curControl = config.controlPoint;
+    const curClosure = config.closurePoint;
+    const viewMode = config.diagramViewMode || (config.controlPoint ? 'side-by-side' : 'site-plan');
+
+    return (
+      <div className="no-print space-y-6 max-w-4xl mx-auto animate-in fade-in duration-150 pb-8">
+        {/* Header & Overview Card */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-3 flex-wrap gap-2">
+            <div>
+              <h3 className="text-base font-bold text-amber-400 font-serif flex items-center gap-2">
+                <Compass className="w-5 h-5 text-amber-400" />
+                Diagram of Survey (Not Drawn to Scale) & Control Stations
+              </h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Generate a statutory Ghanaian Diagram of Survey with radiation rays to each plot corner and double-arrow closure baseline.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-slate-300 font-semibold">Active View:</span>
+              <div className="flex bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs">
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ diagramViewMode: 'side-by-side', showDiagramOfSurvey: true })}
+                  className={`px-3 py-1 rounded-lg font-semibold transition-all ${
+                    viewMode === 'side-by-side'
+                      ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                  title="Display Plan of Land and Diagram of Survey side-by-side on the sheet"
+                >
+                  📑 Side-by-Side
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ diagramViewMode: 'site-plan' })}
+                  className={`px-3 py-1 rounded-lg font-semibold transition-all ${
+                    viewMode === 'site-plan'
+                      ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                  title="Display standard Plan of Land only"
+                >
+                  📐 Site Plan Only
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ diagramViewMode: 'diagram', showDiagramOfSurvey: true })}
+                  className={`px-3 py-1 rounded-lg font-semibold transition-all ${
+                    viewMode === 'diagram'
+                      ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                  title="Display Diagram of Survey only"
+                >
+                  🧭 Diagram Only
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick presets & sample control setup */}
+          <div className="flex items-center justify-between text-xs pt-1 flex-wrap gap-2">
+            <span className="text-slate-400">
+              Need a quick control station? Load standard Ghanaian SMD pillars or type ground coordinates below:
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  onUpdateConfig({
+                    controlPoint: {
+                      name: 'SGGA C2600 17 6',
+                      northingFt: 364495.95,
+                      eastingFt: 1199762.43,
+                      role: 'control',
+                    },
+                    closurePoint: {
+                      name: 'SGGA C2600 17 4',
+                      northingFt: 363758.63,
+                      eastingFt: 1199747.88,
+                      role: 'closure',
+                    },
+                    showDiagramOfSurvey: true,
+                    diagramViewMode: 'side-by-side',
+                    includeControlInPlanData: true,
+                  });
+                }}
+                className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-semibold border border-amber-500/40 transition-colors"
+              >
+                Load Sample Survey Control (SGGA C2600)
+              </button>
+              {(curControl || curClosure) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onUpdateConfig({
+                      controlPoint: null,
+                      closurePoint: null,
+                      diagramViewMode: 'site-plan',
+                      includeControlInPlanData: false,
+                    });
+                  }}
+                  className="px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-medium border border-rose-500/30 transition-colors"
+                >
+                  Clear Control Points
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* 2-Column Grid: Control Point Station & Closure Point Station */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* Column 1: Control Point Station (Base / Radiation Origin) */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+              <h4 className="text-sm font-bold text-emerald-400 uppercase tracking-wider flex items-center gap-2">
+                <MapPin className="w-4 h-4 text-emerald-400" />
+                Control Point Station (Base)
+              </h4>
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">
+                Radiation Origin
+              </span>
+            </div>
+
+            <div>
+              <label className="block text-slate-400 text-xs font-medium mb-1">
+                Pillar / Station Name
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. SGGA C2600 17 6 or SGS.533"
+                value={curControl?.name || ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  onUpdateConfig({
+                    controlPoint: {
+                      name: val,
+                      northingFt: curControl?.northingFt || 364495.95,
+                      eastingFt: curControl?.eastingFt || 1199762.43,
+                      role: 'control',
+                    },
+                    showDiagramOfSurvey: true,
+                  });
+                }}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 font-bold font-mono focus:outline-none focus:border-amber-500"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-slate-400 text-xs font-medium mb-1">
+                  Northing X (Ft)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="364495.95"
+                  value={curControl?.northingFt ?? ''}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    onUpdateConfig({
+                      controlPoint: {
+                        name: curControl?.name || 'Control Station',
+                        northingFt: isNaN(val) ? 0 : val,
+                        eastingFt: curControl?.eastingFt || 1199762.43,
+                        role: 'control',
+                      },
+                      showDiagramOfSurvey: true,
+                    });
+                  }}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 font-mono focus:outline-none focus:border-amber-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-400 text-xs font-medium mb-1">
+                  Easting Y (Ft)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="1199762.43"
+                  value={curControl?.eastingFt ?? ''}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    onUpdateConfig({
+                      controlPoint: {
+                        name: curControl?.name || 'Control Station',
+                        northingFt: curControl?.northingFt || 364495.95,
+                        eastingFt: isNaN(val) ? 0 : val,
+                        role: 'control',
+                      },
+                      showDiagramOfSurvey: true,
+                    });
+                  }}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 font-mono focus:outline-none focus:border-amber-500"
+                />
+              </div>
+            </div>
+
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              Straight rays radiate from this station to each corner of your plot with directional arrowheads.
+            </p>
+          </div>
+
+          {/* Column 2: Closure Point Station (Azimuth Reference / Check) */}
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+              <h4 className="text-sm font-bold text-violet-400 uppercase tracking-wider flex items-center gap-2">
+                <Check className="w-4 h-4 text-violet-400" />
+                Closure Point Station (Check)
+              </h4>
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-300 font-bold border border-violet-500/30">
+                Double-Arrow Ray
+              </span>
+            </div>
+
+            <div>
+              <label className="block text-slate-400 text-xs font-medium mb-1">
+                Closure Pillar Name
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. SGGA C2600 17 4 or RO Pillar"
+                value={curClosure?.name || ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  onUpdateConfig({
+                    closurePoint: {
+                      name: val,
+                      northingFt: curClosure?.northingFt || 363758.63,
+                      eastingFt: curClosure?.eastingFt || 1199747.88,
+                      role: 'closure',
+                    },
+                    showDiagramOfSurvey: true,
+                  });
+                }}
+                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 font-bold font-mono focus:outline-none focus:border-amber-500"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-slate-400 text-xs font-medium mb-1">
+                  Northing X (Ft)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="363758.63"
+                  value={curClosure?.northingFt ?? ''}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    onUpdateConfig({
+                      closurePoint: {
+                        name: curClosure?.name || 'Closure Station',
+                        northingFt: isNaN(val) ? 0 : val,
+                        eastingFt: curClosure?.eastingFt || 1199747.88,
+                        role: 'closure',
+                      },
+                      showDiagramOfSurvey: true,
+                    });
+                  }}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 font-mono focus:outline-none focus:border-amber-500"
+                />
+              </div>
+
+              <div>
+                <label className="block text-slate-400 text-xs font-medium mb-1">
+                  Easting Y (Ft)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  placeholder="1199747.88"
+                  value={curClosure?.eastingFt ?? ''}
+                  onChange={(e) => {
+                    const val = parseFloat(e.target.value);
+                    onUpdateConfig({
+                      closurePoint: {
+                        name: curClosure?.name || 'Closure Station',
+                        northingFt: curClosure?.northingFt || 363758.63,
+                        eastingFt: isNaN(val) ? 0 : val,
+                        role: 'closure',
+                      },
+                      showDiagramOfSurvey: true,
+                    });
+                  }}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-100 font-mono focus:outline-none focus:border-amber-500"
+                />
+              </div>
+            </div>
+
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              Connects from the Control Station with double arrows representing the control traverse check line.
+            </p>
+          </div>
+        </div>
+
+        {/* Plan Data Schedule & Diagram Styling Options */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <h4 className="text-sm font-bold text-amber-400 uppercase tracking-wider border-b border-slate-800 pb-2">
+            Plan Data Schedule & Ray Options
+          </h4>
+
+          <div className="space-y-3">
+            {/* Include Control Tie in Plan Data Table Checkbox */}
+            <label className="flex items-center gap-3 cursor-pointer bg-slate-950/60 p-3 rounded-xl border border-slate-800 hover:border-slate-700 transition-colors">
+              <input
+                type="checkbox"
+                checked={config.includeControlInPlanData !== false}
+                onChange={(e) => onUpdateConfig({ includeControlInPlanData: e.target.checked })}
+                className="w-4 h-4 rounded text-amber-500 focus:ring-amber-500 border-slate-700 bg-slate-900"
+              />
+              <div>
+                <div className="text-xs font-bold text-slate-200">
+                  Include Control Station Tie in Plan Data Table
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  Prepends Row 1 from Control Station ({curControl?.name || 'Control'}) to Plot Corner 1 with statutory Whole Circle Bearing and Ground Distance (as shown in standard Ghanaian cadastral plans).
+                </div>
+              </div>
+            </label>
+
+            {/* Show Directional Arrows Checkbox */}
+            <label className="flex items-center gap-3 cursor-pointer bg-slate-950/60 p-3 rounded-xl border border-slate-800 hover:border-slate-700 transition-colors">
+              <input
+                type="checkbox"
+                checked={config.diagramShowRayArrows !== false}
+                onChange={(e) => onUpdateConfig({ diagramShowRayArrows: e.target.checked })}
+                className="w-4 h-4 rounded text-amber-500 focus:ring-amber-500 border-slate-700 bg-slate-900"
+              />
+              <div>
+                <div className="text-xs font-bold text-slate-200">
+                  Show Directional Arrowheads on Plot Rays
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  Places sharp arrowheads along rays pointing toward each corner beacon.
+                </div>
+              </div>
+            </label>
+
+            {/* Plot Magnification Slider */}
+            <div className="bg-slate-950/60 p-3 rounded-xl border border-slate-800 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold text-slate-200">
+                  Plot Polygon Scale in Diagram:
+                </span>
+                <span className="font-mono text-amber-400 font-bold">
+                  {(config.diagramScaleMultiplier || 1.0).toFixed(2)}×
+                </span>
+              </div>
+              <input
+                type="range"
+                min="0.5"
+                max="2.0"
+                step="0.05"
+                value={config.diagramScaleMultiplier || 1.0}
+                onChange={(e) => onUpdateConfig({ diagramScaleMultiplier: parseFloat(e.target.value) })}
+                className="w-full accent-amber-500 cursor-pointer"
+              />
+              <div className="text-[11px] text-slate-400">
+                Adjusts the relative visual size of the plot boundary polygon on the "Not Drawn to Scale" diagram canvas.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     );
   }
 

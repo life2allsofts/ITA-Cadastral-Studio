@@ -245,6 +245,15 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   const [isClosePolyConfirmOpen, setIsClosePolyConfirmOpen] = useState(false);
   const [showMeasureExitModal, setShowMeasureExitModal] = useState(false);
 
+  // Diagram of Survey Control & Closure Station state for Polygon tool
+  const [includeDiagramInPoly, setIncludeDiagramInPoly] = useState(false);
+  const [polyControlName, setPolyControlName] = useState('SGGA C2600 17 6');
+  const [polyControlN, setPolyControlN] = useState('364495.95');
+  const [polyControlE, setPolyControlE] = useState('1199762.43');
+  const [polyClosureName, setPolyClosureName] = useState('SGGA C2600 17 4');
+  const [polyClosureN, setPolyClosureN] = useState('363758.63');
+  const [polyClosureE, setPolyClosureE] = useState('1199747.88');
+
   // Point Edit Modal state
   const [editingPoint, setEditingPoint] = useState<MapPoint | null>(null);
   const [editName, setEditName] = useState('');
@@ -706,9 +715,25 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     const autoGrid = computeGridBoundsForPaperAndScale(cornerBeacons, 'A4', targetScale, targetInterval);
 
     // 4. Trigger Cadastral Plan Studio with the generated beacons and grid
+    const controlPoint = includeDiagramInPoly ? {
+      name: polyControlName.trim() || 'Control Station',
+      northingFt: parseFloat(polyControlN) || 364495.95,
+      eastingFt: parseFloat(polyControlE) || 1199762.43,
+      role: 'control',
+    } : null;
+
+    const closurePoint = includeDiagramInPoly ? {
+      name: polyClosureName.trim() || 'Closure Station',
+      northingFt: parseFloat(polyClosureN) || 363758.63,
+      eastingFt: parseFloat(polyClosureE) || 1199747.88,
+      role: 'closure',
+    } : null;
+
     if (onOpenCadastralPlan) {
       onOpenCadastralPlan({
         beacons: cornerBeacons,
+        controlPoint,
+        closurePoint,
         eastingMin: autoGrid.eastingMin,
         eastingMax: autoGrid.eastingMax,
         northingMin: autoGrid.northingMin,
@@ -716,6 +741,9 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         gridInterval: targetInterval,
         paperSize: 'A4',
         scaleRatio: targetScale,
+        diagramViewMode: includeDiagramInPoly ? 'side-by-side' : 'site-plan',
+        tab: 'preview',
+        showDiagramOfSurvey: includeDiagramInPoly,
       });
     }
 
@@ -4024,6 +4052,95 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
                   })}
                 </div>
               </div>
+            </div>
+
+            {/* Include Diagram of Survey (Control & Closure Stations) Checkbox & Impute Panel */}
+            <div className="p-3 bg-slate-950 rounded-xl border border-slate-800 space-y-2">
+              <label className="flex items-center justify-between cursor-pointer">
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={includeDiagramInPoly}
+                    onChange={(e) => setIncludeDiagramInPoly(e.target.checked)}
+                    className="w-4 h-4 rounded text-amber-500 focus:ring-amber-500 border-slate-700 bg-slate-900"
+                  />
+                  <div className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                    <Compass className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Include Diagram of Survey (Control & Closure Stations)</span>
+                  </div>
+                </div>
+                <span className="text-[10px] text-slate-400 font-mono">Not to Scale</span>
+              </label>
+
+              {includeDiagramInPoly && (
+                <div className="pt-2 border-t border-slate-800 space-y-2.5 animate-in fade-in duration-150">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    {/* Control Station */}
+                    <div className="p-2 rounded-lg bg-slate-900 border border-red-500/30 space-y-1">
+                      <div className="text-[10px] font-bold text-red-400 uppercase tracking-wider">
+                        Control Point (Base)
+                      </div>
+                      <input
+                        type="text"
+                        value={polyControlName}
+                        onChange={(e) => setPolyControlName(e.target.value)}
+                        placeholder="Pillar Name"
+                        className="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1 text-[11px] text-white font-mono"
+                      />
+                      <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={polyControlN}
+                          onChange={(e) => setPolyControlN(e.target.value)}
+                          placeholder="Northing (ft)"
+                          className="w-full bg-slate-950 border border-slate-800 rounded px-2 py-0.5 text-[10px] text-white font-mono"
+                        />
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={polyControlE}
+                          onChange={(e) => setPolyControlE(e.target.value)}
+                          placeholder="Easting (ft)"
+                          className="w-full bg-slate-950 border border-slate-800 rounded px-2 py-0.5 text-[10px] text-white font-mono"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Closure Station */}
+                    <div className="p-2 rounded-lg bg-slate-900 border border-purple-500/30 space-y-1">
+                      <div className="text-[10px] font-bold text-purple-400 uppercase tracking-wider">
+                        Closure Check Station
+                      </div>
+                      <input
+                        type="text"
+                        value={polyClosureName}
+                        onChange={(e) => setPolyClosureName(e.target.value)}
+                        placeholder="Closure Pillar"
+                        className="w-full bg-slate-950 border border-slate-800 rounded px-2 py-1 text-[11px] text-white font-mono"
+                      />
+                      <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={polyClosureN}
+                          onChange={(e) => setPolyClosureN(e.target.value)}
+                          placeholder="Northing (ft)"
+                          className="w-full bg-slate-950 border border-slate-800 rounded px-2 py-0.5 text-[10px] text-white font-mono"
+                        />
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={polyClosureE}
+                          onChange={(e) => setPolyClosureE(e.target.value)}
+                          placeholder="Easting (ft)"
+                          className="w-full bg-slate-950 border border-slate-800 rounded px-2 py-0.5 text-[10px] text-white font-mono"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Action Cards: Show in Canvas vs Generate Cadastral Plan */}
