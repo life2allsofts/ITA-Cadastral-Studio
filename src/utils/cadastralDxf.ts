@@ -1,5 +1,5 @@
 /**
- * MapForge Cadastral Plan DXF / DWG Export Generator (v3.2.6)
+ * MapForge Cadastral Plan DXF / DWG Export Generator (v3.2.7)
  * Generates standard AutoCAD ASCII DXF (AC1009 / R12-2000) and native AutoCAD
  * binary DWG (AC1032 / 2018-2026) representing the complete Cadastral Plan Sheet layout:
  *   - Master Sheet Border & Margin Neatlines (A4 to A0)

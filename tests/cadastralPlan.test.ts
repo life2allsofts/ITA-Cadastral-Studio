@@ -8,7 +8,10 @@ import {
   generateBoundarySchedule,
   formatBearingCustom,
   formatDistanceCustom,
+  computeDiagramOfSurveyLayout,
+  detectControlAndPlotPoints,
   BeaconEntry,
+  SurveyControlPoint,
   GHANA_REGIONS,
 } from '../src/utils/cadastralPlan';
 
@@ -55,7 +58,7 @@ describe('Cadastral Plan Geometry & Surveyor Calculations', () => {
     expect(schedule[3].beaconTo).toBe('BP.1');
   });
 
-  it('computes scale-based grid intervals and paper grid bounds (v3.2.6)', () => {
+  it('computes scale-based grid intervals and paper grid bounds (v3.2.7)', () => {
     // 1,000 ft is the statutory Ghanaian default interval for cadastral plans across scales
     expect(getGridIntervalForScale(1250)).toBe(1000);
     expect(getGridIntervalForScale(2500)).toBe(1000);
@@ -71,6 +74,38 @@ describe('Cadastral Plan Geometry & Surveyor Calculations', () => {
     const boundsA3 = computeGridBoundsForPaperAndScale(sampleBeacons, 'A3', 2500, 1000);
     expect(boundsA3.eastingMax - boundsA3.eastingMin).toBe(2000); // 2 cells
     expect(boundsA3.northingMax - boundsA3.northingMin).toBe(2000); // 2 cells
+  });
+
+  it('computes Diagram of Survey (Not to Scale) with control radiation and closure rays (v3.2.7)', () => {
+    const controlPoint: SurveyControlPoint = {
+      name: 'SGGA C2600 17 6',
+      northingFt: 364495.95,
+      eastingFt: 1199762.43,
+      role: 'control',
+    };
+    const closurePoint: SurveyControlPoint = {
+      name: 'SGGA C2600 17 4',
+      northingFt: 363758.63,
+      eastingFt: 1199747.88,
+      role: 'closure',
+    };
+
+    const layout = computeDiagramOfSurveyLayout({
+      controlPoint,
+      closurePoint,
+      beacons: sampleBeacons,
+      width: 800,
+      height: 600,
+    });
+
+    expect(layout.controlPoint).toBeDefined();
+    expect(layout.closurePoint).toBeDefined();
+    expect(layout.plotCorners.length).toBe(sampleBeacons.length);
+    expect(layout.closureRay).toBeDefined();
+    expect(layout.closureRay?.bearingFormatted).toBeDefined();
+    expect(layout.closureRay?.distanceFormatted).toBeDefined();
+    expect(layout.groundDistToClosureFt).toBeGreaterThan(0);
+    expect(layout.rays.length).toBe(sampleBeacons.length);
   });
 
   it('formats custom distance precision and bearing DMS vs DM formats (v3.1.6)', () => {

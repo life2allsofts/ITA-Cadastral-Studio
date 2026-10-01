@@ -355,7 +355,7 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
                 <Award className="w-4 h-4" /> Geodetic Specifications
               </span>
               <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                v3.2.6 Cadastral
+                v3.2.7 Cadastral
               </span>
             </div>
 
@@ -420,7 +420,7 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
             className="w-full py-2 px-3 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <HelpCircle className="w-4 h-4 text-cyan-400" />
-            <span>Open Interactive User Guide (v3.2.6)</span>
+            <span>Open Interactive User Guide (v3.2.7)</span>
           </button>
         </div>
       </div>

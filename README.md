@@ -3,8 +3,8 @@
 **The Professional Web GIS & Cadastral Surveying CAD Studio — with Seamless Ghana Grid (EPSG:2136), Surveyor COGO Suite, Bowditch Traverse Adjustment, AutoCAD DXF Interoperability, Advanced CAD OSNAP Tools, and Statutory Lands Commission Site Plan Generator**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-3.2.6-emerald.svg)](https://github.com/life2allsofts/MapForge)
-[![Tests](https://img.shields.io/badge/Tests-55%20Passing-brightgreen.svg)](https://github.com/life2allsofts/MapForge)
+[![Version](https://img.shields.io/badge/Version-3.2.7-emerald.svg)](https://github.com/life2allsofts/MapForge)
+[![Tests](https://img.shields.io/badge/Tests-56%20Passing-brightgreen.svg)](https://github.com/life2allsofts/MapForge)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Leaflet](https://img.shields.io/badge/Leaflet-GIS_Mapping-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com/)
@@ -19,6 +19,7 @@
 ## 📋 Table of Contents
 
 - [Overview](#-overview)
+- [What's New in Version 3.2.7](#-whats-new-in-version-327)
 - [What's New in Version 3.2.6](#-whats-new-in-version-326)
 - [What's New in Version 3.2.5](#-whats-new-in-version-325)
 - [What's New in Version 3.2.4](#-whats-new-in-version-324)
@@ -49,6 +50,32 @@
 ## 🎯 Overview
 
 **MapForge** bridges the desktop-mobile and GIS-CAD divide for geomatics engineers, licensed surveyors, cartographers, and land administrators. It brings desktop-caliber CAD surveying workflows directly into a fast, modern browser interface while preserving statutory compliance with the **Survey and Mapping Division of the Lands Commission (Ghana)** and standard CAD tools (AutoCAD, Civil 3D, QGIS, Carlson Survey).
+
+---
+
+## 🚀 What's New in Version 3.2.7
+
+1. **Diagram of Survey (Not to Scale) with Radiation and Double-Arrow Closure Rays**:
+   - **Direct Generation from CSV & Polygon Area Tool**: Automatically or manually generate standard Ghanaian Cadastral **Diagram of Survey (Not to Scale)** when importing survey CSV files or drawing parcels with the Polygon Area Tool.
+   - **Control Station Radiation Rays**: Precision radiation rays extend from the Control Station (Base / Radiation Origin) to every plot corner beacon, labeled with statutory Whole Circle Bearings (DMS) and ground distance in survey feet.
+   - **Closure Check Ray with Double Arrows**: True closure check ray from the control station to the closure check station featuring official **double arrowheads** (`<<` / `>>`), bearing, and distance in feet.
+   - **True Geographic Approximation & Orientation**: Control station, closure station, and parcel are plotted according to their approximate real-world directions and relative angles.
+   - **Interactive Selection or Coordinate Imputation**: Impute or override Control and Closure coordinates (Northing X & Easting Y in feet) or select from imported point lists.
+   - **Three Flexible View Modes**: Toggle seamlessly between **Site Plan Only**, **Diagram of Survey (Not to Scale)**, and **Side-by-Side (Plan + Diagram)**.
+   - **Full AutoCAD DXF & Native DWG Interoperability**: Includes dedicated `DIAGRAM_OF_SURVEY` CAD layer with radiation lines, closure double arrows, neatline, and station callouts.
+
+2. **Statutory Licensed Surveyor & Approval Footer Column Alignment**:
+   - **Approved Section Precision Hierarchy**: Formatted Approved Section according to standard Lands Commission specifications:
+     ```text
+     .......................................
+     Regional Surveyor, GAR
+     For Director of Surveys
+     ```
+     With `GAR` (or selected regional code) placed directly beside `Regional Surveyor` on the same line, and `For Director of Surveys` capitalized per word (Title Case, not all caps).
+   - **Zero Column Overlap in CAD (DXF & DWG)**: Strict column horizontal bounding (`fCol1Right`, `fCol2Right`, `footerRight`) with dynamically computed text scaling and center/right alignment points prevents any text or line overlap across the three statutory footer columns.
+
+3. **Expanded Test Suite (56 Passing Tests)**:
+   - Added automated tests verifying Diagram of Survey layout computations, radiation ray bearings and ground distances, and closure ray generation.
 
 ---
 

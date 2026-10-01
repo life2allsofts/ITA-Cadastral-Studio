@@ -456,7 +456,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
         >
           <div className="px-2.5 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
             <span>Data Import & COGO Tools</span>
-            <span className="text-[9px] text-amber-400 font-mono">v3.2.6</span>
+            <span className="text-[9px] text-amber-400 font-mono">v3.2.7</span>
           </div>
 
           {/* CSV to Map */}
@@ -935,7 +935,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
         >
           <div className="flex items-center gap-1.5 text-amber-400 text-xs font-bold font-mono">
             <GripHorizontal className="w-3.5 h-3.5" />
-            <span>MapForge Menu Bar (v3.2.6)</span>
+            <span>MapForge Menu Bar (v3.2.7)</span>
           </div>
           <div className="flex items-center gap-1.5" data-no-drag>
             {menuBarDrag.position && (
@@ -1037,7 +1037,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                     <span className="text-xs font-bold text-white">Movable Menu Items</span>
                   </div>
                   <span className="text-[10px] font-mono text-amber-300 bg-amber-500/20 px-1.5 py-0.5 rounded border border-amber-500/30">
-                    v3.2.6
+                    v3.2.7
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-400">
