@@ -85,15 +85,20 @@ export async function searchPlace(query: string): Promise<GeoSearchResult[]> {
       'accept-language': 'en',
     });
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 1200);
+
     const response = await fetch(
       `https://nominatim.openstreetmap.org/search?${params.toString()}`,
       {
+        signal: controller.signal,
         headers: {
           'Accept': 'application/json',
           'User-Agent': 'MapForge-Cadastral-Studio/3.1.9 (Ghana Survey GIS)',
         },
       }
     );
+    clearTimeout(timeoutId);
 
     if (!response.ok) {
       console.warn(`Nominatim search returned ${response.status}. Using local lookup.`);

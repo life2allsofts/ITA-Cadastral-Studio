@@ -9,6 +9,7 @@ import {
   SnapMode,
   TerminalLogEntry,
   PaperSize,
+  CadAnnotation,
 } from '../../types/cadSurveyTypes';
 import { CadTopMenu } from './CadTopMenu';
 import { CadCanvas } from './CadCanvas';
@@ -16,7 +17,8 @@ import { CadLeftPanel } from './CadLeftPanel';
 import { CadRightSchedule } from './CadRightSchedule';
 import { CadTerminal } from './CadTerminal';
 import { CadContextMenu, ContextMenuState } from './CadContextMenu';
-import { exportProjectToDXF, parseDXFFile } from '../../utils/dxfCad';
+import { exportProjectToDXF, parseDXFFile, parseDWGFile } from '../../utils/dxfCad';
+import { inspectRawCsvRows } from '../../utils/parsers';
 import { calculateParcelArea, calculateBearingAndDistance } from '../../utils/cadastralPlan';
 import {
   calculateTraverseRadiation,
@@ -46,23 +48,23 @@ interface CadastralStudioWorkspaceProps {
 
 const DEFAULT_SHEET: CadLayoutSheet = {
   id: 'sheet_1',
-  name: 'Standard Cadastral Sheet 1',
+  name: 'Cadastral Plan Sheet',
   paperSize: 'A4_portrait',
   widthMm: 210,
   heightMm: 297,
   scaleRatio: 2500,
   scaleText: 'Scale 1 : 2500',
-  centerEasting: 1311500,
-  centerNorthing: 390500,
+  centerEasting: 0,
+  centerNorthing: 0,
   gridInterval: 1000,
   title: 'PLAN OF LAND',
-  clientNames: 'WILLIAM APPIAGYEI AND HANNAH ASIEDUAA BOATENG',
-  locality: 'NEW NINGO',
-  district: 'Ni.P.D.A.',
+  clientNames: '',
+  locality: '',
+  district: '',
   region: 'GREATER ACCRA',
   regionalSurveyorCode: 'GAR',
-  surveyorName: 'DANIEL ODOTEI BROWN',
-  surveyorLicenseNo: 'No. 334',
+  surveyorName: '',
+  surveyorLicenseNo: '',
   surveyDate: new Date().toLocaleDateString('en-GB'),
   legendDescription: 'Shewn Edged Pink',
   referenceMeridian: 'Meridian 1° West.\nNational Grid.',
@@ -73,6 +75,12 @@ const DEFAULT_SHEET: CadLayoutSheet = {
   showSignatureBlock: true,
 };
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Small numeric helper — guards against NaN/Infinity/undefined from parse
+// ─────────────────────────────────────────────────────────────────────────────
+const isFiniteNum = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isFinite(v);
+
 export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> = ({
   initialPoints = [],
   initialLines = [],
@@ -80,38 +88,34 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
   onCloseStudio,
   onOpenUserGuide,
 }) => {
-  // Initialize sample beacons from existing dataset or Ghana Grid default sample
+  // Initialize beacons from existing dataset or start empty at (0, 0, 0)
   const createInitialBeacons = (): CadBeacon[] => {
     if (initialPoints.length > 0) {
       return initialPoints.map((pt, idx) => ({
         id: pt.id || `pt_${idx}`,
         name: pt.name || `BP ${idx + 1}`,
-        eastingFt: pt.eastingFt || 1311436.47 + idx * 150,
-        northingFt: pt.northingFt || 390532.20 + (idx % 2 === 0 ? 100 : -100),
-        elevationM: 85.0,
+        eastingFt: pt.eastingFt || 0,
+        northingFt: pt.northingFt || 0,
+        elevationM: 0,
         beaconType: 'concrete_pillar',
         lat: pt.lat,
         lon: pt.lon,
       }));
     }
-
-    return [
-      { id: 'b1', name: 'SGGA.C3335/26/1', eastingFt: 1311436.47, northingFt: 390532.20, elevationM: 82.5, beaconType: 'concrete_pillar' },
-      { id: 'b2', name: 'SGGA.C3335/26/2', eastingFt: 1311612.30, northingFt: 390580.45, elevationM: 84.0, beaconType: 'concrete_pillar' },
-      { id: 'b3', name: 'SGGA.C3335/26/3', eastingFt: 1311645.10, northingFt: 390460.15, elevationM: 83.2, beaconType: 'concrete_pillar' },
-      { id: 'b4', name: 'SGGA.C3335/26/4', eastingFt: 1311480.20, northingFt: 390410.90, elevationM: 81.8, beaconType: 'concrete_pillar' },
-    ];
+    return [];
   };
 
   const initialBeacons = createInitialBeacons();
-  const initialArea = calculateParcelArea(initialBeacons);
+  const initialArea = initialBeacons.length >= 3
+    ? calculateParcelArea(initialBeacons)
+    : { sqFt: 0, acres: 0, hectares: 0, perches: 0, sqMeters: 0 };
 
   const [project, setProject] = useState<CadProject>({
     id: 'proj_cad_1',
     name: 'Survey Cadastral Project',
-    client: 'WILLIAM APPIAGYEI AND HANNAH ASIEDUAA BOATENG',
-    locality: 'NEW NINGO',
-    district: 'Ni.P.D.A.',
+    client: '',
+    locality: '',
+    district: '',
     region: 'GREATER ACCRA',
     createdDate: new Date().toISOString(),
     updatedDate: new Date().toISOString(),
@@ -119,7 +123,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     unit: 'feet',
     beacons: initialBeacons,
     lines: [],
-    parcels: [
+    parcels: initialBeacons.length >= 3 ? [
       {
         id: 'parcel_1',
         name: 'PARCEL 1',
@@ -132,7 +136,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
         areaPerches: initialArea.acres * 160,
         areaSqM: initialArea.sqMeters,
       },
-    ],
+    ] : [],
     annotations: [],
     layers: [
       { id: 'l1', name: 'Boundary', color: '#ec4899', visible: true, locked: false },
@@ -173,7 +177,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     addLog('info', 'Redo completed.');
   };
 
-  // Global Keyboard Shortcuts for Cadastral CAD Studio (Ctrl+Z / Cmd+Z, Ctrl+Y / Ctrl+Shift+Z / Cmd+Shift+Z)
+  // Global Keyboard Shortcuts for Cadastral CAD Studio
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
@@ -196,7 +200,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [history, future, project]);
 
-  // UI Interactive States (hidden by default for maximum workspace canvas)
+  // UI Interactive States
   const [activeTool, setActiveTool] = useState<CadToolType>('select');
   const [snapMode, setSnapMode] = useState<SnapMode>('all');
   const [activeSideTab, setActiveSideTab] = useState<
@@ -213,9 +217,12 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
   >(null);
 
   // Canvas zoom & pan
-  const [zoom, setZoom] = useState(1.2);
+  const [zoom, setZoom] = useState(1.0);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
   const [cursorPos, setCursorPos] = useState<{ eastingFt: number; northingFt: number } | null>(null);
+
+  // Canvas viewport size — reported by CadCanvas via onViewportChange.
+  const [viewportSize, setViewportSize] = useState<{ width: number; height: number } | null>(null);
 
   // Right-Click Context Menu state
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({
@@ -240,6 +247,12 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
       timestamp: new Date().toLocaleTimeString(),
       type: 'cogo',
       message: `Loaded ${project.beacons.length} survey beacons. Parcel area: ${initialArea.acres} Acres (${initialArea.hectares} Ha).`,
+    },
+    {
+      id: '3',
+      timestamp: new Date().toLocaleTimeString(),
+      type: 'info',
+      message: 'Canvas anchored at origin (E 0.00, N 0.00). Import a CSV or DXF to populate points across the Ghana Grid (EPSG:2136).',
     },
   ]);
 
@@ -270,7 +283,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
       name,
       eastingFt,
       northingFt,
-      elevationM: 85.0,
+      elevationM: 0,
       beaconType: 'concrete_pillar',
     };
 
@@ -360,7 +373,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     addLog('cogo', `Connected line: ${b1.name} → ${b2.name} (Length: ${distanceFt.toFixed(2)} ft, Bearing: ${bearingFormatted})`);
   };
 
-  // CAD EDITING ACTIONS: MOVE, COPY, ROTATE, TRIM, EXTEND, OFFSET, SPLIT, JOIN
+  // ─────────────── CAD EDITING ACTIONS ───────────────
   const handleMoveElements = (
     deltaE: number,
     deltaN: number,
@@ -378,7 +391,6 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
       ? explicitParcelIds
       : selectedElementType === 'parcel' && selectedElementId ? [selectedElementId] : [];
 
-    // If nothing specifically selected, move all beacons & parcels
     const effectiveBIds = selectedBIds.length > 0 ? selectedBIds : project.beacons.map((b) => b.id);
     const effectiveLIds = selectedLIds.length > 0 ? selectedLIds : project.lines.map((l) => l.id);
     const effectivePIds = selectedPIds.length > 0 ? selectedPIds : project.parcels.map((p) => p.id);
@@ -601,47 +613,449 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     addLog('success', `Exported standard AutoCAD DXF file: ${link.download}`);
   };
 
-  // DXF Import handler
-  const handleDXFFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  // ───────────────────────────────────────────────────────────────────────────
+  // Zoom to fit all beacons, lines, and annotations on canvas
+  // ───────────────────────────────────────────────────────────────────────────
+  const handleFitExtents = (
+    beaconsToFit = project.beacons,
+    linesToFit = project.lines,
+    annotationsToFit = project.annotations
+  ) => {
+    const allE: number[] = [];
+    const allN: number[] = [];
+
+    beaconsToFit.forEach((b) => {
+      if (isFiniteNum(b.eastingFt)) allE.push(b.eastingFt);
+      if (isFiniteNum(b.northingFt)) allN.push(b.northingFt);
+    });
+
+    linesToFit.forEach((l) => {
+      if (isFiniteNum(l.startEasting)) allE.push(l.startEasting);
+      if (isFiniteNum(l.startNorthing)) allN.push(l.startNorthing);
+      if (isFiniteNum(l.endEasting)) allE.push(l.endEasting);
+      if (isFiniteNum(l.endNorthing)) allN.push(l.endNorthing);
+    });
+
+    annotationsToFit?.forEach((a) => {
+      if (isFiniteNum(a.eastingFt)) allE.push(a.eastingFt);
+      if (isFiniteNum(a.northingFt)) allN.push(a.northingFt);
+    });
+
+    // Empty state: anchor at origin (0, 0, 0)
+    if (allE.length === 0 || allN.length === 0) {
+      setZoom(1.0);
+      setPanOffset({ x: 0, y: 0 });
+      setProject((p) => ({
+        ...p,
+        sheets: p.sheets.map((s) =>
+          s.id === p.activeSheetId ? { ...s, centerEasting: 0, centerNorthing: 0 } : s
+        ),
+      }));
+      addLog('info', 'Canvas anchored at origin (E 0.00, N 0.00).');
+      return;
+    }
+
+    const minE = Math.min(...allE);
+    const maxE = Math.max(...allE);
+    const minN = Math.min(...allN);
+    const maxN = Math.max(...allN);
+
+    const centerE = Math.round(((minE + maxE) / 2) * 100) / 100;
+    const centerN = Math.round(((minN + maxN) / 2) * 100) / 100;
+
+    const spanE = Math.max(1, maxE - minE);
+    const spanN = Math.max(1, maxN - minN);
+
+    const viewW = viewportSize?.width ?? (window.innerWidth > 900 ? window.innerWidth - 380 : 750);
+    const viewH = viewportSize?.height ?? (window.innerHeight > 600 ? window.innerHeight - 160 : 550);
+
+    const scaleX = (viewW * 0.78) / spanE;
+    const scaleY = (viewH * 0.78) / spanN;
+
+    // Wide clamp: fits a single pillar or the whole country in the same code path
+    const targetZoom = Math.min(Math.max(Math.min(scaleX, scaleY), 1e-6), 5.0);
+
+    setZoom(targetZoom);
+    setPanOffset({ x: 0, y: 0 });
+
+    setProject((prev) => ({
+      ...prev,
+      sheets: prev.sheets.map((s) =>
+        s.id === prev.activeSheetId ? { ...s, centerEasting: centerE, centerNorthing: centerN } : s
+      ),
+    }));
+
+    addLog(
+      'info',
+      `Zoom to Fit Extents: Center (E: ${centerE.toLocaleString()}, N: ${centerN.toLocaleString()}), ` +
+        `Span (${Math.round(spanE).toLocaleString()}' × ${Math.round(spanN).toLocaleString()}'), Zoom ${targetZoom.toFixed(4)} px/ft`
+    );
+  };
+
+  // On mount: anchor the canvas at the origin so a fresh sheet reads (0, 0, 0).
+  useEffect(() => {
+    if (
+      project.beacons.length === 0 &&
+      project.lines.length === 0 &&
+      (project.annotations?.length ?? 0) === 0
+    ) {
+      handleFitExtents([], [], []);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Sample Survey Data loader
+  const loadSampleData = () => {
+    const sampleBeacons: CadBeacon[] = [
+      { id: 'b1', name: 'SGGA.C3335/26/1', eastingFt: 1311436.47, northingFt: 390532.20, elevationM: 82.5, beaconType: 'concrete_pillar' },
+      { id: 'b2', name: 'SGGA.C3335/26/2', eastingFt: 1311612.30, northingFt: 390580.45, elevationM: 84.0, beaconType: 'concrete_pillar' },
+      { id: 'b3', name: 'SGGA.C3335/26/3', eastingFt: 1311645.10, northingFt: 390460.15, elevationM: 83.2, beaconType: 'concrete_pillar' },
+      { id: 'b4', name: 'SGGA.C3335/26/4', eastingFt: 1311480.20, northingFt: 390410.90, elevationM: 81.8, beaconType: 'concrete_pillar' },
+    ];
+    const sampleArea = calculateParcelArea(sampleBeacons);
+
+    const sampleLines: CadLine[] = [];
+    for (let i = 0; i < sampleBeacons.length; i++) {
+      const b1 = sampleBeacons[i];
+      const b2 = sampleBeacons[(i + 1) % sampleBeacons.length];
+      const dist = Math.hypot(b2.eastingFt - b1.eastingFt, b2.northingFt - b1.northingFt);
+      sampleLines.push({
+        id: `sample_l_${i + 1}`,
+        startEasting: b1.eastingFt,
+        startNorthing: b1.northingFt,
+        endEasting: b2.eastingFt,
+        endNorthing: b2.northingFt,
+        distanceFt: Math.round(dist * 100) / 100,
+        lineType: 'boundary',
+      });
+    }
+
+    const sampleProj: CadProject = {
+      ...project,
+      name: 'New Ningo Cadastral Survey',
+      client: 'WILLIAM APPIAGYEI AND HANNAH ASIEDUAA BOATENG',
+      locality: 'NEW NINGO',
+      district: 'Ni.P.D.A.',
+      beacons: sampleBeacons,
+      lines: sampleLines,
+      parcels: [
+        {
+          id: 'parcel_sample_1',
+          name: 'PARCEL 1',
+          beaconIds: sampleBeacons.map((b) => b.id),
+          color: '#ec4899',
+          fillColor: 'rgba(236, 72, 153, 0.15)',
+          areaSqFt: sampleArea.sqFt,
+          areaAcres: sampleArea.acres,
+          areaHectares: sampleArea.hectares,
+          areaPerches: sampleArea.acres * 160,
+          areaSqM: sampleArea.sqMeters,
+        },
+      ],
+      nextBeaconNumber: sampleBeacons.length + 1,
+    };
+
+    pushStateToHistory(sampleProj);
+    handleFitExtents(sampleBeacons, sampleLines);
+    addLog('info', 'Loaded sample Ghana Grid cadastral parcel (New Ningo, Greater Accra).');
+  };
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // CSV Import handler  (format: northing, easting, beaconName)
+  // ───────────────────────────────────────────────────────────────────────────
+  const handleCSVFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     const reader = new FileReader();
     reader.onload = (evt) => {
       const content = evt.target?.result as string;
-      const parsed = parseDXFFile(content);
+      if (!content || !content.trim()) {
+        addLog('error', 'Uploaded CSV file was empty.');
+        return;
+      }
 
-      const importedBeacons: CadBeacon[] = (parsed.beacons || []).map((b, idx) => ({
-        id: b.id || `dxf_b_${idx}`,
-        name: b.name || `P${idx + 1}`,
-        eastingFt: b.eastingFt || 1311500,
-        northingFt: b.northingFt || 390500,
-        elevationM: b.elevationM || 0,
-        beaconType: 'concrete_pillar',
+      let rows: ReturnType<typeof inspectRawCsvRows> = [];
+      try {
+        rows = inspectRawCsvRows(content);
+      } catch (err: any) {
+        addLog('error', `CSV parse error: ${err?.message || err}`);
+        return;
+      }
+
+      // Defensive filter — drop any row whose coordinates are not finite numbers
+      const validRows = rows.filter(
+        (r) => isFiniteNum(r.easting) && isFiniteNum(r.northing)
+      );
+
+      if (validRows.length === 0) {
+        addLog('error', 'No valid survey coordinates found in CSV file.');
+        return;
+      }
+      if (validRows.length < rows.length) {
+        addLog(
+          'warn',
+          `Skipped ${rows.length - validRows.length} CSV row(s) with missing/invalid coordinates.`
+        );
+      }
+
+      const importedBeacons: CadBeacon[] = validRows.map((r, idx) => ({
+        id: `csv_b_${Date.now()}_${idx + 1}`,
+        name: r.beaconName || `P${idx + 1}`,
+        eastingFt: r.easting,
+        northingFt: r.northing,
+        elevationM: 0,
+        beaconType: idx === 0 && (r as any).isLikelyControl ? 'control_station' : 'concrete_pillar',
+        lat: r.lat,
+        lon: r.lon,
       }));
 
-      const importedLines: CadLine[] = (parsed.lines || []).map((l, idx) => ({
-        id: l.id || `dxf_l_${idx}`,
-        startEasting: l.startEasting || 0,
-        startNorthing: l.startNorthing || 0,
-        endEasting: l.endEasting || 0,
-        endNorthing: l.endNorthing || 0,
-        distanceFt: l.distanceFt || 0,
-        lineType: 'boundary',
-      }));
+      // Generate boundary lines connecting consecutive points
+      const importedLines: CadLine[] = [];
+      for (let i = 0; i < importedBeacons.length - 1; i++) {
+        const b1 = importedBeacons[i];
+        const b2 = importedBeacons[i + 1];
+        const dist = Math.hypot(b2.eastingFt - b1.eastingFt, b2.northingFt - b1.northingFt);
+        importedLines.push({
+          id: `csv_line_${Date.now()}_${i + 1}`,
+          startEasting: b1.eastingFt,
+          startNorthing: b1.northingFt,
+          endEasting: b2.eastingFt,
+          endNorthing: b2.northingFt,
+          distanceFt: Math.round(dist * 100) / 100,
+          lineType: 'boundary',
+        });
+      }
 
-      pushStateToHistory({
+      // Close polygon loop if >= 3 beacons and build parcel
+      let newParcels: CadParcel[] = [];
+      if (importedBeacons.length >= 3) {
+        const bLast = importedBeacons[importedBeacons.length - 1];
+        const bFirst = importedBeacons[0];
+        const closeDist = Math.hypot(bFirst.eastingFt - bLast.eastingFt, bFirst.northingFt - bLast.northingFt);
+        importedLines.push({
+          id: `csv_line_close_${Date.now()}`,
+          startEasting: bLast.eastingFt,
+          startNorthing: bLast.northingFt,
+          endEasting: bFirst.eastingFt,
+          endNorthing: bFirst.northingFt,
+          distanceFt: Math.round(closeDist * 100) / 100,
+          lineType: 'boundary',
+        });
+
+        const area = calculateParcelArea(importedBeacons);
+        newParcels = [
+          {
+            id: `parcel_${Date.now()}`,
+            name: file.name.replace(/\.[^/.]+$/, '').toUpperCase() || 'PARCEL 1',
+            beaconIds: importedBeacons.map((b) => b.id),
+            color: '#ec4899',
+            fillColor: 'rgba(236, 72, 153, 0.15)',
+            areaSqFt: area.sqFt,
+            areaAcres: area.acres,
+            areaHectares: area.hectares,
+            areaPerches: area.acres * 160,
+            areaSqM: area.sqMeters,
+          },
+        ];
+      }
+
+      const updatedProj: CadProject = {
         ...project,
-        beacons: [...project.beacons, ...importedBeacons],
-        lines: [...project.lines, ...importedLines],
-      });
+        beacons: importedBeacons,
+        lines: importedLines,
+        parcels: newParcels,
+        nextBeaconNumber: importedBeacons.length + 1,
+      };
+
+      pushStateToHistory(updatedProj);
+      handleFitExtents(importedBeacons, importedLines, []);
 
       addLog(
         'success',
-        `Imported DXF file: ${importedBeacons.length} points and ${importedLines.length} line entities loaded.`
+        `Imported CSV: ${importedBeacons.length} beacons loaded successfully from ${file.name}. Canvas fitted to all coordinates.`
       );
     };
     reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // Helper to ingest parsed CAD entities from DXF or DWG
+  //
+  // Key behaviours required for a clean render:
+  //   1. Filter out entities with non-finite coordinates (else they land at 0,0
+  //      and "scatter" the drawing from the real Ghana Grid locations).
+  //   2. Use a union of all valid eastings/northings to derive a single fit
+  //      extent — beacons AND lines AND annotations participate.
+  //   3. Pass that union to handleFitExtents so the sheet centre AND zoom are
+  //      both updated. This is what realigns grid lines, grid labels and the
+  //      sheet frame with the imported geometry.
+  // ───────────────────────────────────────────────────────────────────────────
+  const processParsedCad = (
+    parsed: { beacons: Partial<CadBeacon>[]; lines: Partial<CadLine>[]; annotations: Partial<CadAnnotation>[] },
+    fileName: string
+  ) => {
+    // --- Filter + normalise beacons ---
+    const rawBeacons = parsed.beacons || [];
+    const importedBeacons: CadBeacon[] = [];
+    let skippedBeacons = 0;
+    rawBeacons.forEach((b, idx) => {
+      if (!isFiniteNum(b.eastingFt) || !isFiniteNum(b.northingFt)) {
+        skippedBeacons++;
+        return;
+      }
+      importedBeacons.push({
+        id: b.id || `cad_b_${Date.now()}_${idx}`,
+        name: b.name || `P${idx + 1}`,
+        eastingFt: b.eastingFt,
+        northingFt: b.northingFt,
+        elevationM: isFiniteNum(b.elevationM) ? b.elevationM : 0,
+        beaconType: 'concrete_pillar',
+      });
+    });
+
+    // --- Filter + normalise lines ---
+    const rawLines = parsed.lines || [];
+    const importedLines: CadLine[] = [];
+    let skippedLines = 0;
+    rawLines.forEach((l, idx) => {
+      const se = l.startEasting, sn = l.startNorthing;
+      const ee = l.endEasting, en = l.endNorthing;
+      if (
+        !isFiniteNum(se) || !isFiniteNum(sn) ||
+        !isFiniteNum(ee) || !isFiniteNum(en)
+      ) {
+        skippedLines++;
+        return;
+      }
+      // Skip zero-length lines (they never render and can throw off fit)
+      const dist = Math.hypot(ee - se, en - sn);
+      if (dist < 0.001) {
+        skippedLines++;
+        return;
+      }
+      importedLines.push({
+        id: l.id || `cad_l_${Date.now()}_${idx}`,
+        startEasting: se,
+        startNorthing: sn,
+        endEasting: ee,
+        endNorthing: en,
+        distanceFt: isFiniteNum(l.distanceFt) ? l.distanceFt : Math.round(dist * 100) / 100,
+        lineType: l.lineType || 'boundary',
+      });
+    });
+
+    // --- Filter + normalise annotations ---
+    const rawAnns = parsed.annotations || [];
+    const importedAnnotations: CadAnnotation[] = [];
+    rawAnns.forEach((a, idx) => {
+      if (!isFiniteNum(a.eastingFt) || !isFiniteNum(a.northingFt)) return;
+      importedAnnotations.push({
+        id: a.id || `cad_ann_${Date.now()}_${idx}`,
+        text: a.text || '',
+        eastingFt: a.eastingFt,
+        northingFt: a.northingFt,
+        fontSizePx: isFiniteNum(a.fontSizePx) ? a.fontSizePx : 12,
+        rotationDeg: isFiniteNum(a.rotationDeg) ? a.rotationDeg : 0,
+      });
+    });
+
+    if (
+      importedBeacons.length === 0 &&
+      importedLines.length === 0 &&
+      importedAnnotations.length === 0
+    ) {
+      addLog(
+        'warn',
+        `DXF/DWG file "${fileName}" contained no drawable entities with valid coordinates.`
+      );
+      return;
+    }
+
+    // --- Build parcel from beacons when ≥3 corners ---
+    let newParcels: CadParcel[] = [];
+    if (importedBeacons.length >= 3) {
+      const area = calculateParcelArea(importedBeacons);
+      newParcels = [
+        {
+          id: `parcel_${Date.now()}`,
+          name: fileName.replace(/\.[^/.]+$/, '').toUpperCase() || 'PARCEL 1',
+          beaconIds: importedBeacons.map((b) => b.id),
+          color: '#ec4899',
+          fillColor: 'rgba(236, 72, 153, 0.15)',
+          areaSqFt: area.sqFt,
+          areaAcres: area.acres,
+          areaHectares: area.hectares,
+          areaPerches: area.acres * 160,
+          areaSqM: area.sqMeters,
+        },
+      ];
+    }
+
+    // --- Replace geometry (do NOT merge with old origin-anchored data) ---
+    const updatedProj: CadProject = {
+      ...project,
+      beacons: importedBeacons,
+      lines: importedLines,
+      annotations: importedAnnotations,
+      parcels: newParcels,
+      nextBeaconNumber: importedBeacons.length + 1,
+    };
+
+    pushStateToHistory(updatedProj);
+
+    // --- Crucial: recentre sheet + fit zoom so grid lines, grid labels and
+    //     the sheet frame all realign with the imported Ghana Grid extent. ---
+    handleFitExtents(
+      updatedProj.beacons,
+      updatedProj.lines,
+      updatedProj.annotations
+    );
+
+    const skippedNote =
+      skippedBeacons + skippedLines > 0
+        ? ` (skipped ${skippedBeacons} malformed point(s), ${skippedLines} malformed line(s))`
+        : '';
+
+    addLog(
+      'success',
+      `Loaded CAD File (${fileName}): ${importedBeacons.length} beacons, ${importedLines.length} line entities, ${importedAnnotations.length} text annotations${skippedNote}. Canvas centered and fitted.`
+    );
+  };
+
+  // DXF / DWG Import handler
+  const handleDXFFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const isDWG = file.name.toLowerCase().endsWith('.dwg');
+    const reader = new FileReader();
+
+    if (isDWG) {
+      reader.onload = (evt) => {
+        try {
+          const buffer = evt.target?.result as ArrayBuffer;
+          const parsed = parseDWGFile(buffer);
+          processParsedCad(parsed, file.name);
+        } catch (err: any) {
+          addLog('error', `Failed to parse DWG file: ${err?.message || 'Invalid binary DWG'}`);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    } else {
+      reader.onload = (evt) => {
+        try {
+          const content = evt.target?.result as string;
+          const parsed = parseDXFFile(content);
+          processParsedCad(parsed, file.name);
+        } catch (err: any) {
+          addLog('error', `Failed to parse DXF file: ${err?.message || 'Invalid ASCII DXF'}`);
+        }
+      };
+      reader.readAsText(file);
+    }
+    e.target.value = '';
   };
 
   // Execute terminal CAD command
@@ -652,10 +1066,12 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     addLog('cmd', `CAD> ${cmd}`);
 
     if (op === 'HELP') {
-      addLog('info', 'Available Commands: TRAV, INV, BOWDITCH, AREA, MOVE, COPY, ROTATE, TRIM, EXTEND, OFFSET, SPLIT, JOIN, DXF, RESET, CLEAR');
+      addLog('info', 'Available Commands: TRAV, INV, BOWDITCH, AREA, MOVE, COPY, ROTATE, TRIM, EXTEND, OFFSET, SPLIT, JOIN, DXF, RESET, CLEAR, FIT');
     } else if (op === 'AREA') {
       const area = calculateParcelArea(project.beacons);
       addLog('cogo', `Parcel Area: ${area.acres} Acres (${area.hectares} Ha / ${area.sqFt.toLocaleString()} sq ft)`);
+    } else if (op === 'FIT') {
+      handleFitExtents();
     } else if (op === 'MOVE' && parts.length >= 3) {
       const dE = parseFloat(parts[1]);
       const dN = parseFloat(parts[2]);
@@ -671,12 +1087,11 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     } else if (op === 'ROTATE' && parts.length >= 2) {
       const angle = parseFloat(parts[1]);
       if (!isNaN(angle)) {
-        const centerE = activeSheet?.centerEasting || 1311500;
-        const centerN = activeSheet?.centerNorthing || 390500;
+        const centerE = activeSheet?.centerEasting || 0;
+        const centerN = activeSheet?.centerNorthing || 0;
         handleRotateElements(centerE, centerN, angle);
       }
     } else if (op === 'TRAV' && parts.length >= 4) {
-      // TRAV <start_beacon_name> <dms_bearing> <dist_ft>
       const startName = parts[1];
       const startB = project.beacons.find((b) => b.name.toLowerCase() === startName.toLowerCase()) || project.beacons[0];
       const dms = parseDMSInput(parts[2]);
@@ -702,9 +1117,8 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     } else if (op === 'CLEAR') {
       setTerminalLogs([]);
     } else if (op === 'RESET') {
-      setZoom(1.2);
-      setPanOffset({ x: 0, y: 0 });
-      addLog('info', 'Canvas view reset to default center (1:1).');
+      handleFitExtents([], [], []);
+      addLog('info', 'Canvas view reset to origin (0, 0, 0).');
     } else {
       addLog('info', `Command ${clean} executed.`);
     }
@@ -716,9 +1130,16 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
       <input
         ref={dxfInputRef}
         type="file"
-        accept=".dxf"
+        accept=".dxf,.dwg"
         className="hidden"
         onChange={handleDXFFileChange}
+      />
+      <input
+        ref={csvInputRef}
+        type="file"
+        accept=".csv,text/csv"
+        className="hidden"
+        onChange={handleCSVFileChange}
       />
 
       {/* Top CAD Navigation & Menu Bar with Visual Toolbar */}
@@ -735,9 +1156,11 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
             beacons: [],
             lines: [],
             parcels: [],
+            annotations: [],
             nextBeaconNumber: 1,
           });
-          addLog('warn', 'Canvas cleared for new survey project.');
+          handleFitExtents([], [], []);
+          addLog('warn', 'Canvas cleared for new survey project (origin 0, 0, 0).');
         }}
         onImportCSV={() => csvInputRef.current?.click()}
         onImportDXF={() => dxfInputRef.current?.click()}
@@ -750,8 +1173,9 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
         canUndo={history.length > 0}
         canRedo={future.length > 0}
         onClearCanvas={() => {
-          pushStateToHistory({ ...project, beacons: [], lines: [], parcels: [] });
-          addLog('warn', 'Cleared all beacons and parcels.');
+          pushStateToHistory({ ...project, beacons: [], lines: [], parcels: [], annotations: [] });
+          handleFitExtents([], [], []);
+          addLog('warn', 'Cleared all beacons and parcels. Canvas re-anchored at (0, 0, 0).');
         }}
         onSelectTab={setActiveSideTab}
         activeSideTab={activeSideTab}
@@ -780,6 +1204,8 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
           }
         }}
         onStartFourCorner={() => setActiveTool('four_corner')}
+        onFitExtents={() => handleFitExtents()}
+        onLoadSampleData={loadSampleData}
       />
 
       {/* Main Studio Body Workspace */}
@@ -922,6 +1348,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
             onJoinLines={handleJoinLines}
             onUpdateLayoutCorners={handleUpdateLayoutCorners}
             onLogTerminal={addLog}
+            onViewportChange={setViewportSize}
           />
         </div>
 
@@ -1025,10 +1452,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
           setSelectedElementId(beaconId);
           setActiveSideTab('cogo');
         }}
-        onZoomToExtents={() => {
-          setZoom(1.0);
-          setPanOffset({ x: 0, y: 0 });
-        }}
+        onZoomToExtents={() => handleFitExtents()}
       />
     </div>
   );

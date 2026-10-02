@@ -66,6 +66,11 @@ interface CadCanvasProps {
   onJoinLines: (line1Id: string, line2Id: string) => void;
   onUpdateLayoutCorners: (corners: { eastingMin: number; eastingMax: number; northingMin: number; northingMax: number }) => void;
   onLogTerminal?: (type: 'info' | 'cogo' | 'cmd' | 'error' | 'success' | 'warn', message: string, data?: any) => void;
+  onFitExtents?: () => void;
+  onImportCSV?: () => void;
+  onImportDXF?: () => void;
+  onLoadSampleData?: () => void;
+  showSheetFrame?: boolean;
 }
 
 export const CadCanvas: React.FC<CadCanvasProps> = ({
@@ -102,6 +107,11 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
   onJoinLines,
   onUpdateLayoutCorners,
   onLogTerminal,
+  onFitExtents,
+  onImportCSV,
+  onImportDXF,
+  onLoadSampleData,
+  showSheetFrame = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
@@ -1422,8 +1432,45 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
         {/* Background Grid */}
         {renderGridLines()}
 
-        {/* Paper Layout Neatline Frame */}
-        {renderLayoutSheetFrame()}
+        {/* Origin Marker & Axes at Index (0, 0, 0) */}
+        {(() => {
+          const pOrigin = worldToScreen(0, 0);
+          return (
+            <g className="origin-index-marker pointer-events-none">
+              <line x1={pOrigin.x - 24} y1={pOrigin.y} x2={pOrigin.x + 24} y2={pOrigin.y} stroke="#ef4444" strokeWidth="2" />
+              <line x1={pOrigin.x} y1={pOrigin.y - 24} x2={pOrigin.x} y2={pOrigin.y + 24} stroke="#10b981" strokeWidth="2" />
+              <circle cx={pOrigin.x} cy={pOrigin.y} r="4" fill="#ffffff" stroke="#0f172a" strokeWidth="2" />
+              <text x={pOrigin.x + 8} y={pOrigin.y + 16} fill="#94a3b8" fontSize="10" fontFamily="monospace" fontWeight="bold">
+                (0, 0, 0)
+              </text>
+            </g>
+          );
+        })()}
+
+        {/* Paper Layout Neatline Frame (Hidden by default per Ghana Land Commission standard) */}
+        {showSheetFrame && renderLayoutSheetFrame()}
+
+        {/* Render Annotations & Text Entities (DXF / DWG Texts & Road Labels) */}
+        {project.annotations?.map((ann) => {
+          const p = worldToScreen(ann.eastingFt, ann.northingFt);
+          return (
+            <text
+              key={ann.id}
+              x={p.x}
+              y={p.y}
+              fill={ann.color || '#cbd5e1'}
+              fontSize={`${Math.max(9, Math.min(26, (ann.fontSizePx || 12) * zoom))}px`}
+              fontFamily="monospace, sans-serif"
+              fontWeight="600"
+              textAnchor="middle"
+              dominantBaseline="central"
+              transform={ann.rotationDeg ? `rotate(${-ann.rotationDeg}, ${p.x}, ${p.y})` : undefined}
+              className="select-none pointer-events-none"
+            >
+              {ann.text}
+            </text>
+          );
+        })}
 
         {/* Render Parcels (Polygons) */}
         {project.parcels.map((parcel) => {
@@ -1594,8 +1641,65 @@ export const CadCanvas: React.FC<CadCanvasProps> = ({
         {renderSnapIndicator()}
       </svg>
 
+      {/* Empty Canvas Initial State: Starting at index coordinate (0, 0, 0) */}
+      {project.beacons.length === 0 && project.lines.length === 0 && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
+          <div className="p-6 rounded-2xl bg-slate-900/95 border border-slate-800 backdrop-blur-md shadow-2xl text-center space-y-3 max-w-sm pointer-events-auto">
+            <div className="w-12 h-12 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center mx-auto text-xl font-bold">
+              📐
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-slate-100">Cadastral Studio Ready</h3>
+              <p className="text-xs text-slate-400 mt-1 font-mono">
+                Canvas origin at index coordinate (0, 0, 0)
+              </p>
+            </div>
+            <div className="flex flex-col gap-2 pt-2">
+              {onImportCSV && (
+                <button
+                  type="button"
+                  onClick={onImportCSV}
+                  className="w-full py-2 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer shadow"
+                >
+                  <span>Import CSV Coordinates</span>
+                </button>
+              )}
+              {onImportDXF && (
+                <button
+                  type="button"
+                  onClick={onImportDXF}
+                  className="w-full py-2 px-3 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer shadow"
+                >
+                  <span>Import AutoCAD DXF / DWG</span>
+                </button>
+              )}
+              {onLoadSampleData && (
+                <button
+                  type="button"
+                  onClick={onLoadSampleData}
+                  className="w-full py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 font-semibold text-xs transition-colors cursor-pointer"
+                >
+                  Show Sample Data
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Floating Canvas Controls Overlay (Zoom, Center, Snap Mode) */}
       <div className="absolute bottom-4 left-4 z-20 flex items-center gap-1.5 bg-slate-900/90 backdrop-blur-md border border-slate-800 p-1.5 rounded-xl shadow-2xl text-xs">
+        {onFitExtents && (
+          <button
+            type="button"
+            onClick={onFitExtents}
+            className="px-2.5 h-7 flex items-center justify-center gap-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-[11px] shadow transition-colors cursor-pointer"
+            title="Zoom to Fit All Survey Data (Extents)"
+          >
+            <Maximize2 className="w-3.5 h-3.5" />
+            <span>Zoom to Fit</span>
+          </button>
+        )}
         <button
           onClick={() => setZoom((z) => Math.min(z * 1.25, 20))}
           className="w-7 h-7 flex items-center justify-center rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold"

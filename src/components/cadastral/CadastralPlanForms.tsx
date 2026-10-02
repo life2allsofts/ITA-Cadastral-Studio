@@ -2070,6 +2070,24 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
               </div>
             </label>
 
+            {/* Show Bearing & Distance Labels on Rays Checkbox */}
+            <label className="flex items-center gap-3 cursor-pointer bg-slate-950/60 p-3 rounded-xl border border-slate-800 hover:border-slate-700 transition-colors">
+              <input
+                type="checkbox"
+                checked={config.diagramShowRayLabels === true}
+                onChange={(e) => onUpdateConfig({ diagramShowRayLabels: e.target.checked })}
+                className="w-4 h-4 rounded text-amber-500 focus:ring-amber-500 border-slate-700 bg-slate-900"
+              />
+              <div>
+                <div className="text-xs font-bold text-slate-200">
+                  Show Bearing &amp; Distance Labels on Rays
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  Prints the Whole Circle Bearing and ground distance above each ray (both the closure tie and control-to-corner rays). Off by default for a clean, uncluttered diagram.
+                </div>
+              </div>
+            </label>
+
             {/* Plot Magnification Slider */}
             <div className="bg-slate-950/60 p-3 rounded-xl border border-slate-800 space-y-2">
               <div className="flex items-center justify-between text-xs">

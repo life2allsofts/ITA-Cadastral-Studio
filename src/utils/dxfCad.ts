@@ -1,5 +1,6 @@
 import { CadProject, CadBeacon, CadLine, CadParcel, CadAnnotation } from '../types/cadSurveyTypes';
-import { calculateBearingAndDistance } from './cadastralPlan';
+import { calculateBearingAndDistance, calculateParcelArea } from './cadastralPlan';
+import { DwgReader } from '@node-projects/acad-ts';
 
 /**
  * Generate standard AutoCAD ASCII DXF string from a CadProject in Ghana Grid EPSG:2136 coordinates.
@@ -243,7 +244,8 @@ export function exportProjectToDXF(
 }
 
 /**
- * Parse an uploaded ASCII DXF file into Beacons, Lines, and Annotations
+ * Parse an uploaded ASCII DXF file into Beacons, Lines, and Annotations.
+ * Handles POINT, CIRCLE, LINE, LWPOLYLINE, POLYLINE, TEXT, and MTEXT entities.
  */
 export function parseDXFFile(dxfContent: string): {
   beacons: Partial<CadBeacon>[];
@@ -254,6 +256,7 @@ export function parseDXFFile(dxfContent: string): {
   const beacons: Partial<CadBeacon>[] = [];
   const lines: Partial<CadLine>[] = [];
   const annotations: Partial<CadAnnotation>[] = [];
+  const beaconMap = new Map<string, Partial<CadBeacon>>();
 
   let i = 0;
   let beaconCount = 1;
@@ -262,7 +265,7 @@ export function parseDXFFile(dxfContent: string): {
     if (rawLines[i] === '0') {
       const entityType = rawLines[i + 1];
 
-      // Parse POINT entity
+      // 1. POINT entity
       if (entityType === 'POINT') {
         let x = 0, y = 0, z = 0;
         let layer = '0';
@@ -276,18 +279,54 @@ export function parseDXFFile(dxfContent: string): {
           else if (code === '30') z = parseFloat(val) || 0;
           i += 2;
         }
-        beacons.push({
-          id: `dxf_pt_${beacons.length + 1}`,
-          name: `P${beaconCount++}`,
-          eastingFt: x,
-          northingFt: y,
-          elevationM: z,
-          beaconType: 'concrete_pillar',
-        });
+        const key = `${Math.round(x * 10)},${Math.round(y * 10)}`;
+        if (!beaconMap.has(key)) {
+          const b: Partial<CadBeacon> = {
+            id: `dxf_pt_${beacons.length + 1}`,
+            name: `P${beaconCount++}`,
+            eastingFt: x,
+            northingFt: y,
+            elevationM: z,
+            beaconType: 'concrete_pillar',
+          };
+          beacons.push(b);
+          beaconMap.set(key, b);
+        }
         continue;
       }
 
-      // Parse LINE entity
+      // 2. CIRCLE entity (Survey Beacons / Markers in MapForge & AutoCAD)
+      if (entityType === 'CIRCLE') {
+        let cx = 0, cy = 0, cz = 0, radius = 0;
+        let layer = '0';
+        i += 2;
+        while (i < rawLines.length && rawLines[i] !== '0') {
+          const code = rawLines[i];
+          const val = rawLines[i + 1];
+          if (code === '8') layer = val;
+          else if (code === '10') cx = parseFloat(val) || 0;
+          else if (code === '20') cy = parseFloat(val) || 0;
+          else if (code === '30') cz = parseFloat(val) || 0;
+          else if (code === '40') radius = parseFloat(val) || 0;
+          i += 2;
+        }
+        const key = `${Math.round(cx * 10)},${Math.round(cy * 10)}`;
+        if (!beaconMap.has(key)) {
+          const b: Partial<CadBeacon> = {
+            id: `dxf_circle_${beacons.length + 1}`,
+            name: `BP.${beaconCount++}`,
+            eastingFt: cx,
+            northingFt: cy,
+            elevationM: cz,
+            beaconType: 'concrete_pillar',
+          };
+          beacons.push(b);
+          beaconMap.set(key, b);
+        }
+        continue;
+      }
+
+      // 3. LINE entity
       if (entityType === 'LINE') {
         let x1 = 0, y1 = 0, x2 = 0, y2 = 0;
         let layer = '0';
@@ -302,7 +341,7 @@ export function parseDXFFile(dxfContent: string): {
           else if (code === '21') y2 = parseFloat(val) || 0;
           i += 2;
         }
-        const dist = Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1));
+        const dist = Math.hypot(x2 - x1, y2 - y1);
         lines.push({
           id: `dxf_line_${lines.length + 1}`,
           startEasting: x1,
@@ -310,37 +349,266 @@ export function parseDXFFile(dxfContent: string): {
           endEasting: x2,
           endNorthing: y2,
           distanceFt: Math.round(dist * 100) / 100,
-          lineType: 'boundary',
+          lineType: layer === 'ROADS' ? 'offset_setback' : 'boundary',
         });
         continue;
       }
 
-      // Parse TEXT entity
-      if (entityType === 'TEXT') {
-        let x = 0, y = 0;
-        let text = '';
+      // 4. LWPOLYLINE entity (Lightweight Polyline)
+      if (entityType === 'LWPOLYLINE') {
+        let layer = '0';
+        let isClosed = false;
+        const verts: { x: number; y: number }[] = [];
+        let currX: number | null = null;
         i += 2;
         while (i < rawLines.length && rawLines[i] !== '0') {
           const code = rawLines[i];
           const val = rawLines[i + 1];
-          if (code === '1') text = val;
+          if (code === '8') layer = val;
+          else if (code === '70') {
+            const flag = parseInt(val, 10) || 0;
+            if ((flag & 1) === 1) isClosed = true;
+          } else if (code === '10') {
+            currX = parseFloat(val) || 0;
+          } else if (code === '20' && currX !== null) {
+            const currY = parseFloat(val) || 0;
+            verts.push({ x: currX, y: currY });
+            currX = null;
+          }
+          i += 2;
+        }
+
+        for (let v = 0; v < verts.length - 1; v++) {
+          const p1 = verts[v];
+          const p2 = verts[v + 1];
+          const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+          lines.push({
+            id: `dxf_poly_l_${lines.length + 1}`,
+            startEasting: p1.x,
+            startNorthing: p1.y,
+            endEasting: p2.x,
+            endNorthing: p2.y,
+            distanceFt: Math.round(dist * 100) / 100,
+            lineType: layer === 'ROADS' ? 'offset_setback' : 'boundary',
+          });
+        }
+        if (isClosed && verts.length >= 3) {
+          const p1 = verts[verts.length - 1];
+          const p2 = verts[0];
+          const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+          lines.push({
+            id: `dxf_poly_l_${lines.length + 1}`,
+            startEasting: p1.x,
+            startNorthing: p1.y,
+            endEasting: p2.x,
+            endNorthing: p2.y,
+            distanceFt: Math.round(dist * 100) / 100,
+            lineType: layer === 'ROADS' ? 'offset_setback' : 'boundary',
+          });
+        }
+        continue;
+      }
+
+      // 5. TEXT / MTEXT entities
+      if (entityType === 'TEXT' || entityType === 'MTEXT') {
+        let x = 0, y = 0, height = 12, rot = 0;
+        let text = '';
+        let layer = '0';
+        i += 2;
+        while (i < rawLines.length && rawLines[i] !== '0') {
+          const code = rawLines[i];
+          const val = rawLines[i + 1];
+          if (code === '8') layer = val;
+          else if (code === '1') text = val;
           else if (code === '10') x = parseFloat(val) || 0;
           else if (code === '20') y = parseFloat(val) || 0;
+          else if (code === '40') height = parseFloat(val) || 12;
+          else if (code === '50') rot = parseFloat(val) || 0;
           i += 2;
         }
         if (text) {
+          const cleanText = text.replace(/\\P/g, ' ').replace(/\\[a-zA-Z0-9]+;?/g, '').trim();
           annotations.push({
             id: `dxf_txt_${annotations.length + 1}`,
-            text,
+            text: cleanText,
             eastingFt: x,
             northingFt: y,
-            fontSizePx: 12,
+            fontSizePx: Math.max(9, Math.round(height)),
+            rotationDeg: rot,
           });
         }
         continue;
       }
     }
     i++;
+  }
+
+  // Match beacon labels with nearby beacons
+  annotations.forEach((ann) => {
+    let closestBeacon: Partial<CadBeacon> | null = null;
+    let minDist = 45; // ft search radius
+    for (const b of beacons) {
+      if (b.eastingFt !== undefined && b.northingFt !== undefined) {
+        const d = Math.hypot(b.eastingFt - ann.eastingFt!, b.northingFt - ann.northingFt!);
+        if (d < minDist) {
+          minDist = d;
+          closestBeacon = b;
+        }
+      }
+    }
+    if (closestBeacon && ann.text && !ann.text.includes('\n') && ann.text.length < 30) {
+      closestBeacon.name = ann.text;
+    }
+  });
+
+  return { beacons, lines, annotations };
+}
+
+/**
+ * Parse a binary AutoCAD DWG buffer using DwgReader
+ */
+export function parseDWGFile(buffer: ArrayBuffer): {
+  beacons: Partial<CadBeacon>[];
+  lines: Partial<CadLine>[];
+  annotations: Partial<CadAnnotation>[];
+} {
+  const beacons: Partial<CadBeacon>[] = [];
+  const lines: Partial<CadLine>[] = [];
+  const annotations: Partial<CadAnnotation>[] = [];
+  const beaconMap = new Map<string, Partial<CadBeacon>>();
+
+  try {
+    const doc = DwgReader.readFromStream(buffer);
+    if (!doc || !doc.entities) return { beacons, lines, annotations };
+
+    let beaconCount = 1;
+
+    for (const entity of doc.entities) {
+      const typeName = entity.constructor?.name || (entity as any).type || '';
+      const layer = (entity as any).layer?.name || (entity as any).layer || '0';
+
+      if (typeName === 'Line' || (entity as any).startPoint) {
+        const sp = (entity as any).startPoint;
+        const ep = (entity as any).endPoint;
+        if (sp && ep) {
+          const x1 = sp.x || 0;
+          const y1 = sp.y || 0;
+          const x2 = ep.x || 0;
+          const y2 = ep.y || 0;
+          const dist = Math.hypot(x2 - x1, y2 - y1);
+          lines.push({
+            id: `dwg_line_${lines.length + 1}`,
+            startEasting: x1,
+            startNorthing: y1,
+            endEasting: x2,
+            endNorthing: y2,
+            distanceFt: Math.round(dist * 100) / 100,
+            lineType: layer === 'ROADS' ? 'offset_setback' : 'boundary',
+          });
+        }
+      } else if (typeName === 'Circle' || (entity as any).center) {
+        const c = (entity as any).center;
+        if (c) {
+          const x = c.x || 0;
+          const y = c.y || 0;
+          const key = `${Math.round(x * 10)},${Math.round(y * 10)}`;
+          if (!beaconMap.has(key)) {
+            const b: Partial<CadBeacon> = {
+              id: `dwg_b_${beacons.length + 1}`,
+              name: `P${beaconCount++}`,
+              eastingFt: x,
+              northingFt: y,
+              elevationM: c.z || 0,
+              beaconType: 'concrete_pillar',
+            };
+            beacons.push(b);
+            beaconMap.set(key, b);
+          }
+        }
+      } else if (typeName === 'Point' || (entity as any).location) {
+        const p = (entity as any).location || entity;
+        const x = p.x || 0;
+        const y = p.y || 0;
+        beacons.push({
+          id: `dwg_pt_${beacons.length + 1}`,
+          name: `P${beaconCount++}`,
+          eastingFt: x,
+          northingFt: y,
+          elevationM: p.z || 0,
+          beaconType: 'concrete_pillar',
+        });
+      } else if (typeName === 'TextEntity' || typeName === 'MText' || (entity as any).value !== undefined) {
+        const t = (entity as any).value || (entity as any).text || '';
+        const ip = (entity as any).insertionPoint || (entity as any).center || { x: 0, y: 0 };
+        if (t) {
+          const cleanText = String(t).replace(/\\P/g, ' ').replace(/\\[a-zA-Z0-9]+;?/g, '').trim();
+          annotations.push({
+            id: `dwg_txt_${annotations.length + 1}`,
+            text: cleanText,
+            eastingFt: ip.x || 0,
+            northingFt: ip.y || 0,
+            fontSizePx: (entity as any).height || 12,
+          });
+        }
+      } else if (typeName === 'LwPolyline' || (entity as any).vertexes || (entity as any).vertices) {
+        const verts = (entity as any).vertexes || (entity as any).vertices || [];
+        for (let v = 0; v < verts.length - 1; v++) {
+          const p1 = verts[v];
+          const p2 = verts[v + 1];
+          const x1 = p1.x || p1[0] || 0;
+          const y1 = p1.y || p1[1] || 0;
+          const x2 = p2.x || p2[0] || 0;
+          const y2 = p2.y || p2[1] || 0;
+          const dist = Math.hypot(x2 - x1, y2 - y1);
+          lines.push({
+            id: `dwg_poly_l_${lines.length + 1}`,
+            startEasting: x1,
+            startNorthing: y1,
+            endEasting: x2,
+            endNorthing: y2,
+            distanceFt: Math.round(dist * 100) / 100,
+            lineType: 'boundary',
+          });
+        }
+        if ((entity as any).isClosed && verts.length >= 3) {
+          const p1 = verts[verts.length - 1];
+          const p2 = verts[0];
+          const x1 = p1.x || p1[0] || 0;
+          const y1 = p1.y || p1[1] || 0;
+          const x2 = p2.x || p2[0] || 0;
+          const y2 = p2.y || p2[1] || 0;
+          lines.push({
+            id: `dwg_poly_l_${lines.length + 1}`,
+            startEasting: x1,
+            startNorthing: y1,
+            endEasting: x2,
+            endNorthing: y2,
+            distanceFt: Math.round(Math.hypot(x2 - x1, y2 - y1) * 100) / 100,
+            lineType: 'boundary',
+          });
+        }
+      }
+    }
+
+    // Match beacon labels with nearby beacons
+    annotations.forEach((ann) => {
+      let closestBeacon: Partial<CadBeacon> | null = null;
+      let minDist = 40;
+      for (const b of beacons) {
+        if (b.eastingFt !== undefined && b.northingFt !== undefined) {
+          const d = Math.hypot(b.eastingFt - ann.eastingFt!, b.northingFt - ann.northingFt!);
+          if (d < minDist) {
+            minDist = d;
+            closestBeacon = b;
+          }
+        }
+      }
+      if (closestBeacon && ann.text && !closestBeacon.name?.startsWith('SGGA') && !closestBeacon.name?.includes('/')) {
+        closestBeacon.name = ann.text;
+      }
+    });
+  } catch (err) {
+    console.warn('Failed parsing DWG file stream:', err);
   }
 
   return { beacons, lines, annotations };

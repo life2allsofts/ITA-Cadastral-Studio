@@ -63,6 +63,7 @@ export interface CadastralDxfExportOptions {
   includeGridLines?: boolean;         // Ghana Grid net lines & crosshairs (GRID_LINES)
   includeGridLabels?: boolean;        // Grid coordinate values on margins (GRID_LABELS)
   includeControlPoints?: boolean;     // Control points, reference stations & tie lines (TIE_LINES) - FALSE BY DEFAULT!
+  includeDiagramOfSurvey?: boolean;   // Diagram of Survey radiation rays & closure lines (DIAGRAM_OF_SURVEY)
   format?: 'dxf' | 'dwg';
   tablePlacement?: CadTablePlacement;           // Placement of coordinate table (default: 'top')
   northArrowPlacement?: CadNorthArrowPlacement; // Placement of vector north arrow (default: 'top_right')
@@ -106,6 +107,7 @@ export const CAD_EXPORT_LAYERS = [
   { name: 'GRID_LINES', color: 8, linetype: 'CONTINUOUS' }, // Grey grid lines
   { name: 'GRID_LABELS', color: 7, linetype: 'CONTINUOUS' }, // White coordinate numbers
   { name: 'PARCEL_AREA', color: 5, linetype: 'CONTINUOUS' }, // Blue area text
+  { name: 'DIAGRAM_OF_SURVEY', color: 2, linetype: 'CONTINUOUS' }, // Yellow Diagram of Survey
 ];
 
 export class DxfBuilder {
@@ -1459,6 +1461,45 @@ export function buildCadastralPlanDxfBuilder(
       builder.addText('GRID_LABELS', eMin - 8 * feetPerPx, n, `${n.toLocaleString()} N`, valTextH, 'right', 'middle');
       builder.addText('GRID_LABELS', eMax + 8 * feetPerPx, n, `${n.toLocaleString()} N`, valTextH, 'left', 'middle');
     });
+  }
+
+  // -------------------------------------------------------------
+  // 8. DIAGRAM OF SURVEY (Rays to Corners, Closure Tie, Stations & Roads)
+  // -------------------------------------------------------------
+  if (config.controlPoint && (opts.includeDiagramOfSurvey || config.showDiagramOfSurvey)) {
+    const cp = config.controlPoint;
+    // Rays from control station to each corner beacon
+    config.beacons.forEach((b) => {
+      builder.addLine('DIAGRAM_OF_SURVEY', cp.eastingFt, cp.northingFt, b.eastingFt, b.northingFt, 'CONTINUOUS');
+    });
+
+    // Control point station circle & label
+    builder.addCircle('DIAGRAM_OF_SURVEY', cp.eastingFt, cp.northingFt, 6 * scaleFactor * feetPerPx);
+    builder.addText(
+      'DIAGRAM_OF_SURVEY',
+      cp.eastingFt,
+      cp.northingFt + 10 * scaleFactor * feetPerPx,
+      cp.name,
+      5.5 * scaleFactor * feetPerPx,
+      'center',
+      'bottom'
+    );
+
+    // Closure check station & double arrow tie ray
+    if (config.closurePoint) {
+      const cl = config.closurePoint;
+      builder.addLine('DIAGRAM_OF_SURVEY', cp.eastingFt, cp.northingFt, cl.eastingFt, cl.northingFt, 'CONTINUOUS');
+      builder.addCircle('DIAGRAM_OF_SURVEY', cl.eastingFt, cl.northingFt, 6 * scaleFactor * feetPerPx);
+      builder.addText(
+        'DIAGRAM_OF_SURVEY',
+        cl.eastingFt,
+        cl.northingFt + 10 * scaleFactor * feetPerPx,
+        cl.name,
+        5.5 * scaleFactor * feetPerPx,
+        'center',
+        'bottom'
+      );
+    }
   }
 
   // Fallback bounding box (used only if no entities were recorded)

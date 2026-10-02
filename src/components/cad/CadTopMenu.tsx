@@ -81,6 +81,7 @@ interface CadTopMenuProps {
   onSelectScaleRatio: (scale: number) => void;
   onStartFourCorner?: () => void;
   onFitExtents?: () => void;
+  onLoadSampleData?: () => void;
   onOpenUserGuide?: () => void;
 }
 
@@ -117,6 +118,7 @@ export const CadTopMenu: React.FC<CadTopMenuProps> = ({
   onSelectScaleRatio,
   onStartFourCorner,
   onFitExtents,
+  onLoadSampleData,
 }) => {
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -176,7 +178,7 @@ export const CadTopMenu: React.FC<CadTopMenuProps> = ({
               title="Click to rename project"
             />
             <span className="px-1.5 py-0.2 text-[9px] font-extrabold rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-mono">
-              v3.2.6
+              v3.2.7
             </span>
           </div>
 
@@ -202,7 +204,7 @@ export const CadTopMenu: React.FC<CadTopMenuProps> = ({
                   className="w-full text-left px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2"
                 >
                   <FileCode className="w-3.5 h-3.5 text-amber-400" />
-                  <span>New Survey Project</span>
+                  <span>New Survey Project (Origin 0,0,0)</span>
                 </button>
                 <button
                   onClick={() => {
@@ -222,8 +224,20 @@ export const CadTopMenu: React.FC<CadTopMenuProps> = ({
                   className="w-full text-left px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2"
                 >
                   <FolderOpen className="w-3.5 h-3.5 text-cyan-400" />
-                  <span>Import AutoCAD DXF</span>
+                  <span>Import AutoCAD DXF / DWG</span>
                 </button>
+                {onLoadSampleData && (
+                  <button
+                    onClick={() => {
+                      onLoadSampleData();
+                      setOpenDropdown(null);
+                    }}
+                    className="w-full text-left px-3 py-1.5 text-xs text-amber-300 hover:bg-slate-800 flex items-center gap-2"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Load Sample Survey Data</span>
+                  </button>
+                )}
                 <div className="h-px bg-slate-800 my-1" />
                 <button
                   onClick={() => {
@@ -347,6 +361,46 @@ export const CadTopMenu: React.FC<CadTopMenuProps> = ({
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>Clear All Canvas Objects</span>
                 </button>
+              </div>
+            )}
+          </div>
+
+          {/* 3. View Menu */}
+          <div className="relative">
+            <button
+              onClick={() => toggleDropdown('view')}
+              className={`px-2.5 py-1 rounded-md font-semibold flex items-center gap-1 transition-colors ${
+                openDropdown === 'view' ? 'bg-slate-800 text-amber-400' : 'text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              <span>View</span>
+              <ChevronDown className="w-3 h-3 text-slate-400" />
+            </button>
+
+            {openDropdown === 'view' && (
+              <div className="absolute top-full left-0 mt-1 w-56 bg-slate-900 border border-slate-800 rounded-xl shadow-2xl py-1.5 z-50 animate-in fade-in zoom-in-95">
+                <button
+                  onClick={() => {
+                    if (onFitExtents) onFitExtents();
+                    setOpenDropdown(null);
+                  }}
+                  className="w-full text-left px-3 py-1.5 text-xs text-cyan-300 hover:bg-slate-800 flex items-center gap-2 font-bold"
+                >
+                  <Maximize2 className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Zoom to Fit (All Objects)</span>
+                </button>
+                {onLoadSampleData && (
+                  <button
+                    onClick={() => {
+                      onLoadSampleData();
+                      setOpenDropdown(null);
+                    }}
+                    className="w-full text-left px-3 py-1.5 text-xs text-amber-300 hover:bg-slate-800 flex items-center gap-2"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Show Sample Data</span>
+                  </button>
+                )}
               </div>
             )}
           </div>

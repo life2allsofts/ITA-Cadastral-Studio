@@ -1699,6 +1699,10 @@ export interface DiagramOfSurveyLayoutResult {
   groundDistToPlotFt: number;
   azimuthDegToClosure?: number;
   groundDistToClosureFt?: number;
+  effectivePlotScale?: number;
+  plotCentroidE?: number;
+  plotCentroidN?: number;
+  worldToPlotSvg?: (eastingFt: number, northingFt: number) => { x: number; y: number };
 }
 
 /**
@@ -2098,6 +2102,12 @@ export function computeDiagramOfSurveyLayout(params: {
     };
   });
 
+  const effectivePlotScale = plotScale * fitScale;
+  const worldToPlotSvg = (eastingFt: number, northingFt: number) => ({
+    x: Math.round((plotCenterX + (eastingFt - plotCentroidE) * effectivePlotScale) * 100) / 100,
+    y: Math.round((plotCenterY - (northingFt - plotCentroidN) * effectivePlotScale) * 100) / 100,
+  });
+
   return {
     width,
     height,
@@ -2112,5 +2122,9 @@ export function computeDiagramOfSurveyLayout(params: {
     groundDistToPlotFt,
     azimuthDegToClosure,
     groundDistToClosureFt,
+    effectivePlotScale,
+    plotCentroidE,
+    plotCentroidN,
+    worldToPlotSvg,
   };
 }
