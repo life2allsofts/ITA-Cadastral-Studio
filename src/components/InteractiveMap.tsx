@@ -655,7 +655,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       const ghana = wgs84ToGhanaGrid(v[0], v[1]);
       return {
         id: `beacon_poly_${Date.now()}_${idx + 1}`,
-        name: `SGGA.C3335/26/${idx + 1}`,
+        name: `SGGA B1258/26/${idx + 1}`,
         lat: Math.round(v[0] * 1000000) / 1000000,
         lon: Math.round(v[1] * 1000000) / 1000000,
         eastingFt: Math.round(ghana.eastingFt * 100) / 100,
@@ -675,7 +675,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       const ghana = wgs84ToGhanaGrid(v[0], v[1]);
       return {
         id: `pt_corner_${Date.now()}_${idx + 1}`,
-        name: `SGGA.C3335/26/${idx + 1}`,
+        name: `SGGA B1258/26/${idx + 1}`,
         lat: Math.round(v[0] * 1000000) / 1000000,
         lon: Math.round(v[1] * 1000000) / 1000000,
         eastingFt: Math.round(ghana.eastingFt * 100) / 100,

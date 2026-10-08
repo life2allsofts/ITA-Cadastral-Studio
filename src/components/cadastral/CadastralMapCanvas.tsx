@@ -12,6 +12,7 @@ import {
   getPaperScaleRatio,
   computeAllRoadGeometries,
   ROAD_PRESETS,
+  computeInwardOffsetPolygon,
 } from '../../utils/cadastralPlan';
 import { InquiryMode, InquiryPoint } from './inquiryTypes';
 import { InlineText } from './InlineText';
@@ -137,10 +138,37 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
     toSvgY,
   } = layout;
 
+  // Raw Beacon SVG coordinates
+  const rawBeaconSvgPoints = useMemo(() => {
+    return config.beacons.map((b) => ({
+      x: toSvgX(b.eastingFt),
+      y: toSvgY(b.northingFt),
+    }));
+  }, [config.beacons, toSvgX, toSvgY]);
+
   // Polygon Path for parcel boundary
-  const polygonPointsSvg = config.beacons
-    .map((b) => `${toSvgX(b.eastingFt)},${toSvgY(b.northingFt)}`)
-    .join(' ');
+  const polygonPointsSvg = useMemo(() => {
+    return rawBeaconSvgPoints.map((p) => `${p.x},${p.y}`).join(' ');
+  }, [rawBeaconSvgPoints]);
+
+  // Statutory Inset Edge Line (small offset into plot, making it look edged pink/red)
+  const inwardEdgePointsSvg = useMemo(() => {
+    if (config.beacons.length < 3 || config.showBoundaryEdge === false) return '';
+    const offsetDist = (config.boundaryEdgeOffset ?? 3.5) * scaleFactor;
+    const offsetPoints = computeInwardOffsetPolygon(rawBeaconSvgPoints, offsetDist);
+    return offsetPoints.map((p) => `${p.x},${p.y}`).join(' ');
+  }, [config.beacons.length, config.showBoundaryEdge, config.boundaryEdgeOffset, rawBeaconSvgPoints, scaleFactor]);
+
+  // Centroid of parcel in SVG coordinates for outward label positioning
+  const plotCentroidSvg = useMemo(() => {
+    if (rawBeaconSvgPoints.length === 0) return { x: 0, y: 0 };
+    const sumX = rawBeaconSvgPoints.reduce((acc, p) => acc + p.x, 0);
+    const sumY = rawBeaconSvgPoints.reduce((acc, p) => acc + p.y, 0);
+    return {
+      x: sumX / rawBeaconSvgPoints.length,
+      y: sumY / rawBeaconSvgPoints.length,
+    };
+  }, [rawBeaconSvgPoints]);
 
   // Computed road reservations geometry
   const computedRoads = useMemo(() => {
@@ -602,24 +630,55 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           );
         })}
 
-        {/* Draw Parcel Polygon with Standard Edging (v3.2.3: No fill by default, toggleable to pink tint) */}
+        {/* Draw Parcel Polygon with Boundary Line & Inset Edging (v3.2.9) */}
         {config.beacons.length >= 3 && (
           <>
-            <polygon
-              points={polygonPointsSvg}
-              fill={config.fillParcel ? (config.fillColor || '#fdf2f8') : 'none'}
-              fillOpacity={config.fillParcel ? (config.fillOpacity !== undefined ? config.fillOpacity : 0.5) : 0}
-              stroke={config.colorEdge || '#ec4899'}
-              strokeWidth={`${4 * scaleFactor}`}
-              strokeLinejoin="round"
-            />
-            <polygon
-              points={polygonPointsSvg}
-              fill="none"
-              stroke="#000000"
-              strokeWidth={`${(1.2 * scaleFactor).toFixed(1)}`}
-              strokeDasharray={`${4 * scaleFactor}, ${3 * scaleFactor}`}
-            />
+            {/* Interior Fill (optional, default transparent) */}
+            {config.fillParcel && (
+              <polygon
+                points={polygonPointsSvg}
+                fill={config.fillColor || '#fdf2f8'}
+                fillOpacity={config.fillOpacity !== undefined ? config.fillOpacity : 0.5}
+              />
+            )}
+
+            {/* Statutory Inset Edge Line (Offset into Plot: Red by default, giving authentic pink/red edged ribbon look) */}
+            {inwardEdgePointsSvg && config.showBoundaryEdge !== false && (
+              <polygon
+                points={inwardEdgePointsSvg}
+                fill="none"
+                stroke={config.boundaryEdgeColor || config.colorEdge || '#ef4444'}
+                strokeWidth={`${(1.8 * scaleFactor).toFixed(1)}`}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                opacity="0.9"
+              />
+            )}
+
+            {/* Main Parcel Boundary Line (Connecting Corner to Corner: normal, peg and dot, dashed; Black by default) */}
+            {(() => {
+              const lineType = config.boundaryLineType || 'normal';
+              const lineColor = config.boundaryLineColor || '#000000';
+              let strokeDasharray = 'none';
+              if (lineType === 'peg_and_dot') {
+                // Statutory Cadastral Peg-and-Dot pattern (peg = 8, gap = 2.5, dot = 1.8, gap = 2.5)
+                strokeDasharray = `${(7.5 * scaleFactor).toFixed(1)}, ${(2.5 * scaleFactor).toFixed(1)}, ${(1.8 * scaleFactor).toFixed(1)}, ${(2.5 * scaleFactor).toFixed(1)}`;
+              } else if (lineType === 'dashed') {
+                strokeDasharray = `${(5 * scaleFactor).toFixed(1)}, ${(3 * scaleFactor).toFixed(1)}`;
+              }
+
+              return (
+                <polygon
+                  points={polygonPointsSvg}
+                  fill="none"
+                  stroke={lineColor}
+                  strokeWidth={`${(1.4 * scaleFactor).toFixed(1)}`}
+                  strokeDasharray={strokeDasharray}
+                  strokeLinejoin="round"
+                  strokeLinecap="round"
+                />
+              );
+            })()}
           </>
         )}
 
@@ -715,23 +774,52 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           );
         })}
 
-        {/* Render Beacons (Circles & Movable / Double-Click Editable Corner Labels) */}
+        {/* Render Beacons (Circles & Movable / Double-Click Editable Corner Labels: Aligned outward by default) */}
         {config.beacons.map((b, idx) => {
           const bx = toSvgX(b.eastingFt);
           const by = toSvgY(b.northingFt);
-          const isEven = idx % 2 === 0;
           const isCurrentlyEditing = editingBeaconId === b.id;
           const isDraggingThis = draggingBeaconId === b.id;
           const offX = (b.offsetX || 0) * scaleFactor;
           const offY = (b.offsetY || 0) * scaleFactor;
 
-          // Default un-offset position
-          const baseX = isEven ? bx - (8 * scaleFactor) : bx + (8 * scaleFactor);
-          const baseY = by - (6 * scaleFactor);
+          // Outward-pointing vector from parcel centroid to ensure corner label never enters into the plot
+          const dx = bx - plotCentroidSvg.x;
+          const dy = by - plotCentroidSvg.y;
+          const distFromCentroid = Math.hypot(dx, dy) || 1;
+          const dirX = dx / distFromCentroid;
+          const dirY = dy / distFromCentroid;
+
+          // Default offset distance = text height (e.g. 10 * scaleFactor)
+          const defaultLabelOffset = 10 * scaleFactor;
+          const baseX = bx + dirX * defaultLabelOffset;
+          const baseY = by + dirY * defaultLabelOffset;
+
+          // Align text outward so text flows away from the plot interior
+          const textAnchor: 'start' | 'end' | 'middle' =
+            dirX > 0.25 ? 'start' : dirX < -0.25 ? 'end' : 'middle';
+          const dominantBaseline: 'hanging' | 'alphabetic' | 'central' =
+            dirY > 0.25 ? 'hanging' : dirY < -0.25 ? 'alphabetic' : 'central';
 
           // Rendered text position with drag offsets
           const textX = baseX + offX;
           const textY = baseY + offY;
+
+          // Hit box / rect dimensions
+          const boxWidth = 92 * scaleFactor;
+          const boxHeight = 18 * scaleFactor;
+          const rectX =
+            textAnchor === 'start'
+              ? textX - 4 * scaleFactor
+              : textAnchor === 'end'
+              ? textX - boxWidth + 4 * scaleFactor
+              : textX - boxWidth / 2;
+          const rectY =
+            dominantBaseline === 'hanging'
+              ? textY - 3 * scaleFactor
+              : dominantBaseline === 'alphabetic'
+              ? textY - boxHeight + 4 * scaleFactor
+              : textY - boxHeight / 2;
 
           return (
             <g key={b.id || idx} className="group">
@@ -761,8 +849,8 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
 
               {isCurrentlyEditing ? (
                 <foreignObject
-                  x={textX - (isEven ? 132 * scaleFactor : 8 * scaleFactor)}
-                  y={textY - (18 * scaleFactor)}
+                  x={rectX}
+                  y={rectY}
                   width={140 * scaleFactor}
                   height={32 * scaleFactor}
                   className="overflow-visible"
@@ -794,10 +882,10 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                   className={`cursor-grab ${isDraggingThis ? 'cursor-grabbing' : ''}`}
                 >
                   <rect
-                    x={textX - (isEven ? 82 * scaleFactor : 4 * scaleFactor)}
-                    y={textY - (12 * scaleFactor)}
-                    width={86 * scaleFactor}
-                    height={16 * scaleFactor}
+                    x={rectX}
+                    y={rectY}
+                    width={boxWidth}
+                    height={boxHeight}
                     fill={activeMobileMoveBeaconId === b.id ? '#fef3c7' : 'transparent'}
                     stroke={activeMobileMoveBeaconId === b.id ? '#f59e0b' : 'transparent'}
                     strokeWidth={activeMobileMoveBeaconId === b.id ? `${1.5 * scaleFactor}` : `${1 * scaleFactor}`}
@@ -808,7 +896,8 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                   <text
                     x={textX}
                     y={textY}
-                    textAnchor={isEven ? 'end' : 'start'}
+                    textAnchor={textAnchor}
+                    dominantBaseline={dominantBaseline}
                     style={{ fontSize: `${Math.round(9 * scaleFactor)}px` }}
                     className={`font-mono font-bold tracking-tight select-none pointer-events-none ${
                       activeMobileMoveBeaconId === b.id ? 'fill-amber-900 font-extrabold' : 'fill-black'

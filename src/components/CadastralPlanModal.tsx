@@ -71,6 +71,7 @@ import {
   findNearestSnapTarget,
   SurveyControlPoint,
   detectControlAndPlotPoints,
+  extractRegionalNumber,
 } from '../utils/cadastralPlan';
 import { wgs84ToGhanaGrid, ghanaGridToWGS84 } from '../utils/ghanaGrid';
 import { parseCSV, inspectRawCsvRows } from '../utils/parsers';
@@ -437,9 +438,10 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     } else if (datasetPoints && datasetPoints.length >= 3) {
       initialBeacons = datasetPoints.map((p, idx) => {
         const ghana = p.eastingFt && p.northingFt ? { eastingFt: p.eastingFt, northingFt: p.northingFt } : wgs84ToGhanaGrid(p.lat, p.lon);
+        const beaconLabel = p.name && p.name.trim() !== '' ? p.name.trim() : `SGGA B1258/26/${idx + 1}`;
         return {
           id: p.id,
-          name: p.name.includes('/') ? p.name : `SGGA.C3335/26/${idx + 1}`,
+          name: beaconLabel,
           lat: p.lat,
           lon: p.lon,
           eastingFt: ghana.eastingFt,
@@ -461,7 +463,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
           const ghana = wgs84ToGhanaGrid(c[0], c[1]);
           return {
             id: `beacon_${idx + 1}`,
-            name: `SGGA.C3335/26/${idx + 1}`,
+            name: `SGGA B1258/26/${idx + 1}`,
             lat: c[0],
             lon: c[1],
             eastingFt: ghana.eastingFt,
@@ -544,6 +546,12 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       northingMax: gridBox.northingMax,
       gridInterval: targetInitInterval,
       beacons: initialBeacons,
+      regionalNumber: saved?.regionalNumber || (initialBeacons.length > 0 ? extractRegionalNumber(initialBeacons[0].name) : 'SGGA B1258/26'),
+      boundaryLineType: saved?.boundaryLineType || 'normal',
+      boundaryLineColor: saved?.boundaryLineColor || '#000000',
+      boundaryEdgeColor: saved?.boundaryEdgeColor || '#ef4444',
+      showBoundaryEdge: saved?.showBoundaryEdge ?? true,
+      boundaryEdgeOffset: saved?.boundaryEdgeOffset ?? 3.5,
       controlPoint: initialControl || saved?.controlPoint || null,
       closurePoint: initialClosure || saved?.closurePoint || null,
       showDiagramOfSurvey: (initialControl !== null) || saved?.showDiagramOfSurvey || false,
@@ -554,6 +562,15 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       diagramScaleMultiplier: saved?.diagramScaleMultiplier || 1.0,
       diagramPlotOffsetX: saved?.diagramPlotOffsetX || 0,
       diagramPlotOffsetY: saved?.diagramPlotOffsetY || 0,
+      diagramControlOffsetX: saved?.diagramControlOffsetX || 0,
+      diagramControlOffsetY: saved?.diagramControlOffsetY || 0,
+      diagramClosureOffsetX: saved?.diagramClosureOffsetX || 0,
+      diagramClosureOffsetY: saved?.diagramClosureOffsetY || 0,
+      diagramControlLabelOffsetX: saved?.diagramControlLabelOffsetX || 0,
+      diagramControlLabelOffsetY: saved?.diagramControlLabelOffsetY || 0,
+      diagramClosureLabelOffsetX: saved?.diagramClosureLabelOffsetX || 0,
+      diagramClosureLabelOffsetY: saved?.diagramClosureLabelOffsetY || 0,
+      diagramCornerLabelOffsets: saved?.diagramCornerLabelOffsets || {},
       tieLines: saved?.tieLines && saved.tieLines.length > 0 ? saved.tieLines : [
         {
           id: 'tie_1',
@@ -666,9 +683,10 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
 
         const beacons: BeaconEntry[] = cornerPoints.map((p, idx) => {
           const ghana = p.eastingFt && p.northingFt ? { eastingFt: p.eastingFt, northingFt: p.northingFt } : wgs84ToGhanaGrid(p.lat, p.lon);
+          const beaconLabel = p.name && p.name.trim() !== '' ? p.name.trim() : `SGGA B1258/26/${idx + 1}`;
           return {
             id: p.id,
-            name: (p.name && (p.name.includes('/') || p.name.includes('SGGA'))) ? p.name : `SGGA.C3335/26/${idx + 1}`,
+            name: beaconLabel,
             lat: p.lat,
             lon: p.lon,
             eastingFt: ghana.eastingFt,

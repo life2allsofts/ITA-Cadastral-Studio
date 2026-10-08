@@ -195,6 +195,16 @@ export interface CadastralPlanConfig {
   forDirectorTitle?: string; // "FOR: DIRECTOR OF SURVEYS"
   regionalSurveyorTitle?: string; // "Regional Surveyor,"
 
+  // Regional Number (v3.2.9: e.g. "SGGA B1258/26" for beacon "SGGA B1258/26/1")
+  regionalNumber?: string;
+
+  // Boundary Line & Edging Configuration (v3.2.9: normal or peg and dot, black by default, edge red by default with small offset into plot)
+  boundaryLineType?: 'normal' | 'peg_and_dot' | 'dashed';
+  boundaryLineColor?: string; // Default: "#000000"
+  boundaryEdgeColor?: string; // Default: "#ef4444" (Red)
+  showBoundaryEdge?: boolean; // Default: true
+  boundaryEdgeOffset?: number; // Inset offset in SVG pixels (default: 3.5)
+
   // Diagram of Survey (Not to Scale) & Geodetic Control Stations
   controlPoint?: SurveyControlPoint | null;
   closurePoint?: SurveyControlPoint | null;
@@ -207,6 +217,15 @@ export interface CadastralPlanConfig {
   diagramScaleMultiplier?: number;
   diagramPlotOffsetX?: number; // manual nudge in diagram px
   diagramPlotOffsetY?: number; // manual nudge in diagram px
+  diagramControlOffsetX?: number; // manual nudge of control station in diagram px
+  diagramControlOffsetY?: number; // manual nudge of control station in diagram px
+  diagramClosureOffsetX?: number; // manual nudge of closure station in diagram px
+  diagramClosureOffsetY?: number; // manual nudge of closure station in diagram px
+  diagramControlLabelOffsetX?: number;
+  diagramControlLabelOffsetY?: number;
+  diagramClosureLabelOffsetX?: number;
+  diagramClosureLabelOffsetY?: number;
+  diagramCornerLabelOffsets?: Record<string, { x: number; y: number }>;
 
   beacons: BeaconEntry[];
   tieLines?: TieLineEntry[];
@@ -1865,6 +1884,15 @@ export function computeDiagramOfSurveyLayout(params: {
   scaleMultiplier?: number;
   plotOffsetX?: number;
   plotOffsetY?: number;
+  controlOffsetX?: number;
+  controlOffsetY?: number;
+  closureOffsetX?: number;
+  closureOffsetY?: number;
+  controlLabelOffsetX?: number;
+  controlLabelOffsetY?: number;
+  closureLabelOffsetX?: number;
+  closureLabelOffsetY?: number;
+  cornerLabelOffsets?: Record<string, { x: number; y: number }>;
   roads?: RoadReservation[];
 }): DiagramOfSurveyLayoutResult {
   const { beacons, width, height, roads } = params;
@@ -2016,11 +2044,17 @@ export function computeDiagramOfSurveyLayout(params: {
   const midScaledX = (sMinX + sMaxX) / 2;
   const midScaledY = (sMinY + sMaxY) / 2;
 
-  const controlX = Math.round(centerUsableX - midScaledX);
-  const controlY = Math.round(centerUsableY - midScaledY);
+  // Base anchor point before manual offsets
+  const baseControlX = Math.round(centerUsableX - midScaledX);
+  const baseControlY = Math.round(centerUsableY - midScaledY);
 
-  const plotCenterX = controlX + sRelPlotX;
-  const plotCenterY = controlY + sRelPlotY;
+  // Control station is freely movable in any direction without moving the plot!
+  const controlX = baseControlX + (params.controlOffsetX || 0);
+  const controlY = baseControlY + (params.controlOffsetY || 0);
+
+  // The plot center is fixed to the base diagram anchor + plot offset (control movement never moves the plot)
+  const plotCenterX = baseControlX + sRelPlotX;
+  const plotCenterY = baseControlY + sRelPlotY;
 
   // 6. Final Coordinates for Elements
   const controlGeometry: DiagramPointGeometry = {
@@ -2028,8 +2062,8 @@ export function computeDiagramOfSurveyLayout(params: {
     name: controlPoint.name,
     x: controlX,
     y: controlY,
-    labelX: controlX + 12,
-    labelY: controlY + 4,
+    labelX: controlX + 12 + (params.controlLabelOffsetX || 0),
+    labelY: controlY + 4 + (params.controlLabelOffsetY || 0),
     textAnchor: 'start',
     northingFt: controlPoint.northingFt,
     eastingFt: controlPoint.eastingFt,
@@ -2040,15 +2074,15 @@ export function computeDiagramOfSurveyLayout(params: {
   let closureRay: DiagramRayGeometry | null = null;
 
   if (closurePoint) {
-    const closeX = controlX + sRelCloseX;
-    const closeY = controlY + sRelCloseY;
+    const closeX = baseControlX + sRelCloseX + (params.closureOffsetX || 0);
+    const closeY = baseControlY + sRelCloseY + (params.closureOffsetY || 0);
     closureGeometry = {
       id: closurePoint.id || 'closure_station',
       name: closurePoint.name,
       x: closeX,
       y: closeY,
-      labelX: closeX + 12,
-      labelY: closeY + 4,
+      labelX: closeX + 12 + (params.closureLabelOffsetX || 0),
+      labelY: closeY + 4 + (params.closureLabelOffsetY || 0),
       textAnchor: 'start',
       northingFt: closurePoint.northingFt,
       eastingFt: closurePoint.eastingFt,
@@ -2097,8 +2131,9 @@ export function computeDiagramOfSurveyLayout(params: {
     const dirY = v.dy / distFromCenter;
 
     const labelOffset = 15;
-    const labelX = vx + dirX * labelOffset;
-    const labelY = vy + dirY * labelOffset + 3;
+    const cOff = params.cornerLabelOffsets?.[v.beacon.id] || { x: 0, y: 0 };
+    const labelX = vx + dirX * labelOffset + cOff.x;
+    const labelY = vy + dirY * labelOffset + 3 + cOff.y;
     const textAnchor = dirX > 0.2 ? 'start' : dirX < -0.2 ? 'end' : 'middle';
 
     return {
@@ -2221,3 +2256,95 @@ export function computeDiagramOfSurveyLayout(params: {
     areaSqFt: Math.round(areaSqFt * 10) / 10,
   };
 }
+
+/**
+ * Computes an inward offset polygon (statutory cadastral edge line)
+ * by moving each polygon segment into the interior of the plot by offsetDistance px.
+ */
+export function computeInwardOffsetPolygon(
+  points: { x: number; y: number }[],
+  offsetDistance: number
+): { x: number; y: number }[] {
+  const n = points.length;
+  if (n < 3) return points;
+
+  // 1. Signed area in SVG coordinates (Y downwards)
+  let signedArea = 0;
+  for (let i = 0; i < n; i++) {
+    const cur = points[i];
+    const next = points[(i + 1) % n];
+    signedArea += cur.x * next.y - next.x * cur.y;
+  }
+  const isClockwise = signedArea > 0;
+
+  // 2. Unit vectors and inward normals
+  const edgeNormals: { nx: number; ny: number; udx: number; udy: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    const p1 = points[i];
+    const p2 = points[(i + 1) % n];
+    const dx = p2.x - p1.x;
+    const dy = p2.y - p1.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const udx = dx / len;
+    const udy = dy / len;
+    // In SVG: If CW, inward normal is (-udy, udx)
+    // If CCW, inward normal is (udy, -udx)
+    const nx = isClockwise ? -udy : udy;
+    const ny = isClockwise ? udx : -udx;
+    edgeNormals.push({ nx, ny, udx, udy });
+  }
+
+  // 3. Offset vertex calculation using adjacent edges bisector
+  const offsetPoints: { x: number; y: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    const prevEdge = edgeNormals[(i - 1 + n) % n];
+    const currEdge = edgeNormals[i];
+
+    // Bisector normal pointing inwards
+    const bnx = prevEdge.nx + currEdge.nx;
+    const bny = prevEdge.ny + currEdge.ny;
+    const blen = Math.hypot(bnx, bny) || 1;
+    const ubnx = bnx / blen;
+    const ubny = bny / blen;
+
+    // Dot product to compute miter length
+    const dot = prevEdge.nx * ubnx + prevEdge.ny * ubny;
+    const miterScale = Math.min(2.5, Math.max(0.5, dot > 0.05 ? 1 / dot : 1));
+
+    offsetPoints.push({
+      x: points[i].x + offsetDistance * miterScale * ubnx,
+      y: points[i].y + offsetDistance * miterScale * ubny,
+    });
+  }
+
+  return offsetPoints;
+}
+
+/**
+ * Extracts the regional number / prefix from a survey beacon label.
+ * e.g. "SGGA B1258/26/1" -> "SGGA B1258/26"
+ * e.g. "SGGA.C3335/26/2" -> "SGGA.C3335/26"
+ * e.g. "SGGA G4250/24/3" -> "SGGA G4250/24"
+ */
+export function extractRegionalNumber(name: string): string {
+  if (!name || !name.trim()) return 'SGGA B1258/26';
+  const trimmed = name.trim();
+  const slashIdx = trimmed.lastIndexOf('/');
+  if (slashIdx > 0) {
+    return trimmed.substring(0, slashIdx).trim();
+  }
+  const dotIdx = trimmed.lastIndexOf('.');
+  if (dotIdx > 0 && /^\d+$/.test(trimmed.substring(dotIdx + 1))) {
+    return trimmed.substring(0, dotIdx).trim();
+  }
+  return trimmed;
+}
+
+/**
+ * Formats a beacon name using a regional number and a 1-based index
+ */
+export function formatBeaconWithRegionalNumber(regionalNum: string, index: number): string {
+  const clean = (regionalNum || 'SGGA B1258/26').trim();
+  return `${clean}/${index + 1}`;
+}
+

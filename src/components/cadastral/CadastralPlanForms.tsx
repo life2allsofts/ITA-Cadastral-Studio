@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   User,
   ShieldCheck,
@@ -27,6 +27,12 @@ import {
   Paintbrush,
   Columns,
   MapPin,
+  Hash,
+  Edit3,
+  Layers,
+  Palette,
+  CheckCircle2,
+  RefreshCw,
 } from 'lucide-react';
 import {
   CadastralPlanConfig,
@@ -35,11 +41,13 @@ import {
   CADASTRAL_SCALES,
   getGridIntervalForScale,
   getGridLinesForPaperSize,
+  extractRegionalNumber,
+  formatBeaconWithRegionalNumber,
 } from '../../utils/cadastralPlan';
 import { RoadReservationEditor } from './RoadReservationEditor';
 
 interface CadastralPlanFormsProps {
-  activeTab: 'details' | 'grid' | 'table' | 'roads' | 'diagram';
+  activeTab: 'details' | 'grid' | 'table' | 'roads' | 'diagram' | 'settings';
   config: CadastralPlanConfig;
   onUpdateConfig: (updated: Partial<CadastralPlanConfig>) => void;
   onAutoCenterGrid: (interval?: number, scaleRatio?: number, paperSize?: CadastralPaperSize) => void;
@@ -59,7 +67,39 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
   onAddTableRow,
   onRemoveTableRow,
 }) => {
-  if (activeTab === 'details') {
+  // Regional Number state & beacon labels editor (v3.2.9)
+  const defaultRegNum =
+    config.regionalNumber ||
+    (config.beacons.length > 0 ? extractRegionalNumber(config.beacons[0].name) : 'SGGA B1258/26');
+  const [regionalNumInput, setRegionalNumInput] = useState(defaultRegNum);
+  const [appliedNotice, setAppliedNotice] = useState(false);
+
+  useEffect(() => {
+    if (config.regionalNumber) {
+      setRegionalNumInput(config.regionalNumber);
+    }
+  }, [config.regionalNumber]);
+
+  const handleApplyRegionalNumber = (targetPrefix: string) => {
+    const cleanPrefix = (targetPrefix || '').trim() || 'SGGA B1258/26';
+    const updated = config.beacons.map((b, idx) => ({
+      ...b,
+      name: formatBeaconWithRegionalNumber(cleanPrefix, idx),
+    }));
+    onUpdateConfig({
+      regionalNumber: cleanPrefix,
+      beacons: updated,
+    });
+    setRegionalNumInput(cleanPrefix);
+    setAppliedNotice(true);
+    setTimeout(() => setAppliedNotice(false), 2500);
+  };
+
+  const handleUpdateSingleBeacon = (beaconId: string, newName: string) => {
+    const updated = config.beacons.map((b) => (b.id === beaconId ? { ...b, name: newName } : b));
+    onUpdateConfig({ beacons: updated });
+  };
+  if (activeTab === 'details' || activeTab === 'settings') {
     return (
       <div className="no-print grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto animate-in fade-in duration-150">
         {/* Land & Client Details */}
@@ -181,7 +221,228 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
           </div>
         </div>
 
-        {/* Surveyors & Approvals Configuration */}
+        {/* Boundary Line & Statutory Inset Edging Card (v3.2.9) */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+            <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
+              <Layers className="w-4 h-4" /> Boundary Line &amp; Edging Style
+            </h3>
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">
+              v3.2.9
+            </span>
+          </div>
+
+          {/* Line Type Selector */}
+          <div className="space-y-1.5">
+            <label className="block text-slate-400 text-xs font-medium">Boundary Line Type</label>
+            <div className="grid grid-cols-3 gap-2">
+              {[
+                { id: 'normal', label: 'Normal (Solid)' },
+                { id: 'peg_and_dot', label: 'Peg & Dot' },
+                { id: 'dashed', label: 'Dashed' },
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => onUpdateConfig({ boundaryLineType: t.id as any })}
+                  className={`py-2 px-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer border flex flex-col items-center gap-1 ${
+                    (config.boundaryLineType || 'normal') === t.id
+                      ? 'bg-amber-500 text-slate-950 border-amber-400 shadow-sm'
+                      : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <span>{t.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Line Color & Edge Color */}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-400 text-xs font-medium mb-1">
+                Line Color (Black by default)
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  value={config.boundaryLineColor || '#000000'}
+                  onChange={(e) => onUpdateConfig({ boundaryLineColor: e.target.value })}
+                  className="w-8 h-8 rounded-lg bg-transparent cursor-pointer border border-slate-700"
+                />
+                <input
+                  type="text"
+                  value={config.boundaryLineColor || '#000000'}
+                  onChange={(e) => onUpdateConfig({ boundaryLineColor: e.target.value })}
+                  className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-100 font-mono font-bold focus:outline-none focus:border-amber-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-slate-400 text-xs font-medium mb-1">
+                Edge Color (Red by default)
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  value={config.boundaryEdgeColor || '#ef4444'}
+                  onChange={(e) => onUpdateConfig({ boundaryEdgeColor: e.target.value })}
+                  className="w-8 h-8 rounded-lg bg-transparent cursor-pointer border border-slate-700"
+                />
+                <input
+                  type="text"
+                  value={config.boundaryEdgeColor || '#ef4444'}
+                  onChange={(e) => onUpdateConfig({ boundaryEdgeColor: e.target.value })}
+                  className="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-100 font-mono font-bold focus:outline-none focus:border-amber-500"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Inward Edge Description & Offset Control */}
+          <div className="p-3 bg-slate-950/80 rounded-xl border border-slate-800 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                <Palette className="w-3.5 h-3.5 text-red-400" />
+                Statutory Inset Edging (Offset into Plot)
+              </span>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={config.showBoundaryEdge !== false}
+                  onChange={(e) => onUpdateConfig({ showBoundaryEdge: e.target.checked })}
+                  className="rounded border-slate-700 text-red-500 focus:ring-0 cursor-pointer"
+                />
+                <span className="text-[10px] text-slate-400 font-mono">
+                  {config.showBoundaryEdge !== false ? 'Enabled' : 'Disabled'}
+                </span>
+              </label>
+            </div>
+            <p className="text-[10px] text-slate-400 leading-relaxed">
+              The edge is created by drawing a parallel line with a small offset from the main line into the plot, creating the traditional pink/red edging appearance.
+            </p>
+            <div className="flex items-center justify-between text-xs pt-1">
+              <span className="text-[11px] text-slate-400">Edge Inset Offset:</span>
+              <span className="font-mono text-amber-300 font-bold">{config.boundaryEdgeOffset ?? 3.5}px</span>
+            </div>
+            <input
+              type="range"
+              min="1.5"
+              max="7.0"
+              step="0.5"
+              value={config.boundaryEdgeOffset ?? 3.5}
+              onChange={(e) => onUpdateConfig({ boundaryEdgeOffset: parseFloat(e.target.value) })}
+              className="w-full accent-red-500 cursor-pointer h-1"
+            />
+          </div>
+        </div>
+
+        {/* Regional Number & Corner Beacon Labels Card (v3.2.9) */}
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+            <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
+              <Hash className="w-4 h-4" /> Regional Number &amp; Beacon Labels
+            </h3>
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">
+              v3.2.9
+            </span>
+          </div>
+
+          <p className="text-xs text-slate-400 leading-relaxed">
+            In standard Ghanaian survey plans (e.g. for corner beacon <strong className="text-slate-200">SGGA B1258/26/1</strong>), <strong className="text-amber-300">SGGA B1258/26</strong> is the Regional Number. You can replace the regional prefix across all corners, or customize individual labels imported from CSV or the Area Polygon tool.
+          </p>
+
+          {/* Replace Regional Number Section */}
+          <div className="bg-slate-950/70 p-3.5 rounded-xl border border-slate-800 space-y-3">
+            <label className="block text-slate-300 text-xs font-bold flex items-center justify-between">
+              <span>Replace Regional Number (Pillar Prefix)</span>
+              {appliedNotice && (
+                <span className="text-[11px] text-emerald-400 font-semibold flex items-center gap-1 animate-in fade-in">
+                  <CheckCircle2 className="w-3 h-3" /> Updated all {config.beacons.length} corners!
+                </span>
+              )}
+            </label>
+
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={regionalNumInput}
+                onChange={(e) => setRegionalNumInput(e.target.value)}
+                placeholder="e.g. SGGA B1258/26"
+                className="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-amber-300 font-mono font-bold focus:outline-none focus:border-amber-500"
+              />
+              <button
+                type="button"
+                onClick={() => handleApplyRegionalNumber(regionalNumInput)}
+                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-slate-950 font-bold text-xs rounded-xl shadow transition-all cursor-pointer flex items-center gap-1.5"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Apply to All</span>
+              </button>
+            </div>
+
+            {/* Quick Regional Number Presets */}
+            <div className="flex items-center gap-1.5 flex-wrap pt-1">
+              <span className="text-[10px] text-slate-500 font-medium mr-1">Presets:</span>
+              {['SGGA B1258/26', 'SGGA.C3335/26', 'SGGA G4250/24', 'SGA 105/26'].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => {
+                    setRegionalNumInput(preset);
+                    handleApplyRegionalNumber(preset);
+                  }}
+                  className={`text-[10px] font-mono px-2 py-0.5 rounded border transition-colors cursor-pointer ${
+                    regionalNumInput === preset
+                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/50'
+                      : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+                  }`}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Editable List of Corner Beacon Labels */}
+          <div className="space-y-2 pt-1">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-slate-300 flex items-center gap-1.5">
+                <Edit3 className="w-3.5 h-3.5 text-cyan-400" />
+                Edit Corner Labels ({config.beacons.length} Points)
+              </span>
+              <span className="text-[10px] text-slate-500 font-mono">
+                From CSV / Polygon Tool
+              </span>
+            </div>
+
+            <div className="max-h-56 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
+              {config.beacons.map((b, idx) => (
+                <div
+                  key={b.id || idx}
+                  className="bg-slate-950/60 p-2.5 rounded-xl border border-slate-800 hover:border-slate-700 flex items-center gap-3 transition-colors"
+                >
+                  <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-slate-800 text-slate-300">
+                    C{idx + 1}
+                  </span>
+                  <div className="flex-1">
+                    <input
+                      type="text"
+                      value={b.name}
+                      onChange={(e) => handleUpdateSingleBeacon(b.id, e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-800 hover:border-slate-700 focus:border-amber-500 rounded-lg px-2.5 py-1 text-xs text-slate-100 font-mono font-semibold focus:outline-none"
+                    />
+                  </div>
+                  <div className="text-[10px] font-mono text-slate-400 shrink-0 text-right leading-tight">
+                    <div>E: {b.eastingFt.toFixed(1)}'</div>
+                    <div>N: {b.northingFt.toFixed(1)}'</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
           <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2 border-b border-slate-800 pb-2">
             <ShieldCheck className="w-4 h-4" /> Official Surveyor Certification

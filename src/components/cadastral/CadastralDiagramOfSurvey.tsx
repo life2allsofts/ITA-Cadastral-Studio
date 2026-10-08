@@ -1,10 +1,11 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState, useRef, useEffect, useCallback } from 'react';
 import {
   CadastralPlanConfig,
   computeDiagramOfSurveyLayout,
   getPaperScaleRatio,
   computeAllRoadGeometries,
 } from '../../utils/cadastralPlan';
+import { Move, RotateCcw } from 'lucide-react';
 
 interface CadastralDiagramOfSurveyProps {
   config: CadastralPlanConfig;
@@ -16,6 +17,14 @@ interface CadastralDiagramOfSurveyProps {
   isStandalone?: boolean;
 }
 
+type DiagramDragTarget =
+  | { type: 'control' }
+  | { type: 'closure' }
+  | { type: 'plot' }
+  | { type: 'controlLabel' }
+  | { type: 'closureLabel' }
+  | { type: 'cornerLabel'; beaconId: string };
+
 export const CadastralDiagramOfSurvey: React.FC<CadastralDiagramOfSurveyProps> = ({
   config,
   widthPx,
@@ -26,6 +35,162 @@ export const CadastralDiagramOfSurvey: React.FC<CadastralDiagramOfSurveyProps> =
   isStandalone = false,
 }) => {
   const sf = getPaperScaleRatio(config.paperSize || 'A4');
+  const svgRef = useRef<SVGSVGElement | null>(null);
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // Interactive Dragging State (Control Station, Closure Station, Plot, Labels)
+  // ─────────────────────────────────────────────────────────────────────────────
+  const [draggingTarget, setDraggingTarget] = useState<DiagramDragTarget | null>(null);
+  const dragStartRef = useRef<{ clientX: number; clientY: number } | null>(null);
+  const initialOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  const handleStartDrag = useCallback(
+    (target: DiagramDragTarget, e: React.MouseEvent | React.TouchEvent) => {
+      if (!onUpdateConfig) return;
+      e.stopPropagation();
+      e.preventDefault();
+
+      const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+      const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+
+      dragStartRef.current = { clientX, clientY };
+      setDraggingTarget(target);
+
+      if (target.type === 'control') {
+        initialOffsetRef.current = {
+          x: config.diagramControlOffsetX || 0,
+          y: config.diagramControlOffsetY || 0,
+        };
+      } else if (target.type === 'closure') {
+        initialOffsetRef.current = {
+          x: config.diagramClosureOffsetX || 0,
+          y: config.diagramClosureOffsetY || 0,
+        };
+      } else if (target.type === 'plot') {
+        initialOffsetRef.current = {
+          x: config.diagramPlotOffsetX || 0,
+          y: config.diagramPlotOffsetY || 0,
+        };
+      } else if (target.type === 'controlLabel') {
+        initialOffsetRef.current = {
+          x: config.diagramControlLabelOffsetX || 0,
+          y: config.diagramControlLabelOffsetY || 0,
+        };
+      } else if (target.type === 'closureLabel') {
+        initialOffsetRef.current = {
+          x: config.diagramClosureLabelOffsetX || 0,
+          y: config.diagramClosureLabelOffsetY || 0,
+        };
+      } else if (target.type === 'cornerLabel') {
+        initialOffsetRef.current = {
+          x: config.diagramCornerLabelOffsets?.[target.beaconId]?.x || 0,
+          y: config.diagramCornerLabelOffsets?.[target.beaconId]?.y || 0,
+        };
+      }
+    },
+    [config, onUpdateConfig]
+  );
+
+  useEffect(() => {
+    if (!draggingTarget || !onUpdateConfig) return;
+
+    const handlePointerMove = (e: MouseEvent | TouchEvent) => {
+      if (!dragStartRef.current) return;
+      const clientX = 'touches' in e ? e.touches[0].clientX : (e as MouseEvent).clientX;
+      const clientY = 'touches' in e ? e.touches[0].clientY : (e as MouseEvent).clientY;
+
+      const rect = svgRef.current?.getBoundingClientRect();
+      const scaleX = rect && rect.width > 0 ? widthPx / rect.width : 1;
+      const scaleY = rect && rect.height > 0 ? heightPx / rect.height : 1;
+
+      const dx = (clientX - dragStartRef.current.clientX) * scaleX;
+      const dy = (clientY - dragStartRef.current.clientY) * scaleY;
+
+      if (draggingTarget.type === 'control') {
+        onUpdateConfig({
+          diagramControlOffsetX: Math.round(initialOffsetRef.current.x + dx),
+          diagramControlOffsetY: Math.round(initialOffsetRef.current.y + dy),
+        });
+      } else if (draggingTarget.type === 'closure') {
+        onUpdateConfig({
+          diagramClosureOffsetX: Math.round(initialOffsetRef.current.x + dx),
+          diagramClosureOffsetY: Math.round(initialOffsetRef.current.y + dy),
+        });
+      } else if (draggingTarget.type === 'plot') {
+        onUpdateConfig({
+          diagramPlotOffsetX: Math.round(initialOffsetRef.current.x + dx),
+          diagramPlotOffsetY: Math.round(initialOffsetRef.current.y + dy),
+        });
+      } else if (draggingTarget.type === 'controlLabel') {
+        onUpdateConfig({
+          diagramControlLabelOffsetX: Math.round(initialOffsetRef.current.x + dx),
+          diagramControlLabelOffsetY: Math.round(initialOffsetRef.current.y + dy),
+        });
+      } else if (draggingTarget.type === 'closureLabel') {
+        onUpdateConfig({
+          diagramClosureLabelOffsetX: Math.round(initialOffsetRef.current.x + dx),
+          diagramClosureLabelOffsetY: Math.round(initialOffsetRef.current.y + dy),
+        });
+      } else if (draggingTarget.type === 'cornerLabel') {
+        onUpdateConfig({
+          diagramCornerLabelOffsets: {
+            ...(config.diagramCornerLabelOffsets || {}),
+            [draggingTarget.beaconId]: {
+              x: Math.round(initialOffsetRef.current.x + dx),
+              y: Math.round(initialOffsetRef.current.y + dy),
+            },
+          },
+        });
+      }
+    };
+
+    const handlePointerUp = () => {
+      setDraggingTarget(null);
+      dragStartRef.current = null;
+    };
+
+    window.addEventListener('mousemove', handlePointerMove);
+    window.addEventListener('mouseup', handlePointerUp);
+    window.addEventListener('touchmove', handlePointerMove, { passive: false });
+    window.addEventListener('touchend', handlePointerUp);
+
+    return () => {
+      window.removeEventListener('mousemove', handlePointerMove);
+      window.removeEventListener('mouseup', handlePointerUp);
+      window.removeEventListener('touchmove', handlePointerMove);
+      window.removeEventListener('touchend', handlePointerUp);
+    };
+  }, [draggingTarget, onUpdateConfig, widthPx, heightPx, config.diagramCornerLabelOffsets]);
+
+  const handleResetPositions = () => {
+    if (!onUpdateConfig) return;
+    onUpdateConfig({
+      diagramControlOffsetX: 0,
+      diagramControlOffsetY: 0,
+      diagramClosureOffsetX: 0,
+      diagramClosureOffsetY: 0,
+      diagramPlotOffsetX: 0,
+      diagramPlotOffsetY: 0,
+      diagramControlLabelOffsetX: 0,
+      diagramControlLabelOffsetY: 0,
+      diagramClosureLabelOffsetX: 0,
+      diagramClosureLabelOffsetY: 0,
+      diagramCornerLabelOffsets: {},
+    });
+  };
+
+  const hasCustomOffsets =
+    (config.diagramControlOffsetX && config.diagramControlOffsetX !== 0) ||
+    (config.diagramControlOffsetY && config.diagramControlOffsetY !== 0) ||
+    (config.diagramClosureOffsetX && config.diagramClosureOffsetX !== 0) ||
+    (config.diagramClosureOffsetY && config.diagramClosureOffsetY !== 0) ||
+    (config.diagramPlotOffsetX && config.diagramPlotOffsetX !== 0) ||
+    (config.diagramPlotOffsetY && config.diagramPlotOffsetY !== 0) ||
+    (config.diagramControlLabelOffsetX && config.diagramControlLabelOffsetX !== 0) ||
+    (config.diagramControlLabelOffsetY && config.diagramControlLabelOffsetY !== 0) ||
+    (config.diagramClosureLabelOffsetX && config.diagramClosureLabelOffsetX !== 0) ||
+    (config.diagramClosureLabelOffsetY && config.diagramClosureLabelOffsetY !== 0) ||
+    (config.diagramCornerLabelOffsets && Object.keys(config.diagramCornerLabelOffsets).length > 0);
 
   // ─────────────────────────────────────────────────────────────────────────────
   // Compute Layout Geometry
@@ -41,6 +206,15 @@ export const CadastralDiagramOfSurvey: React.FC<CadastralDiagramOfSurveyProps> =
       scaleMultiplier: config.diagramScaleMultiplier || 1.0,
       plotOffsetX: config.diagramPlotOffsetX || 0,
       plotOffsetY: config.diagramPlotOffsetY || 0,
+      controlOffsetX: config.diagramControlOffsetX || 0,
+      controlOffsetY: config.diagramControlOffsetY || 0,
+      closureOffsetX: config.diagramClosureOffsetX || 0,
+      closureOffsetY: config.diagramClosureOffsetY || 0,
+      controlLabelOffsetX: config.diagramControlLabelOffsetX || 0,
+      controlLabelOffsetY: config.diagramControlLabelOffsetY || 0,
+      closureLabelOffsetX: config.diagramClosureLabelOffsetX || 0,
+      closureLabelOffsetY: config.diagramClosureLabelOffsetY || 0,
+      cornerLabelOffsets: config.diagramCornerLabelOffsets,
     });
   }, [
     config.controlPoint,
@@ -51,6 +225,15 @@ export const CadastralDiagramOfSurvey: React.FC<CadastralDiagramOfSurveyProps> =
     config.diagramScaleMultiplier,
     config.diagramPlotOffsetX,
     config.diagramPlotOffsetY,
+    config.diagramControlOffsetX,
+    config.diagramControlOffsetY,
+    config.diagramClosureOffsetX,
+    config.diagramClosureOffsetY,
+    config.diagramControlLabelOffsetX,
+    config.diagramControlLabelOffsetY,
+    config.diagramClosureLabelOffsetX,
+    config.diagramClosureLabelOffsetY,
+    config.diagramCornerLabelOffsets,
   ]);
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -139,16 +322,29 @@ export const CadastralDiagramOfSurvey: React.FC<CadastralDiagramOfSurveyProps> =
         className="border-black w-full h-full flex flex-col justify-between box-border relative overflow-hidden"
       >
         {/* Top Header: Title "DIAGRAM OF SURVEY" */}
-        <div className="pt-6 pb-2 text-center select-none flex-shrink-0 z-10">
-          <h2
-            style={{
-              fontSize: `${Math.round(18 * sf)}px`,
-              letterSpacing: '0.12em',
-            }}
-            className="font-serif font-black uppercase text-black"
-          >
-            DIAGRAM OF SURVEY
-          </h2>
+        <div className="pt-6 pb-2 text-center select-none flex-shrink-0 z-10 relative">
+          <div className="flex items-center justify-center gap-2">
+            <h2
+              style={{
+                fontSize: `${Math.round(18 * sf)}px`,
+                letterSpacing: '0.12em',
+              }}
+              className="font-serif font-black uppercase text-black"
+            >
+              DIAGRAM OF SURVEY
+            </h2>
+            {hasCustomOffsets && onUpdateConfig && (
+              <button
+                type="button"
+                onClick={handleResetPositions}
+                title="Reset control point, plot, and label positions to auto-layout"
+                className="absolute right-4 top-5 text-[10px] bg-neutral-100 hover:bg-amber-100 text-neutral-700 hover:text-amber-800 border border-neutral-300 rounded px-2 py-1 flex items-center gap-1 font-sans cursor-pointer transition-colors"
+              >
+                <RotateCcw className="w-3 h-3 text-amber-600" />
+                <span>Reset Positions</span>
+              </button>
+            )}
+          </div>
           {config.locality && (
             <div
               style={{ fontSize: `${Math.round(9 * sf)}px` }}
@@ -157,12 +353,16 @@ export const CadastralDiagramOfSurvey: React.FC<CadastralDiagramOfSurveyProps> =
               {config.locality} • {config.district}
             </div>
           )}
+          <div className="text-[8.5px] text-neutral-400 font-sans tracking-wide pt-0.5">
+            Click &amp; drag Control Station, Closure Station, Plot, or Labels to reposition
+          </div>
         </div>
 
         {/* Central SVG Canvas for Rays, Plot Polygon, and Stations */}
         <div className="relative flex-1 w-full h-full overflow-hidden">
           <svg
-            className="w-full h-full absolute inset-0 pointer-events-none select-none"
+            ref={svgRef}
+            className="w-full h-full absolute inset-0 select-none"
             viewBox={`0 0 ${widthPx} ${heightPx}`}
             preserveAspectRatio="none"
           >
@@ -368,14 +568,28 @@ export const CadastralDiagramOfSurvey: React.FC<CadastralDiagramOfSurveyProps> =
               );
             })}
 
-            {/* 4. Plot Polygon Boundary */}
+            {/* 4. Plot Polygon Boundary (Movable Parcel) */}
             {plotPolygonPath && (
-              <g className="plot-polygon-group">
+              <g
+                className="plot-polygon-group cursor-grab active:cursor-grabbing group/plot"
+                onMouseDown={(e) => handleStartDrag({ type: 'plot' }, e)}
+                onTouchStart={(e) => handleStartDrag({ type: 'plot' }, e)}
+              >
+                <title>Click and drag parcel to reposition</title>
+                {/* Expanded hit-test path for easy grabbing */}
+                <path
+                  d={plotPolygonPath}
+                  fill="transparent"
+                  stroke="transparent"
+                  strokeWidth={Math.max(16, 20 * sf)}
+                  className="pointer-events-auto"
+                />
                 {config.fillParcel && (
                   <path
                     d={plotPolygonPath}
                     fill={config.fillColor || '#fdf2f8'}
                     fillOpacity={config.fillOpacity !== undefined ? config.fillOpacity : 0.4}
+                    className="pointer-events-auto"
                   />
                 )}
                 <path
@@ -385,6 +599,7 @@ export const CadastralDiagramOfSurvey: React.FC<CadastralDiagramOfSurveyProps> =
                   strokeWidth={Math.max(2.8, 3.2 * sf)}
                   strokeLinejoin="round"
                   strokeLinecap="round"
+                  className="pointer-events-auto"
                 />
                 <path
                   d={plotPolygonPath}
@@ -394,13 +609,14 @@ export const CadastralDiagramOfSurvey: React.FC<CadastralDiagramOfSurveyProps> =
                   strokeDasharray="4 2"
                   strokeLinejoin="round"
                   strokeLinecap="round"
+                  className="pointer-events-auto"
                 />
               </g>
             )}
 
-            {/* 5. Plot Corners Beacons & Labels */}
+            {/* 5. Plot Corners Beacons & Draggable Labels */}
             {plotCorners.map((corner, cIdx) => (
-              <g key={`corner_${cIdx}`} className="corner-node">
+              <g key={`corner_${cIdx}`} className="corner-node pointer-events-auto">
                 <circle
                   cx={corner.x}
                   cy={corner.y}
@@ -415,88 +631,191 @@ export const CadastralDiagramOfSurvey: React.FC<CadastralDiagramOfSurveyProps> =
                   r={Math.max(1.0, 1.2 * sf)}
                   fill="#000000"
                 />
-                <text
-                  x={corner.labelX}
-                  y={corner.labelY}
-                  textAnchor={corner.textAnchor}
-                  fill="#000000"
-                  style={{
-                    fontSize: `${Math.round(8.5 * sf)}px`,
-                    fontFamily: 'serif',
-                    fontStyle: 'italic',
-                  }}
-                  className="font-serif select-none"
+                <g
+                  className="cursor-grab active:cursor-grabbing group/clabel pointer-events-auto"
+                  onMouseDown={(e) => handleStartDrag({ type: 'cornerLabel', beaconId: corner.id }, e)}
+                  onTouchStart={(e) => handleStartDrag({ type: 'cornerLabel', beaconId: corner.id }, e)}
                 >
-                  {corner.name}
-                </text>
+                  <title>Click and drag label to reposition</title>
+                  <rect
+                    x={corner.labelX - (corner.textAnchor === 'end' ? 60 * sf : corner.textAnchor === 'middle' ? 30 * sf : 2)}
+                    y={corner.labelY - 10 * sf}
+                    width={64 * sf}
+                    height={14 * sf}
+                    fill="transparent"
+                    className="hover:stroke-amber-400 hover:stroke-[1px] hover:stroke-dashed rx-1"
+                  />
+                  <text
+                    x={corner.labelX}
+                    y={corner.labelY}
+                    textAnchor={corner.textAnchor}
+                    fill="#000000"
+                    style={{
+                      fontSize: `${Math.round(8.5 * sf)}px`,
+                      fontFamily: 'serif',
+                      fontStyle: 'italic',
+                    }}
+                    className="font-serif select-none pointer-events-none"
+                  >
+                    {corner.name}
+                  </text>
+                </g>
               </g>
             ))}
 
-            {/* Control Station Symbol & Label */}
+            {/* Control Station Symbol & Label (Movable: Rays move along with the base without moving the plot!) */}
             {controlPoint && (
-              <g className="control-station-node">
-                <circle
-                  cx={controlPoint.x}
-                  cy={controlPoint.y}
-                  r={Math.max(4.5, 5.2 * sf)}
-                  fill="#ffffff"
-                  stroke="#000000"
-                  strokeWidth={Math.max(1.5, 1.8 * sf)}
-                />
-                <circle
-                  cx={controlPoint.x}
-                  cy={controlPoint.y}
-                  r={Math.max(1.5, 1.8 * sf)}
-                  fill="#000000"
-                />
-                <text
-                  x={controlPoint.labelX}
-                  y={controlPoint.labelY}
-                  textAnchor="start"
-                  fill="#000000"
-                  style={{
-                    fontSize: `${Math.round(9.5 * sf)}px`,
-                    fontFamily: 'serif',
-                    fontWeight: 700,
-                  }}
-                  className="font-serif font-bold uppercase select-none"
+              <g className="control-station-node pointer-events-auto">
+                {/* Draggable Control Station Base Marker */}
+                <g
+                  className="cursor-grab active:cursor-grabbing group/ctrl-marker"
+                  onMouseDown={(e) => handleStartDrag({ type: 'control' }, e)}
+                  onTouchStart={(e) => handleStartDrag({ type: 'control' }, e)}
                 >
-                  {controlPoint.name}
-                </text>
+                  <title>Click and drag Control Station to reposition (rays follow base without moving plot)</title>
+                  {/* Invisible generous hit target */}
+                  <circle
+                    cx={controlPoint.x}
+                    cy={controlPoint.y}
+                    r={Math.max(18, 22 * sf)}
+                    fill="transparent"
+                  />
+                  {/* Hover visual highlight ring */}
+                  <circle
+                    cx={controlPoint.x}
+                    cy={controlPoint.y}
+                    r={Math.max(7.5, 8.5 * sf)}
+                    fill="none"
+                    stroke="#f59e0b"
+                    strokeWidth="1.5"
+                    strokeDasharray="2 2"
+                    className="opacity-0 group-hover/ctrl-marker:opacity-100 transition-opacity"
+                  />
+                  <circle
+                    cx={controlPoint.x}
+                    cy={controlPoint.y}
+                    r={Math.max(4.5, 5.2 * sf)}
+                    fill="#ffffff"
+                    stroke="#000000"
+                    strokeWidth={Math.max(1.5, 1.8 * sf)}
+                    className="group-hover/ctrl-marker:fill-amber-50"
+                  />
+                  <circle
+                    cx={controlPoint.x}
+                    cy={controlPoint.y}
+                    r={Math.max(1.5, 1.8 * sf)}
+                    fill="#000000"
+                  />
+                </g>
+
+                {/* Draggable Control Station Label */}
+                <g
+                  className="cursor-grab active:cursor-grabbing group/ctrl-label"
+                  onMouseDown={(e) => handleStartDrag({ type: 'controlLabel' }, e)}
+                  onTouchStart={(e) => handleStartDrag({ type: 'controlLabel' }, e)}
+                >
+                  <title>Click and drag station label to reposition</title>
+                  <rect
+                    x={controlPoint.labelX - 4}
+                    y={controlPoint.labelY - 12 * sf}
+                    width={80 * sf}
+                    height={16 * sf}
+                    fill="transparent"
+                    className="hover:stroke-amber-400 hover:stroke-[1px] hover:stroke-dashed rx-1"
+                  />
+                  <text
+                    x={controlPoint.labelX}
+                    y={controlPoint.labelY}
+                    textAnchor="start"
+                    fill="#000000"
+                    style={{
+                      fontSize: `${Math.round(9.5 * sf)}px`,
+                      fontFamily: 'serif',
+                      fontWeight: 700,
+                    }}
+                    className="font-serif font-bold uppercase select-none pointer-events-none"
+                  >
+                    {controlPoint.name}
+                  </text>
+                </g>
               </g>
             )}
 
-            {/* Closure Station Symbol & Label */}
+            {/* Closure Station Symbol & Label (Movable) */}
             {closurePoint && (
-              <g className="closure-station-node">
-                <circle
-                  cx={closurePoint.x}
-                  cy={closurePoint.y}
-                  r={Math.max(4.2, 4.8 * sf)}
-                  fill="#ffffff"
-                  stroke="#000000"
-                  strokeWidth={Math.max(1.4, 1.6 * sf)}
-                />
-                <circle
-                  cx={closurePoint.x}
-                  cy={closurePoint.y}
-                  r={Math.max(1.3, 1.5 * sf)}
-                  fill="#000000"
-                />
-                <text
-                  x={closurePoint.labelX}
-                  y={closurePoint.labelY}
-                  textAnchor="start"
-                  fill="#000000"
-                  style={{
-                    fontSize: `${Math.round(9.0 * sf)}px`,
-                    fontFamily: 'serif',
-                    fontWeight: 700,
-                  }}
-                  className="font-serif font-bold uppercase select-none"
+              <g className="closure-station-node pointer-events-auto">
+                {/* Draggable Closure Station Base Marker */}
+                <g
+                  className="cursor-grab active:cursor-grabbing group/close-marker"
+                  onMouseDown={(e) => handleStartDrag({ type: 'closure' }, e)}
+                  onTouchStart={(e) => handleStartDrag({ type: 'closure' }, e)}
                 >
-                  {closurePoint.name}
-                </text>
+                  <title>Click and drag Closure Station to reposition</title>
+                  {/* Invisible generous hit target */}
+                  <circle
+                    cx={closurePoint.x}
+                    cy={closurePoint.y}
+                    r={Math.max(18, 22 * sf)}
+                    fill="transparent"
+                  />
+                  {/* Hover visual highlight ring */}
+                  <circle
+                    cx={closurePoint.x}
+                    cy={closurePoint.y}
+                    r={Math.max(7.0, 8.0 * sf)}
+                    fill="none"
+                    stroke="#f59e0b"
+                    strokeWidth="1.5"
+                    strokeDasharray="2 2"
+                    className="opacity-0 group-hover/close-marker:opacity-100 transition-opacity"
+                  />
+                  <circle
+                    cx={closurePoint.x}
+                    cy={closurePoint.y}
+                    r={Math.max(4.2, 4.8 * sf)}
+                    fill="#ffffff"
+                    stroke="#000000"
+                    strokeWidth={Math.max(1.4, 1.6 * sf)}
+                    className="group-hover/close-marker:fill-amber-50"
+                  />
+                  <circle
+                    cx={closurePoint.x}
+                    cy={closurePoint.y}
+                    r={Math.max(1.3, 1.5 * sf)}
+                    fill="#000000"
+                  />
+                </g>
+
+                {/* Draggable Closure Station Label */}
+                <g
+                  className="cursor-grab active:cursor-grabbing group/close-label"
+                  onMouseDown={(e) => handleStartDrag({ type: 'closureLabel' }, e)}
+                  onTouchStart={(e) => handleStartDrag({ type: 'closureLabel' }, e)}
+                >
+                  <title>Click and drag station label to reposition</title>
+                  <rect
+                    x={closurePoint.labelX - 4}
+                    y={closurePoint.labelY - 12 * sf}
+                    width={80 * sf}
+                    height={16 * sf}
+                    fill="transparent"
+                    className="hover:stroke-amber-400 hover:stroke-[1px] hover:stroke-dashed rx-1"
+                  />
+                  <text
+                    x={closurePoint.labelX}
+                    y={closurePoint.labelY}
+                    textAnchor="start"
+                    fill="#000000"
+                    style={{
+                      fontSize: `${Math.round(9.0 * sf)}px`,
+                      fontFamily: 'serif',
+                      fontWeight: 700,
+                    }}
+                    className="font-serif font-bold uppercase select-none pointer-events-none"
+                  >
+                    {closurePoint.name}
+                  </text>
+                </g>
               </g>
             )}
           </svg>
