@@ -69,14 +69,14 @@ export const Header: React.FC<HeaderProps> = ({
               MapForge
             </h1>
             <span className="px-2 py-0.5 text-[10px] font-extrabold rounded-md bg-amber-500/25 text-amber-300 border border-amber-500/40 font-mono shadow-sm">
-              v3.2.7
+              v3.2.8
             </span>
             <span className="px-1.5 py-0.5 text-[9px] font-bold rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-mono hidden xl:inline-block">
               EPSG:2136
             </span>
             <span
               className="hidden lg:inline-flex items-center gap-1 px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono"
-              title="Auto-Save Active (v3.2.7): All changes are automatically preserved against accidental browser refresh"
+              title="Auto-Save Active (v3.2.8): All changes are automatically preserved against accidental browser refresh"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
               Auto-Save Active
@@ -107,7 +107,7 @@ export const Header: React.FC<HeaderProps> = ({
                   ? 'bg-amber-500 text-slate-950 shadow-sm font-extrabold'
                   : 'text-slate-400 hover:text-amber-400'
               }`}
-              title="Cadastral Plan Studio v3.2.7 CAD Surveying Environment"
+              title="Cadastral Plan Studio v3.2.8 CAD Surveying Environment"
             >
               <DraftingCompass className="w-3 h-3" />
               <span className="hidden sm:inline">Cadastral Studio</span>

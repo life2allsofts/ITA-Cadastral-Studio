@@ -24,6 +24,7 @@ import {
   CadBeacon,
   CadLine,
   CadParcel,
+  CadAnnotation,
   BeaconSymbology,
 } from '../../types/cadSurveyTypes';
 import {
@@ -51,8 +52,12 @@ interface CadLeftPanelProps {
   onDeleteBeacon: (id: string) => void;
   onAddParcelFromBeacons: (name: string, beaconIds: string[]) => void;
   onAddLineManual: (line: CadLine) => void;
+  onUpdateLine?: (line: CadLine) => void;
   onDeleteLine: (id: string) => void;
+  onUpdateParcel?: (parcel: CadParcel) => void;
   onDeleteParcel: (id: string) => void;
+  onUpdateAnnotation?: (annotation: CadAnnotation) => void;
+  onDeleteAnnotation?: (id: string) => void;
   onApplySubdivision: (lots: { lotNumber: number; beacons: { name: string; eastingFt: number; northingFt: number }[]; areaAcres: number }[]) => void;
   onLogTerminal: (type: 'info' | 'cogo' | 'cmd' | 'error' | 'success', message: string, data?: any) => void;
   autoPrefix: string;
@@ -72,8 +77,12 @@ export const CadLeftPanel: React.FC<CadLeftPanelProps> = ({
   onDeleteBeacon,
   onAddParcelFromBeacons,
   onAddLineManual,
+  onUpdateLine,
   onDeleteLine,
+  onUpdateParcel,
   onDeleteParcel,
+  onUpdateAnnotation,
+  onDeleteAnnotation,
   onApplySubdivision,
   onLogTerminal,
   autoPrefix,
@@ -914,22 +923,33 @@ export const CadLeftPanel: React.FC<CadLeftPanelProps> = ({
         {/* TAB 6: PROPERTIES INSPECTOR */}
         {activeTab === 'properties' && (
           <div className="space-y-4">
+            {/* BEACON PROPERTIES */}
             {selectedElementType === 'beacon' && (
               (() => {
                 const b = project.beacons.find((item) => item.id === selectedElementId);
                 if (!b) return <p className="text-slate-400">Select an object on canvas.</p>;
                 return (
-                  <div className="bg-slate-950/60 border border-slate-800 p-3 rounded-2xl space-y-2.5">
-                    <span className="font-extrabold text-amber-400 uppercase tracking-wider text-[10px]">
-                      Beacon Properties
-                    </span>
+                  <div className="bg-slate-950/60 border border-slate-800 p-3.5 rounded-2xl space-y-3">
+                    <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                      <span className="font-extrabold text-amber-400 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                        <CircleDot className="w-3.5 h-3.5 text-amber-400" />
+                        Beacon Properties
+                      </span>
+                      <button
+                        onClick={() => onDeleteBeacon(b.id)}
+                        className="p-1 rounded text-red-400 hover:bg-red-500/10 cursor-pointer"
+                        title="Delete Beacon"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                     <div>
-                      <label className="text-[10px] text-slate-400 block mb-0.5">Name</label>
+                      <label className="text-[10px] text-slate-400 block mb-0.5">Beacon Name / ID</label>
                       <input
                         type="text"
                         value={b.name}
                         onChange={(e) => onUpdateBeacon({ ...b, name: e.target.value })}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-100 font-mono"
+                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-100 font-mono font-bold focus:outline-none focus:border-amber-500"
                       />
                     </div>
                     <div className="grid grid-cols-2 gap-2">
@@ -937,28 +957,274 @@ export const CadLeftPanel: React.FC<CadLeftPanelProps> = ({
                         <label className="text-[10px] text-slate-400 block mb-0.5">Easting (ft)</label>
                         <input
                           type="number"
+                          step="0.01"
                           value={b.eastingFt}
                           onChange={(e) => onUpdateBeacon({ ...b, eastingFt: parseFloat(e.target.value) || 0 })}
-                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-emerald-400 font-mono"
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-emerald-400 font-mono focus:outline-none focus:border-amber-500"
                         />
                       </div>
                       <div>
                         <label className="text-[10px] text-slate-400 block mb-0.5">Northing (ft)</label>
                         <input
                           type="number"
+                          step="0.01"
                           value={b.northingFt}
                           onChange={(e) => onUpdateBeacon({ ...b, northingFt: parseFloat(e.target.value) || 0 })}
-                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-cyan-400 font-mono"
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-cyan-400 font-mono focus:outline-none focus:border-amber-500"
                         />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-[10px] text-slate-400 block mb-0.5">Pillar Symbology</label>
+                      <select
+                        value={b.beaconType}
+                        onChange={(e) => onUpdateBeacon({ ...b, beaconType: e.target.value as BeaconSymbology })}
+                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200"
+                      >
+                        <option value="concrete_pillar">Concrete Pillar (CP)</option>
+                        <option value="control_station">Control Station (SGS)</option>
+                        <option value="iron_pin">Iron Pin / Pipe (IP)</option>
+                        <option value="boundary_tree">Boundary Tree</option>
+                        <option value="tbm">TBM Benchmark</option>
+                      </select>
+                    </div>
+                  </div>
+                );
+              })()
+            )}
+
+            {/* TEXT ANNOTATION PROPERTIES */}
+            {selectedElementType === 'annotation' && (
+              (() => {
+                const ann = (project.annotations || []).find((item) => item.id === selectedElementId);
+                if (!ann) return <p className="text-slate-400">Select an object on canvas.</p>;
+                return (
+                  <div className="bg-slate-950/60 border border-slate-800 p-3.5 rounded-2xl space-y-3">
+                    <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                      <span className="font-extrabold text-purple-400 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                        <span className="text-sm font-serif">A</span>
+                        Text Entity Properties
+                      </span>
+                      {onDeleteAnnotation && (
+                        <button
+                          onClick={() => onDeleteAnnotation(ann.id)}
+                          className="p-1 rounded text-red-400 hover:bg-red-500/10 cursor-pointer"
+                          title="Delete Text Entity"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    <div>
+                      <label className="text-[10px] text-slate-400 block mb-0.5">Text Content</label>
+                      <textarea
+                        rows={3}
+                        value={ann.text}
+                        onChange={(e) => {
+                          if (onUpdateAnnotation) onUpdateAnnotation({ ...ann, text: e.target.value });
+                        }}
+                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-100 font-mono focus:outline-none focus:border-purple-500 leading-snug"
+                        placeholder="Enter text..."
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[10px] text-slate-400 block mb-0.5">Easting (ft)</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={ann.eastingFt}
+                          onChange={(e) => {
+                            if (onUpdateAnnotation) onUpdateAnnotation({ ...ann, eastingFt: parseFloat(e.target.value) || 0 });
+                          }}
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-emerald-400 font-mono focus:outline-none focus:border-purple-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-slate-400 block mb-0.5">Northing (ft)</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={ann.northingFt}
+                          onChange={(e) => {
+                            if (onUpdateAnnotation) onUpdateAnnotation({ ...ann, northingFt: parseFloat(e.target.value) || 0 });
+                          }}
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-cyan-400 font-mono focus:outline-none focus:border-purple-500"
+                        />
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[10px] text-slate-400 block mb-0.5">Font Size (px)</label>
+                        <input
+                          type="number"
+                          min="6"
+                          max="100"
+                          value={ann.fontSizePx || 12}
+                          onChange={(e) => {
+                            if (onUpdateAnnotation) onUpdateAnnotation({ ...ann, fontSizePx: parseInt(e.target.value, 10) || 12 });
+                          }}
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-purple-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-slate-400 block mb-0.5">Rotation (°)</label>
+                        <input
+                          type="number"
+                          value={ann.rotationDeg || 0}
+                          onChange={(e) => {
+                            if (onUpdateAnnotation) onUpdateAnnotation({ ...ann, rotationDeg: parseFloat(e.target.value) || 0 });
+                          }}
+                          className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200 font-mono focus:outline-none focus:border-purple-500"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="text-[10px] text-slate-400 block mb-1">Color Palette</label>
+                      <div className="flex items-center gap-1.5">
+                        {['#ffffff', '#cbd5e1', '#f59e0b', '#38bdf8', '#4ade80', '#ec4899', '#c084fc'].map((c) => (
+                          <button
+                            key={c}
+                            type="button"
+                            onClick={() => {
+                              if (onUpdateAnnotation) onUpdateAnnotation({ ...ann, color: c });
+                            }}
+                            style={{ backgroundColor: c }}
+                            className={`w-5 h-5 rounded-full border ${ann.color === c ? 'border-white ring-2 ring-purple-500' : 'border-slate-700'}`}
+                          />
+                        ))}
                       </div>
                     </div>
                   </div>
                 );
               })()
             )}
+
+            {/* LINE PROPERTIES */}
+            {selectedElementType === 'line' && (
+              (() => {
+                const l = project.lines.find((item) => item.id === selectedElementId);
+                if (!l) return <p className="text-slate-400">Select an object on canvas.</p>;
+                const dx = l.endEasting - l.startEasting;
+                const dy = l.endNorthing - l.startNorthing;
+                const dist = Math.hypot(dx, dy);
+                let az = (Math.atan2(dx, dy) * 180) / Math.PI;
+                if (az < 0) az += 360;
+                const deg = Math.floor(az);
+                const min = Math.floor((az - deg) * 60);
+
+                return (
+                  <div className="bg-slate-950/60 border border-slate-800 p-3.5 rounded-2xl space-y-3">
+                    <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                      <span className="font-extrabold text-cyan-400 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                        <Ruler className="w-3.5 h-3.5 text-cyan-400" />
+                        Line Entity Properties
+                      </span>
+                      <button
+                        onClick={() => onDeleteLine(l.id)}
+                        className="p-1 rounded text-red-400 hover:bg-red-500/10 cursor-pointer"
+                        title="Delete Line"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-[11px] font-mono space-y-1">
+                      <div className="flex justify-between text-slate-300">
+                        <span>Length:</span>
+                        <span className="text-amber-300 font-bold">{dist.toFixed(2)} ft ({(dist * 0.3048).toFixed(2)} m)</span>
+                      </div>
+                      <div className="flex justify-between text-slate-300">
+                        <span>Azimuth:</span>
+                        <span className="text-cyan-300 font-bold">{deg}° {String(min).padStart(2, '0')}'</span>
+                      </div>
+                      {l.layer && (
+                        <div className="flex justify-between text-slate-400 text-[10px]">
+                          <span>Layer:</span>
+                          <span>{l.layer}</span>
+                        </div>
+                      )}
+                    </div>
+                    <div>
+                      <label className="text-[10px] text-slate-400 block mb-0.5">Line Category</label>
+                      <select
+                        value={l.lineType}
+                        onChange={(e) => {
+                          if (onUpdateLine) onUpdateLine({ ...l, lineType: e.target.value as any });
+                        }}
+                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-slate-200"
+                      >
+                        <option value="boundary">Parcel Boundary (shewn with dimensions)</option>
+                        <option value="offset_setback">Road Setback / Right-of-Way</option>
+                        <option value="traverse">Survey Traverse Leg</option>
+                        <option value="tie_line">Tie Line to Control Station</option>
+                        <option value="sheet_border">Sheet Neatline / Border</option>
+                        <option value="drawing">General CAD Line (no badges)</option>
+                      </select>
+                    </div>
+                  </div>
+                );
+              })()
+            )}
+
+            {/* PARCEL PROPERTIES */}
+            {selectedElementType === 'parcel' && (
+              (() => {
+                const p = project.parcels.find((item) => item.id === selectedElementId);
+                if (!p) return <p className="text-slate-400">Select an object on canvas.</p>;
+                return (
+                  <div className="bg-slate-950/60 border border-slate-800 p-3.5 rounded-2xl space-y-3">
+                    <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+                      <span className="font-extrabold text-pink-400 uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                        <Layers className="w-3.5 h-3.5 text-pink-400" />
+                        Parcel Properties
+                      </span>
+                      <button
+                        onClick={() => onDeleteParcel(p.id)}
+                        className="p-1 rounded text-red-400 hover:bg-red-500/10 cursor-pointer"
+                        title="Delete Parcel"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <div>
+                      <label className="text-[10px] text-slate-400 block mb-0.5">Parcel Name</label>
+                      <input
+                        type="text"
+                        value={p.name}
+                        onChange={(e) => {
+                          if (onUpdateParcel) onUpdateParcel({ ...p, name: e.target.value });
+                        }}
+                        className="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-100 font-bold focus:outline-none focus:border-pink-500"
+                      />
+                    </div>
+                    <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-[11px] space-y-1">
+                      <div className="flex justify-between text-slate-300 font-mono">
+                        <span>Acres:</span>
+                        <span className="text-amber-300 font-bold">{p.areaAcres.toFixed(3)} Ac</span>
+                      </div>
+                      <div className="flex justify-between text-slate-300 font-mono">
+                        <span>Hectares:</span>
+                        <span className="text-emerald-300 font-bold">{p.areaHectares.toFixed(3)} Ha</span>
+                      </div>
+                      <div className="flex justify-between text-slate-300 font-mono">
+                        <span>Sq. Feet:</span>
+                        <span className="text-slate-200">{p.areaSqFt.toLocaleString(undefined, { maximumFractionDigits: 1 })} ft²</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()
+            )}
+
             {!selectedElementType && (
-              <div className="p-4 text-center text-slate-500">
-                Click any beacon, boundary line, or parcel on the CAD canvas to inspect and edit its properties.
+              <div className="p-6 text-center text-slate-500 space-y-2">
+                <div className="w-10 h-10 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center mx-auto text-slate-400">
+                  <Sliders className="w-4 h-4" />
+                </div>
+                <p className="text-xs font-semibold text-slate-400">Interactive Object Inspector</p>
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  Click any text entity, beacon, line, or parcel on the CAD canvas to inspect, modify text, and edit coordinates in real-time.
+                </p>
               </div>
             )}
           </div>

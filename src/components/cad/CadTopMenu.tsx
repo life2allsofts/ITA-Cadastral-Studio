@@ -83,6 +83,8 @@ interface CadTopMenuProps {
   onFitExtents?: () => void;
   onLoadSampleData?: () => void;
   onOpenUserGuide?: () => void;
+  showDimensions?: boolean;
+  onToggleDimensions?: () => void;
 }
 
 export const CadTopMenu: React.FC<CadTopMenuProps> = ({
@@ -119,6 +121,8 @@ export const CadTopMenu: React.FC<CadTopMenuProps> = ({
   onStartFourCorner,
   onFitExtents,
   onLoadSampleData,
+  showDimensions = false,
+  onToggleDimensions,
 }) => {
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -178,7 +182,7 @@ export const CadTopMenu: React.FC<CadTopMenuProps> = ({
               title="Click to rename project"
             />
             <span className="px-1.5 py-0.2 text-[9px] font-extrabold rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-mono">
-              v3.2.7
+              v3.2.8
             </span>
           </div>
 
@@ -389,6 +393,18 @@ export const CadTopMenu: React.FC<CadTopMenuProps> = ({
                   <Maximize2 className="w-3.5 h-3.5 text-cyan-400" />
                   <span>Zoom to Fit (All Objects)</span>
                 </button>
+                {onToggleDimensions && (
+                  <button
+                    onClick={() => {
+                      onToggleDimensions();
+                      setOpenDropdown(null);
+                    }}
+                    className="w-full text-left px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800 flex items-center gap-2"
+                  >
+                    <Ruler className="w-3.5 h-3.5 text-cyan-400" />
+                    <span>{showDimensions ? 'Hide Line Dimensions / Bearings' : 'Show Line Dimensions / Bearings'}</span>
+                  </button>
+                )}
                 {onLoadSampleData && (
                   <button
                     onClick={() => {
@@ -575,6 +591,46 @@ export const CadTopMenu: React.FC<CadTopMenuProps> = ({
               <option value="none" className="bg-slate-900 text-white">None (Freehand)</option>
             </select>
           </div>
+
+          {/* Direct Zoom to Fit Extents Button */}
+          {onFitExtents && (
+            <button
+              onClick={onFitExtents}
+              className="px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 flex items-center gap-1.5 font-bold transition-all shadow-sm cursor-pointer"
+              title="Zoom to Fit Extents (Fit all survey beacons, lines, and annotations on canvas)"
+            >
+              <Maximize2 className="w-3.5 h-3.5 text-cyan-400" />
+              <span className="hidden sm:inline">Zoom to Fit</span>
+            </button>
+          )}
+
+          {/* Line Dimensions / Bearings Quick Toggle Button */}
+          {onToggleDimensions && (
+            <button
+              onClick={onToggleDimensions}
+              className={`px-2 py-1 rounded-lg border flex items-center gap-1 font-semibold transition-all text-xs cursor-pointer ${
+                showDimensions
+                  ? 'bg-cyan-500/25 text-cyan-200 border-cyan-400/60 shadow-sm'
+                  : 'bg-slate-800 text-slate-400 hover:text-slate-200 border-slate-700'
+              }`}
+              title={showDimensions ? 'Line Dimensions: ON (Showing bearings & distances on boundary lines. Click to hide)' : 'Line Dimensions: OFF (Clean CAD view without badges. Click to show bearings & distances)'}
+            >
+              <Ruler className="w-3 h-3 text-cyan-400" />
+              <span className="hidden md:inline">{showDimensions ? 'Dims: ON' : 'Dims: OFF'}</span>
+            </button>
+          )}
+
+          {/* Show Sample Data Button */}
+          {onLoadSampleData && (
+            <button
+              onClick={onLoadSampleData}
+              className="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 flex items-center gap-1 font-semibold transition-all text-xs cursor-pointer"
+              title="Load sample Ghana Grid cadastral parcel (New Ningo, Greater Accra)"
+            >
+              <Sparkles className="w-3 h-3 text-amber-400" />
+              <span className="hidden md:inline">Sample Data</span>
+            </button>
+          )}
 
           {/* Left Panel Toggle Button */}
           {onToggleLeftPanel && (

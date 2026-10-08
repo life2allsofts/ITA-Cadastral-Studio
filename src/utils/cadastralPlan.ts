@@ -1685,6 +1685,16 @@ export interface DiagramPointGeometry {
   isClosure?: boolean;
 }
 
+export interface DiagramBoundaryLeg {
+  from: DiagramPointGeometry;
+  to: DiagramPointGeometry;
+  bearingFormatted: string;
+  distanceFormatted: string;
+  midX: number;
+  midY: number;
+  angleDeg: number;
+}
+
 export interface DiagramOfSurveyLayoutResult {
   width: number;
   height: number;
@@ -1703,6 +1713,10 @@ export interface DiagramOfSurveyLayoutResult {
   plotCentroidE?: number;
   plotCentroidN?: number;
   worldToPlotSvg?: (eastingFt: number, northingFt: number) => { x: number; y: number };
+  boundaryLegs?: DiagramBoundaryLeg[];
+  areaAcres?: number;
+  areaHectares?: number;
+  areaSqFt?: number;
 }
 
 /**
@@ -1843,7 +1857,7 @@ export function detectControlAndPlotPoints(
  * matching the true ground bearings while ensuring optimal visual clarity on the sheet.
  */
 export function computeDiagramOfSurveyLayout(params: {
-  controlPoint: SurveyControlPoint;
+  controlPoint?: SurveyControlPoint | null;
   closurePoint?: SurveyControlPoint | null;
   beacons: BeaconEntry[];
   width: number;
@@ -1851,8 +1865,9 @@ export function computeDiagramOfSurveyLayout(params: {
   scaleMultiplier?: number;
   plotOffsetX?: number;
   plotOffsetY?: number;
+  roads?: RoadReservation[];
 }): DiagramOfSurveyLayoutResult {
-  const { controlPoint, closurePoint, beacons, width, height } = params;
+  const { beacons, width, height, roads } = params;
   const scaleMul = Math.max(0.4, Math.min(3.0, params.scaleMultiplier || 1.0));
   const nudgeX = params.plotOffsetX || 0;
   const nudgeY = params.plotOffsetY || 0;
@@ -1871,6 +1886,23 @@ export function computeDiagramOfSurveyLayout(params: {
   const sumN = beacons.reduce((acc, b) => acc + b.northingFt, 0);
   const plotCentroidE = n > 0 ? sumE / n : 0;
   const plotCentroidN = n > 0 ? sumN / n : 0;
+
+  // Auto-establish field control station if none provided
+  const controlPoint: SurveyControlPoint = params.controlPoint || {
+    name: 'SGC.101/26/1',
+    eastingFt: Math.round((plotCentroidE - 950) * 100) / 100,
+    northingFt: Math.round((plotCentroidN - 950) * 100) / 100,
+    role: 'control',
+  };
+
+  const closurePoint: SurveyControlPoint | null = params.closurePoint !== undefined
+    ? params.closurePoint
+    : {
+        name: 'SGC.101/26/2',
+        eastingFt: Math.round((plotCentroidE - 950) * 100) / 100,
+        northingFt: Math.round((plotCentroidN - 1650) * 100) / 100,
+        role: 'closure',
+      };
 
   const dE_plot = plotCentroidE - controlPoint.eastingFt;
   const dN_plot = plotCentroidN - controlPoint.northingFt;
@@ -1933,6 +1965,23 @@ export function computeDiagramOfSurveyLayout(params: {
     relPoints.push({ x: relPlotX + v.dx, y: relPlotY + v.dy });
   });
 
+  // Include Road Reservations in bounding box so they are never clipped
+  if (roads && roads.length > 0 && beacons.length >= 2) {
+    try {
+      const roadGeoms = computeAllRoadGeometries(roads, beacons);
+      roadGeoms.forEach((geom) => {
+        const s1Dx = (geom.offsetLine.extendedStart.eastingFt - plotCentroidE) * plotScale;
+        const s1Dy = -(geom.offsetLine.extendedStart.northingFt - plotCentroidN) * plotScale;
+        const s2Dx = (geom.offsetLine.extendedEnd.eastingFt - plotCentroidE) * plotScale;
+        const s2Dy = -(geom.offsetLine.extendedEnd.northingFt - plotCentroidN) * plotScale;
+        relPoints.push({ x: relPlotX + s1Dx, y: relPlotY + s1Dy });
+        relPoints.push({ x: relPlotX + s2Dx, y: relPlotY + s2Dy });
+      });
+    } catch {
+      // Graceful fallback
+    }
+  }
+
   const marginBuf = 45;
   const minX = Math.min(...relPoints.map((p) => p.x)) - marginBuf;
   const maxX = Math.max(...relPoints.map((p) => p.x)) + marginBuf;
@@ -1948,6 +1997,7 @@ export function computeDiagramOfSurveyLayout(params: {
   const sRelPlotY = relPlotY * fitScale;
   const sRelCloseX = relCloseX * fitScale;
   const sRelCloseY = relCloseY * fitScale;
+
   const sVertices = localPlotVertices.map((v) => ({
     beacon: v.beacon,
     dx: v.dx * fitScale,
@@ -2108,6 +2158,45 @@ export function computeDiagramOfSurveyLayout(params: {
     y: Math.round((plotCenterY - (northingFt - plotCentroidN) * effectivePlotScale) * 100) / 100,
   });
 
+  // Boundary legs with bearings and distances for traditional survey diagram
+  const boundaryLegs: DiagramBoundaryLeg[] = [];
+  const numCorners = plotCorners.length;
+  if (numCorners >= 2) {
+    for (let i = 0; i < numCorners; i++) {
+      const c1 = plotCorners[i];
+      const c2 = plotCorners[(i + 1) % numCorners];
+      const leg = calculateBearingAndDistance(c1.eastingFt, c1.northingFt, c2.eastingFt, c2.northingFt);
+      const midX = (c1.x + c2.x) / 2;
+      const midY = (c1.y + c2.y) / 2;
+      const dx = c2.x - c1.x;
+      const dy = c2.y - c1.y;
+      let angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+      if (angleDeg > 90 || angleDeg < -90) angleDeg += 180;
+      boundaryLegs.push({
+        from: c1,
+        to: c2,
+        bearingFormatted: leg.bearingFormatted,
+        distanceFormatted: `${leg.distanceFt.toFixed(1)}'`,
+        midX,
+        midY,
+        angleDeg,
+      });
+    }
+  }
+
+  // Calculate parcel area
+  let areaSqFt = 0;
+  if (beacons.length >= 3) {
+    for (let i = 0; i < beacons.length; i++) {
+      const cur = beacons[i];
+      const next = beacons[(i + 1) % beacons.length];
+      areaSqFt += (cur.eastingFt * next.northingFt - next.eastingFt * cur.northingFt);
+    }
+    areaSqFt = Math.abs(areaSqFt) / 2;
+  }
+  const areaAcres = Math.round((areaSqFt / 43560) * 1000) / 1000;
+  const areaHectares = Math.round(((areaSqFt * 0.092903) / 10000) * 1000) / 1000;
+
   return {
     width,
     height,
@@ -2126,5 +2215,9 @@ export function computeDiagramOfSurveyLayout(params: {
     plotCentroidE,
     plotCentroidN,
     worldToPlotSvg,
+    boundaryLegs,
+    areaAcres,
+    areaHectares,
+    areaSqFt: Math.round(areaSqFt * 10) / 10,
   };
 }

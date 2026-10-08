@@ -61,7 +61,7 @@ export function autoSaveWork(data: Partial<MapForgeAutoSaveData>, immediate: boo
     try {
       const existing: Partial<MapForgeAutoSaveData> = loadSavedWork() || {};
       const updated: MapForgeAutoSaveData = {
-        version: '3.2.7',
+        version: '3.2.8',
         timestamp: new Date().toISOString(),
         appMode: data.appMode ?? existing.appMode ?? 'gis',
         dataset: data.dataset ?? existing.dataset ?? {

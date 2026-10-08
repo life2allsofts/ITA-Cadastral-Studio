@@ -1,4 +1,4 @@
-import { CadProject, CadBeacon, CadLine, CadParcel, CadAnnotation } from '../types/cadSurveyTypes';
+import { CadProject, CadBeacon, CadLine, CadLineType, CadParcel, CadAnnotation } from '../types/cadSurveyTypes';
 import { calculateBearingAndDistance, calculateParcelArea } from './cadastralPlan';
 import { DwgReader } from '@node-projects/acad-ts';
 
@@ -247,36 +247,97 @@ export function exportProjectToDXF(
  * Parse an uploaded ASCII DXF file into Beacons, Lines, and Annotations.
  * Handles POINT, CIRCLE, LINE, LWPOLYLINE, POLYLINE, TEXT, and MTEXT entities.
  */
+const ACI_COLORS: Record<number, string> = {
+  1: '#ef4444', // Red
+  2: '#eab308', // Yellow
+  3: '#22c55e', // Green
+  4: '#06b6d4', // Cyan
+  5: '#3b82f6', // Blue
+  6: '#d946ef', // Magenta
+  7: '#f8fafc', // White
+  8: '#94a3b8', // Gray
+  9: '#cbd5e1', // Light Gray
+};
+
+export const getDxfColor = (layerName: string, colorCode?: number): string => {
+  if (colorCode && ACI_COLORS[colorCode]) return ACI_COLORS[colorCode];
+  const upper = (layerName || '').toUpperCase();
+  if (upper.includes('ROAD') || upper.includes('STREET')) return '#38bdf8';
+  if (upper.includes('PARCEL') || upper.includes('BOUNDARY')) return '#ec4899';
+  if (upper.includes('BORDER') || upper.includes('FRAME') || upper.includes('NEATLINE')) return '#f59e0b';
+  if (upper.includes('GRID') || upper.includes('TABLE') || upper.includes('SCHEDULE')) return '#64748b';
+  if (upper.includes('TEXT') || upper.includes('LABEL') || upper.includes('NOTE')) return '#e2e8f0';
+  return '#cbd5e1';
+};
+
+const getLineTypeFromLayer = (layerName: string): CadLineType => {
+  const upper = (layerName || '').toUpperCase();
+  if (upper.includes('PARCEL') || upper === 'BOUNDARY' || upper.includes('PROP_LINE')) return 'boundary';
+  if (upper.includes('ROAD') || upper.includes('STREET') || upper.includes('LANE') || upper.includes('WAY')) return 'offset_setback';
+  if (upper.includes('TRAVERSE')) return 'traverse';
+  if (upper.includes('TIE')) return 'tie_line';
+  if (upper.includes('BORDER') || upper.includes('NEATLINE') || upper.includes('FRAME')) return 'sheet_border';
+  if (upper.includes('TABLE') || upper.includes('SCHEDULE') || upper.includes('GRID') || upper.includes('HEADER') || upper.includes('FOOTER')) return 'drawing';
+  return 'drawing';
+};
+
+export const cleanDxfText = (raw: string): string => {
+  if (!raw) return '';
+  return raw
+    .replace(/\\P/gi, '\n') // MTEXT line breaks
+    .replace(/\\A[0-9];?/gi, '') // Alignment
+    .replace(/\\C[0-9]+;?/gi, '') // Color
+    .replace(/\\H[0-9.]+x?;?/gi, '') // Height
+    .replace(/\\W[0-9.]+;?/gi, '') // Width
+    .replace(/\\T[0-9.]+;?/gi, '') // Tracking
+    .replace(/\\Q[-0-9.]+;?/gi, '') // Oblique
+    .replace(/\\f[^;]+;/gi, '') // Font \fArial|b0|i0...;
+    .replace(/\\F[^;]+;/gi, '')
+    .replace(/\\S[^;^]+(\^|#|\/)[^;]*;/gi, '') // Stacking fractions
+    .replace(/[{}]/g, '') // Brackets
+    .replace(/\\~/g, ' ') // Non-breaking space
+    .trim();
+};
+
 export function parseDXFFile(dxfContent: string): {
   beacons: Partial<CadBeacon>[];
   lines: Partial<CadLine>[];
   annotations: Partial<CadAnnotation>[];
 } {
-  const rawLines = dxfContent.split(/\r?\n/).map((l) => l.trim());
+  const rawLines = dxfContent
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
   const beacons: Partial<CadBeacon>[] = [];
   const lines: Partial<CadLine>[] = [];
   const annotations: Partial<CadAnnotation>[] = [];
   const beaconMap = new Map<string, Partial<CadBeacon>>();
 
+  const total = rawLines.length - (rawLines.length % 2);
   let i = 0;
   let beaconCount = 1;
 
-  while (i < rawLines.length) {
-    if (rawLines[i] === '0') {
-      const entityType = rawLines[i + 1];
+  while (i < total) {
+    const code = rawLines[i];
+    const val = rawLines[i + 1];
+
+    if (code === '0') {
+      const entityType = val.toUpperCase();
 
       // 1. POINT entity
       if (entityType === 'POINT') {
         let x = 0, y = 0, z = 0;
         let layer = '0';
+        let colorCode: number | undefined;
         i += 2;
-        while (i < rawLines.length && rawLines[i] !== '0') {
-          const code = rawLines[i];
-          const val = rawLines[i + 1];
-          if (code === '8') layer = val;
-          else if (code === '10') x = parseFloat(val) || 0;
-          else if (code === '20') y = parseFloat(val) || 0;
-          else if (code === '30') z = parseFloat(val) || 0;
+        while (i < total && rawLines[i] !== '0') {
+          const pCode = rawLines[i];
+          const pVal = rawLines[i + 1];
+          if (pCode === '8') layer = pVal;
+          else if (pCode === '62') colorCode = parseInt(pVal, 10);
+          else if (pCode === '10') x = parseFloat(pVal) || 0;
+          else if (pCode === '20') y = parseFloat(pVal) || 0;
+          else if (pCode === '30') z = parseFloat(pVal) || 0;
           i += 2;
         }
         const key = `${Math.round(x * 10)},${Math.round(y * 10)}`;
@@ -287,7 +348,7 @@ export function parseDXFFile(dxfContent: string): {
             eastingFt: x,
             northingFt: y,
             elevationM: z,
-            beaconType: 'concrete_pillar',
+            beaconType: layer.toLowerCase().includes('control') ? 'control_station' : 'concrete_pillar',
           };
           beacons.push(b);
           beaconMap.set(key, b);
@@ -299,15 +360,17 @@ export function parseDXFFile(dxfContent: string): {
       if (entityType === 'CIRCLE') {
         let cx = 0, cy = 0, cz = 0, radius = 0;
         let layer = '0';
+        let colorCode: number | undefined;
         i += 2;
-        while (i < rawLines.length && rawLines[i] !== '0') {
-          const code = rawLines[i];
-          const val = rawLines[i + 1];
-          if (code === '8') layer = val;
-          else if (code === '10') cx = parseFloat(val) || 0;
-          else if (code === '20') cy = parseFloat(val) || 0;
-          else if (code === '30') cz = parseFloat(val) || 0;
-          else if (code === '40') radius = parseFloat(val) || 0;
+        while (i < total && rawLines[i] !== '0') {
+          const pCode = rawLines[i];
+          const pVal = rawLines[i + 1];
+          if (pCode === '8') layer = pVal;
+          else if (pCode === '62') colorCode = parseInt(pVal, 10);
+          else if (pCode === '10') cx = parseFloat(pVal) || 0;
+          else if (pCode === '20') cy = parseFloat(pVal) || 0;
+          else if (pCode === '30') cz = parseFloat(pVal) || 0;
+          else if (pCode === '40') radius = parseFloat(pVal) || 0;
           i += 2;
         }
         const key = `${Math.round(cx * 10)},${Math.round(cy * 10)}`;
@@ -330,15 +393,17 @@ export function parseDXFFile(dxfContent: string): {
       if (entityType === 'LINE') {
         let x1 = 0, y1 = 0, x2 = 0, y2 = 0;
         let layer = '0';
+        let colorCode: number | undefined;
         i += 2;
-        while (i < rawLines.length && rawLines[i] !== '0') {
-          const code = rawLines[i];
-          const val = rawLines[i + 1];
-          if (code === '8') layer = val;
-          else if (code === '10') x1 = parseFloat(val) || 0;
-          else if (code === '20') y1 = parseFloat(val) || 0;
-          else if (code === '11') x2 = parseFloat(val) || 0;
-          else if (code === '21') y2 = parseFloat(val) || 0;
+        while (i < total && rawLines[i] !== '0') {
+          const pCode = rawLines[i];
+          const pVal = rawLines[i + 1];
+          if (pCode === '8') layer = pVal;
+          else if (pCode === '62') colorCode = parseInt(pVal, 10);
+          else if (pCode === '10') x1 = parseFloat(pVal) || 0;
+          else if (pCode === '20') y1 = parseFloat(pVal) || 0;
+          else if (pCode === '11') x2 = parseFloat(pVal) || 0;
+          else if (pCode === '21') y2 = parseFloat(pVal) || 0;
           i += 2;
         }
         const dist = Math.hypot(x2 - x1, y2 - y1);
@@ -349,7 +414,9 @@ export function parseDXFFile(dxfContent: string): {
           endEasting: x2,
           endNorthing: y2,
           distanceFt: Math.round(dist * 100) / 100,
-          lineType: layer === 'ROADS' ? 'offset_setback' : 'boundary',
+          lineType: getLineTypeFromLayer(layer),
+          layer: layer,
+          color: getDxfColor(layer, colorCode),
         });
         continue;
       }
@@ -357,26 +424,31 @@ export function parseDXFFile(dxfContent: string): {
       // 4. LWPOLYLINE entity (Lightweight Polyline)
       if (entityType === 'LWPOLYLINE') {
         let layer = '0';
+        let colorCode: number | undefined;
         let isClosed = false;
         const verts: { x: number; y: number }[] = [];
         let currX: number | null = null;
         i += 2;
-        while (i < rawLines.length && rawLines[i] !== '0') {
-          const code = rawLines[i];
-          const val = rawLines[i + 1];
-          if (code === '8') layer = val;
-          else if (code === '70') {
-            const flag = parseInt(val, 10) || 0;
+        while (i < total && rawLines[i] !== '0') {
+          const pCode = rawLines[i];
+          const pVal = rawLines[i + 1];
+          if (pCode === '8') layer = pVal;
+          else if (pCode === '62') colorCode = parseInt(pVal, 10);
+          else if (pCode === '70') {
+            const flag = parseInt(pVal, 10) || 0;
             if ((flag & 1) === 1) isClosed = true;
-          } else if (code === '10') {
-            currX = parseFloat(val) || 0;
-          } else if (code === '20' && currX !== null) {
-            const currY = parseFloat(val) || 0;
+          } else if (pCode === '10') {
+            currX = parseFloat(pVal) || 0;
+          } else if (pCode === '20' && currX !== null) {
+            const currY = parseFloat(pVal) || 0;
             verts.push({ x: currX, y: currY });
             currX = null;
           }
           i += 2;
         }
+
+        const polyColor = getDxfColor(layer, colorCode);
+        const polyType = getLineTypeFromLayer(layer);
 
         for (let v = 0; v < verts.length - 1; v++) {
           const p1 = verts[v];
@@ -389,7 +461,9 @@ export function parseDXFFile(dxfContent: string): {
             endEasting: p2.x,
             endNorthing: p2.y,
             distanceFt: Math.round(dist * 100) / 100,
-            lineType: layer === 'ROADS' ? 'offset_setback' : 'boundary',
+            lineType: polyType,
+            layer: layer,
+            color: polyColor,
           });
         }
         if (isClosed && verts.length >= 3) {
@@ -403,7 +477,9 @@ export function parseDXFFile(dxfContent: string): {
             endEasting: p2.x,
             endNorthing: p2.y,
             distanceFt: Math.round(dist * 100) / 100,
-            lineType: layer === 'ROADS' ? 'offset_setback' : 'boundary',
+            lineType: polyType,
+            layer: layer,
+            color: polyColor,
           });
         }
         continue;
@@ -412,54 +488,71 @@ export function parseDXFFile(dxfContent: string): {
       // 5. TEXT / MTEXT entities
       if (entityType === 'TEXT' || entityType === 'MTEXT') {
         let x = 0, y = 0, height = 12, rot = 0;
-        let text = '';
+        let alignX = 0, alignY = 0;
+        let hasAlign = false;
+        const textParts: string[] = [];
         let layer = '0';
+        let colorCode: number | undefined;
         i += 2;
-        while (i < rawLines.length && rawLines[i] !== '0') {
-          const code = rawLines[i];
-          const val = rawLines[i + 1];
-          if (code === '8') layer = val;
-          else if (code === '1') text = val;
-          else if (code === '10') x = parseFloat(val) || 0;
-          else if (code === '20') y = parseFloat(val) || 0;
-          else if (code === '40') height = parseFloat(val) || 12;
-          else if (code === '50') rot = parseFloat(val) || 0;
+        while (i < total && rawLines[i] !== '0') {
+          const pCode = rawLines[i];
+          const pVal = rawLines[i + 1];
+          if (pCode === '8') layer = pVal;
+          else if (pCode === '62') colorCode = parseInt(pVal, 10);
+          else if (pCode === '1' || pCode === '3') textParts.push(pVal);
+          else if (pCode === '10') x = parseFloat(pVal) || 0;
+          else if (pCode === '20') y = parseFloat(pVal) || 0;
+          else if (pCode === '11') { alignX = parseFloat(pVal) || 0; hasAlign = true; }
+          else if (pCode === '21') { alignY = parseFloat(pVal) || 0; hasAlign = true; }
+          else if (pCode === '40') height = parseFloat(pVal) || 12;
+          else if (pCode === '50') rot = parseFloat(pVal) || 0;
           i += 2;
         }
-        if (text) {
-          const cleanText = text.replace(/\\P/g, ' ').replace(/\\[a-zA-Z0-9]+;?/g, '').trim();
-          annotations.push({
-            id: `dxf_txt_${annotations.length + 1}`,
-            text: cleanText,
-            eastingFt: x,
-            northingFt: y,
-            fontSizePx: Math.max(9, Math.round(height)),
-            rotationDeg: rot,
-          });
+
+        const fullRawText = textParts.join('');
+        if (fullRawText) {
+          const cleanText = cleanDxfText(fullRawText);
+          if (cleanText) {
+            // In DXF TEXT, if alignment point exists and is non-zero, it indicates actual text baseline/anchor
+            const finalX = hasAlign && (alignX !== 0 || alignY !== 0) ? alignX : x;
+            const finalY = hasAlign && (alignX !== 0 || alignY !== 0) ? alignY : y;
+            annotations.push({
+              id: `dxf_txt_${annotations.length + 1}`,
+              text: cleanText,
+              eastingFt: finalX,
+              northingFt: finalY,
+              fontSizePx: Math.max(9, Math.round(height)),
+              rotationDeg: rot,
+              layer: layer,
+              color: getDxfColor(layer, colorCode),
+            });
+          }
         }
         continue;
       }
     }
-    i++;
+    i += 2;
   }
 
-  // Match beacon labels with nearby beacons
-  annotations.forEach((ann) => {
-    let closestBeacon: Partial<CadBeacon> | null = null;
-    let minDist = 45; // ft search radius
-    for (const b of beacons) {
-      if (b.eastingFt !== undefined && b.northingFt !== undefined) {
-        const d = Math.hypot(b.eastingFt - ann.eastingFt!, b.northingFt - ann.northingFt!);
-        if (d < minDist) {
-          minDist = d;
-          closestBeacon = b;
+  // Match beacon labels with nearby beacons if explicit beacons were parsed
+  if (beacons.length > 0) {
+    annotations.forEach((ann) => {
+      let closestBeacon: Partial<CadBeacon> | null = null;
+      let minDist = 35; // ft search radius
+      for (const b of beacons) {
+        if (b.eastingFt !== undefined && b.northingFt !== undefined) {
+          const d = Math.hypot(b.eastingFt - ann.eastingFt!, b.northingFt - ann.northingFt!);
+          if (d < minDist) {
+            minDist = d;
+            closestBeacon = b;
+          }
         }
       }
-    }
-    if (closestBeacon && ann.text && !ann.text.includes('\n') && ann.text.length < 30) {
-      closestBeacon.name = ann.text;
-    }
-  });
+      if (closestBeacon && ann.text && !ann.text.includes('\n') && ann.text.length < 25) {
+        closestBeacon.name = ann.text;
+      }
+    });
+  }
 
   return { beacons, lines, annotations };
 }
@@ -503,7 +596,8 @@ export function parseDWGFile(buffer: ArrayBuffer): {
             endEasting: x2,
             endNorthing: y2,
             distanceFt: Math.round(dist * 100) / 100,
-            lineType: layer === 'ROADS' ? 'offset_setback' : 'boundary',
+            lineType: getLineTypeFromLayer(layer),
+            layer: layer,
           });
         }
       } else if (typeName === 'Circle' || (entity as any).center) {
@@ -548,6 +642,7 @@ export function parseDWGFile(buffer: ArrayBuffer): {
             eastingFt: ip.x || 0,
             northingFt: ip.y || 0,
             fontSizePx: (entity as any).height || 12,
+            layer: layer,
           });
         }
       } else if (typeName === 'LwPolyline' || (entity as any).vertexes || (entity as any).vertices) {
@@ -567,7 +662,8 @@ export function parseDWGFile(buffer: ArrayBuffer): {
             endEasting: x2,
             endNorthing: y2,
             distanceFt: Math.round(dist * 100) / 100,
-            lineType: 'boundary',
+            lineType: getLineTypeFromLayer(layer),
+            layer: layer,
           });
         }
         if ((entity as any).isClosed && verts.length >= 3) {
@@ -584,7 +680,8 @@ export function parseDWGFile(buffer: ArrayBuffer): {
             endEasting: x2,
             endNorthing: y2,
             distanceFt: Math.round(Math.hypot(x2 - x1, y2 - y1) * 100) / 100,
-            lineType: 'boundary',
+            lineType: getLineTypeFromLayer(layer),
+            layer: layer,
           });
         }
       }

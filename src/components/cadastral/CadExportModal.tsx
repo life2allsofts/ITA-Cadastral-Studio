@@ -227,7 +227,7 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
                   AutoCAD Export Studio (DWG / DXF)
                 </h3>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                  v3.2.6
+                  v3.2.8
                 </span>
               </div>
               <p className="text-xs text-slate-400">
@@ -290,11 +290,11 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
             </button>
           </div>
 
-          {/* v3.2.6 Control Points Notice Card */}
+          {/* v3.2.8 Control Points Notice Card */}
           <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-start gap-3">
             <Sparkles className="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" />
             <div className="text-xs text-amber-200/90 leading-relaxed">
-              <span className="font-bold text-amber-300">Clean Zoom-to-Fit Protection (v3.2.6): </span>
+              <span className="font-bold text-amber-300">Clean Zoom-to-Fit Protection (v3.2.8): </span>
               In surveying, control points (SGS pillars, town datums) are often thousands of feet away from the site.
               {controlInfo && controlInfo.isFar && (
                 <span className="text-amber-100 font-semibold"> (Station {controlInfo.stationName} is ~{controlInfo.distFt.toLocaleString()} ft away). </span>

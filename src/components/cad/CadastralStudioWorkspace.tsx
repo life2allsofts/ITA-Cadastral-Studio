@@ -4,12 +4,12 @@ import {
   CadBeacon,
   CadLine,
   CadParcel,
+  CadAnnotation,
   CadLayoutSheet,
   CadToolType,
   SnapMode,
   TerminalLogEntry,
   PaperSize,
-  CadAnnotation,
 } from '../../types/cadSurveyTypes';
 import { CadTopMenu } from './CadTopMenu';
 import { CadCanvas } from './CadCanvas';
@@ -37,6 +37,7 @@ import {
   extendLineToBoundary,
 } from '../../utils/cadEditingTools';
 import { MapPoint, MapLine } from '../../types';
+import { Type, Trash2, Edit3, X, Sliders } from 'lucide-react';
 
 interface CadastralStudioWorkspaceProps {
   initialPoints?: MapPoint[];
@@ -74,12 +75,6 @@ const DEFAULT_SHEET: CadLayoutSheet = {
   showGridTicks: true,
   showSignatureBlock: true,
 };
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Small numeric helper — guards against NaN/Infinity/undefined from parse
-// ─────────────────────────────────────────────────────────────────────────────
-const isFiniteNum = (v: unknown): v is number =>
-  typeof v === 'number' && Number.isFinite(v);
 
 export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> = ({
   initialPoints = [],
@@ -153,6 +148,13 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
   const [history, setHistory] = useState<CadProject[]>([]);
   const [future, setFuture] = useState<CadProject[]>([]);
 
+  // Selection & Editing states
+  const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
+  const [selectedElementType, setSelectedElementType] = useState<
+    'beacon' | 'line' | 'parcel' | 'annotation' | 'sheet' | null
+  >(null);
+  const [editingAnnotationId, setEditingAnnotationId] = useState<string | null>(null);
+
   const pushStateToHistory = (newProj: CadProject) => {
     setHistory((prev) => [...prev.slice(-30), project]);
     setFuture([]);
@@ -177,11 +179,76 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     addLog('info', 'Redo completed.');
   };
 
-  // Global Keyboard Shortcuts for Cadastral CAD Studio
+  const handleUpdateAnnotation = (updated: CadAnnotation) => {
+    setProject((prev) => ({
+      ...prev,
+      annotations: (prev.annotations || []).map((a) => (a.id === updated.id ? updated : a)),
+    }));
+  };
+
+  const handleUpdateAnnotationPos = (id: string, eastingFt: number, northingFt: number) => {
+    setProject((prev) => ({
+      ...prev,
+      annotations: (prev.annotations || []).map((a) => (a.id === id ? { ...a, eastingFt, northingFt } : a)),
+    }));
+  };
+
+  const handleDeleteAnnotation = (id: string) => {
+    pushStateToHistory({
+      ...project,
+      annotations: (project.annotations || []).filter((a) => a.id !== id),
+    });
+    if (selectedElementId === id) {
+      setSelectedElementId(null);
+      setSelectedElementType(null);
+    }
+    if (editingAnnotationId === id) {
+      setEditingAnnotationId(null);
+    }
+    addLog('info', 'Deleted text entity.');
+  };
+
+  const handleDeleteLine = (id: string) => {
+    pushStateToHistory({
+      ...project,
+      lines: project.lines.filter((l) => l.id !== id),
+    });
+    if (selectedElementId === id) {
+      setSelectedElementId(null);
+      setSelectedElementType(null);
+    }
+    addLog('info', 'Deleted line entity.');
+  };
+
+  const handleDeleteBeacon = (id: string) => {
+    pushStateToHistory({
+      ...project,
+      beacons: project.beacons.filter((b) => b.id !== id),
+    });
+    if (selectedElementId === id) {
+      setSelectedElementId(null);
+      setSelectedElementType(null);
+    }
+    addLog('info', 'Deleted survey beacon.');
+  };
+
+  const handleDeleteParcel = (id: string) => {
+    pushStateToHistory({
+      ...project,
+      parcels: project.parcels.filter((p) => p.id !== id),
+    });
+    if (selectedElementId === id) {
+      setSelectedElementId(null);
+      setSelectedElementType(null);
+    }
+    addLog('info', 'Deleted parcel polygon.');
+  };
+
+  // Global Keyboard Shortcuts for Cadastral CAD Studio (Ctrl+Z / Cmd+Z, Delete/Backspace, Esc)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
         return;
       }
 
@@ -194,13 +261,30 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
       ) {
         e.preventDefault();
         handleRedo();
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        if (selectedElementId && selectedElementType) {
+          e.preventDefault();
+          if (selectedElementType === 'annotation') {
+            handleDeleteAnnotation(selectedElementId);
+          } else if (selectedElementType === 'line') {
+            handleDeleteLine(selectedElementId);
+          } else if (selectedElementType === 'beacon') {
+            handleDeleteBeacon(selectedElementId);
+          } else if (selectedElementType === 'parcel') {
+            handleDeleteParcel(selectedElementId);
+          }
+        }
+      } else if (e.key === 'Escape') {
+        setSelectedElementId(null);
+        setSelectedElementType(null);
+        setEditingAnnotationId(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [history, future, project]);
+  }, [history, future, project, selectedElementId, selectedElementType]);
 
-  // UI Interactive States
+  // UI Interactive States (hidden by default for maximum workspace canvas)
   const [activeTool, setActiveTool] = useState<CadToolType>('select');
   const [snapMode, setSnapMode] = useState<SnapMode>('all');
   const [activeSideTab, setActiveSideTab] = useState<
@@ -210,19 +294,10 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
   const [isRightScheduleOpen, setIsRightScheduleOpen] = useState(false);
   const [isTerminalOpen, setIsTerminalOpen] = useState(false);
 
-  // Selection state
-  const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
-  const [selectedElementType, setSelectedElementType] = useState<
-    'beacon' | 'line' | 'parcel' | 'annotation' | 'sheet' | null
-  >(null);
-
   // Canvas zoom & pan
-  const [zoom, setZoom] = useState(1.0);
+  const [zoom, setZoom] = useState(1.2);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
   const [cursorPos, setCursorPos] = useState<{ eastingFt: number; northingFt: number } | null>(null);
-
-  // Canvas viewport size — reported by CadCanvas via onViewportChange.
-  const [viewportSize, setViewportSize] = useState<{ width: number; height: number } | null>(null);
 
   // Right-Click Context Menu state
   const [contextMenu, setContextMenu] = useState<ContextMenuState>({
@@ -234,25 +309,22 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     targetType: 'canvas',
   });
 
+  // Canvas display toggles
+  const [showDimensions, setShowDimensions] = useState(false);
+
   // Terminal logs
   const [terminalLogs, setTerminalLogs] = useState<TerminalLogEntry[]>([
     {
       id: '1',
       timestamp: new Date().toLocaleTimeString(),
       type: 'info',
-      message: 'Cadastral Plan Studio v3.2.6 CAD Surveying Environment Initialized (EPSG:2136 Ghana Grid).',
+      message: 'Cadastral Plan Studio v3.2.8 CAD Surveying Environment Initialized (EPSG:2136 Ghana Grid).',
     },
     {
       id: '2',
       timestamp: new Date().toLocaleTimeString(),
       type: 'cogo',
       message: `Loaded ${project.beacons.length} survey beacons. Parcel area: ${initialArea.acres} Acres (${initialArea.hectares} Ha).`,
-    },
-    {
-      id: '3',
-      timestamp: new Date().toLocaleTimeString(),
-      type: 'info',
-      message: 'Canvas anchored at origin (E 0.00, N 0.00). Import a CSV or DXF to populate points across the Ghana Grid (EPSG:2136).',
     },
   ]);
 
@@ -283,7 +355,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
       name,
       eastingFt,
       northingFt,
-      elevationM: 0,
+      elevationM: 85.0,
       beaconType: 'concrete_pillar',
     };
 
@@ -373,7 +445,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     addLog('cogo', `Connected line: ${b1.name} → ${b2.name} (Length: ${distanceFt.toFixed(2)} ft, Bearing: ${bearingFormatted})`);
   };
 
-  // ─────────────── CAD EDITING ACTIONS ───────────────
+  // CAD EDITING ACTIONS: MOVE, COPY, ROTATE, TRIM, EXTEND, OFFSET, SPLIT, JOIN
   const handleMoveElements = (
     deltaE: number,
     deltaN: number,
@@ -391,6 +463,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
       ? explicitParcelIds
       : selectedElementType === 'parcel' && selectedElementId ? [selectedElementId] : [];
 
+    // If nothing specifically selected, move all beacons & parcels
     const effectiveBIds = selectedBIds.length > 0 ? selectedBIds : project.beacons.map((b) => b.id);
     const effectiveLIds = selectedLIds.length > 0 ? selectedLIds : project.lines.map((l) => l.id);
     const effectivePIds = selectedPIds.length > 0 ? selectedPIds : project.parcels.map((p) => p.id);
@@ -613,9 +686,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     addLog('success', `Exported standard AutoCAD DXF file: ${link.download}`);
   };
 
-  // ───────────────────────────────────────────────────────────────────────────
   // Zoom to fit all beacons, lines, and annotations on canvas
-  // ───────────────────────────────────────────────────────────────────────────
   const handleFitExtents = (
     beaconsToFit = project.beacons,
     linesToFit = project.lines,
@@ -625,33 +696,31 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     const allN: number[] = [];
 
     beaconsToFit.forEach((b) => {
-      if (isFiniteNum(b.eastingFt)) allE.push(b.eastingFt);
-      if (isFiniteNum(b.northingFt)) allN.push(b.northingFt);
+      if (typeof b.eastingFt === 'number' && !isNaN(b.eastingFt)) allE.push(b.eastingFt);
+      if (typeof b.northingFt === 'number' && !isNaN(b.northingFt)) allN.push(b.northingFt);
     });
 
     linesToFit.forEach((l) => {
-      if (isFiniteNum(l.startEasting)) allE.push(l.startEasting);
-      if (isFiniteNum(l.startNorthing)) allN.push(l.startNorthing);
-      if (isFiniteNum(l.endEasting)) allE.push(l.endEasting);
-      if (isFiniteNum(l.endNorthing)) allN.push(l.endNorthing);
+      if (typeof l.startEasting === 'number' && !isNaN(l.startEasting)) allE.push(l.startEasting);
+      if (typeof l.startNorthing === 'number' && !isNaN(l.startNorthing)) allN.push(l.startNorthing);
+      if (typeof l.endEasting === 'number' && !isNaN(l.endEasting)) allE.push(l.endEasting);
+      if (typeof l.endNorthing === 'number' && !isNaN(l.endNorthing)) allN.push(l.endNorthing);
     });
 
     annotationsToFit?.forEach((a) => {
-      if (isFiniteNum(a.eastingFt)) allE.push(a.eastingFt);
-      if (isFiniteNum(a.northingFt)) allN.push(a.northingFt);
+      if (typeof a.eastingFt === 'number' && !isNaN(a.eastingFt)) allE.push(a.eastingFt);
+      if (typeof a.northingFt === 'number' && !isNaN(a.northingFt)) allN.push(a.northingFt);
     });
 
-    // Empty state: anchor at origin (0, 0, 0)
     if (allE.length === 0 || allN.length === 0) {
       setZoom(1.0);
       setPanOffset({ x: 0, y: 0 });
-      setProject((p) => ({
-        ...p,
-        sheets: p.sheets.map((s) =>
-          s.id === p.activeSheetId ? { ...s, centerEasting: 0, centerNorthing: 0 } : s
-        ),
-      }));
-      addLog('info', 'Canvas anchored at origin (E 0.00, N 0.00).');
+      if (activeSheet) {
+        setProject((p) => ({
+          ...p,
+          sheets: p.sheets.map((s) => (s.id === p.activeSheetId ? { ...s, centerEasting: 0, centerNorthing: 0 } : s)),
+        }));
+      }
       return;
     }
 
@@ -663,46 +732,26 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     const centerE = Math.round(((minE + maxE) / 2) * 100) / 100;
     const centerN = Math.round(((minN + maxN) / 2) * 100) / 100;
 
-    const spanE = Math.max(1, maxE - minE);
-    const spanN = Math.max(1, maxN - minN);
+    const spanE = Math.max(80, maxE - minE);
+    const spanN = Math.max(80, maxN - minN);
 
-    const viewW = viewportSize?.width ?? (window.innerWidth > 900 ? window.innerWidth - 380 : 750);
-    const viewH = viewportSize?.height ?? (window.innerHeight > 600 ? window.innerHeight - 160 : 550);
+    const viewW = window.innerWidth > 900 ? window.innerWidth - 380 : 750;
+    const viewH = window.innerHeight > 600 ? window.innerHeight - 160 : 550;
 
     const scaleX = (viewW * 0.78) / spanE;
     const scaleY = (viewH * 0.78) / spanN;
-
-    // Wide clamp: fits a single pillar or the whole country in the same code path
-    const targetZoom = Math.min(Math.max(Math.min(scaleX, scaleY), 1e-6), 5.0);
+    const targetZoom = Math.min(Math.max(Math.min(scaleX, scaleY), 0.00001), 25.0);
 
     setZoom(targetZoom);
     setPanOffset({ x: 0, y: 0 });
 
     setProject((prev) => ({
       ...prev,
-      sheets: prev.sheets.map((s) =>
-        s.id === prev.activeSheetId ? { ...s, centerEasting: centerE, centerNorthing: centerN } : s
-      ),
+      sheets: prev.sheets.map((s) => (s.id === prev.activeSheetId ? { ...s, centerEasting: centerE, centerNorthing: centerN } : s)),
     }));
 
-    addLog(
-      'info',
-      `Zoom to Fit Extents: Center (E: ${centerE.toLocaleString()}, N: ${centerN.toLocaleString()}), ` +
-        `Span (${Math.round(spanE).toLocaleString()}' × ${Math.round(spanN).toLocaleString()}'), Zoom ${targetZoom.toFixed(4)} px/ft`
-    );
+    addLog('info', `Zoom to Fit Extents: Center (E: ${centerE.toLocaleString()}, N: ${centerN.toLocaleString()}), Span (${Math.round(spanE).toLocaleString()}' × ${Math.round(spanN).toLocaleString()}')`);
   };
-
-  // On mount: anchor the canvas at the origin so a fresh sheet reads (0, 0, 0).
-  useEffect(() => {
-    if (
-      project.beacons.length === 0 &&
-      project.lines.length === 0 &&
-      (project.annotations?.length ?? 0) === 0
-    ) {
-      handleFitExtents([], [], []);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // Sample Survey Data loader
   const loadSampleData = () => {
@@ -760,9 +809,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     addLog('info', 'Loaded sample Ghana Grid cadastral parcel (New Ningo, Greater Accra).');
   };
 
-  // ───────────────────────────────────────────────────────────────────────────
-  // CSV Import handler  (format: northing, easting, beaconName)
-  // ───────────────────────────────────────────────────────────────────────────
+  // CSV Import handler
   const handleCSVFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -775,37 +822,19 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
         return;
       }
 
-      let rows: ReturnType<typeof inspectRawCsvRows> = [];
-      try {
-        rows = inspectRawCsvRows(content);
-      } catch (err: any) {
-        addLog('error', `CSV parse error: ${err?.message || err}`);
-        return;
-      }
-
-      // Defensive filter — drop any row whose coordinates are not finite numbers
-      const validRows = rows.filter(
-        (r) => isFiniteNum(r.easting) && isFiniteNum(r.northing)
-      );
-
-      if (validRows.length === 0) {
+      const rows = inspectRawCsvRows(content);
+      if (rows.length === 0) {
         addLog('error', 'No valid survey coordinates found in CSV file.');
         return;
       }
-      if (validRows.length < rows.length) {
-        addLog(
-          'warn',
-          `Skipped ${rows.length - validRows.length} CSV row(s) with missing/invalid coordinates.`
-        );
-      }
 
-      const importedBeacons: CadBeacon[] = validRows.map((r, idx) => ({
+      const importedBeacons: CadBeacon[] = rows.map((r, idx) => ({
         id: `csv_b_${Date.now()}_${idx + 1}`,
         name: r.beaconName || `P${idx + 1}`,
         eastingFt: r.easting,
         northingFt: r.northing,
         elevationM: 0,
-        beaconType: idx === 0 && (r as any).isLikelyControl ? 'control_station' : 'concrete_pillar',
+        beaconType: idx === 0 && r.isLikelyControl ? 'control_station' : 'concrete_pillar',
         lat: r.lat,
         lon: r.lon,
       }));
@@ -827,7 +856,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
         });
       }
 
-      // Close polygon loop if >= 3 beacons and build parcel
+      // Close polygon loop if >= 3 beacons
       let newParcels: CadParcel[] = [];
       if (importedBeacons.length >= 3) {
         const bLast = importedBeacons[importedBeacons.length - 1];
@@ -869,7 +898,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
       };
 
       pushStateToHistory(updatedProj);
-      handleFitExtents(importedBeacons, importedLines, []);
+      handleFitExtents(importedBeacons, importedLines);
 
       addLog(
         'success',
@@ -880,102 +909,57 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     e.target.value = '';
   };
 
-  // ───────────────────────────────────────────────────────────────────────────
   // Helper to ingest parsed CAD entities from DXF or DWG
-  //
-  // Key behaviours required for a clean render:
-  //   1. Filter out entities with non-finite coordinates (else they land at 0,0
-  //      and "scatter" the drawing from the real Ghana Grid locations).
-  //   2. Use a union of all valid eastings/northings to derive a single fit
-  //      extent — beacons AND lines AND annotations participate.
-  //   3. Pass that union to handleFitExtents so the sheet centre AND zoom are
-  //      both updated. This is what realigns grid lines, grid labels and the
-  //      sheet frame with the imported geometry.
-  // ───────────────────────────────────────────────────────────────────────────
   const processParsedCad = (
     parsed: { beacons: Partial<CadBeacon>[]; lines: Partial<CadLine>[]; annotations: Partial<CadAnnotation>[] },
     fileName: string
   ) => {
-    // --- Filter + normalise beacons ---
-    const rawBeacons = parsed.beacons || [];
-    const importedBeacons: CadBeacon[] = [];
-    let skippedBeacons = 0;
-    rawBeacons.forEach((b, idx) => {
-      if (!isFiniteNum(b.eastingFt) || !isFiniteNum(b.northingFt)) {
-        skippedBeacons++;
-        return;
-      }
-      importedBeacons.push({
-        id: b.id || `cad_b_${Date.now()}_${idx}`,
-        name: b.name || `P${idx + 1}`,
-        eastingFt: b.eastingFt,
-        northingFt: b.northingFt,
-        elevationM: isFiniteNum(b.elevationM) ? b.elevationM : 0,
-        beaconType: 'concrete_pillar',
-      });
-    });
+    const importedBeacons: CadBeacon[] = (parsed.beacons || []).map((b, idx) => ({
+      id: b.id || `cad_b_${Date.now()}_${idx}`,
+      name: b.name || `P${idx + 1}`,
+      eastingFt: b.eastingFt || 0,
+      northingFt: b.northingFt || 0,
+      elevationM: b.elevationM || 0,
+      beaconType: 'concrete_pillar',
+    }));
 
-    // --- Filter + normalise lines ---
-    const rawLines = parsed.lines || [];
-    const importedLines: CadLine[] = [];
-    let skippedLines = 0;
-    rawLines.forEach((l, idx) => {
-      const se = l.startEasting, sn = l.startNorthing;
-      const ee = l.endEasting, en = l.endNorthing;
-      if (
-        !isFiniteNum(se) || !isFiniteNum(sn) ||
-        !isFiniteNum(ee) || !isFiniteNum(en)
-      ) {
-        skippedLines++;
-        return;
-      }
-      // Skip zero-length lines (they never render and can throw off fit)
-      const dist = Math.hypot(ee - se, en - sn);
-      if (dist < 0.001) {
-        skippedLines++;
-        return;
-      }
-      importedLines.push({
-        id: l.id || `cad_l_${Date.now()}_${idx}`,
-        startEasting: se,
-        startNorthing: sn,
-        endEasting: ee,
-        endNorthing: en,
-        distanceFt: isFiniteNum(l.distanceFt) ? l.distanceFt : Math.round(dist * 100) / 100,
-        lineType: l.lineType || 'boundary',
-      });
-    });
+    const importedLines: CadLine[] = (parsed.lines || []).map((l, idx) => ({
+      id: l.id || `cad_l_${Date.now()}_${idx}`,
+      startEasting: l.startEasting || 0,
+      startNorthing: l.startNorthing || 0,
+      endEasting: l.endEasting || 0,
+      endNorthing: l.endNorthing || 0,
+      distanceFt:
+        l.distanceFt ||
+        Math.round(
+          Math.hypot(
+            (l.endEasting || 0) - (l.startEasting || 0),
+            (l.endNorthing || 0) - (l.startNorthing || 0)
+          ) * 100
+        ) / 100,
+      lineType: l.lineType || 'drawing',
+      layer: l.layer || '0',
+      color: l.color,
+      strokeWidth: l.strokeWidth,
+    }));
 
-    // --- Filter + normalise annotations ---
-    const rawAnns = parsed.annotations || [];
-    const importedAnnotations: CadAnnotation[] = [];
-    rawAnns.forEach((a, idx) => {
-      if (!isFiniteNum(a.eastingFt) || !isFiniteNum(a.northingFt)) return;
-      importedAnnotations.push({
-        id: a.id || `cad_ann_${Date.now()}_${idx}`,
-        text: a.text || '',
-        eastingFt: a.eastingFt,
-        northingFt: a.northingFt,
-        fontSizePx: isFiniteNum(a.fontSizePx) ? a.fontSizePx : 12,
-        rotationDeg: isFiniteNum(a.rotationDeg) ? a.rotationDeg : 0,
-      });
-    });
+    const importedAnnotations: CadAnnotation[] = (parsed.annotations || []).map((a, idx) => ({
+      id: a.id || `cad_ann_${Date.now()}_${idx}`,
+      text: a.text || '',
+      eastingFt: a.eastingFt || 0,
+      northingFt: a.northingFt || 0,
+      fontSizePx: a.fontSizePx || 12,
+      rotationDeg: a.rotationDeg || 0,
+      layer: a.layer || 'TEXT',
+      color: a.color || '#e2e8f0',
+    }));
 
-    if (
-      importedBeacons.length === 0 &&
-      importedLines.length === 0 &&
-      importedAnnotations.length === 0
-    ) {
-      addLog(
-        'warn',
-        `DXF/DWG file "${fileName}" contained no drawable entities with valid coordinates.`
-      );
-      return;
-    }
-
-    // --- Build parcel from beacons when ≥3 corners ---
     let newParcels: CadParcel[] = [];
-    if (importedBeacons.length >= 3) {
+    if (
+      importedBeacons.length >= 3 &&
+      importedBeacons.length <= 40 &&
+      (importedLines.length === 0 || importedLines.some((l) => l.lineType === 'boundary'))
+    ) {
       const area = calculateParcelArea(importedBeacons);
       newParcels = [
         {
@@ -993,9 +977,9 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
       ];
     }
 
-    // --- Replace geometry (do NOT merge with old origin-anchored data) ---
     const updatedProj: CadProject = {
       ...project,
+      name: fileName.replace(/\.[^/.]+$/, '').toUpperCase() || project.name,
       beacons: importedBeacons,
       lines: importedLines,
       annotations: importedAnnotations,
@@ -1004,23 +988,15 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     };
 
     pushStateToHistory(updatedProj);
-
-    // --- Crucial: recentre sheet + fit zoom so grid lines, grid labels and
-    //     the sheet frame all realign with the imported Ghana Grid extent. ---
     handleFitExtents(
-      updatedProj.beacons,
-      updatedProj.lines,
-      updatedProj.annotations
+      importedBeacons,
+      importedLines,
+      importedAnnotations
     );
-
-    const skippedNote =
-      skippedBeacons + skippedLines > 0
-        ? ` (skipped ${skippedBeacons} malformed point(s), ${skippedLines} malformed line(s))`
-        : '';
 
     addLog(
       'success',
-      `Loaded CAD File (${fileName}): ${importedBeacons.length} beacons, ${importedLines.length} line entities, ${importedAnnotations.length} text annotations${skippedNote}. Canvas centered and fitted.`
+      `Loaded CAD File (${fileName}): ${importedBeacons.length} beacons, ${importedLines.length} line entities, ${importedAnnotations.length} text annotations. Canvas centered and fitted.`
     );
   };
 
@@ -1066,12 +1042,10 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     addLog('cmd', `CAD> ${cmd}`);
 
     if (op === 'HELP') {
-      addLog('info', 'Available Commands: TRAV, INV, BOWDITCH, AREA, MOVE, COPY, ROTATE, TRIM, EXTEND, OFFSET, SPLIT, JOIN, DXF, RESET, CLEAR, FIT');
+      addLog('info', 'Available Commands: TRAV, INV, BOWDITCH, AREA, MOVE, COPY, ROTATE, TRIM, EXTEND, OFFSET, SPLIT, JOIN, DXF, RESET, CLEAR');
     } else if (op === 'AREA') {
       const area = calculateParcelArea(project.beacons);
       addLog('cogo', `Parcel Area: ${area.acres} Acres (${area.hectares} Ha / ${area.sqFt.toLocaleString()} sq ft)`);
-    } else if (op === 'FIT') {
-      handleFitExtents();
     } else if (op === 'MOVE' && parts.length >= 3) {
       const dE = parseFloat(parts[1]);
       const dN = parseFloat(parts[2]);
@@ -1087,11 +1061,12 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     } else if (op === 'ROTATE' && parts.length >= 2) {
       const angle = parseFloat(parts[1]);
       if (!isNaN(angle)) {
-        const centerE = activeSheet?.centerEasting || 0;
-        const centerN = activeSheet?.centerNorthing || 0;
+        const centerE = activeSheet?.centerEasting || 1311500;
+        const centerN = activeSheet?.centerNorthing || 390500;
         handleRotateElements(centerE, centerN, angle);
       }
     } else if (op === 'TRAV' && parts.length >= 4) {
+      // TRAV <start_beacon_name> <dms_bearing> <dist_ft>
       const startName = parts[1];
       const startB = project.beacons.find((b) => b.name.toLowerCase() === startName.toLowerCase()) || project.beacons[0];
       const dms = parseDMSInput(parts[2]);
@@ -1117,8 +1092,9 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
     } else if (op === 'CLEAR') {
       setTerminalLogs([]);
     } else if (op === 'RESET') {
-      handleFitExtents([], [], []);
-      addLog('info', 'Canvas view reset to origin (0, 0, 0).');
+      setZoom(1.2);
+      setPanOffset({ x: 0, y: 0 });
+      addLog('info', 'Canvas view reset to default center (1:1).');
     } else {
       addLog('info', `Command ${clean} executed.`);
     }
@@ -1137,7 +1113,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
       <input
         ref={csvInputRef}
         type="file"
-        accept=".csv,text/csv"
+        accept=".csv,.txt"
         className="hidden"
         onChange={handleCSVFileChange}
       />
@@ -1156,11 +1132,9 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
             beacons: [],
             lines: [],
             parcels: [],
-            annotations: [],
             nextBeaconNumber: 1,
           });
-          handleFitExtents([], [], []);
-          addLog('warn', 'Canvas cleared for new survey project (origin 0, 0, 0).');
+          addLog('warn', 'Canvas cleared for new survey project.');
         }}
         onImportCSV={() => csvInputRef.current?.click()}
         onImportDXF={() => dxfInputRef.current?.click()}
@@ -1168,14 +1142,15 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
         onExportPDF={() => onOpenInstantSitePlan()}
         onOpenInstantSitePlan={() => onOpenInstantSitePlan()}
         onOpenUserGuide={onOpenUserGuide}
+        onFitExtents={() => handleFitExtents()}
+        onLoadSampleData={loadSampleData}
         onUndo={handleUndo}
         onRedo={handleRedo}
         canUndo={history.length > 0}
         canRedo={future.length > 0}
         onClearCanvas={() => {
-          pushStateToHistory({ ...project, beacons: [], lines: [], parcels: [], annotations: [] });
-          handleFitExtents([], [], []);
-          addLog('warn', 'Cleared all beacons and parcels. Canvas re-anchored at (0, 0, 0).');
+          pushStateToHistory({ ...project, beacons: [], lines: [], parcels: [] });
+          addLog('warn', 'Cleared all beacons and parcels.');
         }}
         onSelectTab={setActiveSideTab}
         activeSideTab={activeSideTab}
@@ -1204,8 +1179,8 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
           }
         }}
         onStartFourCorner={() => setActiveTool('four_corner')}
-        onFitExtents={() => handleFitExtents()}
-        onLoadSampleData={loadSampleData}
+        showDimensions={showDimensions}
+        onToggleDimensions={() => setShowDimensions((prev) => !prev)}
       />
 
       {/* Main Studio Body Workspace */}
@@ -1236,13 +1211,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
                   beacons: p.beacons.map((b) => (b.id === beacon.id ? beacon : b)),
                 }))
               }
-              onDeleteBeacon={(id) => {
-                pushStateToHistory({
-                  ...project,
-                  beacons: project.beacons.filter((b) => b.id !== id),
-                });
-                addLog('info', `Deleted beacon ${id}`);
-              }}
+              onDeleteBeacon={handleDeleteBeacon}
               onAddParcelFromBeacons={(name, beaconIds) => {
                 const parcelBeacons = beaconIds
                   .map((id) => project.beacons.find((b) => b.id === id))
@@ -1263,8 +1232,10 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
                 pushStateToHistory({ ...project, parcels: [...project.parcels, newParcel] });
               }}
               onAddLineManual={(line) => pushStateToHistory({ ...project, lines: [...project.lines, line] })}
-              onDeleteLine={(id) => pushStateToHistory({ ...project, lines: project.lines.filter((l) => l.id !== id) })}
-              onDeleteParcel={(id) => pushStateToHistory({ ...project, parcels: project.parcels.filter((pc) => pc.id !== id) })}
+              onDeleteLine={handleDeleteLine}
+              onDeleteParcel={handleDeleteParcel}
+              onUpdateAnnotation={handleUpdateAnnotation}
+              onDeleteAnnotation={handleDeleteAnnotation}
               onApplySubdivision={(lots) => {
                 const newBeacons: CadBeacon[] = [];
                 const newParcels: CadParcel[] = [];
@@ -1334,13 +1305,18 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
             setZoom={setZoom}
             showGrid={true}
             gridIntervalFt={activeSheet?.gridInterval || 1000}
-            showDimensions={true}
+            showDimensions={showDimensions}
             showBeaconLabels={true}
             activeSheet={activeSheet}
             onOpenContextMenu={setContextMenu}
             onMoveElements={handleMoveElements}
             onCopyElements={handleCopyElements}
             onRotateElements={handleRotateElements}
+            onUpdateAnnotationPos={handleUpdateAnnotationPos}
+            onUpdateAnnotation={handleUpdateAnnotation}
+            onDeleteAnnotation={handleDeleteAnnotation}
+            onEditAnnotation={(id) => setEditingAnnotationId(id)}
+            onCommitDrag={() => pushStateToHistory(project)}
             onTrimLine={handleTrimLine}
             onExtendLine={handleExtendLine}
             onOffsetLine={handleOffsetLine}
@@ -1348,7 +1324,6 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
             onJoinLines={handleJoinLines}
             onUpdateLayoutCorners={handleUpdateLayoutCorners}
             onLogTerminal={addLog}
-            onViewportChange={setViewportSize}
           />
         </div>
 
@@ -1383,10 +1358,13 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
         beacons={project.beacons}
         lines={project.lines}
         parcels={project.parcels}
+        annotations={project.annotations}
+        onEditText={(id) => setEditingAnnotationId(id)}
         onOpenProperties={(type, id) => {
           setSelectedElementType(type);
           setSelectedElementId(id);
           setActiveSideTab('properties');
+          setIsLeftPanelOpen(true);
         }}
         onStartMove={(type, id) => {
           setSelectedElementType(type);
@@ -1416,6 +1394,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
         onStartOffset={(id, isParcel) => {
           if (isParcel) {
             setActiveSideTab('cogo');
+            setIsLeftPanelOpen(true);
           } else {
             handleOffsetLine(id, 50, 'left');
           }
@@ -1432,13 +1411,14 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
         }}
         onDeleteElement={(type, id) => {
           if (type === 'beacon') {
-            pushStateToHistory({ ...project, beacons: project.beacons.filter((b) => b.id !== id) });
+            handleDeleteBeacon(id);
           } else if (type === 'line') {
-            pushStateToHistory({ ...project, lines: project.lines.filter((l) => l.id !== id) });
+            handleDeleteLine(id);
           } else if (type === 'parcel') {
-            pushStateToHistory({ ...project, parcels: project.parcels.filter((p) => p.id !== id) });
+            handleDeleteParcel(id);
+          } else if (type === 'annotation') {
+            handleDeleteAnnotation(id);
           }
-          addLog('info', `Deleted ${type} ${id}`);
         }}
         onAddBeaconAt={handleAddBeaconOnCanvas}
         onStartFourCorner={() => setActiveTool('four_corner')}
@@ -1446,14 +1426,146 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
           setSelectedElementType('beacon');
           setSelectedElementId(beaconId);
           setActiveSideTab('cogo');
+          setIsLeftPanelOpen(true);
         }}
         onStartInverseFrom={(beaconId) => {
           setSelectedElementType('beacon');
           setSelectedElementId(beaconId);
           setActiveSideTab('cogo');
+          setIsLeftPanelOpen(true);
         }}
         onZoomToExtents={() => handleFitExtents()}
       />
+
+      {/* Edit CAD Text Entity Modal Dialog */}
+      {(() => {
+        if (!editingAnnotationId) return null;
+        const targetAnn = project.annotations?.find((a) => a.id === editingAnnotationId);
+        if (!targetAnn) return null;
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 animate-in fade-in duration-150">
+            <div className="bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in-95">
+              {/* Header */}
+              <div className="px-5 py-3.5 bg-slate-950/70 border-b border-slate-800 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-purple-500/20 text-purple-400 border border-purple-500/30 flex items-center justify-center">
+                    <Type className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-100">Edit CAD Text Entity</h3>
+                    <p className="text-[10px] text-slate-400 font-mono">
+                      Layer: {targetAnn.layer || 'TEXT'} | ID: {targetAnn.id}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditingAnnotationId(null)}
+                  className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Body */}
+              <div className="p-5 space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1.5">Text Content</label>
+                  <textarea
+                    autoFocus
+                    rows={4}
+                    value={targetAnn.text}
+                    onChange={(e) => handleUpdateAnnotation({ ...targetAnn, text: e.target.value })}
+                    className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-purple-500 leading-relaxed resize-none"
+                    placeholder="Enter text notes, surveyor labels, road names..."
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-400 mb-1">Font Size (px)</label>
+                    <input
+                      type="number"
+                      min="6"
+                      max="100"
+                      value={targetAnn.fontSizePx || 12}
+                      onChange={(e) =>
+                        handleUpdateAnnotation({ ...targetAnn, fontSizePx: parseInt(e.target.value, 10) || 12 })
+                      }
+                      className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-purple-500"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-400 mb-1">Rotation (° CCW)</label>
+                    <input
+                      type="number"
+                      value={targetAnn.rotationDeg || 0}
+                      onChange={(e) =>
+                        handleUpdateAnnotation({ ...targetAnn, rotationDeg: parseFloat(e.target.value) || 0 })
+                      }
+                      className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-purple-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-400 mb-1.5">Color</label>
+                  <div className="flex items-center gap-2">
+                    {['#f8fafc', '#cbd5e1', '#38bdf8', '#eab308', '#22c55e', '#ec4899', '#c084fc', '#ef4444'].map(
+                      (c) => (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => handleUpdateAnnotation({ ...targetAnn, color: c })}
+                          style={{ backgroundColor: c }}
+                          className={`w-6 h-6 rounded-full border-2 transition-transform ${
+                            targetAnn.color === c ? 'border-white scale-110 shadow-lg' : 'border-slate-700 hover:scale-105'
+                          }`}
+                        />
+                      )
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div className="px-5 py-3 bg-slate-950/70 border-t border-slate-800 flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => handleDeleteAnnotation(targetAnn.id)}
+                  className="px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete Text</span>
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedElementType('annotation');
+                      setSelectedElementId(targetAnn.id);
+                      setActiveSideTab('properties');
+                      setIsLeftPanelOpen(true);
+                      setEditingAnnotationId(null);
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    Properties Panel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingAnnotationId(null)}
+                    className="px-4 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold shadow-lg transition-colors cursor-pointer"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

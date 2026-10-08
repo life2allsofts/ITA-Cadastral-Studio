@@ -16,8 +16,10 @@ import {
   Maximize2,
   Plus,
   Frame,
+  Edit3,
+  Type,
 } from 'lucide-react';
-import { CadBeacon, CadLine, CadParcel } from '../../types/cadSurveyTypes';
+import { CadBeacon, CadLine, CadParcel, CadAnnotation } from '../../types/cadSurveyTypes';
 
 export interface ContextMenuState {
   isOpen: boolean;
@@ -25,7 +27,7 @@ export interface ContextMenuState {
   y: number;
   worldEasting: number;
   worldNorthing: number;
-  targetType: 'beacon' | 'line' | 'parcel' | 'canvas';
+  targetType: 'beacon' | 'line' | 'parcel' | 'annotation' | 'canvas';
   targetId?: string;
 }
 
@@ -35,16 +37,18 @@ interface CadContextMenuProps {
   beacons: CadBeacon[];
   lines: CadLine[];
   parcels: CadParcel[];
-  onOpenProperties: (type: 'beacon' | 'line' | 'parcel', id: string) => void;
-  onStartMove: (type: 'beacon' | 'line' | 'parcel', id: string) => void;
-  onStartCopy: (type: 'beacon' | 'line' | 'parcel', id: string) => void;
-  onStartRotate: (type: 'beacon' | 'line' | 'parcel', id: string) => void;
+  annotations?: CadAnnotation[];
+  onEditText?: (annotationId: string) => void;
+  onOpenProperties: (type: 'beacon' | 'line' | 'parcel' | 'annotation', id: string) => void;
+  onStartMove: (type: 'beacon' | 'line' | 'parcel' | 'annotation', id: string) => void;
+  onStartCopy: (type: 'beacon' | 'line' | 'parcel' | 'annotation', id: string) => void;
+  onStartRotate: (type: 'beacon' | 'line' | 'parcel' | 'annotation', id: string) => void;
   onStartTrim: (lineId: string) => void;
   onStartExtend: (lineId: string) => void;
   onStartOffset: (id: string, isParcel?: boolean) => void;
   onStartSplit: (lineId: string) => void;
   onStartJoin: (lineId: string) => void;
-  onDeleteElement: (type: 'beacon' | 'line' | 'parcel', id: string) => void;
+  onDeleteElement: (type: 'beacon' | 'line' | 'parcel' | 'annotation', id: string) => void;
   onAddBeaconAt: (easting: number, northing: number) => void;
   onStartFourCorner: () => void;
   onStartRadiationFrom: (beaconId: string) => void;
@@ -58,6 +62,8 @@ export const CadContextMenu: React.FC<CadContextMenuProps> = ({
   beacons,
   lines,
   parcels,
+  annotations = [],
+  onEditText,
   onOpenProperties,
   onStartMove,
   onStartCopy,
@@ -100,6 +106,10 @@ export const CadContextMenu: React.FC<CadContextMenuProps> = ({
     ? parcels.find((p) => p.id === contextMenu.targetId)
     : null;
 
+  const targetAnnotation = contextMenu.targetType === 'annotation' && contextMenu.targetId
+    ? annotations.find((a) => a.id === contextMenu.targetId)
+    : null;
+
   // Keep menu inside viewport
   const posX = Math.min(contextMenu.x, window.innerWidth - 240);
   const posY = Math.min(contextMenu.y, window.innerHeight - 320);
@@ -116,9 +126,10 @@ export const CadContextMenu: React.FC<CadContextMenuProps> = ({
           {contextMenu.targetType === 'beacon' && <CircleDot className="w-3.5 h-3.5 text-amber-400" />}
           {contextMenu.targetType === 'line' && <Waypoints className="w-3.5 h-3.5 text-emerald-400" />}
           {contextMenu.targetType === 'parcel' && <Pentagon className="w-3.5 h-3.5 text-pink-400" />}
+          {contextMenu.targetType === 'annotation' && <Type className="w-3.5 h-3.5 text-purple-400" />}
           {contextMenu.targetType === 'canvas' && <Frame className="w-3.5 h-3.5 text-cyan-400" />}
           <span className="truncate max-w-[120px]">
-            {targetBeacon?.name || targetLine?.name || targetParcel?.name || 'CAD Canvas'}
+            {targetBeacon?.name || targetLine?.name || targetParcel?.name || targetAnnotation?.text || 'CAD Canvas'}
           </span>
         </div>
         <span className="text-[10px] text-slate-500 font-mono">
@@ -323,6 +334,63 @@ export const CadContextMenu: React.FC<CadContextMenuProps> = ({
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>Delete Parcel</span>
+          </button>
+        </div>
+      )}
+
+      {/* ANNOTATION CONTEXT ACTIONS */}
+      {contextMenu.targetType === 'annotation' && targetAnnotation && (
+        <div className="py-1">
+          <button
+            onClick={() => {
+              if (onEditText) onEditText(targetAnnotation.id);
+              onClose();
+            }}
+            className="w-full text-left px-3 py-1.5 hover:bg-slate-800 flex items-center gap-2 font-bold text-amber-300"
+          >
+            <Edit3 className="w-3.5 h-3.5 text-amber-400" />
+            <span>Edit Text Content...</span>
+          </button>
+          <button
+            onClick={() => {
+              onOpenProperties('annotation', targetAnnotation.id);
+              onClose();
+            }}
+            className="w-full text-left px-3 py-1.5 hover:bg-slate-800 flex items-center gap-2"
+          >
+            <Sliders className="w-3.5 h-3.5 text-purple-400" />
+            <span>Text Properties</span>
+          </button>
+          <button
+            onClick={() => {
+              onStartMove('annotation', targetAnnotation.id);
+              onClose();
+            }}
+            className="w-full text-left px-3 py-1.5 hover:bg-slate-800 flex items-center gap-2"
+          >
+            <Move className="w-3.5 h-3.5 text-cyan-400" />
+            <span>Move Text (Drag/Reposition)</span>
+          </button>
+          <button
+            onClick={() => {
+              onStartCopy('annotation', targetAnnotation.id);
+              onClose();
+            }}
+            className="w-full text-left px-3 py-1.5 hover:bg-slate-800 flex items-center gap-2"
+          >
+            <Copy className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Duplicate Text</span>
+          </button>
+          <div className="h-px bg-slate-800 my-1" />
+          <button
+            onClick={() => {
+              onDeleteElement('annotation', targetAnnotation.id);
+              onClose();
+            }}
+            className="w-full text-left px-3 py-1.5 hover:bg-red-500/20 text-red-400 flex items-center gap-2"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Delete Text</span>
           </button>
         </div>
       )}

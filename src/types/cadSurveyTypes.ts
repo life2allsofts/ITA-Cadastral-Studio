@@ -14,7 +14,7 @@ export type PaperSize =
 
 export type BeaconSymbology = 'concrete_pillar' | 'iron_pin' | 'boundary_tree' | 'control_station' | 'tbm';
 
-export type CadLineType = 'boundary' | 'traverse' | 'tie_line' | 'offset_setback' | 'centerline' | 'easement' | 'dimension';
+export type CadLineType = 'boundary' | 'traverse' | 'tie_line' | 'offset_setback' | 'centerline' | 'easement' | 'dimension' | 'drawing' | 'sheet_border';
 
 export type CadToolType = 
   | 'select'
@@ -76,6 +76,7 @@ export interface CadLine {
   strokeWidth?: number;
   dashed?: boolean;
   layerId?: string;
+  layer?: string;
 }
 
 export interface CadParcel {
@@ -138,6 +139,7 @@ export interface CadAnnotation {
   fontSizePx?: number;
   color?: string;
   fontWeight?: string;
+  layer?: string;
 }
 
 export interface CadLayer {

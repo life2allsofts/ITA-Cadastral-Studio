@@ -213,15 +213,38 @@ export function inspectRawCsvRows(csvText: string): RawParsedCsvRow[] {
   if (linesRaw.length === 0) return [];
 
   const firstRowCells = splitCsvRow(linesRaw[0]);
+  let eastingCol = -1;
+  let northingCol = -1;
+  let beaconCol = -1;
+  let latCol = -1;
+  let lonCol = -1;
+
   const hasHeaderKeywords = firstRowCells.some((cell) => {
-    const lower = cell.toLowerCase();
-    return ['lat', 'latitude', 'lon', 'lng', 'longitude', 'easting', 'northing', 'label', 'name', 'site', 'station', 'point', 'x_gc', 'y_gc', 'n', 'e', 'beacon'].includes(lower);
+    const lower = cell.toLowerCase().trim();
+    return ['lat', 'latitude', 'lon', 'lng', 'longitude', 'easting', 'northing', 'label', 'name', 'site', 'station', 'point', 'x_gc', 'y_gc', 'x', 'y', 'n', 'e', 'beacon'].includes(lower);
   });
 
   const numericCellsCount = firstRowCells.filter((cell) => cell !== '' && !isNaN(Number(cell))).length;
   const hasHeader = hasHeaderKeywords || (numericCellsCount < 2 && isNaN(Number(firstRowCells[0])));
-  const startIndex = hasHeader ? 1 : 0;
 
+  if (hasHeader) {
+    firstRowCells.forEach((c, idx) => {
+      const lower = c.toLowerCase().trim();
+      if (['beacon', 'name', 'id', 'point', 'label', 'station', 'site'].includes(lower) && beaconCol === -1) {
+        beaconCol = idx;
+      } else if (['easting', 'east', 'e', 'x_gc', 'x'].includes(lower) && eastingCol === -1) {
+        eastingCol = idx;
+      } else if (['northing', 'north', 'n', 'y_gc', 'y'].includes(lower) && northingCol === -1) {
+        northingCol = idx;
+      } else if (['lat', 'latitude'].includes(lower) && latCol === -1) {
+        latCol = idx;
+      } else if (['lon', 'lng', 'long', 'longitude'].includes(lower) && lonCol === -1) {
+        lonCol = idx;
+      }
+    });
+  }
+
+  const startIndex = hasHeader ? 1 : 0;
   const results: RawParsedCsvRow[] = [];
 
   for (let i = startIndex; i < linesRaw.length; i++) {
@@ -232,38 +255,91 @@ export function inspectRawCsvRows(csvText: string): RawParsedCsvRow[] {
     let northingFt: number | undefined;
     let eastingFt: number | undefined;
     let beaconName: string = '';
+    let parsedLat: number | undefined;
+    let parsedLon: number | undefined;
 
-    // Test for Ghanaian Standard Survey Format: [Northing, Easting, Beacon]
-    const n1 = parseFloat(cells[0]);
-    const n2 = parseFloat(cells[1]);
-
-    if (!isNaN(n1) && !isNaN(n2)) {
-      // In Ghana Grid (EPSG:2136), standard coordinates:
-      // Typically Eastings ~ 500,000 to 1,500,000+ ft and Northings ~ 50,000 to 1,500,000 ft
-      // In user's format: "northing, easting, beacon" -> cells[0]=northing, cells[1]=easting, cells[2]=beacon
-      northingFt = n1;
-      eastingFt = n2;
-      beaconName = cells.slice(2).join(' ').trim() || `Point ${results.length + 1}`;
-    } else {
-      // Search columns
-      const numbers = cells.map((c) => parseFloat(c)).filter((c) => !isNaN(c));
-      const nonNumbers = cells.filter((c) => isNaN(parseFloat(c)));
-
-      if (numbers.length >= 2) {
-        northingFt = numbers[0];
-        eastingFt = numbers[1];
-        beaconName = nonNumbers.join(' ').trim() || `Point ${results.length + 1}`;
+    // 1. Column header mapped parsing
+    if (hasHeader && eastingCol !== -1 && northingCol !== -1) {
+      eastingFt = parseFloat(cells[eastingCol]);
+      northingFt = parseFloat(cells[northingCol]);
+      if (beaconCol !== -1 && cells[beaconCol]) {
+        beaconName = cells[beaconCol];
+      }
+    } else if (hasHeader && latCol !== -1 && lonCol !== -1) {
+      parsedLat = parseFloat(cells[latCol]);
+      parsedLon = parseFloat(cells[lonCol]);
+      if (beaconCol !== -1 && cells[beaconCol]) {
+        beaconName = cells[beaconCol];
       }
     }
 
-    if (northingFt !== undefined && eastingFt !== undefined) {
-      const wgs = ghanaGridToWGS84(eastingFt, northingFt);
+    // 2. Positional / heuristic parsing if not resolved by headers
+    if ((eastingFt === undefined || isNaN(eastingFt) || northingFt === undefined || isNaN(northingFt)) && (parsedLat === undefined || isNaN(parsedLat))) {
+      const numEntries: { val: number; colIdx: number }[] = [];
+      const nonNumEntries: { text: string; colIdx: number }[] = [];
+
+      cells.forEach((c, cIdx) => {
+        const n = parseFloat(c);
+        if (!isNaN(n)) {
+          numEntries.push({ val: n, colIdx: cIdx });
+        } else if (c.trim() !== '') {
+          nonNumEntries.push({ text: c.trim(), colIdx: cIdx });
+        }
+      });
+
+      if (numEntries.length >= 2) {
+        const v1 = numEntries[0].val;
+        const v2 = numEntries[1].val;
+
+        // Check if coordinates are in WGS84 Geographic within Ghana boundaries
+        // Ghana Latitude: ~4.5° to 11.5° N, Longitude: ~ -3.5° to +1.5°
+        if ((v1 >= 4.0 && v1 <= 12.0 && v2 >= -4.0 && v2 <= 2.0) || (v2 >= 4.0 && v2 <= 12.0 && v1 >= -4.0 && v1 <= 2.0)) {
+          parsedLat = (v1 >= 4.0 && v1 <= 12.0) ? v1 : v2;
+          parsedLon = (v1 >= 4.0 && v1 <= 12.0) ? v2 : v1;
+        } else {
+          // Check standard Lands Commission order: [Northing, Easting] vs [Easting, Northing]
+          // If first number is Northing (~50,000 - 800,000) and second is Easting (~900,000 - 1,800,000)
+          if (v1 < 800000 && v2 >= 800000) {
+            northingFt = v1;
+            eastingFt = v2;
+          } else if (v1 >= 800000 && v2 < 800000) {
+            eastingFt = v1;
+            northingFt = v2;
+          } else {
+            // Default Lands Commission survey format [Northing, Easting]
+            northingFt = v1;
+            eastingFt = v2;
+          }
+        }
+
+        if (nonNumEntries.length > 0) {
+          beaconName = nonNumEntries.map((n) => n.text).join(' ');
+        } else if (cells.length > 2 && isNaN(parseFloat(cells[2]))) {
+          beaconName = cells.slice(2).join(' ');
+        } else {
+          beaconName = `P${results.length + 1}`;
+        }
+      }
+    }
+
+    // Convert WGS84 to Ghana Grid if parsed as Lat/Lon
+    if (parsedLat !== undefined && parsedLon !== undefined && !isNaN(parsedLat) && !isNaN(parsedLon)) {
+      const grid = wgs84ToGhanaGrid(parsedLat, parsedLon);
+      eastingFt = grid.eastingFt;
+      northingFt = grid.northingFt;
+    }
+
+    if (northingFt !== undefined && eastingFt !== undefined && !isNaN(northingFt) && !isNaN(eastingFt)) {
+      const wgs = (parsedLat !== undefined && parsedLon !== undefined)
+        ? { lat: parsedLat, lon: parsedLon }
+        : ghanaGridToWGS84(eastingFt, northingFt);
+
       results.push({
         index: results.length,
         originalLine: rawLine,
         northing: northingFt,
         easting: eastingFt,
-        beaconName: beaconName.trim(),
+        beaconName: (beaconName || `P${results.length + 1}`).trim(),
         lat: wgs.lat,
         lon: wgs.lon,
         isLikelyControl: results.length === 0, // default first point as control point
