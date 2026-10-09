@@ -24,7 +24,7 @@ export interface ExtractedPlotCornerStorage {
 export interface MapForgeAutoSaveData {
   version: string;
   timestamp: string;
-  appMode: 'gis' | 'cad';
+  appMode: 'siteplan' | 'gis' | 'cad';
   dataset: MapDataset;
   cadastralConfig?: CadastralPlanConfig;
   cadProject?: CadProject;
@@ -61,9 +61,9 @@ export function autoSaveWork(data: Partial<MapForgeAutoSaveData>, immediate: boo
     try {
       const existing: Partial<MapForgeAutoSaveData> = loadSavedWork() || {};
       const updated: MapForgeAutoSaveData = {
-        version: '3.2.9',
+        version: '3.3.0',
         timestamp: new Date().toISOString(),
-        appMode: data.appMode ?? existing.appMode ?? 'gis',
+        appMode: data.appMode ?? existing.appMode ?? 'siteplan',
         dataset: data.dataset ?? existing.dataset ?? {
           id: 'empty_project',
           title: 'New Survey Canvas',

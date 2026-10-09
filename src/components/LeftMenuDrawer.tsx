@@ -34,6 +34,7 @@ interface LeftMenuDrawerProps {
   onOpenUserGuide: () => void;
   onOpenExportModal?: () => void;
   onOpenCadastralPlan?: () => void;
+  onOpenSitePlanEntry?: () => void;
   onNewProject?: () => void;
   settings: AppSettings;
   onUpdateSettings: (newSettings: Partial<AppSettings>) => void;
@@ -51,6 +52,7 @@ export const LeftMenuDrawer: React.FC<LeftMenuDrawerProps> = ({
   onOpenUserGuide,
   onOpenExportModal,
   onOpenCadastralPlan,
+  onOpenSitePlanEntry,
   onNewProject,
   settings,
   onUpdateSettings,
@@ -156,6 +158,32 @@ export const LeftMenuDrawer: React.FC<LeftMenuDrawerProps> = ({
             <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
               <Calculator className="w-3.5 h-3.5" /> Spatial Tools & COGO Suite
             </p>
+
+            {/* Primary Statutory Tool: Site Plan Generator */}
+            {onOpenSitePlanEntry && (
+              <button
+                onClick={() => {
+                  onOpenSitePlanEntry();
+                  onClose();
+                }}
+                className="w-full text-left p-2.5 rounded-xl border border-amber-500/50 bg-gradient-to-r from-amber-500/20 via-amber-950/30 to-slate-900 hover:from-amber-500/30 hover:to-slate-800 transition-all flex items-start gap-2.5 group cursor-pointer shadow-md shadow-amber-950/20"
+              >
+                <div className="p-1.5 rounded-lg bg-slate-900 border border-amber-500/50 shrink-0">
+                  <FileSpreadsheet className="w-4 h-4 text-amber-400 animate-pulse" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between">
+                    <span className="font-extrabold text-xs text-amber-300">Site Plan Generator</span>
+                    <span className="px-1.5 py-0.2 text-[9px] font-black rounded bg-amber-500/30 text-amber-200 border border-amber-500/50">
+                      PRIMARY
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-300 mt-0.5 leading-tight">
+                    Import CSV or enter Northings, Eastings, Label coordinates (Lands Commission)
+                  </p>
+                </div>
+              </button>
+            )}
 
             {/* 0. CSV to Map (First on the menu list before coordinates extraction tool) */}
             <button

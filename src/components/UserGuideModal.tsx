@@ -43,6 +43,7 @@ import {
   Play,
   RotateCcw,
   GripHorizontal,
+  DraftingCompass,
 } from 'lucide-react';
 import { SAMPLE_GHANA_GRID_CSV } from '../data/sampleDatasets';
 import { useDraggable } from '../utils/useDraggable';
@@ -56,6 +57,7 @@ interface UserGuideModalProps {
   onSwitchToGis?: () => void;
   onOpenCoordTool?: () => void;
   onOpenCSVImport?: () => void;
+  onOpenSitePlanEntry?: () => void;
   initialTopicId?: string;
 }
 
@@ -89,6 +91,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
   onSwitchToGis,
   onOpenCoordTool,
   onOpenCSVImport,
+  onOpenSitePlanEntry,
   initialTopicId,
 }) => {
   // Display mode: 'popup' (floating walkthrough window - workspace visible), 'modal' (full dialog), 'minimized' (corner pill)
@@ -99,6 +102,28 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
   const [copiedSample, setCopiedSample] = useState(false);
   const [desktopDockPosition, setDesktopDockPosition] = useState<'bottom-right' | 'top-right' | 'bottom-left' | 'top-left'>('bottom-right');
   const [isMobileCollapsed, setIsMobileCollapsed] = useState(false);
+
+  // Startup Greeting & "Do not show again" preference (v3.3.0)
+  const [doNotShowAgain, setDoNotShowAgain] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('mapforge_hide_guide_on_startup') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const handleToggleDoNotShowAgain = (checked: boolean) => {
+    setDoNotShowAgain(checked);
+    try {
+      if (checked) {
+        localStorage.setItem('mapforge_hide_guide_on_startup', 'true');
+      } else {
+        localStorage.removeItem('mapforge_hide_guide_on_startup');
+      }
+    } catch {
+      // ignore
+    }
+  };
 
   // Movable Position Hooks (v3.1.9) - Lift & Position anywhere on screen
   const popupDrag = useDraggable({
@@ -124,6 +149,118 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
 
   const steps: GuideStep[] = useMemo(
     () => [
+      // ==========================================
+      // SECTION 0: WELCOME & THE TWO USES OF THE APP (v3.3.0)
+      // ==========================================
+      {
+        id: 'welcome-overview',
+        category: 'workflow',
+        categoryLabel: 'Welcome Overview (v3.3.0)',
+        title: 'Welcome to MapForge: Understanding the 2 Uses of the App',
+        icon: <Sparkles className="w-5 h-5 text-amber-400" />,
+        summary: 'Primary: Statutory Lands Commission Site Plan Generator. Secondary: Web GIS & Cadastral Surveying CAD Studio.',
+        content: (
+          <div className="space-y-3.5 text-xs leading-relaxed text-slate-300">
+            {/* README IDENTITY & HIERARCHY NOTICE */}
+            <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
+              <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">
+                Official Platform Identity (README Specification):
+              </div>
+              <blockquote className="italic text-[11px] text-slate-200 border-l-2 border-amber-400 pl-2.5 py-0.5 leading-snug">
+                &ldquo;The Professional Web GIS &amp; Cadastral Surveying CAD Studio — with Seamless Ghana Grid (EPSG:2136), Surveyor COGO Suite, Bowditch Traverse Adjustment, AutoCAD DXF Interoperability, Advanced CAD OSNAP Tools, and Statutory Lands Commission Site Plan Generator.&rdquo;
+              </blockquote>
+              <div className="text-[11px] text-amber-300 font-extrabold pt-1">
+                ⚠️ <span className="underline decoration-amber-400 font-black">Statutory Lands Commission Site Plan Generator is the PRIMARY use</span> of this application. The Web GIS, CAD Studio, and COGO tools are secondary.
+              </div>
+            </div>
+
+            {/* PRIMARY USE HERO CARD */}
+            <div className="p-3.5 rounded-2xl bg-gradient-to-br from-amber-500/20 via-amber-950/40 to-slate-950 border border-amber-500/60 space-y-2.5 shadow-lg shadow-amber-950/20">
+              <div className="flex items-center gap-2 text-amber-300 font-extrabold text-sm">
+                <FileSpreadsheet className="w-5 h-5 text-amber-400 shrink-0" />
+                <span>1. PRIMARY USE: Statutory Lands Commission Site Plan Generator</span>
+              </div>
+              <p className="text-slate-200 text-[11.5px] leading-relaxed">
+                The <strong className="text-amber-300">Statutory Lands Commission Site Plan Generator</strong> shows first upon opening the app. It is specifically engineered for licensed surveyors and geomatics engineers to produce statutory Ghanaian site plans adhering to Survey and Mapping Division (SMD) cartographic standards:
+              </p>
+              <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
+                <li><strong className="text-amber-200">Official Coordinate Format:</strong> Input survey points strictly in <span className="text-amber-300 font-mono font-bold">Northings, Eastings, Label</span> (Ghana National Grid EPSG:2136 survey feet).</li>
+                <li><strong className="text-amber-200">Standard Paper Formats:</strong> A4 (1×1 grid cell), A3 (2×2 cells), A2 (3×3 cells), A1 (5×5 cells), and A0 (7×7 cells) with official 1,000 ft grid intervals.</li>
+                <li><strong className="text-amber-200">Statutory 3-Column Footer:</strong> Column 1 (Licensed Surveyor Certificate), Column 2 (APPROVED SEAL stamping area), Column 3 (Regional Surveyor &amp; For Director of Surveys).</li>
+                <li><strong className="text-amber-200">Diagram of Survey (Not to Scale):</strong> Radiating rays from Control Station to parcel corners with true Whole Circle Bearings and distances, plus closure check ray with double arrows (<code className="bg-slate-900 px-1 py-0.5 rounded text-amber-300">&lt;&lt;</code> / <code className="bg-slate-900 px-1 py-0.5 rounded text-amber-300">&gt;&gt;</code>).</li>
+                <li><strong className="text-amber-200">Boundary Lines &amp; Inset Edging Ribbon:</strong> Connect corners with Normal solid, statutory Peg &amp; Dot, or Dashed lines in black, with parallel inward red offset ribbon.</li>
+              </ul>
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (onOpenSitePlanEntry) onOpenSitePlanEntry();
+                    else if (onOpenCadastralPlan) onOpenCadastralPlan();
+                    onClose();
+                  }}
+                  className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span>Launch Site Plan Generator Window (Primary)</span>
+                </button>
+              </div>
+            </div>
+
+            {/* SECONDARY USES CARD */}
+            <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-2.5">
+              <div className="flex items-center gap-2 text-cyan-300 font-bold text-xs">
+                <Layers className="w-4 h-4 text-cyan-400 shrink-0" />
+                <span>2. SECONDARY USES: Professional Web GIS &amp; Cadastral Surveying CAD Studio</span>
+              </div>
+              <p className="text-slate-300 text-[11px] leading-relaxed">
+                In addition to the primary site plan generator, MapForge includes comprehensive secondary tools:
+              </p>
+              <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
+                <li><strong className="text-cyan-200">Web GIS Map Mode:</strong> Satellite imagery basemaps, Ghana town search, building corner extraction, and Polygon Area live acreage HUD.</li>
+                <li><strong className="text-cyan-200">Cadastral Studio CAD Mode:</strong> High-precision vector canvas with visual OSNAP snaps (Endpoints, Midpoints, Intersections), Polar Tracking, line trims, extends, and offsets.</li>
+                <li><strong className="text-cyan-200">Surveyor COGO &amp; Traverse:</strong> Bowditch (Compass) Rule traverse closure adjustment, forward radiation, inverse bearing/distance, and road reservations.</li>
+                <li><strong className="text-cyan-200">AutoCAD Interoperability:</strong> Bidirectional ASCII DXF and native binary DWG export with layer selection and clean Zoom-to-Fit.</li>
+              </ul>
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (onSwitchToGis) onSwitchToGis();
+                    onClose();
+                  }}
+                  className="py-2 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <MapPin className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Open GIS Map</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (onSwitchToCad) onSwitchToCad();
+                    onClose();
+                  }}
+                  className="py-2 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <DraftingCompass className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Open CAD Studio</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        ),
+        actionButton: {
+          label: 'Launch Site Plan Generator',
+          icon: <FileSpreadsheet className="w-3.5 h-3.5" />,
+          onClick: () => {
+            if (onOpenSitePlanEntry) {
+              onOpenSitePlanEntry();
+            } else if (onOpenCadastralPlan) {
+              onOpenCadastralPlan();
+            }
+            onClose();
+          },
+        },
+      },
       // ==========================================
       // SECTION 1: CADASTRAL CSV PLAN PREPARATION WORKFLOW (7 STAGES)
       // ==========================================
@@ -1085,8 +1222,8 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
 
   // Categories list
   const categories: { id: GuideCategory; label: string; count: number }[] = [
-    { id: 'workflow', label: 'Cadastral CSV Workflow', count: 7 },
-    { id: 'all', label: 'All Features', count: 24 },
+    { id: 'workflow', label: 'Cadastral CSV Workflow', count: 8 },
+    { id: 'all', label: 'All Features', count: 25 },
     { id: 'cadastral', label: 'Cadastral Plan (A4–A0)', count: 8 },
     { id: 'cad', label: 'CAD Studio', count: 2 },
     { id: 'cogo', label: 'COGO & Traverse', count: 1 },
@@ -1415,8 +1552,19 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
                   <ChevronLeft className="w-3.5 h-3.5" /> Previous
                 </button>
 
-                <div className="text-[10px] font-mono text-slate-400">
-                  Step {currentStepIndex + 1} of {filteredSteps.length}
+                <div className="flex items-center gap-3">
+                  <div className="text-[10px] font-mono text-slate-400">
+                    Step {currentStepIndex + 1} of {filteredSteps.length}
+                  </div>
+                  <label className="hidden sm:flex items-center gap-1.5 cursor-pointer text-[10px] text-slate-400 hover:text-amber-300 transition-colors">
+                    <input
+                      type="checkbox"
+                      checked={doNotShowAgain}
+                      onChange={(e) => handleToggleDoNotShowAgain(e.target.checked)}
+                      className="rounded border-slate-700 text-amber-500 focus:ring-0 cursor-pointer w-3 h-3"
+                    />
+                    <span>Do not show at startup</span>
+                  </label>
                 </div>
 
                 {currentStepIndex < filteredSteps.length - 1 ? (
@@ -1477,10 +1625,10 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               <div className="flex items-center gap-2">
                 <h2 className="font-extrabold text-sm text-white tracking-tight">Interactive User Guide</h2>
                 <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  v3.2.9
+                  v3.3.0
                 </span>
                 <span className="px-1.5 py-0.2 rounded text-[10px] font-mono text-cyan-300 bg-cyan-500/20 border border-cyan-500/30 hidden sm:inline-block">
-                  24 Complete Feature Guides
+                  25 Complete Feature Guides
                 </span>
                 <span className="px-1.5 py-0.2 rounded text-[9px] font-mono text-amber-300 bg-amber-950/60 border border-amber-500/30 hidden md:inline-flex items-center gap-1">
                   <Move className="w-2.5 h-2.5" /> Movable Anywhere
@@ -1670,14 +1818,27 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         </div>
 
         {/* Modal Bottom Footer Controls */}
-        <div className="px-4 py-3 bg-slate-950 border-t border-slate-800 flex items-center justify-between select-none">
-          <button
-            onClick={() => setCurrentStepIndex((prev) => Math.max(0, prev - 1))}
-            disabled={currentStepIndex === 0}
-            className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:hover:bg-slate-800 text-slate-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
-          >
-            <ChevronLeft className="w-4 h-4" /> Previous
-          </button>
+        <div className="px-4 py-3 bg-slate-950 border-t border-slate-800 flex items-center justify-between select-none gap-2">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setCurrentStepIndex((prev) => Math.max(0, prev - 1))}
+              disabled={currentStepIndex === 0}
+              className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:hover:bg-slate-800 text-slate-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+            >
+              <ChevronLeft className="w-4 h-4" /> Previous
+            </button>
+
+            <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-400 hover:text-amber-300 transition-colors select-none">
+              <input
+                type="checkbox"
+                checked={doNotShowAgain}
+                onChange={(e) => handleToggleDoNotShowAgain(e.target.checked)}
+                className="rounded border-slate-700 text-amber-500 focus:ring-0 cursor-pointer w-3.5 h-3.5"
+              />
+              <span className="hidden sm:inline">Do not show guide on startup</span>
+              <span className="sm:hidden text-[10px]">Don&apos;t show on startup</span>
+            </label>
+          </div>
 
           {/* Step indicator pills */}
           <div className="hidden sm:flex items-center gap-1.5 overflow-x-auto max-w-md py-1">

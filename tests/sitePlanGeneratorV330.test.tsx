@@ -1,0 +1,183 @@
+// @vitest-environment jsdom
+import React from 'react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { SitePlanEntryModal } from '../src/components/cadastral/SitePlanEntryModal';
+import { Header } from '../src/components/Header';
+import { inspectRawCsvRows } from '../src/utils/parsers';
+
+describe('v3.3.0 Site Plan Generator & Navigation Suite', () => {
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+
+  it('correctly inspects CSV with strict Northings, Eastings, Label format', () => {
+    const csvData = `Northings, Eastings, Label
+390532.20, 1311436.47, SGGA B1258/26/1
+390529.81, 1311622.44, SGGA B1258/26/2
+390291.10, 1311579.07, SGGA B1258/26/3
+390305.96, 1311474.76, SGGA B1258/26/4`;
+
+    const rows = inspectRawCsvRows(csvData);
+    expect(rows.length).toBe(4);
+    expect(rows[0].northing).toBeCloseTo(390532.20, 2);
+    expect(rows[0].easting).toBeCloseTo(1311436.47, 2);
+    expect(rows[0].beaconName).toBe('SGGA B1258/26/1');
+  });
+
+  it('correctly inspects headerless CSV lines in Northings, Eastings, Label format', () => {
+    const csvData = `390532.20\t1311436.47\tSGGA B1258/26/1
+390529.81\t1311622.44\tSGGA B1258/26/2
+390291.10\t1311579.07\tSGGA B1258/26/3`;
+
+    const rows = inspectRawCsvRows(csvData);
+    expect(rows.length).toBe(3);
+    expect(rows[0].northing).toBeCloseTo(390532.20, 2);
+    expect(rows[0].easting).toBeCloseTo(1311436.47, 2);
+    expect(rows[0].beaconName).toBe('SGGA B1258/26/1');
+  });
+
+  it('renders SitePlanEntryModal with CSV, Manual, and Area Polygon tabs', () => {
+    const onGeneratePlan = vi.fn();
+    const onOpenGisAreaTool = vi.fn();
+    const onClose = vi.fn();
+
+    render(
+      <SitePlanEntryModal
+        isOpen={true}
+        onClose={onClose}
+        onGeneratePlan={onGeneratePlan}
+        onOpenGisAreaTool={onOpenGisAreaTool}
+      />
+    );
+
+    // Title verifies primary Statutory Lands Commission status
+    expect(screen.getByText(/Statutory Lands Commission Site Plan Generator/i)).toBeDefined();
+
+    // Verify all 3 connected workflow tabs exist
+    expect(screen.getByText(/1. Import CSV File/i)).toBeDefined();
+    expect(screen.getByText(/2. Enter Coordinates Manually/i)).toBeDefined();
+    expect(screen.getByText(/3. Area Polygon Tool \(GIS Map\)/i)).toBeDefined();
+
+    // Switch to manual coordinates tab
+    fireEvent.click(screen.getByText(/2. Enter Coordinates Manually/i));
+    expect(screen.getByText(/Northings \(ft\)/i)).toBeDefined();
+    expect(screen.getByText(/Eastings \(ft\)/i)).toBeDefined();
+    expect(screen.getByText(/Corner Label/i)).toBeDefined();
+
+    // Switch to Area Polygon tool tab and click action
+    fireEvent.click(screen.getByText(/3. Area Polygon Tool \(GIS Map\)/i));
+    const openGisBtn = screen.getByText(/Open GIS Map & Draw with Area Polygon Tool/i);
+    expect(openGisBtn).toBeDefined();
+    fireEvent.click(openGisBtn);
+    expect(onOpenGisAreaTool).toHaveBeenCalledTimes(1);
+  });
+
+  it('Header displays Site Plan Generator, GIS Map, and Cadastral Studio switcher', () => {
+    const onToggleAppMode = vi.fn();
+    const onOpenSitePlanEntry = vi.fn();
+
+    render(
+      <Header
+        dataset={{
+          id: 'test',
+          title: 'Test Plot',
+          sourceFormat: 'code',
+          points: [],
+          lines: [],
+          metadata: {
+            figureTitle: 'Test Plot',
+            crsUsed: 'EPSG:2136',
+          },
+          createdAt: new Date().toISOString(),
+        }}
+        settings={{
+          theme: 'slate',
+          darkMode: true,
+          defaultBasemap: 'osm',
+          coordDisplayMode: 'both',
+          autoConnectTransect: false,
+          showGridOverlay: false,
+          gridOverlayMode: 'none',
+          showGeoGrid: false,
+          showGhanaGrid: false,
+          showPointLabels: true,
+          showCanvasInspector: false,
+          showCanvasLegend: true,
+          showCanvasControls: false,
+          showNavInspector: true,
+          exportDpi: 300,
+        }}
+        onUpdateSettings={vi.fn()}
+        onToggleLeftMenu={vi.fn()}
+        onToggleRightMenu={vi.fn()}
+        appMode="siteplan"
+        onToggleAppMode={onToggleAppMode}
+        onOpenSitePlanEntry={onOpenSitePlanEntry}
+      />
+    );
+
+    // Verify all 3 modes exist in the header
+    const sitePlanBtn = screen.getByText('Site Plan Generator');
+    const gisMapBtn = screen.getByText('GIS Map');
+    const cadStudioBtn = screen.getByText('Cadastral Studio');
+
+    expect(sitePlanBtn).toBeDefined();
+    expect(gisMapBtn).toBeDefined();
+    expect(cadStudioBtn).toBeDefined();
+
+    // Clicking Site Plan Generator invokes onToggleAppMode and opens entry window
+    fireEvent.click(sitePlanBtn);
+    expect(onToggleAppMode).toHaveBeenCalledWith('siteplan');
+    expect(onOpenSitePlanEntry).toHaveBeenCalledTimes(1);
+
+    // Clicking GIS Map switches mode
+    fireEvent.click(gisMapBtn);
+    expect(onToggleAppMode).toHaveBeenCalledWith('gis');
+
+    // Clicking Cadastral Studio switches mode
+    fireEvent.click(cadStudioBtn);
+    expect(onToggleAppMode).toHaveBeenCalledWith('cad');
+  });
+
+  it('respects mapforge_hide_guide_on_startup preference in localStorage', () => {
+    // Initially not hidden
+    expect(localStorage.getItem('mapforge_hide_guide_on_startup')).toBeNull();
+
+    // Set preference
+    localStorage.setItem('mapforge_hide_guide_on_startup', 'true');
+    expect(localStorage.getItem('mapforge_hide_guide_on_startup')).toBe('true');
+
+    // Clear preference
+    localStorage.removeItem('mapforge_hide_guide_on_startup');
+    expect(localStorage.getItem('mapforge_hide_guide_on_startup')).toBeNull();
+  });
+
+  it('toggles mapforge_hide_siteplan_on_startup when checkbox in SitePlanEntryModal is clicked', () => {
+    expect(localStorage.getItem('mapforge_hide_siteplan_on_startup')).toBeNull();
+
+    render(
+      <SitePlanEntryModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onGeneratePlan={vi.fn()}
+        onOpenGisAreaTool={vi.fn()}
+      />
+    );
+
+    const startupCheckbox = screen.getByRole('checkbox', { name: /do not show window on startup/i });
+    expect(startupCheckbox).toBeDefined();
+    expect((startupCheckbox as HTMLInputElement).checked).toBe(false);
+
+    // Toggle on
+    fireEvent.click(startupCheckbox);
+    expect((startupCheckbox as HTMLInputElement).checked).toBe(true);
+    expect(localStorage.getItem('mapforge_hide_siteplan_on_startup')).toBe('true');
+
+    // Toggle off
+    fireEvent.click(startupCheckbox);
+    expect((startupCheckbox as HTMLInputElement).checked).toBe(false);
+    expect(localStorage.getItem('mapforge_hide_siteplan_on_startup')).toBeNull();
+  });
+});

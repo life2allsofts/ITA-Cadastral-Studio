@@ -7,6 +7,7 @@ import {
   Map as MapIcon,
   Settings as SettingsIcon,
   BookOpen,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { MapDataset, AppSettings } from '../types';
 
@@ -21,8 +22,9 @@ interface HeaderProps {
   onForgeMap?: () => void;
   isTopMenuBarVisible?: boolean;
   onToggleTopMenuBar?: () => void;
-  appMode?: 'gis' | 'cad';
-  onToggleAppMode?: (mode: 'gis' | 'cad') => void;
+  appMode?: 'siteplan' | 'gis' | 'cad';
+  onToggleAppMode?: (mode: 'siteplan' | 'gis' | 'cad') => void;
+  onOpenSitePlanEntry?: () => void;
   onOpenInquirySuite?: (mode?: string) => void;
   isInquiryOpen?: boolean;
 }
@@ -38,8 +40,9 @@ export const Header: React.FC<HeaderProps> = ({
   onForgeMap,
   isTopMenuBarVisible = true,
   onToggleTopMenuBar,
-  appMode = 'gis',
+  appMode = 'siteplan',
   onToggleAppMode,
+  onOpenSitePlanEntry,
 }) => {
   return (
     <header className="sticky top-0 z-50 h-12 bg-slate-900/98 backdrop-blur border-b border-slate-800 px-2 sm:px-4 flex items-center justify-between text-slate-100 shadow-md select-none">
@@ -69,14 +72,14 @@ export const Header: React.FC<HeaderProps> = ({
               MapForge
             </h1>
             <span className="px-2 py-0.5 text-[10px] font-extrabold rounded-md bg-amber-500/25 text-amber-300 border border-amber-500/40 font-mono shadow-sm">
-              v3.2.9
+              v3.3.0
             </span>
             <span className="px-1.5 py-0.5 text-[9px] font-bold rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-mono hidden xl:inline-block">
               EPSG:2136
             </span>
             <span
               className="hidden lg:inline-flex items-center gap-1 px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono"
-              title="Auto-Save Active (v3.2.9): All changes are automatically preserved against accidental browser refresh"
+              title="Auto-Save Active (v3.3.0): All changes are automatically preserved against accidental browser refresh"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
               Auto-Save Active
@@ -84,14 +87,30 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Workspace Mode Switcher (GIS Map vs Cadastral Studio CAD) */}
+        {/* Primary vs Secondary Workspace Mode Switcher (Site Plan Generator | GIS Map | Cadastral Studio) */}
         {onToggleAppMode && (
           <div className="ml-1 sm:ml-2 flex items-center bg-slate-950/90 p-0.5 rounded-lg border border-slate-800 text-[11px] font-bold shrink-0">
+            <button
+              onClick={() => {
+                onToggleAppMode('siteplan');
+                onOpenSitePlanEntry?.();
+              }}
+              className={`px-2 py-0.5 rounded-md flex items-center gap-1 transition-all cursor-pointer ${
+                appMode === 'siteplan'
+                  ? 'bg-amber-500 text-slate-950 shadow-sm font-extrabold'
+                  : 'text-slate-300 hover:text-amber-400'
+              }`}
+              title="Statutory Lands Commission Site Plan Generator (Primary Application)"
+            >
+              <FileSpreadsheet className="w-3 h-3" />
+              <span className="hidden sm:inline">Site Plan Generator</span>
+              <span className="sm:hidden text-[9px]">Site Plan</span>
+            </button>
             <button
               onClick={() => onToggleAppMode('gis')}
               className={`px-2 py-0.5 rounded-md flex items-center gap-1 transition-all cursor-pointer ${
                 appMode === 'gis'
-                  ? 'bg-slate-800 text-amber-400 shadow-sm font-bold'
+                  ? 'bg-amber-500 text-slate-950 shadow-sm font-extrabold'
                   : 'text-slate-400 hover:text-slate-200'
               }`}
               title="GIS Leaflet Interactive Map Mode"
@@ -107,7 +126,7 @@ export const Header: React.FC<HeaderProps> = ({
                   ? 'bg-amber-500 text-slate-950 shadow-sm font-extrabold'
                   : 'text-slate-400 hover:text-amber-400'
               }`}
-              title="Cadastral Plan Studio v3.2.9 CAD Surveying Environment"
+              title="Cadastral Plan Studio v3.3.0 CAD Surveying Environment"
             >
               <DraftingCompass className="w-3 h-3" />
               <span className="hidden sm:inline">Cadastral Studio</span>

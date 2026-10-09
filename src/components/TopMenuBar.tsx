@@ -75,6 +75,7 @@ interface TopMenuBarProps {
   onOpenUserGuide?: () => void;
   onOpenExportModal?: () => void;
   onOpenCadastralPlan?: () => void;
+  onOpenSitePlanEntry?: () => void;
   onNewProject: () => void;
   activeDrawTool?: DrawToolType;
   onSelectDrawTool?: (tool: DrawToolType) => void;
@@ -104,6 +105,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   onUpdateSettings,
   onOpenUserGuide,
   onOpenCadastralPlan,
+  onOpenSitePlanEntry,
   onNewProject,
   activeDrawTool = 'none',
   onSelectDrawTool,
@@ -299,6 +301,27 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
           onClick={(e) => e.stopPropagation()}
           className="absolute top-full left-0 mt-1.5 w-64 max-w-[calc(100vw-1rem)] bg-slate-900 border border-slate-700/90 rounded-xl shadow-2xl p-1.5 z-[100] space-y-0.5 animate-in fade-in zoom-in-95 duration-150 backdrop-blur-md"
         >
+          {onOpenSitePlanEntry && (
+            <button
+              onClick={() => {
+                onOpenSitePlanEntry();
+                setOpenDropdown(null);
+              }}
+              className="w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 transition-colors cursor-pointer bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 mb-1"
+            >
+              <FileSpreadsheet className="w-4 h-4 text-amber-400" />
+              <div>
+                <div className="text-xs font-bold flex items-center gap-1.5">
+                  <span>Site Plan Generator</span>
+                  <span className="text-[9px] px-1 py-0.2 rounded bg-amber-500/30 text-amber-200 font-mono font-black">
+                    PRIMARY
+                  </span>
+                </div>
+                <div className="text-[10px] text-slate-300">Import CSV or enter Northings, Eastings, Label</div>
+              </div>
+            </button>
+          )}
+
           <button
             onClick={() => {
               onSelectDrawTool?.(activeDrawTool === 'point' ? 'none' : 'point');
@@ -969,6 +992,21 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
       <div className="flex items-center justify-between px-2 sm:px-3 py-1 gap-2 w-full flex-wrap sm:flex-nowrap overflow-visible">
         {/* Dynamic Movable Menu Items */}
         <div className="flex items-center gap-1.5 flex-wrap py-0.5 overflow-visible">
+          {onOpenSitePlanEntry && (
+            <button
+              type="button"
+              onClick={onOpenSitePlanEntry}
+              className="px-2.5 py-1.5 rounded-lg border font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap bg-gradient-to-r from-amber-500/20 via-amber-950/40 to-slate-900 border-amber-500/60 text-amber-300 hover:text-white hover:border-amber-400 shadow-sm shrink-0"
+              title="Statutory Lands Commission Site Plan Generator (Primary Application): Import CSV or enter Northings, Eastings, Label"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
+              <span className="font-extrabold text-xs">Site Plan Generator</span>
+              <span className="text-[9px] px-1 py-0.2 rounded bg-amber-500/30 text-amber-200 font-mono font-black hidden lg:inline">
+                PRIMARY
+              </span>
+            </button>
+          )}
+
           {itemOrder.map((itemId) => {
             if (itemId === 'coords' && settings?.showNavInspector === false) return null;
             if (itemId === 'guide' && !onOpenUserGuide) return null;

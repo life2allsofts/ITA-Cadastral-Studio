@@ -1,4 +1,4 @@
-# MapForge & Cadastral Studio (v3.2.9) — Technical Design, Architecture & Testing Guide
+# MapForge & Cadastral Studio (v3.3.0) — Technical Design, Architecture & Testing Guide
 
 ---
 
@@ -8,13 +8,17 @@
 
 Historically, geomatics engineers and licensed surveyors across Ghana and West Africa relied on heavyweight desktop CAD suites (AutoCAD, Civil 3D, Carlson Survey) or desktop GIS (ArcGIS, QGIS) alongside standalone coordinate transformation utilities to draft statutory site plans for the **Lands Commission (Survey and Mapping Division)**. 
 
-MapForge v3.2.9 transforms this landscape by integrating:
-1. **Regional Number Replacement & Corner Beacon Label Editor (v3.2.9):** In official Ghanaian Cadastral plans (e.g. for corner beacon `SGGA B1258/26/1`), `SGGA B1258/26` represents the statutory Regional Number (Pillar Prefix). The Details tab features a dedicated control to replace the regional prefix across all corners with 1-click batch application (`Apply to All`) alongside presets (`SGGA B1258/26`, `SGGA.C3335/26`, `SGGA G4250/24`, `SGA 105/26`). Includes a dedicated corner beacon editor for direct label customization for points imported from CSV or drafted with the Polygon Area Tool, synchronizing in real time across the Site Plan, Plan Data Schedule, Diagram of Survey, and exports.
-2. **Interactive & Movable Diagram of Survey Elements (v3.2.9):** The control station base, parcel polygon, closure station, and station/corner labels in the Diagram of Survey (Not to Scale) are all independently draggable. Moving the Control Point shifts all radiation rays along with its base while the plot remains stationary, preventing radiation rays from obstructing the closure check line when oriented along similar azimuth lines. Includes a 1-click reset action to restore default mathematical layout geometry.
-3. **Statutory Outward Site Plan Corner Label Alignment (v3.2.9):** Corner beacon labels on the site plan canvas are automatically positioned with a default radial offset distance equal to the text height (`10px`). Dynamic text anchor (`start`/`middle`/`end`) and baseline (`hanging`/`central`/`alphabetic`) positioning oriented outward from the parcel centroid guarantees corner labels never enter the parcel interior.
-4. **Boundary Line Styles & Statutory Inset Edging Ribbon (v3.2.9):** Connect parcel corners with **Normal (Solid)**, statutory **Peg & Dot** (`peg 7.5, gap 2.5, dot 1.8, gap 2.5`), or **Dashed** line styles in black (`#000000`). Statutory edge is rendered via a parallel inward offset polygon into the plot in red (`#ef4444`), producing the authentic Ghanaian pink/red edged ribbon boundary with configurable offset distance (1.5px to 7.0px).
-5. **Diagram of Survey (Not to Scale) with Radiation and Double-Arrow Closure Rays (v3.2.7):** Standard Ghanaian Cadastral Diagram of Survey generation directly from CSV imports and interactive Polygon Area tools. Features precision radiation rays radiating from the Control Station (Base / Radiation Origin) to each plot corner beacon with statutory Whole Circle Bearings and ground distances in survey feet, plus a closure check ray to the closure check station rendered with official double arrowheads (`<<` / `>>`), bearing, and distance in feet. Stations and rays are positioned according to their approximate real-world directions. Supports manual coordinate imputation or point selection, 3 flexible view modes (Site Plan Only, Diagram of Survey, Side-by-Side), and AutoCAD DXF/DWG `DIAGRAM_OF_SURVEY` layer export.
-6. **Statutory Approved & Licensed Surveyor Column Alignment (v3.2.7):** Precision formatting for Approved Section (`.......................................` / `Regional Surveyor, GAR` with GAR beside title / `For Director of Surveys` in Title Case) with dynamic column bounding and text scaling preventing any text overlap in PDF/Print and DXF/DWG exports.
+MapForge v3.3.0 establishes the **Statutory Lands Commission Site Plan Generator** as the **primary use of the application**, with Web GIS and CAD Studio as secondary tools:
+1. **Statutory Lands Commission Site Plan Generator as Primary Application (v3.3.0):** The app architecture is redesigned so the Statutory Lands Commission Site Plan Generator shows first upon launch. The top header prominently features the mode switcher: `Site Plan Generator | GIS Map | Cadastral Studio`.
+2. **Interactive Startup User Guide with Preference Persistence (v3.3.0):** Greets every user on startup and explains the two uses of the application (Primary: Statutory Site Plan Generator; Secondary: Web GIS & CAD Studio), quoting the official identity from the README. Features a persistent `Do not show again on startup` toggle stored in `localStorage` (`mapforge_hide_guide_on_startup`).
+3. **Dedicated Site Plan Generator Launcher Window (v3.3.0):** A dedicated dialog window allowing users to import CSV or enter coordinates manually strictly in the format `Northings, Eastings, Label` (Ghana Grid EPSG:2136 survey feet). Supports comma, tab, space, or semicolon separated columns with or without headers, multi-line paste parser, regional pillar prefix stamper (`SGGA B1258/26`, `SGGA.C3335/26`, `SGA 105/26`), sample plot loader, and pre-generation target sheet configuration (Paper Size: A4–A0, Scale Ratio: 1:1,250–1:10,000).
+4. **Separated from GIS Map but Connected via Area Polygon Tool (v3.3.0):** The Site Plan Generator operates independently of the Leaflet GIS Map for clean cadastral drafting. Clicking the **Area Polygon Tool** smoothly opens the GIS Map with the polygon tool armed. Delineating a parcel on satellite imagery and clicking **Generate Cadastral Plan** converts the vertices into Ghana Grid coordinates and immediately loads the Statutory Site Plan.
+5. **Regional Number Replacement & Corner Beacon Label Editor (v3.2.9):** In official Ghanaian Cadastral plans (e.g. for corner beacon `SGGA B1258/26/1`), `SGGA B1258/26` represents the statutory Regional Number (Pillar Prefix). The Details tab features a dedicated control to replace the regional prefix across all corners with 1-click batch application (`Apply to All`) alongside presets (`SGGA B1258/26`, `SGGA.C3335/26`, `SGGA G4250/24`, `SGA 105/26`). Includes a dedicated corner beacon editor for direct label customization for points imported from CSV or drafted with the Polygon Area Tool, synchronizing in real time across the Site Plan, Plan Data Schedule, Diagram of Survey, and exports.
+6. **Interactive & Movable Diagram of Survey Elements (v3.2.9):** The control station base, parcel polygon, closure station, and station/corner labels in the Diagram of Survey (Not to Scale) are all independently draggable. Moving the Control Point shifts all radiation rays along with its base while the plot remains stationary, preventing radiation rays from obstructing the closure check line when oriented along similar azimuth lines. Includes a 1-click reset action to restore default mathematical layout geometry.
+7. **Statutory Outward Site Plan Corner Label Alignment (v3.2.9):** Corner beacon labels on the site plan canvas are automatically positioned with a default radial offset distance equal to the text height (`10px`). Dynamic text anchor (`start`/`middle`/`end`) and baseline (`hanging`/`central`/`alphabetic`) positioning oriented outward from the parcel centroid guarantees corner labels never enter the parcel interior.
+8. **Boundary Line Styles & Statutory Inset Edging Ribbon (v3.2.9):** Connect parcel corners with **Normal (Solid)**, statutory **Peg & Dot** (`peg 7.5, gap 2.5, dot 1.8, gap 2.5`), or **Dashed** line styles in black (`#000000`). Statutory edge is rendered via a parallel inward offset polygon into the plot in red (`#ef4444`), producing the authentic Ghanaian pink/red edged ribbon boundary with configurable offset distance (1.5px to 7.0px).
+9. **Diagram of Survey (Not to Scale) with Radiation and Double-Arrow Closure Rays (v3.2.7):** Standard Ghanaian Cadastral Diagram of Survey generation directly from CSV imports and interactive Polygon Area tools. Features precision radiation rays radiating from the Control Station (Base / Radiation Origin) to each plot corner beacon with statutory Whole Circle Bearings and ground distances in survey feet, plus a closure check ray to the closure check station rendered with official double arrowheads (`<<` / `>>`), bearing, and distance in feet. Stations and rays are positioned according to their approximate real-world directions. Supports manual coordinate imputation or point selection, 3 flexible view modes (Site Plan Only, Diagram of Survey, Side-by-Side), and AutoCAD DXF/DWG `DIAGRAM_OF_SURVEY` layer export.
+10. **Statutory Approved & Licensed Surveyor Column Alignment (v3.2.7):** Precision formatting for Approved Section (`.......................................` / `Regional Surveyor, GAR` with GAR beside title / `For Director of Surveys` in Title Case) with dynamic column bounding and text scaling preventing any text overlap in PDF/Print and DXF/DWG exports.
 7. **Selective AutoCAD DXF & Native DWG Layer Export with Clean Zoom-to-Fit (v3.2.8):** Toggle layers prior to export, with distant control stations excluded by default so AutoCAD `ZOOM EXTENTS` immediately frames the parcel.
 8. **Standard Windows Application Window Title Bar & Dedicated Top-Right Close Button (v3.2.6):** Pinned Windows-standard close button (`hover:bg-red-600 hover:text-white`) positioned strictly at the top-right corner of the Cadastral Plan Generator dialog, distinct from the tool icons, with native `Escape` key close handling.
 9. **Statutory 3-Column Footer Non-Overlapping DWG & DXF Placement (v3.2.6):** Exact 5 statutory bounded lines matching Lands Commission standards with native binary DWG alignment points (`txt.alignmentPoint = new XYZ(x, y, 0)`).
@@ -485,9 +489,10 @@ MapForge incorporates a comprehensive automated unit and regression test suite p
 | `tests/cadEditingTools.test.ts` | Line-line intersections, element movement, copy/duplication, rotation, parallel offsets, line splits, line joins, trims, extends | 9 |
 | `tests/cadSnapEngine.test.ts` | Object Snaps (endpoint, midpoint, intersection), Polar tracking angles, Ghana Grid interval snapping | 5 |
 | `tests/dxfCad.test.ts` | AutoCAD R12 ASCII DXF export structure, non-overlapping statutory footer columns, DWG alignment points, ROADS layer, and DXF entity parser | 3 |
+| `tests/sitePlanGeneratorV330.test.tsx` | v3.3.0 Site Plan Generator launcher, Northings/Eastings/Label CSV & manual format, Header mode navigation, Area Polygon integration, startup guide preference | 5 |
 | `tests/elevationProfile.test.ts` | Elevation transects, chainage stationing ($0+00$), slope gradient percentages, elevation extrema | 1 |
 | `tests/parsers.test.ts` | Python cluster parsing, CSV northing/easting/beacon inspector, GeoJSON FeatureCollections, KML placemarks | 5 |
-| **Total** | **All Core Modules Covered** | **59 Tests Passing** |
+| **Total** | **All Core Modules Covered** | **64 Tests Passing** |
 
 ### Executing the Tests
 ```bash
@@ -496,6 +501,7 @@ npm test
 **Expected Output:**
 ```text
  ✓ tests/cadastralPlan.test.ts (10 tests)
+ ✓ tests/sitePlanGeneratorV330.test.tsx (5 tests)
  ✓ tests/topMenuBarDropdown.test.tsx (2 tests)
  ✓ tests/geoSearch.test.ts (3 tests)
  ✓ tests/dxfCad.test.ts (3 tests)
@@ -507,8 +513,8 @@ npm test
  ✓ tests/cadSnapEngine.test.ts (5 tests)
  ✓ tests/elevationProfile.test.ts (1 test)
 
- Test Files  11 passed (11)
-      Tests  59 passed (59)
+ Test Files  12 passed (12)
+      Tests  64 passed (64)
 ```
 
 ---

@@ -13,6 +13,7 @@ import { DataPreviewTable } from './components/DataPreviewTable';
 import { UserGuideModal } from './components/UserGuideModal';
 import { ExportModal } from './components/ExportModal';
 import { CadastralPlanModal } from './components/CadastralPlanModal';
+import { SitePlanEntryModal } from './components/cadastral/SitePlanEntryModal';
 import { CadastralStudioWorkspace } from './components/cad/CadastralStudioWorkspace';
 
 import { MapDataset, AppSettings, SourceFormat, MapPoint, MapLine, DrawToolType } from './types';
@@ -41,8 +42,11 @@ export default function App() {
   // Load saved session on initialization (v3.2.2: Auto-Save / Session Recovery)
   const initialSavedWork = useRef(loadSavedWork()).current;
 
-  // Application Workspace Mode: 'gis' (GIS Map & Layers default) or 'cad' (Full Cadastral CAD Studio)
-  const [appMode, setAppMode] = useState<'cad' | 'gis'>(() => initialSavedWork?.appMode || 'gis');
+  // Application Workspace Mode: 'siteplan' (Primary Statutory Site Plan Generator), 'gis' (Web GIS Map), or 'cad' (Cadastral Studio CAD)
+  const [appMode, setAppMode] = useState<'siteplan' | 'gis' | 'cad'>(() => {
+    if (initialSavedWork?.appMode) return initialSavedWork.appMode;
+    return 'siteplan';
+  });
 
   // Application State
   const [dataset, setDataset] = useState<MapDataset>(() => initialSavedWork?.dataset || EMPTY_DATASET);
@@ -181,6 +185,34 @@ export default function App() {
     setIsSidePanelOpen(true);
   };
 
+  const handleOpenSitePlanEntry = () => {
+    setAppMode('siteplan');
+    setIsSitePlanEntryOpen(true);
+  };
+
+  const handleOpenGisAreaPolygonTool = () => {
+    setAppMode('gis');
+    setActiveDrawTool('polygon');
+    setIsSitePlanEntryOpen(false);
+  };
+
+  const handleGeneratePlanFromEntry = (
+    beacons: BeaconEntry[],
+    regionalNumber?: string,
+    paperSize?: any,
+    scaleRatio?: number
+  ) => {
+    setAppMode('siteplan');
+    handleOpenCadastralPlan({
+      beacons,
+      paperSize: paperSize || cadastralInitialPaperSize || 'A4',
+      scaleRatio: scaleRatio || cadastralInitialScaleRatio || 2500,
+      gridInterval: 1000,
+      tab: 'preview',
+    });
+    setIsSitePlanEntryOpen(false);
+  };
+
   const handleOpenInquirySuite = (mode?: string) => {
     if (mode) {
       setInquiryMode(mode as InquiryToolMode);
@@ -209,8 +241,21 @@ export default function App() {
   const [isLeftMenuOpen, setIsLeftMenuOpen] = useState(false);
   const [isRightMenuOpen, setIsRightMenuOpen] = useState(false);
 
-  // Modal toggles
-  const [isUserGuideOpen, setIsUserGuideOpen] = useState(false);
+  // Modal toggles (v3.3.0: Site Plan Generator & User Guide greet user by default)
+  const [isSitePlanEntryOpen, setIsSitePlanEntryOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('mapforge_hide_siteplan_on_startup') !== 'true';
+    } catch {
+      return true;
+    }
+  });
+  const [isUserGuideOpen, setIsUserGuideOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('mapforge_hide_guide_on_startup') !== 'true';
+    } catch {
+      return true;
+    }
+  });
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [isConfirmClearOpen, setIsConfirmClearOpen] = useState(false);
 
@@ -445,9 +490,10 @@ export default function App() {
         onToggleTopMenuBar={() => setIsTopMenuBarVisible(!isTopMenuBarVisible)}
         appMode={appMode}
         onToggleAppMode={setAppMode}
+        onOpenSitePlanEntry={handleOpenSitePlanEntry}
       />
 
-      {/* Conditionally Render Cadastral Studio CAD Environment or GIS Map Workspace */}
+      {/* Conditionally Render Cadastral Studio CAD Environment, Statutory Site Plan Generator Workspace, or GIS Map Workspace */}
       {appMode === 'cad' ? (
         <main className="flex-1 h-0 min-h-0 w-full flex relative overflow-hidden bg-slate-950">
           <CadastralStudioWorkspace
@@ -457,6 +503,200 @@ export default function App() {
             onCloseStudio={() => setAppMode('gis')}
             onOpenUserGuide={() => setIsUserGuideOpen(true)}
           />
+        </main>
+      ) : appMode === 'siteplan' ? (
+        <main className="flex-1 h-0 min-h-0 w-full flex flex-col relative overflow-hidden bg-slate-950 text-slate-100 select-none">
+          {/* Top Sub-Header for Statutory Site Plan Studio */}
+          <div className="bg-slate-900/90 border-b border-slate-800 px-4 py-2 flex items-center justify-between gap-3 shrink-0">
+            <div className="flex items-center gap-2.5">
+              <div className="p-1.5 rounded-lg bg-amber-500/20 text-amber-400 border border-amber-500/40">
+                <FileSpreadsheet className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="font-extrabold text-sm text-white tracking-tight">
+                    Statutory Lands Commission Site Plan Generator
+                  </h2>
+                  <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-amber-500/25 text-amber-300 border border-amber-500/40 font-mono">
+                    PRIMARY
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-400">
+                  Ghana National Grid (EPSG:2136) • Standard 4-Grid Interval Graticule &amp; Boundary Schedules
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleOpenSitePlanEntry}
+                className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold text-xs flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>Import CSV / Enter Coordinates</span>
+              </button>
+
+              <button
+                onClick={handleOpenGisAreaPolygonTool}
+                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                title="Delineate parcel on GIS Map using satellite imagery and Area Polygon tool"
+              >
+                <MapPin className="w-3.5 h-3.5 text-pink-400" />
+                <span>Area Polygon Tool</span>
+              </button>
+
+              {cadastralInitialBeacons && cadastralInitialBeacons.length >= 3 && (
+                <button
+                  onClick={() => setIsCadastralPlanOpen(true)}
+                  className="px-3 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border border-purple-500/40 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                >
+                  <Table className="w-3.5 h-3.5 text-purple-400" />
+                  <span>View Active Sheet ({cadastralInitialBeacons.length} pts)</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Site Plan Generator Dashboard & Overview */}
+          <div className="flex-1 overflow-y-auto p-4 md:p-8 flex flex-col items-center justify-start max-w-5xl mx-auto w-full space-y-6">
+            {/* Hero Launch Card */}
+            <div className="w-full p-6 rounded-3xl bg-gradient-to-br from-amber-500/15 via-amber-950/25 to-slate-900 border border-amber-500/40 shadow-2xl relative overflow-hidden">
+              <div className="relative z-10 space-y-3">
+                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold">
+                  <Compass className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Primary Application Workspace (v3.3.0)</span>
+                </div>
+                <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+                  Official Statutory Site Plan Generation Studio
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
+                  Engineered strictly for Licensed Surveyors and Geomatics Engineers in Ghana. Generate publication-ready statutory plans adhering to Survey and Mapping Division (SMD) standards with official 1,000 ft grid intervals, statutory boundary schedules, licensed surveyor certificates, approved seals, and diagram of survey with movable control points.
+                </p>
+
+                <div className="pt-2 flex flex-wrap gap-3">
+                  <button
+                    onClick={handleOpenSitePlanEntry}
+                    className="px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black text-xs sm:text-sm flex items-center gap-2 shadow-xl shadow-amber-500/25 transition-all cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-4 h-4 stroke-[2.5]" />
+                    <span>Open Site Plan Generator Window</span>
+                  </button>
+
+                  <button
+                    onClick={handleOpenGisAreaPolygonTool}
+                    className="px-4 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-slate-100 border border-slate-700 font-bold text-xs sm:text-sm flex items-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <MapPin className="w-4 h-4 text-pink-400" />
+                    <span>Draw with Area Polygon Tool (GIS Map)</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      handleGeneratePlanFromEntry([
+                        { id: 'b1', name: 'SGGA B1258/26/1', northingFt: 390532.20, eastingFt: 1311436.47, lat: 5.6037, lon: -0.1870 },
+                        { id: 'b2', name: 'SGGA B1258/26/2', northingFt: 390529.81, eastingFt: 1311622.44, lat: 5.6037, lon: -0.1865 },
+                        { id: 'b3', name: 'SGGA B1258/26/3', northingFt: 390291.10, eastingFt: 1311579.07, lat: 5.6030, lon: -0.1866 },
+                        { id: 'b4', name: 'SGGA B1258/26/4', northingFt: 390305.96, eastingFt: 1311474.76, lat: 5.6031, lon: -0.1869 },
+                      ], 'SGGA B1258/26', 'A4', 2500);
+                    }}
+                    className="px-4 py-3 rounded-2xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold text-xs sm:text-sm flex items-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Table className="w-4 h-4 text-amber-400" />
+                    <span>Load Standard Sample (SGGA B1258/26)</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Quick Feature Cards Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 w-full">
+              <div
+                onClick={handleOpenSitePlanEntry}
+                className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-amber-500/50 transition-all cursor-pointer group space-y-2 shadow-lg"
+              >
+                <div className="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center font-bold">
+                  <FileSpreadsheet className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                </div>
+                <h4 className="font-extrabold text-sm text-white group-hover:text-amber-300 transition-colors">
+                  1. Import CSV File
+                </h4>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Support format strictly in <code className="text-amber-300 font-mono font-bold">Northings, Eastings, Label</code>. Supports comma, tab, space, or semicolon separated columns.
+                </p>
+                <span className="text-[11px] text-amber-400 font-bold inline-flex items-center gap-1 pt-1">
+                  Upload or Paste CSV &rarr;
+                </span>
+              </div>
+
+              <div
+                onClick={handleOpenSitePlanEntry}
+                className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-cyan-500/50 transition-all cursor-pointer group space-y-2 shadow-lg"
+              >
+                <div className="w-8 h-8 rounded-xl bg-cyan-500/20 border border-cyan-500/40 text-cyan-400 flex items-center justify-center font-bold">
+                  <Table className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                </div>
+                <h4 className="font-extrabold text-sm text-white group-hover:text-cyan-300 transition-colors">
+                  2. Enter Coordinates Manually
+                </h4>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Interactive table with columns <span className="text-amber-300 font-mono">Northings (ft)</span>, <span className="text-cyan-300 font-mono">Eastings (ft)</span>, and <span className="text-emerald-300 font-mono">Corner Label</span> with live area preview.
+                </p>
+                <span className="text-[11px] text-cyan-400 font-bold inline-flex items-center gap-1 pt-1">
+                  Open Manual Table &rarr;
+                </span>
+              </div>
+
+              <div
+                onClick={handleOpenGisAreaPolygonTool}
+                className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-pink-500/50 transition-all cursor-pointer group space-y-2 shadow-lg"
+              >
+                <div className="w-8 h-8 rounded-xl bg-pink-500/20 border border-pink-500/40 text-pink-400 flex items-center justify-center font-bold">
+                  <MapPin className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                </div>
+                <h4 className="font-extrabold text-sm text-white group-hover:text-pink-300 transition-colors">
+                  3. Draw with Area Polygon Tool
+                </h4>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Connected to GIS Map: Delineate parcel boundaries directly over high-resolution satellite imagery, then convert vertices to a statutory site plan.
+                </p>
+                <span className="text-[11px] text-pink-400 font-bold inline-flex items-center gap-1 pt-1">
+                  Open GIS Satellite Map &rarr;
+                </span>
+              </div>
+            </div>
+
+            {/* Standards & Statutory Layout Spec Information */}
+            <div className="w-full p-5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-3 text-xs text-slate-300">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-200 text-xs uppercase tracking-wider flex items-center gap-2">
+                  <Compass className="w-4 h-4 text-amber-400" />
+                  Statutory Lands Commission Cartographic Standards
+                </span>
+                <span className="text-[10px] font-mono text-cyan-400 font-bold bg-cyan-950/60 px-2 py-0.5 rounded border border-cyan-800/60">
+                  EPSG:2136 Golden West
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-[11px]">
+                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
+                  <strong className="text-amber-300 block mb-0.5">4-Grid Graticule</strong>
+                  1,000 ft grid interval with tick marks, values, and Golden West coordinates.
+                </div>
+                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
+                  <strong className="text-cyan-300 block mb-0.5">Boundary Schedule</strong>
+                  Point-to-point true bearings (DMS), distances (ft &amp; m), and total area in Acres &amp; Hectares.
+                </div>
+                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
+                  <strong className="text-emerald-300 block mb-0.5">Diagram of Survey</strong>
+                  Movable control station, radiation rays, and closure check ray (&lt;&lt; / &gt;&gt;).
+                </div>
+                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
+                  <strong className="text-pink-300 block mb-0.5">Statutory 3-Column Footer</strong>
+                  Licensed Surveyor certificate, Approved Seal stamp area, and Regional Surveyor sign-off.
+                </div>
+              </div>
+            </div>
+          </div>
         </main>
       ) : (
         <>
@@ -476,6 +716,7 @@ export default function App() {
             onOpenUserGuide={() => setIsUserGuideOpen(true)}
             onOpenExportModal={() => setIsExportModalOpen(true)}
             onOpenCadastralPlan={() => handleOpenCadastralPlan()}
+            onOpenSitePlanEntry={handleOpenSitePlanEntry}
             onNewProject={() => setIsConfirmClearOpen(true)}
             activeDrawTool={activeDrawTool}
             onSelectDrawTool={(tool) => setActiveDrawTool(tool)}
@@ -506,6 +747,7 @@ export default function App() {
             onOpenUserGuide={() => setIsUserGuideOpen(true)}
             onOpenExportModal={() => setIsExportModalOpen(true)}
             onOpenCadastralPlan={() => handleOpenCadastralPlan()}
+            onOpenSitePlanEntry={handleOpenSitePlanEntry}
             onNewProject={() => setIsConfirmClearOpen(true)}
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
@@ -656,6 +898,7 @@ export default function App() {
           handleOpenCadastralPlan(paperSize, scaleRatio, tab);
         }}
         onOpenCSVImport={handleOpenCSVImport}
+        onOpenSitePlanEntry={handleOpenSitePlanEntry}
         onSwitchToCad={() => {
           setAppMode('cad');
         }}
@@ -672,6 +915,19 @@ export default function App() {
         isOpen={isExportModalOpen}
         onClose={() => setIsExportModalOpen(false)}
         dataset={dataset}
+      />
+
+      {/* Statutory Lands Commission Site Plan Entry Modal (Primary Window) */}
+      <SitePlanEntryModal
+        isOpen={isSitePlanEntryOpen}
+        onClose={() => setIsSitePlanEntryOpen(false)}
+        onGeneratePlan={handleGeneratePlanFromEntry}
+        onOpenGisAreaTool={handleOpenGisAreaPolygonTool}
+        onContinueCurrentPlan={() => {
+          handleOpenCadastralPlan();
+          setIsSitePlanEntryOpen(false);
+        }}
+        currentBeaconCount={cadastralInitialBeacons?.length || (drawnCadastralBox ? 4 : 0)}
       />
 
       {/* Cadastral Site Plan Generator Modal */}

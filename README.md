@@ -3,8 +3,8 @@
 **The Professional Web GIS & Cadastral Surveying CAD Studio — with Seamless Ghana Grid (EPSG:2136), Surveyor COGO Suite, Bowditch Traverse Adjustment, AutoCAD DXF Interoperability, Advanced CAD OSNAP Tools, and Statutory Lands Commission Site Plan Generator**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-3.2.9-emerald.svg)](https://github.com/life2allsofts/MapForge)
-[![Tests](https://img.shields.io/badge/Tests-59%20Passing-brightgreen.svg)](https://github.com/life2allsofts/MapForge)
+[![Version](https://img.shields.io/badge/Version-3.3.0-emerald.svg)](https://github.com/life2allsofts/MapForge)
+[![Tests](https://img.shields.io/badge/Tests-64%20Passing-brightgreen.svg)](https://github.com/life2allsofts/MapForge)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Leaflet](https://img.shields.io/badge/Leaflet-GIS_Mapping-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com/)
@@ -19,6 +19,7 @@
 ## 📋 Table of Contents
 
 - [Overview](#-overview)
+- [What's New in Version 3.3.0](#-whats-new-in-version-330)
 - [What's New in Version 3.2.9](#-whats-new-in-version-329)
 - [What's New in Version 3.2.8](#-whats-new-in-version-328)
 - [What's New in Version 3.2.7](#-whats-new-in-version-327)
@@ -52,6 +53,32 @@
 ## 🎯 Overview
 
 **MapForge** bridges the desktop-mobile and GIS-CAD divide for geomatics engineers, licensed surveyors, cartographers, and land administrators. It brings desktop-caliber CAD surveying workflows directly into a fast, modern browser interface while preserving statutory compliance with the **Survey and Mapping Division of the Lands Commission (Ghana)** and standard CAD tools (AutoCAD, Civil 3D, QGIS, Carlson Survey).
+
+---
+
+## 🚀 What's New in Version 3.3.0
+
+1. **Statutory Lands Commission Site Plan Generator as Primary Application**:
+   - **Primary vs. Secondary Architecture**: The **Statutory Lands Commission Site Plan Generator** is established as the primary use of the application, while Web GIS mapping, Surveyor COGO Suite, and Cadastral Studio CAD are secondary tools.
+   - **Shows First on Launch**: The application launches directly into the Statutory Lands Commission Site Plan Generator environment with the Site Plan Generator window and interactive user guide greeting every user.
+   - **Header Workspace Switcher**: Features `Site Plan Generator | GIS Map | Cadastral Studio` prominently on the top navigation bar with active mode indication.
+
+2. **Interactive Startup User Guide with "Do Not Show Again" Preference**:
+   - **Dual Purpose Guide**: Greets users on launch and explains the two uses of the app:
+     - **Primary Use**: Statutory Lands Commission Site Plan Generator (Ghana Grid EPSG:2136 Golden West Gold Coast Feet, 4-grid interval graticule, cadastral boundary schedules, licensed surveyor certificates, approved seals, and diagram of survey).
+     - **Secondary Use**: Professional Web GIS & Cadastral Surveying CAD Studio (Satellite basemaps, Surveyor COGO suite, Bowditch traverse adjustments, AutoCAD DXF/DWG interoperability, and CAD OSNAP engine).
+   - **Startup Toggle**: Includes a persistent `Do not show again on startup` toggle stored in `localStorage` (`mapforge_hide_guide_on_startup`) so experienced surveyors can bypass the walkthrough, while retaining 1-click access via the **Guide** button in the header.
+
+3. **Dedicated Site Plan Generator Launcher & Window**:
+   - **Multi-Source Coordinate Input**: Dedicated modal window offering three distinct workflow pathways:
+     - **1. Import CSV File**: Requires format strictly in `Northings, Eastings, Label` (e.g. `390532.20, 1311436.47, SGGA B1258/26/1`). Supports comma, tab, space, or semicolon separated values with drag-and-drop file upload, direct text paste, and 1-click sample dataset loading.
+     - **2. Enter Coordinates Manually**: High-precision editable table with dedicated columns for `Northings (ft)`, `Eastings (ft)`, and `Corner Label`. Includes dynamic row addition/deletion, multi-line paste parser, and regional pillar prefix stamper (`SGGA B1258/26`, `SGGA.C3335/26`, `SGA 105/26`).
+     - **3. Area Polygon Tool (GIS Map)**: Connected workflow for delineating parcel boundaries over satellite imagery.
+   - **Direct Sheet Configuration**: Select target Paper Size (`A4`, `A3`, `A2`, `A1`, `A0`) and Scale Ratio (`1:1,250`, `1:2,500`, `1:5,000`, `1:10,000`) before generating.
+
+4. **Separated from GIS Map but Connected via Area Polygon Tool**:
+   - **Clean Separation**: The Site Plan Generator operates independently of the Leaflet GIS Map for distraction-free cadastral drafting.
+   - **Seamless Connection**: Clicking **Area Polygon Tool** immediately switches the workspace to the GIS Map and arms the polygon tool. Delineating parcel corners on satellite imagery and clicking **Generate Cadastral Plan** automatically converts vertices into Ghana Grid coordinates and opens the Statutory Site Plan Sheet.
 
 ---
 
