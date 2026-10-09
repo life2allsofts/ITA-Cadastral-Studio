@@ -1029,6 +1029,45 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
           </div>
         ),
       },
+      {
+        id: 'cadastral-v329-features',
+        category: 'cadastral',
+        categoryLabel: 'Cadastral Plan (v3.2.9)',
+        title: '24. Regional Numbers, Movable Stations & Boundary Inset Edging (v3.2.9)',
+        icon: <Layers className="w-5 h-5 text-amber-400" />,
+        summary: 'Batch replace regional numbers, edit CSV/polygon corner labels, move diagram control stations with adaptive rays, outward label alignment, and statutory boundary line & pink/red inset edging.',
+        content: (
+          <div className="space-y-3 text-xs leading-relaxed text-slate-300">
+            <p>
+              In <strong className="text-amber-400">MapForge v3.2.9</strong>, the Cadastral Plan Studio introduces powerful precision tools for Ghanaian cadastral survey plans:
+            </p>
+            <ul className="list-disc pl-4 space-y-2 text-slate-300 text-[11px]">
+              <li>
+                <strong className="text-amber-300">Regional Number Batch Standardization (Details Tab):</strong> In standard Ghanaian practice (e.g. for corner beacon <span className="text-white font-semibold">SGGA B1258/26/1</span>), <span className="text-amber-300 font-semibold">SGGA B1258/26</span> represents the statutory Regional Number (Pillar Prefix). Open the <em>Details</em> tab to replace this prefix across all corners with 1 click using <span className="text-amber-300 font-semibold">Apply to All</span> or standard presets (<code className="bg-slate-800 px-1 py-0.5 rounded text-amber-200">SGGA B1258/26</code>, <code className="bg-slate-800 px-1 py-0.5 rounded text-amber-200">SGGA.C3335/26</code>, etc.).
+              </li>
+              <li>
+                <strong className="text-cyan-300">Corner Beacon Labels Editor (CSV & Polygon Area Tool):</strong> Directly inspect and edit individual beacon labels in the Details tab. Edits synchronize instantly across the Site Plan, Plan Data Schedule, Diagram of Survey, and AutoCAD DXF/DWG exports.
+              </li>
+              <li>
+                <strong className="text-emerald-300">Movable Diagram of Survey Control Stations & Adaptive Rays:</strong> You can click on the Control Point base marker in the Diagram of Survey and drag it in any direction. All radiation rays dynamically follow the base of the control station while the parcel remains stationary. This prevents radiation rays from obstructing the closure check line when oriented along similar azimuth angles. Includes a <span className="text-emerald-300 font-semibold">Reset</span> button.
+              </li>
+              <li>
+                <strong className="text-blue-300">Statutory Outward Site Plan Corner Label Alignment:</strong> Site plan beacon labels are automatically positioned with a default radial offset distance equal to the text height (<span className="text-amber-300 font-semibold">10px</span>), pointing strictly away from the parcel centroid so labels never cross inside the plot boundary.
+              </li>
+              <li>
+                <strong className="text-pink-300">Boundary Line Styles & Inset Statutory Edging (Pink/Red Ribbon):</strong> Connect plot corners with <span className="text-white font-semibold">Normal (Solid)</span>, statutory <span className="text-white font-semibold">Peg & Dot</span>, or <span className="text-white font-semibold">Dashed</span> line types in Black (<code className="bg-slate-800 px-1 py-0.5 rounded text-slate-300">#000000</code>). Statutory edge is rendered via a parallel inward offset polygon in Red (<code className="bg-slate-800 px-1 py-0.5 rounded text-red-300">#ef4444</code>), giving the traditional pink/red edged boundary ribbon appearance with configurable offset distance.
+              </li>
+            </ul>
+          </div>
+        ),
+        actionButton: {
+          label: 'Open Cadastral Plan Studio',
+          icon: <FileSpreadsheet className="w-3.5 h-3.5" />,
+          onClick: () => {
+            onOpenCadastralPlan();
+          },
+        },
+      },
     ],
     [onOpenCSVImport, onOpenCadastralPlan, onOpenCoordTool, onSwitchToCad, onTrySampleCode]
   );
@@ -1047,8 +1086,8 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
   // Categories list
   const categories: { id: GuideCategory; label: string; count: number }[] = [
     { id: 'workflow', label: 'Cadastral CSV Workflow', count: 7 },
-    { id: 'all', label: 'All Features', count: 23 },
-    { id: 'cadastral', label: 'Cadastral Plan (A4–A0)', count: 7 },
+    { id: 'all', label: 'All Features', count: 24 },
+    { id: 'cadastral', label: 'Cadastral Plan (A4–A0)', count: 8 },
     { id: 'cad', label: 'CAD Studio', count: 2 },
     { id: 'cogo', label: 'COGO & Traverse', count: 1 },
     { id: 'gis', label: 'Web GIS & Draw', count: 4 },
@@ -1438,10 +1477,10 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               <div className="flex items-center gap-2">
                 <h2 className="font-extrabold text-sm text-white tracking-tight">Interactive User Guide</h2>
                 <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  v3.2.8
+                  v3.2.9
                 </span>
                 <span className="px-1.5 py-0.2 rounded text-[10px] font-mono text-cyan-300 bg-cyan-500/20 border border-cyan-500/30 hidden sm:inline-block">
-                  23 Complete Feature Guides
+                  24 Complete Feature Guides
                 </span>
                 <span className="px-1.5 py-0.2 rounded text-[9px] font-mono text-amber-300 bg-amber-950/60 border border-amber-500/30 hidden md:inline-flex items-center gap-1">
                   <Move className="w-2.5 h-2.5" /> Movable Anywhere

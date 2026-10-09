@@ -318,7 +318,7 @@ export const CadastralStudioWorkspace: React.FC<CadastralStudioWorkspaceProps> =
       id: '1',
       timestamp: new Date().toLocaleTimeString(),
       type: 'info',
-      message: 'Cadastral Plan Studio v3.2.8 CAD Surveying Environment Initialized (EPSG:2136 Ghana Grid).',
+      message: 'Cadastral Plan Studio v3.2.9 CAD Surveying Environment Initialized (EPSG:2136 Ghana Grid).',
     },
     {
       id: '2',

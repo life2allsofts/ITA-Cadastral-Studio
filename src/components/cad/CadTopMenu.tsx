@@ -182,7 +182,7 @@ export const CadTopMenu: React.FC<CadTopMenuProps> = ({
               title="Click to rename project"
             />
             <span className="px-1.5 py-0.2 text-[9px] font-extrabold rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-mono">
-              v3.2.8
+              v3.2.9
             </span>
           </div>
 

@@ -10,6 +10,9 @@ import {
   formatDistanceCustom,
   computeDiagramOfSurveyLayout,
   detectControlAndPlotPoints,
+  extractRegionalNumber,
+  formatBeaconWithRegionalNumber,
+  computeInwardOffsetPolygon,
   BeaconEntry,
   SurveyControlPoint,
   GHANA_REGIONS,
@@ -120,5 +123,73 @@ describe('Cadastral Plan Geometry & Surveyor Calculations', () => {
     expect(formatBearingCustom(57, 36, 0, 'dms')).toBe("057° 36'");
     expect(formatBearingCustom(57, 36, 30, 'dm')).toBe("057° 36.5'");
     expect(formatBearingCustom(57, 36, 0, 'dm')).toBe("057° 36'");
+  });
+
+  it('extracts and formats regional numbers (v3.2.9)', () => {
+    expect(extractRegionalNumber('SGGA B1258/26/1')).toBe('SGGA B1258/26');
+    expect(extractRegionalNumber('SGGA.C3335/26/4')).toBe('SGGA.C3335/26');
+    expect(extractRegionalNumber('SGGA G4250/24/3')).toBe('SGGA G4250/24');
+    expect(extractRegionalNumber('SGA 105/26/2')).toBe('SGA 105/26');
+
+    expect(formatBeaconWithRegionalNumber('SGGA B1258/26', 0)).toBe('SGGA B1258/26/1');
+    expect(formatBeaconWithRegionalNumber('SGGA B1258/26', 3)).toBe('SGGA B1258/26/4');
+    expect(formatBeaconWithRegionalNumber('SGGA.C3335/26', 1)).toBe('SGGA.C3335/26/2');
+  });
+
+  it('computes statutory inward offset polygon for pink/red edge ribbon (v3.2.9)', () => {
+    const square = [
+      { x: 100, y: 100 },
+      { x: 300, y: 100 },
+      { x: 300, y: 300 },
+      { x: 100, y: 300 },
+    ];
+    const offset = computeInwardOffsetPolygon(square, 5);
+    expect(offset.length).toBe(4);
+    // All offset points should be inside the original 100-300 box
+    for (const pt of offset) {
+      expect(pt.x).toBeGreaterThan(100);
+      expect(pt.x).toBeLessThan(300);
+      expect(pt.y).toBeGreaterThan(100);
+      expect(pt.y).toBeLessThan(300);
+    }
+  });
+
+  it('supports independently movable control point and parcel in Diagram of Survey (v3.2.9)', () => {
+    const controlPoint: SurveyControlPoint = {
+      name: 'SGGA C2600 17 6',
+      northingFt: 364495.95,
+      eastingFt: 1199762.43,
+      role: 'control',
+    };
+
+    const initialLayout = computeDiagramOfSurveyLayout({
+      controlPoint,
+      beacons: sampleBeacons,
+      width: 800,
+      height: 600,
+    });
+
+    const shiftedControlLayout = computeDiagramOfSurveyLayout({
+      controlPoint,
+      beacons: sampleBeacons,
+      width: 800,
+      height: 600,
+      controlOffsetX: 50,
+      controlOffsetY: -30,
+    });
+
+    // Control point moves by the exact offset
+    expect(shiftedControlLayout.controlPoint!.x).toBeCloseTo(initialLayout.controlPoint!.x + 50, 1);
+    expect(shiftedControlLayout.controlPoint!.y).toBeCloseTo(initialLayout.controlPoint!.y - 30, 1);
+
+    // Plot corners remain in their original positions (plot does not move when control moves)
+    expect(shiftedControlLayout.plotCorners[0].x).toBeCloseTo(initialLayout.plotCorners[0].x, 1);
+    expect(shiftedControlLayout.plotCorners[0].y).toBeCloseTo(initialLayout.plotCorners[0].y, 1);
+
+    // Rays emanate from the new shifted control base to the plot corners
+    expect(shiftedControlLayout.rays[0].from.x).toBeCloseTo(shiftedControlLayout.controlPoint!.x, 1);
+    expect(shiftedControlLayout.rays[0].from.y).toBeCloseTo(shiftedControlLayout.controlPoint!.y, 1);
+    expect(shiftedControlLayout.rays[0].to.x).toBeCloseTo(shiftedControlLayout.plotCorners[0].x, 1);
+    expect(shiftedControlLayout.rays[0].to.y).toBeCloseTo(shiftedControlLayout.plotCorners[0].y, 1);
   });
 });

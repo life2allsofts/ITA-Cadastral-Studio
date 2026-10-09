@@ -227,7 +227,7 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
                   AutoCAD Export Studio (DWG / DXF)
                 </h3>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                  v3.2.8
+                  v3.2.9
                 </span>
               </div>
               <p className="text-xs text-slate-400">
