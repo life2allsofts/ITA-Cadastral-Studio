@@ -229,5 +229,30 @@ describe('v3.3.0 Site Plan Generator & Navigation Suite', () => {
     expect(queryByText(/ITACAD Companion/i)).toBeNull();
     expect(queryByTitle(/Download ITA CAD AutoCAD Companion/i)).toBeNull();
   });
+
+  it('greets user by default with Raw CSV Text & Upload screen and correct workflow order', () => {
+    render(
+      <SitePlanEntryModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onGeneratePlan={vi.fn()}
+        onOpenGisAreaTool={vi.fn()}
+      />
+    );
+
+    // Default view when opened without initialPoints should be Raw CSV Text & Upload
+    expect(screen.getByText(/Required Column Format: Northings, Eastings, Label/i)).toBeDefined();
+    expect(screen.getByText(/Click to Browse CSV \/ TXT File/i)).toBeDefined();
+    expect(screen.getByText(/Proceed to Point Roles & Coordinate Table/i)).toBeDefined();
+
+    // The workflow buttons should show Raw CSV Text & Upload followed by Point Roles & Table
+    const rawCsvBtn = screen.getByRole('button', { name: /Raw CSV Text & Upload/i });
+    const rolesBtn = screen.getByRole('button', { name: /Point Roles & Table/i });
+    expect(rawCsvBtn).toBeDefined();
+    expect(rolesBtn).toBeDefined();
+
+    // Raw CSV button should appear before Point Roles button in the DOM
+    expect(rawCsvBtn.compareDocumentPosition(rolesBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
 

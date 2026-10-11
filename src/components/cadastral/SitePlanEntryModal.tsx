@@ -80,7 +80,7 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
 }) => {
   const fileInputId = useId();
   const [activeTab, setActiveTab] = useState<'csv' | 'manual' | 'map'>('csv');
-  const [csvSubView, setCsvSubView] = useState<'input' | 'roles'>('roles');
+  const [csvSubView, setCsvSubView] = useState<'input' | 'roles'>('input');
   const [csvText, setCsvText] = useState(initialCsvText || SAMPLE_6PT_CSV);
   const [copiedSample, setCopiedSample] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
@@ -103,7 +103,10 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
           // ignore
         }
         setActiveTab(initialActiveTab || 'csv');
-        setCsvSubView(initialCsvSubView || 'roles');
+        setCsvSubView(initialCsvSubView || 'input');
+      } else {
+        setActiveTab(initialActiveTab || 'csv');
+        setCsvSubView(initialCsvSubView || 'input');
       }
     }
   }, [isOpen, initialPoints, initialCsvText, initialActiveTab, initialCsvSubView]);
@@ -518,18 +521,6 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
                   <div className="flex bg-slate-950 p-0.5 rounded-lg border border-slate-800 text-xs">
                     <button
                       type="button"
-                      onClick={() => setCsvSubView('roles')}
-                      className={`px-3 py-1 rounded-md font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                        csvSubView === 'roles'
-                          ? 'bg-amber-500 text-slate-950 shadow-sm'
-                          : 'text-slate-400 hover:text-white'
-                      }`}
-                    >
-                      <Layers className="w-3.5 h-3.5" />
-                      <span>Point Roles &amp; Table ({csvPoints.length} pts)</span>
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => setCsvSubView('input')}
                       className={`px-3 py-1 rounded-md font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                         csvSubView === 'input'
@@ -539,6 +530,18 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
                     >
                       <FileSpreadsheet className="w-3.5 h-3.5" />
                       <span>Raw CSV Text &amp; Upload</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCsvSubView('roles')}
+                      className={`px-3 py-1 rounded-md font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                        csvSubView === 'roles'
+                          ? 'bg-amber-500 text-slate-950 shadow-sm'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <Layers className="w-3.5 h-3.5" />
+                      <span>Point Roles &amp; Table ({csvPoints.length} pts)</span>
                     </button>
                   </div>
                 </div>
