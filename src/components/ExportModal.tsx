@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Download, FileText, Globe, FileSpreadsheet, Copy, Check, Sparkles, Award, Image, Loader2, Code2, FileCode } from 'lucide-react';
+import { X, Download, FileText, Globe, FileSpreadsheet, Copy, Check, Sparkles, Award, Image, Loader2, Code2, FileCode, Archive } from 'lucide-react';
 import { MapDataset } from '../types';
 import {
   exportToGeoJSON,
@@ -11,6 +11,7 @@ import {
   downloadFile,
   captureMapNodeToPNG,
 } from '../utils/exportMap';
+import { downloadMapForgeZip } from '../utils/itacadBundle';
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -79,6 +80,19 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const handleExportSVG = () => {
     const svg = exportToSVG(dataset);
     downloadFile(svg, `${dataset.title.replace(/\s+/g, '_')}_MapVector.svg`, 'image/svg+xml');
+  };
+
+  const [isExportingZip, setIsExportingZip] = useState(false);
+
+  const handleExportMapForgeZip = async () => {
+    setIsExportingZip(true);
+    try {
+      await downloadMapForgeZip(dataset);
+    } catch (err) {
+      console.error('Failed to export MapForge ZIP package:', err);
+    } finally {
+      setIsExportingZip(false);
+    }
   };
 
   const handleCopyBib = () => {
@@ -228,11 +242,29 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
               <button
                 onClick={handleExportCodeToMap}
-                className="p-3.5 rounded-2xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 text-left transition-colors flex flex-col gap-1.5 group cursor-pointer col-span-2 sm:col-span-1"
+                className="p-3.5 rounded-2xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 text-left transition-colors flex flex-col gap-1.5 group cursor-pointer"
               >
                 <FileCode className="w-5 h-5 text-blue-400 group-hover:scale-110 transition-transform" />
                 <span className="font-bold text-xs text-white">CodeToMap Script</span>
                 <span className="text-[10px] text-slate-400 leading-tight">Runnable TS/JS Leaflet code</span>
+              </button>
+
+              <button
+                onClick={handleExportMapForgeZip}
+                disabled={isExportingZip}
+                className="p-3.5 rounded-2xl bg-gradient-to-br from-emerald-500/20 via-teal-600/15 to-emerald-600/10 hover:from-emerald-500/30 hover:to-teal-600/20 border border-emerald-500/40 text-left transition-all flex flex-col gap-1.5 group cursor-pointer col-span-2"
+              >
+                <div className="flex items-center justify-between">
+                  <Archive className="w-5 h-5 text-emerald-400 group-hover:scale-110 transition-transform" />
+                  {isExportingZip && <Loader2 className="w-4 h-4 text-emerald-400 animate-spin" />}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="font-extrabold text-xs text-emerald-300">MapForge Complete Archive (.zip)</span>
+                  <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Includes ITACAD</span>
+                </div>
+                <span className="text-[10px] text-slate-300 leading-tight">
+                  Complete MapForge bundle containing all datasets and the bundled ITACAD AutoCAD AutoLISP folder
+                </span>
               </button>
             </div>
           </div>

@@ -50,7 +50,6 @@ interface SitePlanEntryModalProps {
   initialPoints?: CsvPointEntry[];
   initialActiveTab?: 'csv' | 'manual' | 'map';
   initialCsvSubView?: 'input' | 'roles';
-  onOpenItaCad?: () => void;
 }
 
 const SAMPLE_4PT_CSV = `Northings, Eastings, Label
@@ -78,7 +77,6 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
   initialPoints,
   initialActiveTab,
   initialCsvSubView,
-  onOpenItaCad,
 }) => {
   const fileInputId = useId();
   const [activeTab, setActiveTab] = useState<'csv' | 'manual' | 'map'>('csv');
@@ -443,17 +441,6 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            {onOpenItaCad && (
-              <button
-                type="button"
-                onClick={onOpenItaCad}
-                className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold transition-all cursor-pointer shadow-sm"
-                title="Download ITA CAD AutoCAD Companion (AutoLISP package)"
-              >
-                <Terminal className="w-3.5 h-3.5 text-amber-400" />
-                <span>ITACAD Companion</span>
-              </button>
-            )}
             <button
               onClick={onClose}
               className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"

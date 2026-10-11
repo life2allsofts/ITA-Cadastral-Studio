@@ -15,7 +15,6 @@ import { ExportModal } from './components/ExportModal';
 import { CadastralPlanModal } from './components/CadastralPlanModal';
 import { SitePlanEntryModal, CsvPointEntry } from './components/cadastral/SitePlanEntryModal';
 import { CadastralStudioWorkspace } from './components/cad/CadastralStudioWorkspace';
-import { ItaCadModal } from './components/cad/ItaCadModal';
 
 import { MapDataset, AppSettings, SourceFormat, MapPoint, MapLine, DrawToolType } from './types';
 import { BeaconEntry } from './utils/cadastralPlan';
@@ -199,7 +198,6 @@ export default function App() {
 
   // Modal toggles (v3.3.0: Site Plan Generator & User Guide greet user by default)
   const [sitePlanInitialPoints, setSitePlanInitialPoints] = useState<CsvPointEntry[] | null>(null);
-  const [isItaCadOpen, setIsItaCadOpen] = useState(false);
 
   const handleGeneratePlanFromEntry = (
     beacons: BeaconEntry[],
@@ -954,7 +952,6 @@ export default function App() {
         }}
         currentBeaconCount={cadastralInitialBeacons?.length || (drawnCadastralBox ? 4 : 0)}
         initialPoints={sitePlanInitialPoints || undefined}
-        onOpenItaCad={() => setIsItaCadOpen(true)}
       />
 
       {/* Cadastral Site Plan Generator Modal */}
@@ -983,13 +980,6 @@ export default function App() {
         onDatasetParsed={(newDs) => updateDatasetWithHistory(() => newDs)}
         onOpenUserGuide={() => setIsUserGuideOpen(true)}
         onBackToCsvImport={handleBackToCsvImportFromCadastral}
-        onOpenItaCad={() => setIsItaCadOpen(true)}
-      />
-
-      {/* AutoCAD AutoLISP Companion Suite Modal (ITACAD) */}
-      <ItaCadModal
-        isOpen={isItaCadOpen}
-        onClose={() => setIsItaCadOpen(false)}
       />
 
       {/* GIS Map Spatial Inquiry & Measurement Suite Drawer */}

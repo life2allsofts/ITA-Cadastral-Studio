@@ -214,5 +214,20 @@ describe('v3.3.0 Site Plan Generator & Navigation Suite', () => {
     fireEvent.click(backToCsvUploadBtn);
     expect(screen.getByText(/Required Column Format: Northings, Eastings, Label/i)).toBeDefined();
   });
+
+  it('ensures ITACAD downloadable links and companion modal are absent from UI', () => {
+    const { queryByText, queryByTitle } = render(
+      <SitePlanEntryModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onGeneratePlan={vi.fn()}
+        onOpenGisAreaTool={vi.fn()}
+      />
+    );
+
+    // No ITACAD Companion button in modal header
+    expect(queryByText(/ITACAD Companion/i)).toBeNull();
+    expect(queryByTitle(/Download ITA CAD AutoCAD Companion/i)).toBeNull();
+  });
 });
 

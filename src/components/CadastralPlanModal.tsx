@@ -118,7 +118,6 @@ interface CadastralPlanModalProps {
   onDatasetParsed?: (dataset: MapDataset) => void;
   onOpenUserGuide?: () => void;
   onBackToCsvImport?: (points?: any[], paperSize?: any, scaleRatio?: number) => void;
-  onOpenItaCad?: () => void;
 }
 
 const PAPER_SIZES: { id: CadastralPaperSize; label: string; gridDesc: string; ticksDesc: string }[] = [
@@ -146,7 +145,6 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   onDatasetParsed,
   onOpenUserGuide,
   onBackToCsvImport,
-  onOpenItaCad,
 }) => {
   const printRef = useRef<HTMLDivElement>(null);
   const [activeTab, setActiveTab] = useState<'preview' | 'details' | 'grid' | 'table' | 'roads' | 'diagram' | 'settings'>(initialTab || 'preview');
@@ -1863,18 +1861,6 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                 <Upload className="w-3.5 h-3.5 text-emerald-400" />
                 <span className="hidden sm:inline">CSV Import</span>
               </button>
-
-              {onOpenItaCad && (
-                <button
-                  type="button"
-                  onClick={onOpenItaCad}
-                  className="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 hover:text-amber-100 border border-amber-500/40 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
-                  title="AutoCAD AutoLISP Companion (ITACAD / ITA)"
-                >
-                  <Terminal className="w-3.5 h-3.5 text-amber-400" />
-                  <span className="hidden md:inline">ITACAD</span>
-                </button>
-              )}
 
               {onOpenUserGuide && (
                 <button
