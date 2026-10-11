@@ -13,8 +13,9 @@ import { DataPreviewTable } from './components/DataPreviewTable';
 import { UserGuideModal } from './components/UserGuideModal';
 import { ExportModal } from './components/ExportModal';
 import { CadastralPlanModal } from './components/CadastralPlanModal';
-import { SitePlanEntryModal } from './components/cadastral/SitePlanEntryModal';
+import { SitePlanEntryModal, CsvPointEntry } from './components/cadastral/SitePlanEntryModal';
 import { CadastralStudioWorkspace } from './components/cad/CadastralStudioWorkspace';
+import { ItaCadModal } from './components/cad/ItaCadModal';
 
 import { MapDataset, AppSettings, SourceFormat, MapPoint, MapLine, DrawToolType } from './types';
 import { BeaconEntry } from './utils/cadastralPlan';
@@ -196,21 +197,45 @@ export default function App() {
     setIsSitePlanEntryOpen(false);
   };
 
+  // Modal toggles (v3.3.0: Site Plan Generator & User Guide greet user by default)
+  const [sitePlanInitialPoints, setSitePlanInitialPoints] = useState<CsvPointEntry[] | null>(null);
+  const [isItaCadOpen, setIsItaCadOpen] = useState(false);
+
   const handleGeneratePlanFromEntry = (
     beacons: BeaconEntry[],
     regionalNumber?: string,
     paperSize?: any,
-    scaleRatio?: number
+    scaleRatio?: number,
+    controlPoint?: any,
+    closurePoint?: any
   ) => {
     setAppMode('siteplan');
     handleOpenCadastralPlan({
       beacons,
+      controlPoint,
+      closurePoint,
+      diagramViewMode: controlPoint ? 'diagram' : 'site-plan',
       paperSize: paperSize || cadastralInitialPaperSize || 'A4',
       scaleRatio: scaleRatio || cadastralInitialScaleRatio || 2500,
       gridInterval: 1000,
       tab: 'preview',
     });
     setIsSitePlanEntryOpen(false);
+  };
+
+  const handleBackToCsvImportFromCadastral = (
+    points?: CsvPointEntry[],
+    paperSize?: any,
+    scaleRatio?: number
+  ) => {
+    if (points && points.length > 0) {
+      setSitePlanInitialPoints(points);
+    }
+    if (paperSize) setCadastralInitialPaperSize(paperSize);
+    if (scaleRatio) setCadastralInitialScaleRatio(scaleRatio);
+    setIsCadastralPlanOpen(false);
+    setIsSitePlanEntryOpen(true);
+    setAppMode('siteplan');
   };
 
   const handleOpenInquirySuite = (mode?: string) => {
@@ -928,6 +953,8 @@ export default function App() {
           setIsSitePlanEntryOpen(false);
         }}
         currentBeaconCount={cadastralInitialBeacons?.length || (drawnCadastralBox ? 4 : 0)}
+        initialPoints={sitePlanInitialPoints || undefined}
+        onOpenItaCad={() => setIsItaCadOpen(true)}
       />
 
       {/* Cadastral Site Plan Generator Modal */}
@@ -955,6 +982,14 @@ export default function App() {
         initialDiagramViewMode={cadastralInitialDiagramViewMode || undefined}
         onDatasetParsed={(newDs) => updateDatasetWithHistory(() => newDs)}
         onOpenUserGuide={() => setIsUserGuideOpen(true)}
+        onBackToCsvImport={handleBackToCsvImportFromCadastral}
+        onOpenItaCad={() => setIsItaCadOpen(true)}
+      />
+
+      {/* AutoCAD AutoLISP Companion Suite Modal (ITACAD) */}
+      <ItaCadModal
+        isOpen={isItaCadOpen}
+        onClose={() => setIsItaCadOpen(false)}
       />
 
       {/* GIS Map Spatial Inquiry & Measurement Suite Drawer */}

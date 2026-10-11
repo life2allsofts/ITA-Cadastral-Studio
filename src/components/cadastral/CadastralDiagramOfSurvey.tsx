@@ -338,7 +338,7 @@ export const CadastralDiagramOfSurvey: React.FC<CadastralDiagramOfSurveyProps> =
                 type="button"
                 onClick={handleResetPositions}
                 title="Reset control point, plot, and label positions to auto-layout"
-                className="absolute right-4 top-5 text-[10px] bg-neutral-100 hover:bg-amber-100 text-neutral-700 hover:text-amber-800 border border-neutral-300 rounded px-2 py-1 flex items-center gap-1 font-sans cursor-pointer transition-colors"
+                className="absolute right-4 top-5 text-[10px] bg-neutral-100 hover:bg-amber-100 text-neutral-700 hover:text-amber-800 border border-neutral-300 rounded px-2 py-1 flex items-center gap-1 font-sans cursor-pointer transition-colors print:hidden"
               >
                 <RotateCcw className="w-3 h-3 text-amber-600" />
                 <span>Reset Positions</span>
@@ -353,9 +353,6 @@ export const CadastralDiagramOfSurvey: React.FC<CadastralDiagramOfSurveyProps> =
               {config.locality} • {config.district}
             </div>
           )}
-          <div className="text-[8.5px] text-neutral-400 font-sans tracking-wide pt-0.5">
-            Click &amp; drag Control Station, Closure Station, Plot, or Labels to reposition
-          </div>
         </div>
 
         {/* Central SVG Canvas for Rays, Plot Polygon, and Stations */}

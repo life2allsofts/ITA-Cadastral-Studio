@@ -55,6 +55,7 @@ interface CadastralPlanFormsProps {
   onRemoveTableColumn: (colId: string) => void;
   onAddTableRow: () => void;
   onRemoveTableRow: (rowId: string) => void;
+  onBackToCsvImport?: () => void;
 }
 
 export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
@@ -66,6 +67,7 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
   onRemoveTableColumn,
   onAddTableRow,
   onRemoveTableRow,
+  onBackToCsvImport,
 }) => {
   // Regional Number state & beacon labels editor (v3.2.9)
   const defaultRegNum =
@@ -2098,6 +2100,30 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
             </div>
           </div>
         </div>
+
+        {onBackToCsvImport && (
+          <div className="bg-slate-950 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-slate-200">Re-assign Roles or Edit Coordinates in CSV?</span>
+                <span className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/30">
+                  CSV ROLES
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Switch back to the CSV point selector if you mistakenly assigned a plot corner as control point or need to adjust station labels without re-uploading.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onBackToCsvImport}
+              className="px-3.5 py-2 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to CSV Import &amp; Roles</span>
+            </button>
+          </div>
+        )}
 
         {/* 2-Column Grid: Control Point Station & Closure Point Station */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

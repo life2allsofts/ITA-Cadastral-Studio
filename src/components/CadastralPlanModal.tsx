@@ -37,6 +37,12 @@ import {
   Route,
   Paintbrush,
   Settings,
+  ArrowLeft,
+  Terminal,
+  MousePointer,
+  Hand,
+  Magnet,
+  Settings2,
 } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import { MapPoint, MapLine, MapDataset } from '../types';
@@ -111,6 +117,8 @@ interface CadastralPlanModalProps {
   initialDiagramViewMode?: 'site-plan' | 'diagram' | 'side-by-side';
   onDatasetParsed?: (dataset: MapDataset) => void;
   onOpenUserGuide?: () => void;
+  onBackToCsvImport?: (points?: any[], paperSize?: any, scaleRatio?: number) => void;
+  onOpenItaCad?: () => void;
 }
 
 const PAPER_SIZES: { id: CadastralPaperSize; label: string; gridDesc: string; ticksDesc: string }[] = [
@@ -137,6 +145,8 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   initialDiagramViewMode,
   onDatasetParsed,
   onOpenUserGuide,
+  onBackToCsvImport,
+  onOpenItaCad,
 }) => {
   const printRef = useRef<HTMLDivElement>(null);
   const [activeTab, setActiveTab] = useState<'preview' | 'details' | 'grid' | 'table' | 'roads' | 'diagram' | 'settings'>(initialTab || 'preview');
@@ -278,10 +288,24 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   const [isCommandBarLocked, setIsCommandBarLocked] = useState<boolean>(true);
   const [toolMode, setToolMode] = useState<CadastralToolMode>('select');
   const [snapSettings, setSnapSettings] = useState<SnapSettings>(DEFAULT_SNAP_SETTINGS);
+  const [showSnapPopover, setShowSnapPopover] = useState(false);
+  const snapPopoverRef = useRef<HTMLDivElement>(null);
   const [panOffset, setPanOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
   const panStartRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const initialPanRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (snapPopoverRef.current && !snapPopoverRef.current.contains(e.target as Node)) {
+        setShowSnapPopover(false);
+      }
+    };
+    if (showSnapPopover) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showSnapPopover]);
 
   const handleStartPan = (e: React.MouseEvent) => {
     setIsPanning(true);
@@ -1743,6 +1767,43 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     setShowCadExportModal(true);
   };
 
+  const handleTriggerBackToCsv = () => {
+    const exportPoints: any[] = [];
+    if (config.controlPoint) {
+      exportPoints.push({
+        id: config.controlPoint.id || `ctrl_pt_${Date.now()}_0`,
+        northing: config.controlPoint.northingFt.toFixed(2),
+        easting: config.controlPoint.eastingFt.toFixed(2),
+        label: config.controlPoint.name,
+        role: 'control',
+      });
+    }
+    if (config.beacons && config.beacons.length > 0) {
+      config.beacons.forEach((b, idx) => {
+        exportPoints.push({
+          id: b.id || `corner_pt_${Date.now()}_${idx + 1}`,
+          northing: b.northingFt.toFixed(2),
+          easting: b.eastingFt.toFixed(2),
+          label: b.name,
+          role: 'corner',
+        });
+      });
+    }
+    if (config.closurePoint) {
+      exportPoints.push({
+        id: config.closurePoint.id || `closure_pt_${Date.now()}_99`,
+        northing: config.closurePoint.northingFt.toFixed(2),
+        easting: config.closurePoint.eastingFt.toFixed(2),
+        label: config.closurePoint.name,
+        role: 'closure',
+      });
+    }
+
+    if (onBackToCsvImport) {
+      onBackToCsvImport(exportPoints, config.paperSize, config.scaleRatio);
+    }
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -1751,322 +1812,618 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       className="cadastral-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200"
     >
       <div className="cadastral-modal-container bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-6xl max-h-[96vh] flex flex-col shadow-2xl overflow-hidden">
-        {/* Standard Windows Title Bar with Top-Right Close Button (Hidden during print) */}
-        <div className="no-print px-3 sm:px-4 py-2 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-2 flex-shrink-0 select-none">
-          {/* Left: Brand, Heading, Version Badge & Hints */}
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-bold shadow-sm shadow-amber-500/20 flex-shrink-0">
-              <Compass className="w-4 h-4" />
-            </div>
-            <div className="flex items-center gap-2 flex-wrap min-w-0">
-              <h2 className="font-serif text-sm sm:text-base font-bold text-slate-100 tracking-tight whitespace-nowrap">
-                Cadastral Plan Generator
-              </h2>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-amber-500/25 text-amber-300 border border-amber-500/40 shadow-sm">
-                v3.2.9
-              </span>
-              <span className="hidden sm:inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-                EPSG:2136
-              </span>
-              <span className="hidden md:inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 items-center gap-1">
-                <Edit3 className="w-2.5 h-2.5" /> Double-Click Text to Edit
-              </span>
-            </div>
-          </div>
-
-          {/* Right: Standard Windows Application Top-Right Close Button */}
-          <div className="flex items-center gap-1 flex-shrink-0">
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-red-600 transition-colors cursor-pointer group shadow-sm"
-              title="Close Cadastral Plan Generator (Esc)"
-              aria-label="Close Cadastral Plan Generator"
-            >
-              <X className="w-4 h-4 transition-transform group-hover:scale-110" />
-            </button>
-          </div>
-        </div>
-
-        {/* Dedicated Tool Ribbon & Navigation Bar (Hidden during print) */}
-        <div className="no-print px-3 sm:px-4 py-2 bg-slate-900/95 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 flex-shrink-0">
-          {/* Left: Controls & Tabs */}
-          <div className="flex items-center gap-2 flex-wrap">
-            {/* Undo / Redo & Lock Buttons */}
-            <div className="flex items-center bg-slate-900/90 rounded-xl p-0.5 border border-slate-800 gap-0.5">
-              <button
-                type="button"
-                onClick={handleUndo}
-                disabled={history.length === 0}
-                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                title={`Undo last change (${history.length} available) [Ctrl+Z]`}
-              >
-                <Undo2 className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={handleRedo}
-                disabled={future.length === 0}
-                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-                title={`Redo change (${future.length} available) [Ctrl+Y]`}
-              >
-                <Redo2 className="w-3.5 h-3.5" />
-              </button>
-
-              <div className="w-[1px] h-4 bg-slate-800 mx-0.5" />
-
-              <button
-                type="button"
-                onClick={() => handleUpdateConfig({ isGridLocked: !config.isGridLocked })}
-                className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold flex items-center gap-1 transition-all cursor-pointer ${
-                  config.isGridLocked
-                    ? 'bg-amber-500 text-slate-950 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-                title={config.isGridLocked ? 'Grid values & frame are LOCKED' : 'Grid values & frame unlocked'}
-              >
-                {config.isGridLocked ? <Lock className="w-3 h-3 text-slate-950" /> : <Unlock className="w-3 h-3 text-slate-400" />}
-                <span className="hidden xl:inline">{config.isGridLocked ? 'Locked' : 'Lock'}</span>
-              </button>
-            </div>
-
-            {/* Canvas Paper Size Selection Menu (A4 to A0) */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setShowPaperMenu(!showPaperMenu)}
-                className="px-2.5 py-1 rounded-xl text-xs font-mono font-bold bg-slate-900 hover:bg-slate-800 text-amber-300 border border-amber-500/40 flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
-                title="Select Canvas Size (A4 to A0) — Larger paper formats generate more grid lines"
-              >
-                <Grid className="w-3.5 h-3.5 text-amber-400" />
-                <span>{config.paperSize || 'A4'} Canvas</span>
-                <span className="text-[10px] text-amber-400/80 font-normal">
-                  ({PAPER_SIZES.find((p) => p.id === (config.paperSize || 'A4'))?.gridDesc})
+        {/* ========================================================================= */}
+        {/* FUSED UNIFIED CADASTRAL HEADER (Fixed at top, never moves or hides on scroll) */}
+        {/* ========================================================================= */}
+        <header className="no-print flex-shrink-0 bg-slate-950 border-b border-slate-800 select-none shadow-md z-40">
+          {/* Header Row 1: Brand, Version & Primary Action Menus */}
+          <div className="px-3 sm:px-4 py-2 border-b border-slate-800/80 flex items-center justify-between gap-2.5">
+            {/* Left: Brand, Heading, Version Badge & Hints */}
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-bold shadow-sm shadow-amber-500/20 flex-shrink-0">
+                <Compass className="w-4 h-4" />
+              </div>
+              <div className="flex items-center gap-2 flex-wrap min-w-0">
+                <h2 className="font-serif text-sm sm:text-base font-bold text-slate-100 tracking-tight whitespace-nowrap">
+                  Cadastral Plan Generator
+                </h2>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-amber-500/25 text-amber-300 border border-amber-500/40 shadow-sm">
+                  v3.3.1
                 </span>
-                <ChevronDown className={`w-3 h-3 text-amber-400 transition-transform ${showPaperMenu ? 'rotate-180' : ''}`} />
+                <span className="hidden sm:inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+                  EPSG:2136
+                </span>
+                <span className="hidden lg:inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 items-center gap-1">
+                  <Edit3 className="w-2.5 h-2.5" /> Double-Click Text to Edit
+                </span>
+              </div>
+            </div>
+
+            {/* Right: Primary Menu Action Items */}
+            <div className="flex items-center gap-1.5 flex-wrap justify-end">
+              {/* Back to CSV Import (Reassign roles in Statutory Site Plan Generator) */}
+              <button
+                type="button"
+                onClick={handleTriggerBackToCsv}
+                className="px-3 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 hover:text-cyan-100 border border-cyan-500/40 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
+                title="Return to CSV Import & Point Roles to reassign control point, closure point, or edit coordinates without re-uploading"
+              >
+                <ArrowLeft className="w-3.5 h-3.5 text-cyan-400" />
+                <FileSpreadsheet className="w-3.5 h-3.5 text-cyan-400 hidden xs:inline" />
+                <span>Back to CSV Import</span>
               </button>
 
-              {showPaperMenu && (
-                <div
-                  className="absolute left-0 mt-1.5 w-56 bg-slate-900/95 border border-slate-700/90 rounded-2xl p-1.5 shadow-2xl z-50 backdrop-blur-md animate-in fade-in zoom-in-95 duration-100"
-                  onMouseLeave={() => setShowPaperMenu(false)}
+              {/* CSV Import (Opens CSV Import & Point Roles screen directly) */}
+              <button
+                type="button"
+                onClick={handleTriggerBackToCsv}
+                className="px-2.5 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 hover:text-emerald-100 border border-emerald-500/40 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
+                title="Import survey coordinates from CSV and assign point roles"
+              >
+                <Upload className="w-3.5 h-3.5 text-emerald-400" />
+                <span className="hidden sm:inline">CSV Import</span>
+              </button>
+
+              {onOpenItaCad && (
+                <button
+                  type="button"
+                  onClick={onOpenItaCad}
+                  className="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 hover:text-amber-100 border border-amber-500/40 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
+                  title="AutoCAD AutoLISP Companion (ITACAD / ITA)"
                 >
-                  <div className="px-2.5 py-1 text-[10px] font-mono uppercase text-slate-400 font-bold border-b border-slate-800">
-                    Canvas Paper Size
-                  </div>
-                  <div className="space-y-0.5 mt-1">
-                    {PAPER_SIZES.map((paper) => {
-                      const isSelected = (config.paperSize || 'A4') === paper.id;
-                      return (
-                        <button
-                          key={paper.id}
-                          type="button"
-                          onClick={() => {
-                            handleAutoCenterGrid(config.gridInterval, config.scaleRatio, paper.id);
-                            setShowPaperMenu(false);
-                          }}
-                          className={`w-full px-2.5 py-1.5 rounded-xl text-xs flex items-center justify-between font-mono transition-colors cursor-pointer ${
-                            isSelected
-                              ? 'bg-amber-500 text-slate-950 font-bold'
-                              : 'text-slate-200 hover:bg-slate-800'
-                          }`}
-                        >
-                          <div className="flex items-center gap-2">
-                            <span>{paper.label}</span>
-                            <span className={`text-[10px] ${isSelected ? 'text-slate-900 font-semibold' : 'text-slate-400'}`}>
-                              {paper.gridDesc}
-                            </span>
-                          </div>
-                          {isSelected && <Check className="w-3.5 h-3.5 text-slate-950 flex-shrink-0" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="p-2 mt-1 bg-slate-950/70 rounded-xl text-[10px] text-slate-400 leading-tight border border-slate-800/80">
-                    The larger the paper size, the more grid lines will fill the layout.
-                  </div>
-                </div>
+                  <Terminal className="w-3.5 h-3.5 text-amber-400" />
+                  <span className="hidden md:inline">ITACAD</span>
+                </button>
               )}
-            </div>
 
-            {/* Cute Navigation View Tabs */}
-            <div className="flex rounded-xl bg-slate-900/90 p-0.5 border border-slate-800">
+              {onOpenUserGuide && (
+                <button
+                  type="button"
+                  onClick={onOpenUserGuide}
+                  className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  title="Open Interactive User Guide (Cadastral Sheet Tips)"
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-amber-400" />
+                  <span className="hidden sm:inline">Guide</span>
+                </button>
+              )}
+
               <button
                 type="button"
-                onClick={() => setActiveTab('preview')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
-                  activeTab === 'preview'
-                    ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
+                onClick={handlePrint}
+                className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-white border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                title="Print Cadastral Plan"
               >
-                <FileText className="w-3.5 h-3.5" />
-                <span>Plan Sheet</span>
+                <Printer className="w-3.5 h-3.5 text-amber-400" />
+                <span className="hidden sm:inline">Print</span>
               </button>
+
               <button
                 type="button"
-                onClick={() => setActiveTab('details')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
-                  activeTab === 'details'
-                    ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
+                onClick={handleExportDXF}
+                className="px-2.5 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 hover:text-cyan-200 border border-cyan-500/40 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+                title="Save as standard AutoCAD DXF"
               >
-                <Edit3 className="w-3.5 h-3.5" />
-                <span>Titles & Info</span>
+                <FileCode className="w-3.5 h-3.5 text-cyan-400" />
+                <span className="hidden sm:inline">Save as DXF</span>
               </button>
+
               <button
                 type="button"
-                onClick={() => setActiveTab('table')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
-                  activeTab === 'table'
-                    ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
+                onClick={handleExportDWG}
+                className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-white border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                title="Export AutoCAD Drawing (DWG)"
               >
-                <Layers className="w-3.5 h-3.5" />
-                <span>Plan Table</span>
+                <Layers className="w-3.5 h-3.5 text-cyan-400" />
+                <span className="hidden md:inline">DWG</span>
               </button>
+
               <button
                 type="button"
-                onClick={() => setActiveTab('grid')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
-                  activeTab === 'grid'
-                    ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
+                onClick={handleDownloadPng}
+                disabled={isExporting}
+                className="px-2.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm disabled:opacity-50"
+                title="Export high-resolution PNG image"
               >
-                <Sliders className="w-3.5 h-3.5" />
-                <span>Grid Setup</span>
+                <Download className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{isExporting ? 'Exporting...' : 'PNG'}</span>
               </button>
+
               <button
                 type="button"
-                onClick={() => setActiveTab('roads')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
-                  activeTab === 'roads'
-                    ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
+                onClick={onClose}
+                className="w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-red-600 transition-colors cursor-pointer group shadow-sm ml-1"
+                title="Close Cadastral Plan Generator (Esc)"
+                aria-label="Close Cadastral Plan Generator"
               >
-                <Route className="w-3.5 h-3.5" />
-                <span>Roads</span>
-                {config.roads && config.roads.length > 0 && (
-                  <span className={`ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                    activeTab === 'roads' ? 'bg-slate-900 text-amber-300' : 'bg-slate-800 text-amber-400'
-                  }`}>
-                    {config.roads.length}
-                  </span>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('diagram')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
-                  activeTab === 'diagram'
-                    ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <Compass className="w-3.5 h-3.5" />
-                <span>Diagram of Survey</span>
-                {config.controlPoint && (
-                  <span className={`ml-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold ${
-                    activeTab === 'diagram' ? 'bg-slate-900 text-amber-300' : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                  }`}>
-                    Active
-                  </span>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('settings')}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
-                  activeTab === 'settings'
-                    ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-                title="Settings & Survey Points / CSV Editor"
-              >
-                <Settings className="w-3.5 h-3.5" />
-                <span>Settings</span>
+                <X className="w-4 h-4 transition-transform group-hover:scale-110" />
               </button>
             </div>
           </div>
 
-          {/* Right: Quick Action Tools (Import CSV, Print, Export) */}
-          <div className="flex items-center gap-1.5">
-            {/* Quick CSV Import Trigger */}
-            <button
-              type="button"
-              onClick={() => {
-                setImportPaperSize(config.paperSize || 'A4');
-                setImportScaleRatio(config.scaleRatio || 2500);
-                setShowCsvImportModal(true);
-              }}
-              className="px-2.5 py-1 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 hover:text-emerald-200 border border-emerald-500/40 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
-              title="Import survey coordinates directly from CSV without leaving Cadastral Plan"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
-              <span>Import CSV</span>
-            </button>
+          {/* Header Row 2: Menu Bar with Navigation Tabs, Canvas Setup & Live View Controls */}
+          <div className="px-3 sm:px-4 py-1.5 bg-slate-900/95 flex flex-wrap items-center justify-between gap-2">
+            {/* Left Menu Items: Undo/Redo, Paper Size, Navigation Tabs */}
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {/* Undo / Redo & Grid Lock */}
+              <div className="flex items-center bg-slate-950/80 rounded-xl p-0.5 border border-slate-800 gap-0.5">
+                <button
+                  type="button"
+                  onClick={handleUndo}
+                  disabled={history.length === 0}
+                  className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  title={`Undo last change (${history.length} available) [Ctrl+Z]`}
+                >
+                  <Undo2 className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRedo}
+                  disabled={future.length === 0}
+                  className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                  title={`Redo change (${future.length} available) [Ctrl+Y]`}
+                >
+                  <Redo2 className="w-3.5 h-3.5" />
+                </button>
 
-            {onOpenUserGuide && (
-              <button
-                type="button"
-                onClick={onOpenUserGuide}
-                className="px-2.5 py-1 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 hover:text-amber-200 border border-amber-500/40 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
-                title="Open Interactive User Guide (Cadastral Sheet Tips)"
-              >
-                <BookOpen className="w-3.5 h-3.5 text-amber-400" />
-                <span className="hidden sm:inline">Guide</span>
-              </button>
+                <div className="w-[1px] h-3.5 bg-slate-800 mx-0.5" />
+
+                <button
+                  type="button"
+                  onClick={() => handleUpdateConfig({ isGridLocked: !config.isGridLocked })}
+                  className={`px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold flex items-center gap-1 transition-all cursor-pointer ${
+                    config.isGridLocked
+                      ? 'bg-amber-500 text-slate-950 shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                  title={config.isGridLocked ? 'Grid values & frame are LOCKED' : 'Grid values & frame unlocked'}
+                >
+                  {config.isGridLocked ? <Lock className="w-3 h-3 text-slate-950" /> : <Unlock className="w-3 h-3 text-slate-400" />}
+                  <span className="hidden xl:inline">{config.isGridLocked ? 'Locked' : 'Lock'}</span>
+                </button>
+              </div>
+
+              {/* Canvas Paper Size Selection Menu (A4 to A0) */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowPaperMenu(!showPaperMenu)}
+                  className="px-2.5 py-1 rounded-xl text-xs font-mono font-bold bg-slate-950/80 hover:bg-slate-800 text-amber-300 border border-amber-500/40 flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+                  title="Select Canvas Size (A4 to A0)"
+                >
+                  <Grid className="w-3.5 h-3.5 text-amber-400" />
+                  <span>{config.paperSize || 'A4'} Canvas</span>
+                  <span className="text-[10px] text-amber-400/80 font-normal hidden sm:inline">
+                    ({PAPER_SIZES.find((p) => p.id === (config.paperSize || 'A4'))?.gridDesc})
+                  </span>
+                  <ChevronDown className={`w-3 h-3 text-amber-400 transition-transform ${showPaperMenu ? 'rotate-180' : ''}`} />
+                </button>
+
+                {showPaperMenu && (
+                  <div
+                    className="absolute left-0 mt-1.5 w-56 bg-slate-900/95 border border-slate-700/90 rounded-2xl p-1.5 shadow-2xl z-50 backdrop-blur-md animate-in fade-in zoom-in-95 duration-100"
+                    onMouseLeave={() => setShowPaperMenu(false)}
+                  >
+                    <div className="px-2.5 py-1 text-[10px] font-mono uppercase text-slate-400 font-bold border-b border-slate-800">
+                      Canvas Paper Size
+                    </div>
+                    <div className="space-y-0.5 mt-1">
+                      {PAPER_SIZES.map((paper) => {
+                        const isSelected = (config.paperSize || 'A4') === paper.id;
+                        return (
+                          <button
+                            key={paper.id}
+                            type="button"
+                            onClick={() => {
+                              handleAutoCenterGrid(config.gridInterval, config.scaleRatio, paper.id);
+                              setShowPaperMenu(false);
+                            }}
+                            className={`w-full px-2.5 py-1.5 rounded-xl text-xs flex items-center justify-between font-mono transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'bg-amber-500 text-slate-950 font-bold'
+                                : 'text-slate-200 hover:bg-slate-800'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2">
+                              <span>{paper.label}</span>
+                              <span className={`text-[10px] ${isSelected ? 'text-slate-900 font-semibold' : 'text-slate-400'}`}>
+                                {paper.gridDesc}
+                              </span>
+                            </div>
+                            {isSelected && <Check className="w-3.5 h-3.5 text-slate-950 flex-shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="w-[1px] h-4 bg-slate-800 mx-0.5 hidden sm:block" />
+
+              {/* Navigation View Tabs */}
+              <div className="flex rounded-xl bg-slate-950/90 p-0.5 border border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('preview')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
+                    activeTab === 'preview'
+                      ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Plan Sheet</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('details')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
+                    activeTab === 'details'
+                      ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>Titles & Info</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('table')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
+                    activeTab === 'table'
+                      ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  <span>Plan Table</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('grid')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
+                    activeTab === 'grid'
+                      ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <Sliders className="w-3.5 h-3.5" />
+                  <span>Grid Setup</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('roads')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
+                    activeTab === 'roads'
+                      ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <Route className="w-3.5 h-3.5" />
+                  <span>Roads</span>
+                  {config.roads && config.roads.length > 0 && (
+                    <span className={`ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                      activeTab === 'roads' ? 'bg-slate-900 text-amber-300' : 'bg-slate-800 text-amber-400'
+                    }`}>
+                      {config.roads.length}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('diagram')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
+                    activeTab === 'diagram'
+                      ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <Compass className="w-3.5 h-3.5" />
+                  <span>Diagram of Survey</span>
+                  {config.controlPoint && (
+                    <span className={`ml-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold ${
+                      activeTab === 'diagram' ? 'bg-slate-900 text-amber-300' : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                    }`}>
+                      Active
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('settings')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
+                    activeTab === 'settings'
+                      ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                  title="Settings & Survey Points / CSV Editor"
+                >
+                  <Settings className="w-3.5 h-3.5" />
+                  <span>Settings</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Right Menu Items: Live Plan Canvas & View Controls (Integrated when activeTab === 'preview') */}
+            {activeTab === 'preview' && (
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {/* Select / Pan Tool Modes */}
+                <div className="flex items-center bg-slate-950/90 p-0.5 rounded-lg border border-slate-800 gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setToolMode('select')}
+                    className={`px-2 py-0.5 rounded text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all ${
+                      toolMode === 'select'
+                        ? 'bg-amber-500 text-slate-950 font-extrabold shadow-sm'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                    title="Select Mode: Select elements, move table, beacon labels"
+                  >
+                    <MousePointer className="w-3 h-3" />
+                    <span className="hidden sm:inline">Select</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setToolMode('pan')}
+                    className={`px-2 py-0.5 rounded text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all ${
+                      toolMode === 'pan'
+                        ? 'bg-cyan-500 text-slate-950 font-extrabold shadow-sm'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                    title="Pan Mode: Click and drag anywhere on plan canvas"
+                  >
+                    <Hand className="w-3 h-3" />
+                    <span className="hidden sm:inline">Pan</span>
+                  </button>
+                </div>
+
+                {/* Snapping Toggle & Config Popover */}
+                <div ref={snapPopoverRef} className="relative">
+                  <div className="flex items-center bg-slate-950/90 border border-slate-800 rounded-lg p-0.5 gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setSnapSettings((prev) => ({ ...prev, enabled: !prev.enabled }))}
+                      className={`px-2 py-0.5 rounded text-[11px] font-mono font-bold flex items-center gap-1 transition-colors cursor-pointer ${
+                        snapSettings.enabled
+                          ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                          : 'text-slate-400 hover:text-slate-200'
+                      }`}
+                      title="Toggle Smart Magnetic Snapping"
+                    >
+                      <Magnet className={`w-3 h-3 ${snapSettings.enabled ? 'text-slate-950' : 'text-slate-500'}`} />
+                      <span>Snap: {snapSettings.enabled ? 'ON' : 'OFF'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowSnapPopover(!showSnapPopover)}
+                      className={`p-1 rounded cursor-pointer transition-colors ${
+                        showSnapPopover ? 'bg-emerald-500/20 text-emerald-300' : 'text-slate-400 hover:text-amber-300'
+                      }`}
+                      title="Configure Snapping Targets"
+                    >
+                      <Settings2 className="w-3 h-3" />
+                    </button>
+                  </div>
+
+                  {showSnapPopover && (
+                    <div className="absolute right-0 mt-1.5 w-60 bg-slate-900/95 border border-slate-700/90 rounded-2xl p-2.5 shadow-2xl z-50 backdrop-blur-md animate-in fade-in zoom-in-95 duration-100">
+                      <div className="text-[10px] font-mono uppercase text-slate-400 font-bold border-b border-slate-800 pb-1 mb-1.5 flex items-center justify-between">
+                        <span>Magnetic Snapping</span>
+                        <span className="text-emerald-400">{snapSettings.enabled ? 'Active' : 'Disabled'}</span>
+                      </div>
+                      <div className="space-y-1">
+                        {[
+                          { key: 'endpoint', label: 'Endpoint', desc: 'Beacons & ends' },
+                          { key: 'midpoint', label: 'Midpoint', desc: 'Segment centers' },
+                          { key: 'center', label: 'Center', desc: 'Circular beacons' },
+                          { key: 'intersection', label: 'Intersection', desc: 'Crossing lines' },
+                          { key: 'perpendicular', label: 'Perpendicular', desc: 'Right angles' },
+                          { key: 'grid', label: 'Grid Ticks', desc: '1,000 ft ticks' },
+                          { key: 'nearest', label: 'Nearest', desc: 'Closest point' },
+                        ].map((item) => {
+                          const isChecked = Boolean(snapSettings[item.key as keyof SnapSettings]);
+                          return (
+                            <label
+                              key={item.key}
+                              className="flex items-center justify-between px-2 py-1 rounded-lg hover:bg-slate-800/80 cursor-pointer text-xs"
+                            >
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={(e) =>
+                                    setSnapSettings((prev) => ({ ...prev, [item.key]: e.target.checked }))
+                                  }
+                                  className="rounded border-slate-700 text-amber-500 focus:ring-0 cursor-pointer"
+                                />
+                                <span className={isChecked ? 'text-slate-200 font-medium' : 'text-slate-400'}>
+                                  {item.label}
+                                </span>
+                              </div>
+                              <span className="text-[9px] text-slate-500">{item.desc}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Drag Layout Frame Button */}
+                <button
+                  type="button"
+                  onMouseDown={config.isGridLocked ? undefined : handleLayoutMouseDown}
+                  disabled={config.isGridLocked}
+                  className={`px-2 py-1 rounded-lg text-[11px] font-mono font-bold border transition-all select-none flex items-center gap-1 shadow-sm ${
+                    config.isGridLocked
+                      ? 'bg-slate-900/50 text-slate-500 border-slate-800 cursor-not-allowed opacity-60'
+                      : draggingElement === 'layout'
+                      ? 'bg-amber-500 text-slate-950 border-amber-300 font-extrabold cursor-grabbing'
+                      : 'bg-slate-950 text-amber-300 border-amber-500/40 hover:bg-slate-800 cursor-grab'
+                  }`}
+                  title={config.isGridLocked ? 'Unlock grid to drag layout frame' : 'Click and drag to freely reposition layout frame'}
+                >
+                  <Move className={`w-3 h-3 ${draggingElement === 'layout' ? 'animate-bounce text-slate-950' : 'text-amber-400'}`} />
+                  <span className="hidden xl:inline">{config.isGridLocked ? 'Frame Locked' : 'Drag Frame'}</span>
+                </button>
+
+                {/* Display Toggles: Lines, Values, Parcel Fill */}
+                <div className="hidden lg:flex items-center gap-1 bg-slate-950/80 p-0.5 rounded-lg border border-slate-800 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => handleUpdateConfig({ showGridLines: !config.showGridLines })}
+                    className={`px-1.5 py-0.5 rounded font-semibold transition-all cursor-pointer ${
+                      config.showGridLines ? 'text-amber-300 bg-slate-800' : 'text-slate-500 hover:text-slate-300'
+                    }`}
+                    title="Grid Lines"
+                  >
+                    Lines: {config.showGridLines ? 'ON' : 'OFF'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleUpdateConfig({ showGridValues: !config.showGridValues })}
+                    className={`px-1.5 py-0.5 rounded font-semibold transition-all cursor-pointer ${
+                      config.showGridValues ? 'text-cyan-300 bg-slate-800' : 'text-slate-500 hover:text-slate-300'
+                    }`}
+                    title="Grid Coordinate Values"
+                  >
+                    Values: {config.showGridValues ? 'ON' : 'OFF'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleUpdateConfig({ fillParcel: !config.fillParcel })}
+                    className={`px-1.5 py-0.5 rounded font-semibold transition-all cursor-pointer ${
+                      config.fillParcel ? 'text-pink-300 bg-slate-800' : 'text-slate-500 hover:text-slate-300'
+                    }`}
+                    title="Parcel Interior Fill"
+                  >
+                    Fill: {config.fillParcel ? 'Pink' : 'None'}
+                  </button>
+                </div>
+
+                {/* View Mode Switcher: Plan Sheet vs Diagram vs Side-by-Side */}
+                <div className="flex bg-slate-950 p-0.5 rounded-lg border border-slate-700 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => handleUpdateConfig({ diagramViewMode: 'site-plan' })}
+                    className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                      (config.diagramViewMode || 'site-plan') === 'site-plan'
+                        ? 'bg-amber-500 text-slate-950 shadow-sm'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                    title="Display Standard Plan of Land"
+                  >
+                    <FileText className="w-3 h-3" />
+                    <span>Plan Only</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleUpdateConfig({ diagramViewMode: 'diagram', showDiagramOfSurvey: true })}
+                    className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                      config.diagramViewMode === 'diagram'
+                        ? 'bg-amber-500 text-slate-950 shadow-sm'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                    title="Display Diagram of Survey (Not Drawn to Scale)"
+                  >
+                    <Compass className="w-3 h-3" />
+                    <span>Diagram Only</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleUpdateConfig({ diagramViewMode: 'side-by-side', showDiagramOfSurvey: true })}
+                    className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
+                      config.diagramViewMode === 'side-by-side'
+                        ? 'bg-amber-500 text-slate-950 shadow-sm'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                    title="Display Plan Sheet & Diagram of Survey Side-by-Side"
+                  >
+                    <Layers className="w-3 h-3" />
+                    <span>Side-by-Side</span>
+                  </button>
+                </div>
+
+                {/* Zoom Controls & Reset */}
+                <div className="flex items-center bg-slate-950 border border-slate-800 rounded-lg p-0.5 gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewZoom((prev) => Math.max(0.15, prev - 0.1))}
+                    className="p-1 hover:bg-slate-800 text-slate-300 hover:text-white rounded cursor-pointer"
+                    title="Zoom Out"
+                  >
+                    <ZoomOut className="w-3 h-3" />
+                  </button>
+                  <span className="text-[10px] font-mono font-bold text-amber-300 px-1 select-none min-w-[34px] text-center">
+                    {Math.round(previewZoom * 100)}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewZoom((prev) => Math.min(3.0, prev + 0.1))}
+                    className="p-1 hover:bg-slate-800 text-slate-300 hover:text-white rounded cursor-pointer"
+                    title="Zoom In"
+                  >
+                    <ZoomIn className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewZoom(previewFitScale)}
+                    className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-cyan-300 rounded font-semibold transition-colors cursor-pointer"
+                    title="Fit Complete Plan to Screen"
+                  >
+                    Fit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewZoom(1)}
+                    className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 rounded font-semibold transition-colors cursor-pointer"
+                    title="100% Scale"
+                  >
+                    100%
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleResetLabelOffsets()}
+                    className="p-1 hover:bg-slate-800 text-amber-300 hover:text-amber-200 rounded cursor-pointer"
+                    title="Reset layout shift & zoom"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowEditHints(!showEditHints)}
+                    className="text-[10px] underline text-amber-400 hover:text-amber-300 px-1 cursor-pointer hidden xl:inline"
+                    title="Toggle edit highlight boxes"
+                  >
+                    {showEditHints ? 'Hide' : 'Hints'}
+                  </button>
+                </div>
+              </div>
             )}
-
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="px-2.5 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-white border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-              title="Print Cadastral Plan (dynamically fitted to paper size)"
-            >
-              <Printer className="w-3.5 h-3.5 text-amber-400" />
-              <span className="hidden sm:inline">Print</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleExportDXF}
-              className="px-2.5 py-1 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 hover:text-cyan-200 border border-cyan-500/40 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
-              title="Save as standard AutoCAD DXF (EPSG:2136 Ghana Grid survey layers)"
-            >
-              <FileCode className="w-3.5 h-3.5 text-cyan-400" />
-              <span className="hidden sm:inline">Save as DXF</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleExportDWG}
-              className="px-2.5 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-white border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-              title="Export AutoCAD Drawing file (DWG / CAD interoperability)"
-            >
-              <Layers className="w-3.5 h-3.5 text-cyan-400" />
-              <span className="hidden sm:inline">DWG</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleDownloadPng}
-              disabled={isExporting}
-              className="px-2.5 py-1 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm disabled:opacity-50"
-              title="Export high-resolution PNG image"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{isExporting ? 'Exporting...' : 'PNG'}</span>
-            </button>
           </div>
-        </div>
+
+          {/* Interactive Screen-Only Diagram Hint (Never Printed) */}
+          {activeTab === 'preview' && (config.diagramViewMode === 'diagram' || config.diagramViewMode === 'side-by-side') && (
+            <div className="px-4 py-1 bg-amber-500/10 border-t border-amber-500/20 text-amber-300 text-[11px] font-semibold flex items-center justify-between print:hidden">
+              <div className="flex items-center gap-2">
+                <Compass className="w-3.5 h-3.5 text-amber-400 animate-pulse shrink-0" />
+                <span>Interactive Diagram: Click and drag Control Station, Closure Station, Plot, or Beacon Labels to reposition on sheet</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleTriggerBackToCsv}
+                className="text-[10px] underline text-cyan-300 hover:text-cyan-200 font-bold flex items-center gap-1 cursor-pointer"
+              >
+                <ArrowLeft className="w-3 h-3" />
+                <span>Reassign point roles in CSV Import</span>
+              </button>
+            </div>
+          )}
+        </header>
 
         {/* Modal Body */}
-        <div className="cadastral-modal-body flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-950/50">
+        <div className="cadastral-modal-body flex-1 overflow-y-auto p-3 sm:p-5 bg-slate-950/50">
           {activeTab !== 'preview' && (
             <CadastralPlanForms
               activeTab={activeTab}
@@ -2077,190 +2434,13 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
               onRemoveTableColumn={handleRemoveTableColumn}
               onAddTableRow={handleAddTableRow}
               onRemoveTableRow={handleRemoveTableRow}
+              onBackToCsvImport={handleTriggerBackToCsv}
             />
           )}
 
           {/* Cadastral Sheet Preview & Print Container */}
           <div className={`w-full ${activeTab === 'preview' ? 'block' : 'hidden print:block'}`}>
-            <div
-              className={`w-full flex ${
-                commandBarPosition === 'left'
-                  ? 'flex-row'
-                  : commandBarPosition === 'right'
-                  ? 'flex-row-reverse'
-                  : 'flex-col'
-              } items-stretch`}
-            >
-              {/* Movable Command Bar (Docked at Top, Left, or Right by Default) */}
-              {commandBarPosition !== 'bottom' && (
-                <CadastralCommandBar
-                  position={commandBarPosition}
-                  isLocked={isCommandBarLocked}
-                  onToggleLock={() => setIsCommandBarLocked((prev) => !prev)}
-                  onChangePosition={(pos) => setCommandBarPosition(pos)}
-                  toolMode={toolMode}
-                  onSelectToolMode={(mode) => setToolMode(mode)}
-                  snapSettings={snapSettings}
-                  onUpdateSnapSettings={(updated) => setSnapSettings((prev) => ({ ...prev, ...updated }))}
-                  isGridLocked={config.isGridLocked || false}
-                  onToggleGridLock={() => handleUpdateConfig({ isGridLocked: !config.isGridLocked })}
-                  isDraggingLayout={draggingElement === 'layout'}
-                  onStartDragLayout={handleLayoutMouseDown}
-                  layoutShiftX={config.layoutShiftX || 0}
-                  layoutShiftY={config.layoutShiftY || 0}
-                  onUpdateLayoutShift={(x, y) => handleUpdateConfig({ layoutShiftX: x, layoutShiftY: y })}
-                  onResetLayoutShift={() => handleUpdateConfig({ layoutShiftX: 0, layoutShiftY: 0 })}
-                />
-              )}
-
-              {/* Main Preview Workspace */}
-              <div className="flex-1 flex flex-col items-center justify-start min-w-0 w-full overflow-hidden">
-                {/* Compact Zoom & Quick View Bar (Streamlined, No Clutter Banner) */}
-                <div className="no-print mb-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs flex flex-wrap items-center justify-between gap-2 w-full max-w-[794px] shadow-sm">
-                  {/* Grid Lines & Values Visibility Toggles */}
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => handleUpdateConfig({ showGridLines: !config.showGridLines })}
-                      className={`px-2 py-1 text-[11px] rounded-lg flex items-center gap-1 font-semibold transition-all cursor-pointer border ${
-                        config.showGridLines
-                          ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 hover:bg-amber-500/30'
-                          : 'bg-slate-900 text-slate-400 border-slate-700 hover:text-slate-200'
-                      }`}
-                      title={config.showGridLines ? 'Grid Lines: Visible (Click to turn off)' : 'Grid Lines: Hidden (Click to turn on)'}
-                    >
-                      {config.showGridLines ? <Eye className="w-3 h-3 text-amber-400" /> : <EyeOff className="w-3 h-3 text-slate-500" />}
-                      <span>Grid Lines: {config.showGridLines ? 'ON' : 'OFF'}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleUpdateConfig({ showGridValues: !config.showGridValues })}
-                      className={`px-2 py-1 text-[11px] rounded-lg flex items-center gap-1 font-semibold transition-all cursor-pointer border ${
-                        config.showGridValues
-                          ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40 hover:bg-cyan-500/30'
-                          : 'bg-slate-900 text-slate-400 border-slate-700 hover:text-slate-200'
-                      }`}
-                      title={config.showGridValues ? 'Grid Values: Visible (Click to turn off)' : 'Grid Values: Hidden (Click to turn on)'}
-                    >
-                      {config.showGridValues ? <Eye className="w-3 h-3 text-cyan-400" /> : <EyeOff className="w-3 h-3 text-slate-500" />}
-                      <span>Values: {config.showGridValues ? 'ON' : 'OFF'}</span>
-                    </button>
-
-                    {/* Parcel Fill Option (v3.2.3: default No Fill, user selectable) */}
-                    <button
-                      type="button"
-                      onClick={() => handleUpdateConfig({ fillParcel: !config.fillParcel })}
-                      className={`px-2 py-1 text-[11px] rounded-lg flex items-center gap-1 font-semibold transition-all cursor-pointer border ${
-                        config.fillParcel
-                          ? 'bg-pink-500/20 text-pink-300 border-pink-500/40 hover:bg-pink-500/30'
-                          : 'bg-slate-900 text-slate-400 border-slate-700 hover:text-slate-200'
-                      }`}
-                      title={config.fillParcel ? 'Parcel Interior: Filled with Pink Tint (Click for No Fill)' : 'Parcel Interior: No Fill / Transparent (Default, Click to Fill)'}
-                    >
-                      <Paintbrush className="w-3 h-3 text-pink-400" />
-                      <span>Parcel Fill: {config.fillParcel ? 'Fill (Pink)' : 'No Fill'}</span>
-                    </button>
-
-                    {/* View Mode Switcher: Plan Sheet vs Diagram of Survey vs Side-by-Side */}
-                    <div className="flex bg-slate-950 p-0.5 rounded-lg border border-slate-700 text-xs">
-                      <button
-                        type="button"
-                        onClick={() => handleUpdateConfig({ diagramViewMode: 'site-plan' })}
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
-                          (config.diagramViewMode || 'site-plan') === 'site-plan'
-                            ? 'bg-amber-500 text-slate-950 shadow-sm'
-                            : 'text-slate-400 hover:text-white'
-                        }`}
-                        title="Display Standard Plan of Land"
-                      >
-                        <FileText className="w-3 h-3" />
-                        <span>Plan Only</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleUpdateConfig({ diagramViewMode: 'diagram', showDiagramOfSurvey: true })}
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
-                          config.diagramViewMode === 'diagram'
-                            ? 'bg-amber-500 text-slate-950 shadow-sm'
-                            : 'text-slate-400 hover:text-white'
-                        }`}
-                        title="Display Diagram of Survey (Not Drawn to Scale)"
-                      >
-                        <Compass className="w-3 h-3" />
-                        <span>Diagram Only</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleUpdateConfig({ diagramViewMode: 'side-by-side', showDiagramOfSurvey: true })}
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
-                          config.diagramViewMode === 'side-by-side'
-                            ? 'bg-amber-500 text-slate-950 shadow-sm'
-                            : 'text-slate-400 hover:text-white'
-                        }`}
-                        title="Display Plan Sheet & Diagram of Survey Side-by-Side"
-                      >
-                        <Layers className="w-3 h-3" />
-                        <span>Side-by-Side</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Zoom Controls & Reset */}
-                  <div className="flex items-center gap-2">
-                    <div className="flex items-center bg-slate-950 border border-slate-700 rounded-lg p-0.5 gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setPreviewZoom((prev) => Math.max(0.15, prev - 0.1))}
-                        className="p-1 hover:bg-slate-800 text-slate-300 hover:text-white rounded cursor-pointer"
-                        title="Zoom Out"
-                      >
-                        <ZoomOut className="w-3.5 h-3.5" />
-                      </button>
-                      <span className="text-[10px] font-mono font-bold text-amber-300 px-1 select-none min-w-[38px] text-center">
-                        {Math.round(previewZoom * 100)}%
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setPreviewZoom((prev) => Math.min(3.0, prev + 0.1))}
-                        className="p-1 hover:bg-slate-800 text-slate-300 hover:text-white rounded cursor-pointer"
-                        title="Zoom In"
-                      >
-                        <ZoomIn className="w-3.5 h-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPreviewZoom(previewFitScale)}
-                        className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-cyan-300 rounded font-semibold transition-colors cursor-pointer"
-                        title="Fit Complete Plan to Screen"
-                      >
-                        Fit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPreviewZoom(1)}
-                        className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 rounded font-semibold transition-colors cursor-pointer"
-                        title="100% 1:1 Scale"
-                      >
-                        100%
-                      </button>
-                    </div>
-
-                    <button
-                      onClick={() => handleResetLabelOffsets()}
-                      className="text-[11px] px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/30 flex items-center gap-1 cursor-pointer transition-colors"
-                      title="Reset layout shift, pan, and table position to defaults"
-                    >
-                      <RotateCcw className="w-3 h-3" /> Reset
-                    </button>
-                    <button
-                      onClick={() => setShowEditHints(!showEditHints)}
-                      className="text-[11px] underline text-amber-400 hover:text-amber-300 cursor-pointer hidden sm:inline"
-                    >
-                      {showEditHints ? 'Hide Highlights' : 'Highlights'}
-                    </button>
-                  </div>
-                </div>
+            <div className="w-full flex-1 flex flex-col items-center justify-start min-w-0 overflow-hidden">
 
                 {/* Scrollable / Zoomable / Pannable Viewport */}
                 <div
@@ -2678,30 +2858,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                   </div>
                 </div>
               </div>
-
-              {/* Movable Command Bar (Docked at Bottom if chosen by user) */}
-              {commandBarPosition === 'bottom' && (
-                <CadastralCommandBar
-                  position={commandBarPosition}
-                  isLocked={isCommandBarLocked}
-                  onToggleLock={() => setIsCommandBarLocked((prev) => !prev)}
-                  onChangePosition={(pos) => setCommandBarPosition(pos)}
-                  toolMode={toolMode}
-                  onSelectToolMode={(mode) => setToolMode(mode)}
-                  snapSettings={snapSettings}
-                  onUpdateSnapSettings={(updated) => setSnapSettings((prev) => ({ ...prev, ...updated }))}
-                  isGridLocked={config.isGridLocked || false}
-                  onToggleGridLock={() => handleUpdateConfig({ isGridLocked: !config.isGridLocked })}
-                  isDraggingLayout={draggingElement === 'layout'}
-                  onStartDragLayout={handleLayoutMouseDown}
-                  layoutShiftX={config.layoutShiftX || 0}
-                  layoutShiftY={config.layoutShiftY || 0}
-                  onUpdateLayoutShift={(x, y) => handleUpdateConfig({ layoutShiftX: x, layoutShiftY: y })}
-                  onResetLayoutShift={() => handleUpdateConfig({ layoutShiftX: 0, layoutShiftY: 0 })}
-                />
-              )}
             </div>
-          </div>
 
             {/* INQUIRY & INSPECTION TERMINAL AT BOTTOM */}
             <CadastralInquiryTerminal

@@ -56,7 +56,7 @@ describe('v3.3.0 Site Plan Generator & Navigation Suite', () => {
     expect(screen.getByText(/Statutory Lands Commission Site Plan Generator/i)).toBeDefined();
 
     // Verify all 3 connected workflow tabs exist
-    expect(screen.getByText(/1. Import CSV File/i)).toBeDefined();
+    expect(screen.getByText(/1\. Import CSV/i)).toBeDefined();
     expect(screen.getByText(/2. Enter Coordinates Manually/i)).toBeDefined();
     expect(screen.getByText(/3. Area Polygon Tool \(GIS Map\)/i)).toBeDefined();
 
@@ -180,4 +180,39 @@ describe('v3.3.0 Site Plan Generator & Navigation Suite', () => {
     expect((startupCheckbox as HTMLInputElement).checked).toBe(false);
     expect(localStorage.getItem('mapforge_hide_siteplan_on_startup')).toBeNull();
   });
+
+  it('renders SitePlanEntryModal in Point Roles & Table view when initialPoints are provided', () => {
+    const initialPoints = [
+      { id: 'p1', northing: '398265.77', easting: '1285606.78', label: 'SGGA 101/03/34', role: 'control' as const },
+      { id: 'p2', northing: '380331.76', easting: '1294702.33', label: 'SGGA G4250/24/1', role: 'corner' as const },
+      { id: 'p3', northing: '380343.89', easting: '1294800.95', label: 'SGGA G4250/24/2', role: 'corner' as const },
+      { id: 'p4', northing: '397904.20', easting: '1285863.54', label: 'SGGA 101 03 35', role: 'closure' as const },
+    ];
+
+    render(
+      <SitePlanEntryModal
+        isOpen={true}
+        onClose={vi.fn()}
+        onGeneratePlan={vi.fn()}
+        onOpenGisAreaTool={vi.fn()}
+        initialPoints={initialPoints}
+      />
+    );
+
+    // Should display Point Roles view with point count
+    expect(screen.getByText(/Point Roles & Table \(4 pts\)/i)).toBeDefined();
+
+    // Verify Control Point and Closure Station assignment labels are rendered
+    expect(screen.getByText(/Control Point \(Radiation Base Station\):/i)).toBeDefined();
+    expect(screen.getByText(/Closure Station \(Verification Tie\):/i)).toBeDefined();
+
+    // Verify 'Back to CSV Import / Re-upload' button is available
+    const backToCsvUploadBtn = screen.getByText(/Back to CSV Import \/ Re-upload/i);
+    expect(backToCsvUploadBtn).toBeDefined();
+
+    // Clicking it navigates back to raw CSV text & upload screen
+    fireEvent.click(backToCsvUploadBtn);
+    expect(screen.getByText(/Required Column Format: Northings, Eastings, Label/i)).toBeDefined();
+  });
 });
+
