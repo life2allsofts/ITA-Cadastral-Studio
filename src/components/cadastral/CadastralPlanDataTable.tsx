@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Plus, GripHorizontal, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, RotateCcw, LayoutGrid, SlidersHorizontal } from 'lucide-react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
+import { Plus, GripHorizontal, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, RotateCcw, LayoutGrid, SlidersHorizontal, Maximize2, Minimize2 } from 'lucide-react';
 import { InlineText } from './InlineText';
 import {
   CadastralPlanConfig,
@@ -26,6 +26,8 @@ interface CadastralPlanDataTableProps {
   onUpdateConfig?: (updated: Partial<CadastralPlanConfig>) => void;
 }
 
+type CornerHandle = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+
 export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
   config,
   boundarySchedule,
@@ -45,6 +47,20 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
   const [isCompactWidth, setIsCompactWidth] = useState(false);
 
   const sf = getPaperScaleRatio(config.paperSize);
+  const baseStandardWidth = (isCompactWidth ? 380 : 480) * sf;
+  const currentTableWidth = config.tableCustomWidth !== undefined ? config.tableCustomWidth : baseStandardWidth;
+
+  // Active corner resizing state
+  const [isResizing, setIsResizing] = useState<CornerHandle | null>(null);
+  const resizeStartRef = useRef<{
+    corner: CornerHandle;
+    startX: number;
+    startY: number;
+    startWidth: number;
+    startPosX: number;
+    startPosY: number;
+  } | null>(null);
+
   const distanceDecimals = config.tableDistanceDecimals !== undefined ? config.tableDistanceDecimals : 2;
   const bearingFormat = config.tableBearingFormat || 'dms';
 
@@ -58,28 +74,53 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
     boundarySchedule.length +
     (config.customRows?.length || 0);
 
-  // Dynamic automatic font and padding scaling to fit comfortably without overflowing
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // Dynamic automatic font and padding scaling:
+  // When user reduces or pulls the table width (e.g. to fit within two 1000ft grid cells),
+  // scaleFactor automatically scales font size, padding, and text height proportionally.
+  const dynamicScaleFactor = useMemo(() => {
+    if (config.tableCustomScale !== undefined) {
+      return Math.max(0.35, Math.min(2.0, config.tableCustomScale));
+    }
+    const widthRatio = currentTableWidth / (480 * sf);
+    return Math.max(0.35, Math.min(2.0, widthRatio));
+  }, [config.tableCustomScale, currentTableWidth, sf]);
+
   const fontSizeStyle = useMemo(() => {
+    let baseFontSize = 7.5;
+    let basePaddingY = 2.5;
+    let basePaddingX = 4.0;
+
     if (totalColumns >= 9 || totalRows >= 9) {
-      return {
-        fontSize: `${(6.5 * sf).toFixed(1)}px`,
-        lineHeight: '1.15',
-        padding: `${(1 * sf).toFixed(1)}px ${(2 * sf).toFixed(1)}px`,
-      };
+      baseFontSize = 6.2;
+      basePaddingY = 1.0;
+      basePaddingX = 2.0;
+    } else if (totalColumns >= 8 || totalRows >= 7) {
+      baseFontSize = 6.8;
+      basePaddingY = 1.8;
+      basePaddingX = 2.8;
     }
-    if (totalColumns >= 8 || totalRows >= 7) {
-      return {
-        fontSize: `${(7 * sf).toFixed(1)}px`,
-        lineHeight: '1.2',
-        padding: `${(2 * sf).toFixed(1)}px ${(3 * sf).toFixed(1)}px`,
-      };
-    }
+
+    // Proportional scaling for text height and padding:
+    // When reduced (e.g. to fit within two 1,000 ft grid intervals, width ~200-330px),
+    // text height scales down gracefully down to 3.2px - 3.8px,
+    // cell padding scales down to 0.3px - 0.8px,
+    // and figures (coordinates, bearings, distances) remain crisp and perfectly aligned.
+    const scaledFontSize = Math.max(3.2, Number((baseFontSize * sf * dynamicScaleFactor).toFixed(2)));
+    const scaledPaddingY = Math.max(0.3, Number((basePaddingY * sf * dynamicScaleFactor).toFixed(2)));
+    const scaledPaddingX = Math.max(0.6, Number((basePaddingX * sf * dynamicScaleFactor).toFixed(2)));
+    const scaledLineHeight = Math.max(1.05, Math.min(1.35, 1.2 * dynamicScaleFactor));
+    const headerTitleSize = Math.max(4.8, Number((9.0 * sf * dynamicScaleFactor).toFixed(2)));
+
     return {
-      fontSize: `${(7.5 * sf).toFixed(1)}px`,
-      lineHeight: '1.25',
-      padding: `${(2.5 * sf).toFixed(1)}px ${(4 * sf).toFixed(1)}px`,
+      fontSize: `${scaledFontSize}px`,
+      lineHeight: `${scaledLineHeight.toFixed(2)}`,
+      padding: `${scaledPaddingY}px ${scaledPaddingX}px`,
+      headerTitleSize: `${headerTitleSize}px`,
+      controlsScale: Math.max(0.65, Math.min(1.0, dynamicScaleFactor)),
     };
-  }, [totalColumns, totalRows, sf]);
+  }, [totalColumns, totalRows, sf, dynamicScaleFactor]);
 
   // Position: either custom moved {x, y} or default top centered (x: 25, y: 6)
   const curPos = config.tablePosition || { x: 25 * sf, y: 6 * sf };
@@ -89,15 +130,125 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
         left: `${config.tablePosition.x}px`,
         top: `${config.tablePosition.y}px`,
         transform: 'none',
-        width: `${Math.round((isCompactWidth ? 380 : 480) * sf)}px`,
+        width: `${Math.round(currentTableWidth)}px`,
       }
     : {
         position: 'absolute',
         top: `${Math.round(6 * sf)}px`,
         left: '50%',
         transform: 'translateX(-50%)',
-        width: `${Math.round((isCompactWidth ? 380 : 480) * sf)}px`,
+        width: `${Math.round(currentTableWidth)}px`,
       };
+
+  // Corner resize mouse down & touch start handler
+  const handleCornerResizeMouseDown = (corner: CornerHandle, e: React.MouseEvent | React.TouchEvent) => {
+    e.stopPropagation();
+    if ('preventDefault' in e && typeof e.preventDefault === 'function') {
+      e.preventDefault();
+    }
+    setIsResizing(corner);
+
+    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+
+    const el = containerRef.current;
+    const renderedLeft = el ? el.offsetLeft : (config.tablePosition ? config.tablePosition.x : 25 * sf);
+    const renderedTop = el ? el.offsetTop : (config.tablePosition ? config.tablePosition.y : 6 * sf);
+
+    resizeStartRef.current = {
+      corner,
+      startX: clientX,
+      startY: clientY,
+      startWidth: currentTableWidth,
+      startPosX: config.tablePosition ? config.tablePosition.x : renderedLeft,
+      startPosY: config.tablePosition ? config.tablePosition.y : renderedTop,
+    };
+  };
+
+  // Listen to window mousemove/touchmove and mouseup/touchend while resizing corners
+  useEffect(() => {
+    if (!isResizing) return;
+
+    const handlePointerMove = (clientX: number, clientY: number) => {
+      if (!resizeStartRef.current || !onUpdateConfig) return;
+      const { corner, startX, startY, startWidth, startPosX, startPosY } = resizeStartRef.current;
+      const dx = clientX - startX;
+      const dy = clientY - startY;
+
+      let newWidth = startWidth;
+      let newPosX = startPosX;
+      let newPosY = startPosY;
+
+      // Min width: down to 180 * sf so it can comfortably fit within two 1,000 ft grid cells (~200px - 330px)
+      // Max width: up to 850 * sf
+      const minW = Math.max(160, 180 * sf);
+      const maxW = Math.max(750, 850 * sf);
+
+      if (corner === 'top-right') {
+        // Pulling right (dx > 0) or up (dy < 0) enlarges.
+        // Pulling left (dx < 0) or down (dy > 0) shrinks.
+        const delta = Math.abs(dx) >= Math.abs(dy) ? dx : -dy * 1.2;
+        newWidth = Math.max(minW, Math.min(maxW, startWidth + delta));
+        newPosX = startPosX;
+        newPosY = startPosY;
+      } else if (corner === 'bottom-right') {
+        // Pulling right (dx > 0) or down (dy > 0) enlarges.
+        // Pulling left (dx < 0) or up (dy < 0) shrinks.
+        const delta = Math.abs(dx) >= Math.abs(dy) ? dx : dy * 1.2;
+        newWidth = Math.max(minW, Math.min(maxW, startWidth + delta));
+        newPosX = startPosX;
+        newPosY = startPosY;
+      } else if (corner === 'top-left') {
+        // Pulling left (dx < 0) or up (dy < 0) enlarges.
+        // Pulling right (dx > 0) or down (dy > 0) shrinks.
+        const delta = Math.abs(dx) >= Math.abs(dy) ? -dx : -dy * 1.2;
+        newWidth = Math.max(minW, Math.min(maxW, startWidth + delta));
+        newPosX = startPosX + (startWidth - newWidth);
+        newPosY = startPosY;
+      } else if (corner === 'bottom-left') {
+        // Pulling left (dx < 0) or down (dy > 0) enlarges.
+        // Pulling right (dx > 0) or up (dy < 0) shrinks.
+        const delta = Math.abs(dx) >= Math.abs(dy) ? -dx : dy * 1.2;
+        newWidth = Math.max(minW, Math.min(maxW, startWidth + delta));
+        newPosX = startPosX + (startWidth - newWidth);
+        newPosY = startPosY;
+      }
+
+      const calculatedScale = Number((newWidth / (480 * sf)).toFixed(3));
+
+      onUpdateConfig({
+        tableCustomWidth: Math.round(newWidth),
+        tableCustomScale: calculatedScale,
+        tablePosition: { x: Math.round(newPosX), y: Math.round(newPosY) },
+      });
+    };
+
+    const handleMouseMove = (e: MouseEvent) => {
+      handlePointerMove(e.clientX, e.clientY);
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (e.touches && e.touches.length > 0) {
+        handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+      }
+    };
+
+    const handlePointerEnd = () => {
+      setIsResizing(null);
+      resizeStartRef.current = null;
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handlePointerEnd);
+    window.addEventListener('touchmove', handleTouchMove);
+    window.addEventListener('touchend', handlePointerEnd);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handlePointerEnd);
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('touchend', handlePointerEnd);
+    };
+  }, [isResizing, onUpdateConfig, sf]);
 
   const handleNudge = (dx: number, dy: number, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -114,13 +265,91 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
     setShowPlacementMenu(false);
   };
 
+  // Automatic Fit inside two 1,000 ft grid cells preset (v3.3.2)
+  const handleFitTwoGrids = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!onUpdateConfig) return;
+    // Standard Ghana Grid 1,000 ft cell width in canvas coordinates scaled:
+    // Fits cleanly across 2 grid intervals (approx 320px * sf) with crisp auto-scaled typography
+    const twoGridWidth = Math.round(330 * sf);
+    const twoGridScale = Number((twoGridWidth / (480 * sf)).toFixed(2));
+    onUpdateConfig({
+      tableCustomWidth: twoGridWidth,
+      tableCustomScale: twoGridScale,
+    });
+    setShowPlacementMenu(false);
+  };
+
   return (
     <div
+      ref={containerRef}
       style={posStyle}
-      className={`bg-white/95 border-[1.5px] border-black p-1 shadow-sm ${
-        isCompactWidth ? 'w-[370px]' : 'w-[470px]'
-      } max-w-[96%] z-20 group`}
+      className="bg-white/95 border-[1.5px] border-black p-1 shadow-sm max-w-[96%] z-20 group relative select-none"
     >
+      {/* Corner Resize Handles (Hidden in Print) - Adjustable from Top-Right or Any Corner (v3.3.2) */}
+      <div className="no-print">
+        {/* Top-Right Corner Handle (Primary pull corner) */}
+        <div
+          data-testid="corner-handle-top-right"
+          onMouseDown={(e) => handleCornerResizeMouseDown('top-right', e)}
+          onTouchStart={(e) => handleCornerResizeMouseDown('top-right', e)}
+          className={`absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-sm bg-cyan-500 hover:bg-cyan-400 active:bg-cyan-300 border-2 border-white shadow-md cursor-nesw-resize z-30 transition-transform ${
+            isResizing === 'top-right' ? 'scale-125 ring-2 ring-cyan-300' : 'hover:scale-125'
+          }`}
+          title="Click and pull top-right corner to adjust table size & text height (v3.3.2)"
+        />
+
+        {/* Top-Left Corner Handle */}
+        <div
+          data-testid="corner-handle-top-left"
+          onMouseDown={(e) => handleCornerResizeMouseDown('top-left', e)}
+          onTouchStart={(e) => handleCornerResizeMouseDown('top-left', e)}
+          className={`absolute -top-1.5 -left-1.5 w-3.5 h-3.5 rounded-sm bg-cyan-500 hover:bg-cyan-400 active:bg-cyan-300 border-2 border-white shadow-md cursor-nwse-resize z-30 transition-transform ${
+            isResizing === 'top-left' ? 'scale-125 ring-2 ring-cyan-300' : 'hover:scale-125'
+          }`}
+          title="Click and pull top-left corner to adjust table size & text height (v3.3.2)"
+        />
+
+        {/* Bottom-Right Corner Handle */}
+        <div
+          data-testid="corner-handle-bottom-right"
+          onMouseDown={(e) => handleCornerResizeMouseDown('bottom-right', e)}
+          onTouchStart={(e) => handleCornerResizeMouseDown('bottom-right', e)}
+          className={`absolute -bottom-1.5 -right-1.5 w-3.5 h-3.5 rounded-sm bg-cyan-500 hover:bg-cyan-400 active:bg-cyan-300 border-2 border-white shadow-md cursor-nwse-resize z-30 transition-transform ${
+            isResizing === 'bottom-right' ? 'scale-125 ring-2 ring-cyan-300' : 'hover:scale-125'
+          }`}
+          title="Click and pull bottom-right corner to adjust table size & text height (v3.3.2)"
+        />
+
+        {/* Bottom-Left Corner Handle */}
+        <div
+          data-testid="corner-handle-bottom-left"
+          onMouseDown={(e) => handleCornerResizeMouseDown('bottom-left', e)}
+          onTouchStart={(e) => handleCornerResizeMouseDown('bottom-left', e)}
+          className={`absolute -bottom-1.5 -left-1.5 w-3.5 h-3.5 rounded-sm bg-cyan-500 hover:bg-cyan-400 active:bg-cyan-300 border-2 border-white shadow-md cursor-nesw-resize z-30 transition-transform ${
+            isResizing === 'bottom-left' ? 'scale-125 ring-2 ring-cyan-300' : 'hover:scale-125'
+          }`}
+          title="Click and pull bottom-left corner to adjust table size & text height (v3.3.2)"
+        />
+
+        {/* Dynamic Scale & Size Live Badge */}
+        {isResizing && (
+          <div className="absolute -top-8 left-1/2 -translate-x-1/2 bg-slate-900/95 text-white text-[8.5px] font-mono px-2.5 py-1 rounded shadow-xl border border-cyan-400 whitespace-nowrap pointer-events-none z-50 flex items-center gap-1.5 animate-pulse">
+            <span className="text-cyan-300 font-bold">Width: {Math.round(currentTableWidth)}px</span>
+            <span className="text-slate-500">•</span>
+            <span>Scale: {Math.round(dynamicScaleFactor * 100)}%</span>
+            <span className="text-slate-500">•</span>
+            <span>Text: {fontSizeStyle.fontSize}</span>
+            {currentTableWidth <= 340 * sf && (
+              <>
+                <span className="text-slate-500">•</span>
+                <span className="text-emerald-400 font-bold">⚡ Fits 2 Grids (1,000 ft)</span>
+              </>
+            )}
+          </div>
+        )}
+      </div>
+
       {/* Table Top Controls & Move Handle (Hidden in Print) */}
       <div className="no-print flex items-center justify-between border-b border-black pb-1 mb-1 px-1 gap-1 flex-wrap">
         <div
@@ -303,26 +532,36 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                     Bottom Center (Above Footer)
                   </button>
                 </div>
-                <div className="pt-1 border-t border-slate-800 flex justify-between items-center">
+                <div className="pt-1 border-t border-slate-800 space-y-1">
                   <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setIsCompactWidth(!isCompactWidth);
-                    }}
-                    className="text-[8px] text-amber-400 hover:underline"
+                    onClick={handleFitTwoGrids}
+                    className="w-full px-1.5 py-1 rounded bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-500/40 text-left font-bold text-[8.5px] text-emerald-300 flex items-center justify-between"
+                    title="Automatically size table to fit within two 1,000 ft grid cells with auto-scaled text height"
                   >
-                    {isCompactWidth ? 'Width: Standard (470px)' : 'Width: Compact (370px)'}
+                    <span>Fit Within 2 Grids (1,000 ft)</span>
+                    <span className="text-[7.5px] font-mono text-emerald-400">⚡ Auto</span>
                   </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onUpdateConfig?.({ tablePosition: undefined });
-                      setShowPlacementMenu(false);
-                    }}
-                    className="text-[8px] text-slate-400 hover:text-white"
-                  >
-                    Reset
-                  </button>
+                  <div className="flex justify-between items-center">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsCompactWidth(!isCompactWidth);
+                      }}
+                      className="text-[8px] text-amber-400 hover:underline"
+                    >
+                      {isCompactWidth ? 'Width: Standard (470px)' : 'Width: Compact (370px)'}
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onUpdateConfig?.({ tablePosition: undefined, tableCustomWidth: undefined, tableCustomScale: undefined });
+                        setShowPlacementMenu(false);
+                      }}
+                      className="text-[8px] text-slate-400 hover:text-white"
+                    >
+                      Reset All
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
@@ -365,6 +604,15 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
           </div>
 
           <button
+            type="button"
+            onClick={handleFitTwoGrids}
+            className="px-1.5 py-0.5 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-900 font-bold border border-emerald-300 flex items-center gap-0.5 transition-colors cursor-pointer text-[7.5px]"
+            title="Fit table within 2 grid intervals (1,000 ft) with auto-adjusted text height (v3.3.2)"
+          >
+            <Maximize2 className="w-2.5 h-2.5" /> 2-Grid
+          </button>
+
+          <button
             onClick={onAddTableColumn}
             className="px-1.5 py-0.5 rounded bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold border border-amber-300 cursor-pointer flex items-center gap-0.5 transition-colors"
             title="Add a custom column to table"
@@ -381,15 +629,18 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
         </div>
       </div>
 
-      {/* Header in Both Interactive Canvas and Print Mode */}
-      <div className="text-[9px] font-bold font-serif text-center uppercase tracking-widest border-b-2 border-black pb-1 mb-0.5 text-neutral-900 bg-neutral-100/90 select-none">
+      {/* Header in Both Interactive Canvas and Print Mode with Auto-Adjusted Text Height */}
+      <div
+        style={{ fontSize: fontSizeStyle.headerTitleSize }}
+        className="font-bold font-serif text-center uppercase tracking-widest border-b-2 border-black pb-0.5 mb-0.5 text-neutral-900 bg-neutral-100/90 select-none leading-tight"
+      >
         PLAN DATA
       </div>
 
-      {/* Grid Table with Clean Intersecting Border Lines */}
+      {/* Grid Table with Clean Intersecting Border Lines & Auto-Adjusting Text/Padding/Figures */}
       <table
         style={{ fontSize: fontSizeStyle.fontSize, lineHeight: fontSizeStyle.lineHeight }}
-        className="w-full font-mono border-collapse border border-black"
+        className="w-full font-mono border-collapse border border-black whitespace-nowrap"
       >
         <thead>
           <tr className="border-b border-black bg-neutral-100/90 text-neutral-900">

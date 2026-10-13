@@ -1,7 +1,7 @@
 {
   "name": "react-example",
   "private": true,
-  "version": "3.3.1",
+  "version": "3.3.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -45,12 +45,5 @@
     "typescript": "~5.8.2",
     "vite": "^6.2.3",
     "vitest": "^4.1.11"
-  },
-  "allowScripts": {
-    "@google/genai@2.16.0": true,
-    "esbuild@0.25.12": true,
-    "esbuild@0.28.1": true,
-    "fsevents@2.3.3": true,
-    "protobufjs@7.6.5": true
   }
 }

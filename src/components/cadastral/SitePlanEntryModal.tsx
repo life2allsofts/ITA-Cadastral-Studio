@@ -434,7 +434,7 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
                   Statutory Lands Commission Site Plan Generator
                 </h2>
                 <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                  v3.3.1
+                  v3.3.2
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">

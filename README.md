@@ -3,8 +3,8 @@
 **The Professional Web GIS & Cadastral Surveying CAD Studio — with Seamless Ghana Grid (EPSG:2136), Surveyor COGO Suite, Bowditch Traverse Adjustment, AutoCAD DXF Interoperability, Advanced CAD OSNAP Tools, and Statutory Lands Commission Site Plan Generator**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-3.3.0-emerald.svg)](https://github.com/life2allsofts/MapForge)
-[![Tests](https://img.shields.io/badge/Tests-64%20Passing-brightgreen.svg)](https://github.com/life2allsofts/MapForge)
+[![Version](https://img.shields.io/badge/Version-3.3.2-emerald.svg)](https://github.com/life2allsofts/MapForge)
+[![Tests](https://img.shields.io/badge/Tests-68%20Passing-brightgreen.svg)](https://github.com/life2allsofts/MapForge)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Leaflet](https://img.shields.io/badge/Leaflet-GIS_Mapping-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com/)
@@ -19,6 +19,7 @@
 ## 📋 Table of Contents
 
 - [Overview](#-overview)
+- [What's New in Version 3.3.2](#-whats-new-in-version-332)
 - [What's New in Version 3.3.0](#-whats-new-in-version-330)
 - [What's New in Version 3.2.9](#-whats-new-in-version-329)
 - [What's New in Version 3.2.8](#-whats-new-in-version-328)
@@ -53,6 +54,18 @@
 ## 🎯 Overview
 
 **MapForge** bridges the desktop-mobile and GIS-CAD divide for geomatics engineers, licensed surveyors, cartographers, and land administrators. It brings desktop-caliber CAD surveying workflows directly into a fast, modern browser interface while preserving statutory compliance with the **Survey and Mapping Division of the Lands Commission (Ghana)** and standard CAD tools (AutoCAD, Civil 3D, QGIS, Carlson Survey).
+
+---
+
+## 📐 What's New in Version 3.3.2
+
+1. **Fully Adjustable Corner-Pull Plan Data Table on Site Plan**:
+   - **Interactive 4-Corner Pull Resizing**: The Plan Data Table on the Statutory Cadastral Site Plan now features interactive corner handles on all 4 corners (top-right, top-left, bottom-right, and bottom-left) with distinct resize cursors (`nesw-resize` / `nwse-resize`).
+   - **Top-Right & Any Corner Adjustment**: Clicking and dragging the top-right corner or any corner dynamically adjusts the table width and scale factor with zero coordinate jumping.
+   - **Automatic Proportional Text Height & Figures Adjustment**: As the table is pulled or reduced in size, the text heights of the coordinates (`Northings (X)`, `Eastings (Y)`), bearings (`Deg. Min. Sec.`), distances (`Feet`), beacon names (`Beacon From`, `Beacon To`), and custom schedule rows/columns scale proportionally (from 3.2px to 14px font size with responsive line-heights and cell padding). Figures remain crisp, single-line formatted, and cleanly aligned without line-wrapping breaks.
+   - **Fitting Within Two 1,000 ft Grids**: Specifically optimized to fit neatly in tight positions on cadastral sheets, such as within two Ghanaian 1,000 ft grid intervals (~200px – 330px width). When scaled down, row heights and cell padding automatically contract so the table occupies minimal sheet footprint while preserving official legibility.
+   - **Live Dimension & Scaling Feedback Badge**: During corner pulling, a high-contrast HUD badge displays real-time dimensions: `Width (px)`, `Scale (%)`, and `Text Height (px)`, with a highlighted indicator when the table reaches standard 2-grid interval dimensions (`⚡ Fits 2 Grids (1,000 ft)`).
+   - **1-Click 2-Grid Snap Preset**: A dedicated `2-Grid Fit` button in the table toolbar enables instant 1-click snapping to the standard two-grid Ghanaian Lands Commission interval.
 
 ---
 

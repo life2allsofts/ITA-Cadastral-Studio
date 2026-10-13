@@ -545,7 +545,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       regionalSurveyorCode: saved?.regionalSurveyorCode || 'GAR',
       surveyorName: saved?.surveyorName || 'DANIEL ODOTEI BROWN',
       surveyorType: saved?.surveyorType || 'Licensed Surveyor',
-      surveyorLicenseNo: saved?.surveyorLicenseNo || 'No. 334',
+      surveyorLicenseNo: saved?.surveyorLicenseNo || '334',
       surveyorAddress: saved?.surveyorAddress || 'P.O. BOX CT 9416, CANTONMENTS',
       surveyDate: saved?.surveyDate || '24-04-2026',
       surveyorDateLabel: saved?.surveyorDateLabel || 'Date.',
@@ -1826,7 +1826,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                   Cadastral Plan Generator
                 </h2>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-amber-500/25 text-amber-300 border border-amber-500/40 shadow-sm">
-                  v3.3.1
+                  v3.3.2
                 </span>
                 <span className="hidden sm:inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
                   EPSG:2136
@@ -2541,6 +2541,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                             onUpdateTieLineCustomValue={handleUpdateTieLineCustomValue}
                             onUpdateScheduleCustomValue={handleUpdateScheduleCustomValue}
                             onTableMouseDown={handleTableMouseDown}
+                            onUpdateConfig={handleUpdateConfig}
                           />
                         </div>
 

@@ -1248,17 +1248,21 @@ export function buildCadastralPlanDxfBuilder(
     }
 
     const tableOffset = config.tablePosition || { x: 0, y: 0 };
-    const titleRowH = 16 * scaleFactor * feetPerPx;
-    const headerRowH = 22 * scaleFactor * feetPerPx;
-    const rowHeight = 14 * scaleFactor * feetPerPx;
+    const tableScale = config.tableCustomScale || 1.0;
+    const titleRowH = 16 * scaleFactor * feetPerPx * tableScale;
+    const headerRowH = 22 * scaleFactor * feetPerPx * tableScale;
+    const rowHeight = 14 * scaleFactor * feetPerPx * tableScale;
     const totalTableH = titleRowH + headerRowH + tableDataRows.length * rowHeight;
 
-    // Ensure generous table width so 6 columns never merge (at least 520 ft in scale, up to 94% of grid width)
+    // Ensure generous table width or use user adjusted width if specified
     const availableGridWidth = Math.abs(eMax - eMin);
-    const tableWidth = Math.max(
+    const defaultTableWidth = Math.max(
       520 * scaleFactor * feetPerPx,
       Math.min(700 * scaleFactor * feetPerPx, availableGridWidth * 0.94)
     );
+    const tableWidth = config.tableCustomWidth
+      ? Math.max(260 * scaleFactor * feetPerPx, config.tableCustomWidth * feetPerPx)
+      : defaultTableWidth;
 
     const tblPlacement = opts.tablePlacement || 'top';
     const gridCenterX = (eMin + eMax) / 2;
@@ -1369,8 +1373,8 @@ export function buildCadastralPlanDxfBuilder(
     // Column Headers (2 lines centered for crystal-clear readability)
     const line1Y = titleBottomY - headerRowH * 0.35;
     const line2Y = titleBottomY - headerRowH * 0.72;
-    const hTextSize = 4.3 * scaleFactor * feetPerPx;
-    const subTextSize = 3.6 * scaleFactor * feetPerPx;
+    const hTextSize = 4.3 * scaleFactor * feetPerPx * tableScale;
+    const subTextSize = 3.6 * scaleFactor * feetPerPx * tableScale;
 
     // Column 0: BEACON FROM
     builder.addText(
@@ -1415,7 +1419,7 @@ export function buildCadastralPlanDxfBuilder(
       const rowTop = headerBottomY - rIdx * rowHeight;
       const rowBottom = rowTop - rowHeight;
       const rowMidY = (rowTop + rowBottom) / 2;
-      const cellTextH = 4.0 * scaleFactor * feetPerPx;
+      const cellTextH = 4.0 * scaleFactor * feetPerPx * tableScale;
 
       // Horizontal row divider line
       builder.addLine('SCHEDULE_TABLE', tblLeft, rowBottom, tblRight, rowBottom);

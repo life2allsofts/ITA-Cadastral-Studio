@@ -162,7 +162,9 @@ export interface CadastralPlanConfig {
   tablePosition?: { x: number; y: number };
   northArrowPosition?: { x: number; y: number };
 
-  // Plan Data Table Formatting Options (v3.1.6)
+  // Plan Data Table Formatting & Corner-Adjustable Scaling Options (v3.3.2)
+  tableCustomWidth?: number; // Custom table width in px (adjustable by pulling corners/handles)
+  tableCustomScale?: number; // Custom scale factor for text height and row padding (auto-computed from width or user-scaled, default: 1.0)
   tableDistanceDecimals?: number; // 0, 1, 2, 3, 4 (default: 2)
   tableBearingFormat?: 'dms' | 'dm'; // 'dms' (057° 36' 15" or 057° 36') vs 'dm' (057° 36.3' or 057° 36')
 
@@ -1562,8 +1564,9 @@ export function findNearestSnapTarget(
 
     // C. Plan Data Table Corners & Edges
     const paperSf = getPaperScaleRatio(config.paperSize);
-    const tableW = Math.round(480 * paperSf);
-    const tableH = Math.round(180 * paperSf);
+    const tableScale = config.tableCustomScale || 1.0;
+    const tableW = config.tableCustomWidth ? Math.round(config.tableCustomWidth) : Math.round(480 * paperSf);
+    const tableH = Math.round(180 * paperSf * tableScale);
     const tX = config.tablePosition ? config.tablePosition.x : (layout.gridInnerWidth > 0 ? (gridLeft + gridRight - tableW) / 2 : 20);
     const tY = config.tablePosition ? config.tablePosition.y : Math.round(6 * paperSf);
 

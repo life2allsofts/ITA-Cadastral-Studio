@@ -1761,8 +1761,75 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
                   <div className="text-[10px] opacity-80 font-mono">057° 36.3'</div>
                 </button>
               </div>
-              <div className="text-[11px] text-slate-400 font-mono">
-                Column Header: <span className="text-cyan-300 font-bold">{bearingFormat === 'dm' ? 'BEARING DEG. MIN.' : 'BEARING DEG. MIN. SEC.'}</span>
+            </div>
+          </div>
+
+          {/* Corner-Adjustable Table Size & Scale (v3.3.2) */}
+          <div className="pt-4 border-t border-slate-800 space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-xs font-semibold text-slate-200">Table Width &amp; Dynamic Scale (v3.3.2)</span>
+                <p className="text-[11px] text-slate-400">
+                  Corner-adjustable: Text height, rows, and columns automatically scale when table size is pulled or reduced.
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ tableCustomWidth: Math.round(330 * (config.scaleRatio ? 1 : 1)), tableCustomScale: 0.75 })}
+                  className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition-colors cursor-pointer"
+                  title="Automatically size table to fit cleanly inside two 1,000 ft grid cells"
+                >
+                  Fit Within 2 Grids (1,000 ft)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onUpdateConfig({ tableCustomWidth: undefined, tableCustomScale: undefined })}
+                  className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors cursor-pointer"
+                  title="Reset table dimensions and text scaling to standard default"
+                >
+                  Reset Size
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+                <div className="flex justify-between text-xs">
+                  <span className="text-slate-400">Table Width (px):</span>
+                  <span className="text-amber-300 font-mono font-bold">{config.tableCustomWidth ? `${config.tableCustomWidth}px` : 'Standard (480px)'}</span>
+                </div>
+                <input
+                  type="range"
+                  min={240}
+                  max={650}
+                  step={10}
+                  value={config.tableCustomWidth || 480}
+                  onChange={(e) => {
+                    const w = Number(e.target.value);
+                    const newScale = Number((w / 480).toFixed(2));
+                    onUpdateConfig({ tableCustomWidth: w, tableCustomScale: newScale });
+                  }}
+                  className="w-full accent-amber-500 cursor-pointer"
+                />
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+                <div className="flex justify-between text-xs">
+                  <span className="text-slate-400">Dynamic Text &amp; Row Scale:</span>
+                  <span className="text-cyan-300 font-mono font-bold">
+                    {Math.round((config.tableCustomScale || (config.tableCustomWidth ? config.tableCustomWidth / 480 : 1.0)) * 100)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0.5}
+                  max={1.5}
+                  step={0.05}
+                  value={config.tableCustomScale || 1.0}
+                  onChange={(e) => onUpdateConfig({ tableCustomScale: Number(e.target.value) })}
+                  className="w-full accent-cyan-500 cursor-pointer"
+                />
               </div>
             </div>
           </div>
