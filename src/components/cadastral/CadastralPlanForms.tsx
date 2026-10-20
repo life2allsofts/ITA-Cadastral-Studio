@@ -43,6 +43,10 @@ import {
   getGridLinesForPaperSize,
   extractRegionalNumber,
   formatBeaconWithRegionalNumber,
+  DEFAULT_LAYOUT_LENGTH_FT,
+  DEFAULT_LAYOUT_WIDTH_FT,
+  DEFAULT_GRID_TEXT_HEIGHT,
+  DEFAULT_CORNER_TEXT_HEIGHT,
 } from '../../utils/cadastralPlan';
 import { RoadReservationEditor } from './RoadReservationEditor';
 
@@ -104,6 +108,236 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
   if (activeTab === 'details' || activeTab === 'settings') {
     return (
       <div className="no-print grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto animate-in fade-in duration-150">
+        {/* Site Plan Layout Dimensions & Statutory Drafting Text Heights Card (v3.3.3) */}
+        <div className="col-span-1 md:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-800 pb-2">
+            <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
+              <Maximize2 className="w-4 h-4 text-amber-400" /> Site Plan Layout Dimensions &amp; Text Heights
+            </h3>
+            <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">
+              v3.3.3
+            </span>
+          </div>
+
+          <p className="text-xs text-slate-400 leading-relaxed">
+            Configure the ground dimensions of the site plan / diagram of survey layout (statutory default: 1,534 ft width horizontal by 2,253 ft length/height vertical) and drafting text heights for grid coordinate values (default: 20) and plot corner labels (default: 10). Both canvas and exported DXF/DWG maintain these exact dimensions.
+          </p>
+
+          {/* Layout Length and Width (Feet) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="p-3.5 bg-slate-950/80 rounded-xl border border-slate-800 space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-slate-300">Layout Length / Height (ft)</label>
+                <span className="text-[10px] font-mono text-amber-300 font-bold">
+                  {config.layoutLengthFt ?? DEFAULT_LAYOUT_LENGTH_FT} ft (Vertical)
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="100"
+                  max="50000"
+                  step="1"
+                  value={config.layoutLengthFt ?? DEFAULT_LAYOUT_LENGTH_FT}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    if (!isNaN(val) && val > 0) onUpdateConfig({ layoutLengthFt: val });
+                  }}
+                  className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono font-bold focus:outline-none focus:border-amber-500"
+                />
+                <span className="text-xs text-slate-500 font-mono">ft</span>
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                {[2253, 2500, 3000, 1500].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => onUpdateConfig({ layoutLengthFt: preset })}
+                    className={`px-2 py-0.5 text-[10px] font-mono rounded border transition-colors cursor-pointer ${
+                      (config.layoutLengthFt ?? DEFAULT_LAYOUT_LENGTH_FT) === preset
+                        ? 'bg-amber-500 text-slate-950 font-bold border-amber-400'
+                        : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+                    }`}
+                  >
+                    {preset} ft {preset === 2253 ? '(Default)' : ''}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="p-3.5 bg-slate-950/80 rounded-xl border border-slate-800 space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-slate-300">Layout Width (ft)</label>
+                <span className="text-[10px] font-mono text-cyan-300 font-bold">
+                  {config.layoutWidthFt ?? DEFAULT_LAYOUT_WIDTH_FT} ft (Horizontal)
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="100"
+                  max="50000"
+                  step="1"
+                  value={config.layoutWidthFt ?? DEFAULT_LAYOUT_WIDTH_FT}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    if (!isNaN(val) && val > 0) onUpdateConfig({ layoutWidthFt: val });
+                  }}
+                  className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 font-mono font-bold focus:outline-none focus:border-cyan-500"
+                />
+                <span className="text-xs text-slate-500 font-mono">ft</span>
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                {[1534, 1800, 2000, 1200].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => onUpdateConfig({ layoutWidthFt: preset })}
+                    className={`px-2 py-0.5 text-[10px] font-mono rounded border transition-colors cursor-pointer ${
+                      (config.layoutWidthFt ?? DEFAULT_LAYOUT_WIDTH_FT) === preset
+                        ? 'bg-cyan-500 text-slate-950 font-bold border-cyan-400'
+                        : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+                    }`}
+                  >
+                    {preset} ft {preset === 1534 ? '(Default)' : ''}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Drafting Text Heights: Grid text (20) & Corner Labels (10) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            <div className="p-3.5 bg-slate-950/80 rounded-xl border border-slate-800 space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-slate-300">Grid Text Height</label>
+                <span className="text-[10px] font-mono text-amber-300 font-bold">
+                  {config.gridTextHeight ?? DEFAULT_GRID_TEXT_HEIGHT}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="2"
+                  max="100"
+                  step="1"
+                  value={config.gridTextHeight ?? DEFAULT_GRID_TEXT_HEIGHT}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    if (!isNaN(val) && val > 0) onUpdateConfig({ gridTextHeight: val });
+                  }}
+                  className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono font-bold focus:outline-none focus:border-amber-500"
+                />
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => onUpdateConfig({ gridTextHeight: Math.max(4, (config.gridTextHeight ?? DEFAULT_GRID_TEXT_HEIGHT) - 1) })}
+                    className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-xs font-bold cursor-pointer"
+                  >-</button>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateConfig({ gridTextHeight: (config.gridTextHeight ?? DEFAULT_GRID_TEXT_HEIGHT) + 1 })}
+                    className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-xs font-bold cursor-pointer"
+                  >+</button>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {[15, 18, 20, 25, 30].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => onUpdateConfig({ gridTextHeight: preset })}
+                    className={`px-2 py-0.5 text-[10px] font-mono rounded border transition-colors cursor-pointer ${
+                      (config.gridTextHeight ?? DEFAULT_GRID_TEXT_HEIGHT) === preset
+                        ? 'bg-amber-500 text-slate-950 font-bold border-amber-400'
+                        : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+                    }`}
+                  >
+                    {preset} {preset === 20 ? '(Default)' : ''}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[10px] text-slate-500">
+                Tip: Double-click any Easting/Northing coordinate text on the canvas to adjust directly.
+              </p>
+            </div>
+
+            <div className="p-3.5 bg-slate-950/80 rounded-xl border border-slate-800 space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-slate-300">Plot Corner Labels Text Height</label>
+                <span className="text-[10px] font-mono text-cyan-300 font-bold">
+                  {config.cornerTextHeight ?? DEFAULT_CORNER_TEXT_HEIGHT}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="2"
+                  max="50"
+                  step="1"
+                  value={config.cornerTextHeight ?? DEFAULT_CORNER_TEXT_HEIGHT}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    if (!isNaN(val) && val > 0) onUpdateConfig({ cornerTextHeight: val });
+                  }}
+                  className="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 font-mono font-bold focus:outline-none focus:border-cyan-500"
+                />
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => onUpdateConfig({ cornerTextHeight: Math.max(2, (config.cornerTextHeight ?? DEFAULT_CORNER_TEXT_HEIGHT) - 1) })}
+                    className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-xs font-bold cursor-pointer"
+                  >-</button>
+                  <button
+                    type="button"
+                    onClick={() => onUpdateConfig({ cornerTextHeight: (config.cornerTextHeight ?? DEFAULT_CORNER_TEXT_HEIGHT) + 1 })}
+                    className="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-xs font-bold cursor-pointer"
+                  >+</button>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {[6, 8, 10, 12, 15].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => onUpdateConfig({ cornerTextHeight: preset })}
+                    className={`px-2 py-0.5 text-[10px] font-mono rounded border transition-colors cursor-pointer ${
+                      (config.cornerTextHeight ?? DEFAULT_CORNER_TEXT_HEIGHT) === preset
+                        ? 'bg-cyan-500 text-slate-950 font-bold border-cyan-400'
+                        : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+                    }`}
+                  >
+                    {preset} {preset === 10 ? '(Default)' : ''}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[10px] text-slate-500">
+                Tip: Double-click any plot corner label on the canvas to adjust directly.
+              </p>
+            </div>
+          </div>
+
+          {/* Reset to v3.3.3 Defaults button */}
+          <div className="pt-2 flex items-center justify-between border-t border-slate-800">
+            <div className="text-[11px] text-slate-400 font-mono">
+              Site Plan Standard: 2,253 ft × 1,534 ft • Grid text: 20 • Corner: 10
+            </div>
+            <button
+              type="button"
+              onClick={() => onUpdateConfig({
+                layoutLengthFt: DEFAULT_LAYOUT_LENGTH_FT,
+                layoutWidthFt: DEFAULT_LAYOUT_WIDTH_FT,
+                gridTextHeight: DEFAULT_GRID_TEXT_HEIGHT,
+                cornerTextHeight: DEFAULT_CORNER_TEXT_HEIGHT,
+              })}
+              className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-semibold flex items-center gap-1.5 border border-slate-700 transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Reset Layout &amp; Text Defaults</span>
+            </button>
+          </div>
+        </div>
+
         {/* Land & Client Details */}
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
           <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2 border-b border-slate-800 pb-2">
@@ -1784,11 +2018,11 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onUpdateConfig({ tableCustomWidth: undefined, tableCustomScale: undefined })}
+                  onClick={() => onUpdateConfig({ tableCustomWidth: undefined, tableCustomScale: undefined, tablePosition: undefined })}
                   className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors cursor-pointer"
-                  title="Reset table dimensions and text scaling to standard default"
+                  title="Reset table dimensions, position, and text scaling to standard 900 ft default"
                 >
-                  Reset Size
+                  Reset Size &amp; Position
                 </button>
               </div>
             </div>
@@ -1797,17 +2031,19 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
               <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
                 <div className="flex justify-between text-xs">
                   <span className="text-slate-400">Table Width (px):</span>
-                  <span className="text-amber-300 font-mono font-bold">{config.tableCustomWidth ? `${config.tableCustomWidth}px` : 'Standard (480px)'}</span>
+                  <span className="text-amber-300 font-mono font-bold">
+                    {config.tableCustomWidth ? `${config.tableCustomWidth}px` : 'Standard (900 ft / 90% Grid)'}
+                  </span>
                 </div>
                 <input
                   type="range"
-                  min={240}
+                  min={200}
                   max={650}
                   step={10}
-                  value={config.tableCustomWidth || 480}
+                  value={config.tableCustomWidth || 380}
                   onChange={(e) => {
                     const w = Number(e.target.value);
-                    const newScale = Number((w / 480).toFixed(2));
+                    const newScale = Number((w / 380).toFixed(2));
                     onUpdateConfig({ tableCustomWidth: w, tableCustomScale: newScale });
                   }}
                   className="w-full accent-amber-500 cursor-pointer"
@@ -1818,7 +2054,7 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
                 <div className="flex justify-between text-xs">
                   <span className="text-slate-400">Dynamic Text &amp; Row Scale:</span>
                   <span className="text-cyan-300 font-mono font-bold">
-                    {Math.round((config.tableCustomScale || (config.tableCustomWidth ? config.tableCustomWidth / 480 : 1.0)) * 100)}%
+                    {Math.round((config.tableCustomScale || (config.tableCustomWidth ? config.tableCustomWidth / 380 : 1.0)) * 100)}%
                   </span>
                 </div>
                 <input

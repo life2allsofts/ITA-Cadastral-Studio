@@ -23,6 +23,11 @@ import {
   getPaperDimensions,
   computeCadastralCanvasLayout,
   computeAllRoadGeometries,
+  DEFAULT_LAYOUT_LENGTH_FT,
+  DEFAULT_LAYOUT_WIDTH_FT,
+  DEFAULT_GRID_TEXT_HEIGHT,
+  DEFAULT_CORNER_TEXT_HEIGHT,
+  isControlStationName,
 } from './cadastralPlan';
 
 import {
@@ -75,7 +80,7 @@ interface DxfEntity {
   lines: string[];
 }
 
-type StructuredEntity =
+export type StructuredEntity =
   | { kind: 'line'; layer: string; x1: number; y1: number; x2: number; y2: number; linetype: string }
   | { kind: 'circle'; layer: string; cx: number; cy: number; radius: number }
   | {
@@ -112,7 +117,7 @@ export const CAD_EXPORT_LAYERS = [
 
 export class DxfBuilder {
   private entities: DxfEntity[] = [];
-  private structured: StructuredEntity[] = [];
+  public structured: StructuredEntity[] = [];
   private minX: number = Infinity;
   private minY: number = Infinity;
   private maxX: number = -Infinity;
@@ -524,8 +529,8 @@ export function buildCadastralPlanDxfBuilder(
     includeRoads: options?.includeRoads ?? true,
     includeGridLines: options?.includeGridLines ?? (config.showGridLines === true),
     includeGridLabels: options?.includeGridLabels ?? (config.showGridValues === true),
-    includeControlPoints: options?.includeControlPoints ?? false, // False by default in v3.2.4!
-    includeDiagramOfSurvey: options?.includeDiagramOfSurvey ?? (config.showDiagramOfSurvey === true),
+    includeControlPoints: options?.includeControlPoints ?? false, // False by default
+    includeDiagramOfSurvey: options?.includeDiagramOfSurvey ?? (options?.includeControlPoints ?? false),
     format: options?.format ?? 'dxf',
     tablePlacement: options?.tablePlacement ?? 'top',
     northArrowPlacement: options?.northArrowPlacement ?? 'top_right',
@@ -533,7 +538,10 @@ export function buildCadastralPlanDxfBuilder(
 
   const builder = new DxfBuilder();
 
-  const beacons = config.beacons || [];
+  // Filter out any control station reference points so they are never drawn as parcel boundary vertices
+  const rawBeacons = config.beacons || [];
+  const plotOnlyBeacons = rawBeacons.filter((b) => !isControlStationName(b.name, config));
+  const beacons = plotOnlyBeacons.length >= 2 ? plotOnlyBeacons : rawBeacons;
   const eastings = beacons.map((b) => b.eastingFt);
   const northings = beacons.map((b) => b.northingFt);
 
@@ -564,9 +572,20 @@ export function buildCadastralPlanDxfBuilder(
   const spanE = eMax - eMin || 1000;
   const feetPerPx = spanE / Math.max(50, gridInnerWidth);
 
-  // Derive master sheet extents based on paper preview dimensions
-  const sheetWidthFt = paperDim.previewWidthPx * feetPerPx;
-  const sheetHeightFt = paperDim.previewHeightPx * feetPerPx;
+  // Master sheet extents based on Site Plan layout length (2,253 ft) & width (1,534 ft) (v3.3.3)
+  // Per statutory cadastral layout standard (and user diagram):
+  // Portrait: Horizontal width is 1,534 ft (layoutWidthFt) & vertical length/height is 2,253 ft (layoutLengthFt).
+  // Landscape: Horizontal length is 2,253 ft & vertical width is 1,534 ft.
+  const layoutLengthFt = config.layoutLengthFt !== undefined && config.layoutLengthFt > 0
+    ? config.layoutLengthFt
+    : DEFAULT_LAYOUT_LENGTH_FT;
+  const layoutWidthFt = config.layoutWidthFt !== undefined && config.layoutWidthFt > 0
+    ? config.layoutWidthFt
+    : DEFAULT_LAYOUT_WIDTH_FT;
+
+  const isLandscape = config.orientation === 'landscape';
+  const sheetWidthFt = isLandscape ? layoutLengthFt : layoutWidthFt;  // 1,534 ft in portrait
+  const sheetHeightFt = isLandscape ? layoutWidthFt : layoutLengthFt; // 2,253 ft in portrait
 
   // Center sheet around the map neatline
   const neatlineCenterE = (eMin + eMax) / 2;
@@ -972,7 +991,10 @@ export function buildCadastralPlanDxfBuilder(
         b.northingFt + beaconRadius * 1.3
       );
 
-      // Beacon Name Label
+      // Beacon Name / Plot Corner Label (Default text height: 10 by default in v3.3.3)
+      const cornerTextH = config.cornerTextHeight !== undefined && config.cornerTextHeight > 0
+        ? config.cornerTextHeight
+        : DEFAULT_CORNER_TEXT_HEIGHT;
       const offsetX = (b.offsetX || 8) * feetPerPx;
       const offsetY = (b.offsetY || 8) * feetPerPx;
       builder.addText(
@@ -980,7 +1002,7 @@ export function buildCadastralPlanDxfBuilder(
         b.eastingFt + offsetX,
         b.northingFt + offsetY,
         b.name,
-        6.5 * scaleFactor * feetPerPx,
+        cornerTextH,
         'left',
         'baseline'
       );
@@ -1090,47 +1112,73 @@ export function buildCadastralPlanDxfBuilder(
   // 4C. REFERENCE TIE LINES & REMOTE CONTROL STATIONS (v3.2.4)
   // Excluded by default so AutoCAD Zoom to Fit will not zoom miles away!
   // -------------------------------------------------------------
-  if (opts.includeControlPoints && config.tieLines && config.tieLines.length > 0) {
-    config.tieLines.forEach((tie) => {
-      const targetB = beacons.find((b) => b.name === tie.beaconTo) || beacons[0];
-      if (targetB && tie.eastingY && tie.northingX) {
-        // Tie Line (dashed)
-        builder.addLine(
-          'TIE_LINES',
-          tie.eastingY,
-          tie.northingX,
-          targetB.eastingFt,
-          targetB.northingFt,
-          'DASHED'
-        );
+  if (opts.includeControlPoints) {
+    if (config.tieLines && config.tieLines.length > 0) {
+      config.tieLines.forEach((tie) => {
+        const targetB = beacons.find((b) => b.name === tie.beaconTo) || beacons[0];
+        if (targetB && tie.eastingY && tie.northingX) {
+          // Tie Line (dashed)
+          builder.addLine(
+            'TIE_LINES',
+            tie.eastingY,
+            tie.northingX,
+            targetB.eastingFt,
+            targetB.northingFt,
+            'DASHED'
+          );
 
-        // Reference station circle
-        builder.addCircle('TIE_LINES', tie.eastingY, tie.northingX, beaconRadius * 1.5);
-        builder.addText(
-          'TIE_LINES',
-          tie.eastingY + 8 * feetPerPx,
-          tie.northingX + 8 * feetPerPx,
-          tie.beaconFrom,
-          7.0 * scaleFactor * feetPerPx,
-          'left',
-          'baseline'
-        );
+          // Reference station circle
+          builder.addCircle('TIE_LINES', tie.eastingY, tie.northingX, beaconRadius * 1.5);
+          builder.addText(
+            'TIE_LINES',
+            tie.eastingY + 8 * feetPerPx,
+            tie.northingX + 8 * feetPerPx,
+            tie.beaconFrom,
+            7.0 * scaleFactor * feetPerPx,
+            'left',
+            'baseline'
+          );
 
-        const tieMidE = (tie.eastingY + targetB.eastingFt) / 2;
-        const tieMidN = (tie.northingX + targetB.northingFt) / 2;
-        const tieBearing = `${tie.bearingDeg}° ${tie.bearingMin}' 00"`;
+          const tieMidE = (tie.eastingY + targetB.eastingFt) / 2;
+          const tieMidN = (tie.northingX + targetB.northingFt) / 2;
+          const tieBearing = `${tie.bearingDeg}° ${tie.bearingMin}' 00"`;
 
-        builder.addText(
-          'TIE_LINES',
-          tieMidE,
-          tieMidN,
-          `TIE: ${tieBearing}  ${tie.distanceFt.toFixed(1)}'`,
-          5.5 * scaleFactor * feetPerPx,
-          'center',
-          'middle'
-        );
-      }
-    });
+          builder.addText(
+            'TIE_LINES',
+            tieMidE,
+            tieMidN,
+            `TIE: ${tieBearing}  ${tie.distanceFt.toFixed(1)}'`,
+            5.5 * scaleFactor * feetPerPx,
+            'center',
+            'middle'
+          );
+        }
+      });
+    } else if (config.controlPoint && beacons.length > 0) {
+      const cp = config.controlPoint;
+      const targetB = beacons[0];
+      const leg = calculateBearingAndDistance(cp.eastingFt, cp.northingFt, targetB.eastingFt, targetB.northingFt);
+      builder.addLine('TIE_LINES', cp.eastingFt, cp.northingFt, targetB.eastingFt, targetB.northingFt, 'DASHED');
+      builder.addCircle('TIE_LINES', cp.eastingFt, cp.northingFt, beaconRadius * 1.5);
+      builder.addText(
+        'TIE_LINES',
+        cp.eastingFt + 8 * feetPerPx,
+        cp.northingFt + 8 * feetPerPx,
+        cp.name,
+        7.0 * scaleFactor * feetPerPx,
+        'left',
+        'baseline'
+      );
+      builder.addText(
+        'TIE_LINES',
+        (cp.eastingFt + targetB.eastingFt) / 2,
+        (cp.northingFt + targetB.northingFt) / 2,
+        `TIE: ${leg.bearingFormatted}  ${leg.distanceFt.toFixed(1)}'`,
+        5.5 * scaleFactor * feetPerPx,
+        'center',
+        'middle'
+      );
+    }
   }
 
   // Parcel Centroid Area Text - Omitted per Ghanaian cadastral standards (area is already in Title Block Header)
@@ -1181,8 +1229,28 @@ export function buildCadastralPlanDxfBuilder(
   // -------------------------------------------------------------
   // 6. OFFICIAL PLAN DATA TABLE (6-COLUMN STATUTORY SCHEDULE)
   // -------------------------------------------------------------
-  const scheduleRows = boundarySchedule || [];
-  if (opts.includeDataTable && (scheduleRows.length > 0 || (config.tieLines && config.tieLines.length > 0))) {
+  let scheduleRows = boundarySchedule || [];
+  if (scheduleRows.length === 0 && config.beacons && config.beacons.length >= 2) {
+    scheduleRows = [];
+    for (let i = 0; i < config.beacons.length; i++) {
+      const bFrom = config.beacons[i];
+      const bTo = config.beacons[(i + 1) % config.beacons.length];
+      const leg = calculateBearingAndDistance(bFrom.eastingFt, bFrom.northingFt, bTo.eastingFt, bTo.northingFt);
+      scheduleRows.push({
+        id: `sched_auto_${i}`,
+        beaconFrom: bFrom.name,
+        northingX: bFrom.northingFt,
+        eastingY: bFrom.eastingFt,
+        bearingDeg: leg.bearingDeg,
+        bearingMin: leg.bearingMin,
+        bearingSec: leg.bearingSec,
+        distanceFt: leg.distanceFt,
+        beaconTo: bTo.name,
+      });
+    }
+  }
+
+  if (opts.includeDataTable && (scheduleRows.length > 0 || (opts.includeControlPoints && config.tieLines && config.tieLines.length > 0))) {
     // Collect all data rows: Tie lines first (italic/control), then parcel boundary, then custom rows
     interface PlanDataTableRow {
       beaconFrom: string;
@@ -1196,25 +1264,54 @@ export function buildCadastralPlanDxfBuilder(
 
     const tableDataRows: PlanDataTableRow[] = [];
 
-    // 1. Official tie lines from survey control stations (if defined)
-    if (config.tieLines && config.tieLines.length > 0) {
-      config.tieLines.forEach((tl) => {
-        const bDeg = String(tl.bearingDeg ?? 0).padStart(3, '0');
-        const bMin = String(tl.bearingMin ?? 0).padStart(2, '0');
+    // 1. Official tie lines from survey control stations (included ONLY when control points toggle selected)
+    const controlStationNames = new Set<string>();
+    if (config.controlPoint?.name) controlStationNames.add(config.controlPoint.name.trim().toUpperCase());
+    if (config.closurePoint?.name) controlStationNames.add(config.closurePoint.name.trim().toUpperCase());
+    config.tieLines?.forEach((tl) => {
+      if (tl.beaconFrom) controlStationNames.add(tl.beaconFrom.trim().toUpperCase());
+    });
+
+    if (opts.includeControlPoints) {
+      if (config.tieLines && config.tieLines.length > 0) {
+        config.tieLines.forEach((tl) => {
+          const bDeg = String(tl.bearingDeg ?? 0).padStart(3, '0');
+          const bMin = String(tl.bearingMin ?? 0).padStart(2, '0');
+          tableDataRows.push({
+            beaconFrom: tl.beaconFrom || '',
+            northingX: (tl.northingX ?? 0).toFixed(2),
+            eastingY: (tl.eastingY ?? 0).toFixed(2),
+            bearingFormatted: `${bDeg}° ${bMin}' 00"`,
+            distanceFormatted: (tl.distanceFt ?? 0).toFixed(2),
+            beaconTo: tl.beaconTo || '',
+            isTieLine: true,
+          });
+        });
+      } else if (config.controlPoint && beacons.length > 0) {
+        const cp = config.controlPoint;
+        const targetB = beacons[0];
+        const leg = calculateBearingAndDistance(cp.eastingFt, cp.northingFt, targetB.eastingFt, targetB.northingFt);
+        const bDeg = String(leg.bearingDeg).padStart(3, '0');
+        const bMin = String(leg.bearingMin).padStart(2, '0');
         tableDataRows.push({
-          beaconFrom: tl.beaconFrom || '',
-          northingX: (tl.northingX ?? 0).toFixed(2),
-          eastingY: (tl.eastingY ?? 0).toFixed(2),
+          beaconFrom: cp.name || 'Control Station',
+          northingX: cp.northingFt.toFixed(2),
+          eastingY: cp.eastingFt.toFixed(2),
           bearingFormatted: `${bDeg}° ${bMin}' 00"`,
-          distanceFormatted: (tl.distanceFt ?? 0).toFixed(2),
-          beaconTo: tl.beaconTo || '',
+          distanceFormatted: leg.distanceFt.toFixed(2),
+          beaconTo: targetB.name,
           isTieLine: true,
         });
-      });
+      }
     }
 
-    // 2. Parcel boundary schedule rows
+    // 2. Parcel boundary schedule rows (exclude control station rows if toggle is off)
     scheduleRows.forEach((row) => {
+      const fromName = (row.beaconFrom || '').trim().toUpperCase();
+      const toName = (row.beaconTo || '').trim().toUpperCase();
+      if (!opts.includeControlPoints && (controlStationNames.has(fromName) || isControlStationName(row.beaconFrom, config) || isControlStationName(row.beaconTo, config))) {
+        return;
+      }
       const bDeg = String(row.bearingDeg).padStart(3, '0');
       const bMin = String(row.bearingMin).padStart(2, '0');
       const bSec = String(row.bearingSec ?? 0).padStart(2, '0');
@@ -1254,39 +1351,58 @@ export function buildCadastralPlanDxfBuilder(
     const rowHeight = 14 * scaleFactor * feetPerPx * tableScale;
     const totalTableH = titleRowH + headerRowH + tableDataRows.length * rowHeight;
 
-    // Ensure generous table width or use user adjusted width if specified
-    const availableGridWidth = Math.abs(eMax - eMin);
-    const defaultTableWidth = Math.max(
-      520 * scaleFactor * feetPerPx,
-      Math.min(700 * scaleFactor * feetPerPx, availableGridWidth * 0.94)
-    );
+    // Table width is strictly 900 ft to fit perfectly within two 1,000 ft grid lines with 50 ft margin on each side
     const tableWidth = config.tableCustomWidth
       ? Math.max(260 * scaleFactor * feetPerPx, config.tableCustomWidth * feetPerPx)
-      : defaultTableWidth;
+      : 900;
+
+    const interval = config.gridInterval || 1000;
+    const plotEastings = beacons.map((b) => b.eastingFt);
+    const plotCenterE = plotEastings.length > 0
+      ? (Math.min(...plotEastings) + Math.max(...plotEastings)) / 2
+      : (eMin + eMax) / 2;
+
+    // Find the 1,000 ft grid interval framing the parcel
+    let cellEStart = eMin;
+    if (gridInfo.eastings && gridInfo.eastings.length >= 2) {
+      for (let i = 0; i < gridInfo.eastings.length - 1; i++) {
+        const e0 = gridInfo.eastings[i];
+        const e1 = gridInfo.eastings[i + 1];
+        if (plotCenterE >= e0 && plotCenterE <= e1) {
+          cellEStart = e0;
+          break;
+        }
+      }
+    }
+    const cellEEnd = cellEStart + interval;
+    const cellMidE = (cellEStart + cellEEnd) / 2;
 
     const tblPlacement = opts.tablePlacement || 'top';
-    const gridCenterX = (eMin + eMax) / 2;
+    let tblLeft = cellMidE - tableWidth / 2;
+    let tblTop = nMax - 15 * scaleFactor * feetPerPx;
 
-    let tblLeft = gridCenterX - tableWidth / 2;
-    let tblTop = nMax - 12 * scaleFactor * feetPerPx;
+    const plotNorthings = beacons.map((b) => b.northingFt);
+    const plotMaxN = plotNorthings.length > 0 ? Math.max(...plotNorthings) : (nMin + nMax) / 2;
+    const plotMinN = plotNorthings.length > 0 ? Math.min(...plotNorthings) : (nMin + nMax) / 2;
 
-    if (tblPlacement === 'top') {
-      // Default: Cleanly placed at top of the four-corner grid lines
-      tblLeft = gridCenterX - tableWidth / 2;
-      const spaceAbove = headerBottom - nMax;
-      if (spaceAbove >= totalTableH + 15 * scaleFactor * feetPerPx) {
-        tblTop = headerBottom - 10 * scaleFactor * feetPerPx;
+    const spaceAbove = nMax - plotMaxN;
+    const spaceBelow = plotMinN - nMin;
+
+    if (config.tablePosition && (config.tablePosition.x !== 0 || config.tablePosition.y !== 0)) {
+      // Precise 1:1 mapping from canvas pixel coordinates to DXF/DWG ground survey coordinates
+      tblLeft = fromSvgX(config.tablePosition.x);
+      tblTop = fromSvgY(config.tablePosition.y);
+    } else if (tblPlacement === 'top') {
+      tblLeft = cellMidE - tableWidth / 2;
+      // If space above can accommodate table with margin, place at top; otherwise below parcel within two grid lines
+      if (spaceAbove >= totalTableH + 30 * scaleFactor * feetPerPx || spaceAbove >= spaceBelow) {
+        tblTop = nMax - 15 * scaleFactor * feetPerPx;
       } else {
-        tblTop = nMax - 12 * scaleFactor * feetPerPx;
+        tblTop = plotMinN - 30 * scaleFactor * feetPerPx;
       }
     } else if (tblPlacement === 'bottom') {
-      tblLeft = gridCenterX - tableWidth / 2;
-      const spaceBelow = nMin - footerTop;
-      if (spaceBelow >= totalTableH + 15 * scaleFactor * feetPerPx) {
-        tblTop = nMin - 10 * scaleFactor * feetPerPx;
-      } else {
-        tblTop = nMin + totalTableH + 12 * scaleFactor * feetPerPx;
-      }
+      tblLeft = cellMidE - tableWidth / 2;
+      tblTop = plotMinN - 30 * scaleFactor * feetPerPx;
     } else if (tblPlacement === 'top_right') {
       const tblRight = Math.min(sheetRight - marginFt - 10 * feetPerPx, eMax - 12 * feetPerPx);
       tblLeft = tblRight - tableWidth;
@@ -1302,14 +1418,8 @@ export function buildCadastralPlanDxfBuilder(
       tblLeft = Math.max(sheetLeft + marginFt + 10 * feetPerPx, eMin + 12 * feetPerPx);
       tblTop = nMin + totalTableH + 12 * scaleFactor * feetPerPx;
     } else if (tblPlacement === 'custom') {
-      tblLeft = tableOffset.x !== 0 ? fromSvgX(tableOffset.x) : gridCenterX - tableWidth / 2;
+      tblLeft = tableOffset.x !== 0 ? fromSvgX(tableOffset.x) : cellMidE - tableWidth / 2;
       tblTop = tableOffset.y !== 0 ? fromSvgY(tableOffset.y) : nMax - 12 * scaleFactor * feetPerPx;
-    }
-
-    // Apply interactive custom offset if user nudged it
-    if (tblPlacement !== 'custom' && (tableOffset.x !== 0 || tableOffset.y !== 0)) {
-      tblLeft += tableOffset.x * feetPerPx;
-      tblTop -= tableOffset.y * feetPerPx;
     }
 
     const tblBottom = tblTop - totalTableH;
@@ -1455,7 +1565,10 @@ export function buildCadastralPlanDxfBuilder(
   }
 
   if (opts.includeGridLabels) {
-    const valTextH = 5.5 * scaleFactor * feetPerPx;
+    // Grid coordinate text height (Default: 20 by default in v3.3.3)
+    const valTextH = config.gridTextHeight !== undefined && config.gridTextHeight > 0
+      ? config.gridTextHeight
+      : DEFAULT_GRID_TEXT_HEIGHT;
     // Easting labels (Top & Bottom neatline) - Suffix 'E' at the end (e.g. 1,323,000 E)
     gridInfo.eastings.forEach((e) => {
       builder.addText('GRID_LABELS', e, nMax + 6 * feetPerPx, `${e.toLocaleString()} E`, valTextH, 'center', 'bottom');
@@ -1470,12 +1583,34 @@ export function buildCadastralPlanDxfBuilder(
 
   // -------------------------------------------------------------
   // 8. DIAGRAM OF SURVEY (Rays to Corners, Closure Tie, Stations & Roads)
+  // Included only when control stations toggle is selected (v3.3.3)
   // -------------------------------------------------------------
-  if (config.controlPoint && (opts.includeDiagramOfSurvey || config.showDiagramOfSurvey)) {
+  if (opts.includeControlPoints && config.controlPoint && (opts.includeDiagramOfSurvey || config.showDiagramOfSurvey)) {
     const cp = config.controlPoint;
-    // Rays from control station to each corner beacon
+    // Rays from control station to each corner beacon with directional arrowheads
     config.beacons.forEach((b) => {
       builder.addLine('DIAGRAM_OF_SURVEY', cp.eastingFt, cp.northingFt, b.eastingFt, b.northingFt, 'CONTINUOUS');
+
+      // Directional open arrowhead at ray midpoint pointing toward beacon (per user diagram)
+      const midE = (cp.eastingFt + b.eastingFt) / 2;
+      const midN = (cp.northingFt + b.northingFt) / 2;
+      const theta = Math.atan2(b.northingFt - cp.northingFt, b.eastingFt - cp.eastingFt);
+      const arrowLen = 14 * scaleFactor * feetPerPx;
+      const arrowWing = Math.PI / 6; // 30 deg
+      builder.addLine(
+        'DIAGRAM_OF_SURVEY',
+        midE,
+        midN,
+        midE - arrowLen * Math.cos(theta - arrowWing),
+        midN - arrowLen * Math.sin(theta - arrowWing)
+      );
+      builder.addLine(
+        'DIAGRAM_OF_SURVEY',
+        midE,
+        midN,
+        midE - arrowLen * Math.cos(theta + arrowWing),
+        midN - arrowLen * Math.sin(theta + arrowWing)
+      );
     });
 
     // Control point station circle & label
@@ -1491,7 +1626,7 @@ export function buildCadastralPlanDxfBuilder(
     );
 
     // Closure check station & double arrow tie ray
-    if (config.closurePoint) {
+    if (opts.includeControlPoints && config.closurePoint) {
       const cl = config.closurePoint;
       builder.addLine('DIAGRAM_OF_SURVEY', cp.eastingFt, cp.northingFt, cl.eastingFt, cl.northingFt, 'CONTINUOUS');
       builder.addCircle('DIAGRAM_OF_SURVEY', cl.eastingFt, cl.northingFt, 6 * scaleFactor * feetPerPx);

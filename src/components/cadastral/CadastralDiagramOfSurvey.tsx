@@ -817,19 +817,6 @@ export const CadastralDiagramOfSurvey: React.FC<CadastralDiagramOfSurveyProps> =
             )}
           </svg>
         </div>
-
-        {/* Bottom Footer: "NOT DRAWN TO SCALE" */}
-        <div className="pb-6 pt-2 text-center select-none flex-shrink-0 z-10">
-          <div
-            style={{
-              fontSize: `${Math.round(13 * sf)}px`,
-              letterSpacing: '0.18em',
-            }}
-            className="font-serif font-black uppercase text-black"
-          >
-            NOT DRAWN TO SCALE
-          </div>
-        </div>
       </div>
     </div>
   );

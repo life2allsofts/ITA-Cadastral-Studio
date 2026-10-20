@@ -9,14 +9,14 @@ describe('CadastralPlanDataTable v3.3.2 Adjustable 4-Corner Pull & Auto-Scaling'
   afterEach(() => {
     cleanup();
   });
-  const sampleConfig: CadastralPlanConfig = {
+  const sampleConfig = {
     paperSize: 'A4',
     scaleRatio: 2500,
     beacons: [
-      { id: 'b1', name: 'SGGA B1258/26/1', northingFt: 390532.20, eastingFt: 1311436.47 },
-      { id: 'b2', name: 'SGGA B1258/26/2', northingFt: 390529.81, eastingFt: 1311622.44 },
-      { id: 'b3', name: 'SGGA B1258/26/3', northingFt: 390291.10, eastingFt: 1311579.07 },
-      { id: 'b4', name: 'SGGA B1258/26/4', northingFt: 390295.42, eastingFt: 1311394.15 },
+      { id: 'b1', name: 'SGGA B1258/26/1', northingFt: 390532.20, eastingFt: 1311436.47, lat: 5.6037, lon: -0.1870 },
+      { id: 'b2', name: 'SGGA B1258/26/2', northingFt: 390529.81, eastingFt: 1311622.44, lat: 5.6037, lon: -0.1865 },
+      { id: 'b3', name: 'SGGA B1258/26/3', northingFt: 390291.10, eastingFt: 1311579.07, lat: 5.6030, lon: -0.1866 },
+      { id: 'b4', name: 'SGGA B1258/26/4', northingFt: 390295.42, eastingFt: 1311394.15, lat: 5.6030, lon: -0.1871 },
     ],
     tieLines: [
       {
@@ -32,7 +32,7 @@ describe('CadastralPlanDataTable v3.3.2 Adjustable 4-Corner Pull & Auto-Scaling'
     ],
     tableBearingFormat: 'dms',
     tableDistanceDecimals: 2,
-  };
+  } as unknown as CadastralPlanConfig;
 
   const sampleBoundarySchedule: CadastralBoundaryScheduleRow[] = [
     {

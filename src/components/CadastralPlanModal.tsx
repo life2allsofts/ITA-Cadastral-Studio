@@ -78,6 +78,7 @@ import {
   SurveyControlPoint,
   detectControlAndPlotPoints,
   extractRegionalNumber,
+  isControlStationName,
 } from '../utils/cadastralPlan';
 import { wgs84ToGhanaGrid, ghanaGridToWGS84 } from '../utils/ghanaGrid';
 import { parseCSV, inspectRawCsvRows } from '../utils/parsers';
@@ -339,8 +340,13 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     e.stopPropagation();
     setDraggingElement('table');
     setElementDragStartPos({ x: e.clientX, y: e.clientY });
-    // Default table pos is roughly centered top: x: (520-470)/2 = 25, y: 6
-    const curPos = config.tablePosition || { x: 25, y: 6 };
+    const defaultTableW = Math.min(Math.round(layout.gridInnerWidth * 0.94), 950);
+    const tableW = config.tableCustomWidth !== undefined ? config.tableCustomWidth : defaultTableW;
+    const defaultTablePos = {
+      x: Math.round(layout.gridLeft + (layout.gridInnerWidth - tableW) / 2),
+      y: Math.round(layout.gridTop + 8 * scaleFactor),
+    };
+    const curPos = config.tablePosition || defaultTablePos;
     setElementInitialPos(curPos);
   };
 
@@ -455,10 +461,22 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   const [config, setConfig] = useState<CadastralPlanConfig>(() => {
     let initialBeacons: BeaconEntry[] = [];
 
+    // Detect Control & Closure Stations from dataset if provided
+    let initialControl: SurveyControlPoint | null = initialControlPoint || null;
+    let initialClosure: SurveyControlPoint | null = initialClosurePoint || null;
+
     if (propInitialBeacons && propInitialBeacons.length >= 3) {
       initialBeacons = propInitialBeacons;
     } else if (datasetPoints && datasetPoints.length >= 3) {
-      initialBeacons = datasetPoints.map((p, idx) => {
+      const detected = detectControlAndPlotPoints(datasetPoints);
+      if (!initialControl && detected.controlPoint) initialControl = detected.controlPoint;
+      if (!initialClosure && detected.closurePoint) initialClosure = detected.closurePoint;
+
+      const plotCorners = detected.plotCorners.length >= 3
+        ? detected.plotCorners
+        : datasetPoints.filter((p) => !isControlStationName(p.name));
+
+      initialBeacons = plotCorners.map((p, idx) => {
         const ghana = p.eastingFt && p.northingFt ? { eastingFt: p.eastingFt, northingFt: p.northingFt } : wgs84ToGhanaGrid(p.lat, p.lon);
         const beaconLabel = p.name && p.name.trim() !== '' ? p.name.trim() : `SGGA B1258/26/${idx + 1}`;
         return {
@@ -492,19 +510,6 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
             northingFt: ghana.northingFt,
           };
         });
-      }
-    }
-
-    // Detect Control & Closure Stations from dataset if provided
-    let initialControl: SurveyControlPoint | null = initialControlPoint || null;
-    let initialClosure: SurveyControlPoint | null = initialClosurePoint || null;
-
-    if (datasetPoints && datasetPoints.length > 0 && (!initialControl || !initialClosure)) {
-      const detected = detectControlAndPlotPoints(datasetPoints);
-      if (!initialControl && detected.controlPoint) initialControl = detected.controlPoint;
-      if (!initialClosure && detected.closurePoint) initialClosure = detected.closurePoint;
-      if (initialBeacons.length === 0 && detected.plotCorners.length >= 3) {
-        initialBeacons = detected.plotCorners;
       }
     }
 
@@ -545,7 +550,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       regionalSurveyorCode: saved?.regionalSurveyorCode || 'GAR',
       surveyorName: saved?.surveyorName || 'DANIEL ODOTEI BROWN',
       surveyorType: saved?.surveyorType || 'Licensed Surveyor',
-      surveyorLicenseNo: saved?.surveyorLicenseNo || '334',
+      surveyorLicenseNo: saved?.surveyorLicenseNo || 'No. 334',
       surveyorAddress: saved?.surveyorAddress || 'P.O. BOX CT 9416, CANTONMENTS',
       surveyDate: saved?.surveyDate || '24-04-2026',
       surveyorDateLabel: saved?.surveyorDateLabel || 'Date.',
@@ -612,6 +617,11 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       // Grid lines and coordinate values visible by default (Ghana Survey Standard)
       showGridLines: (saved?.showGridLines === false && (saved as any)?.version === '3.3.0') ? false : true,
       showGridValues: (saved?.showGridValues === false && (saved as any)?.version === '3.3.0') ? false : true,
+      // Site Plan Layout Dimensions & Statutory Drafting Text Heights (v3.3.3)
+      layoutLengthFt: saved?.layoutLengthFt || 2253, // Length: 2,253 feet
+      layoutWidthFt: saved?.layoutWidthFt || 1534,   // Width: 1,534 feet
+      gridTextHeight: saved?.gridTextHeight || 20,   // Grid text height: 20
+      cornerTextHeight: saved?.cornerTextHeight || 10, // Plot corner labels text height: 10
     };
   });
 
@@ -690,17 +700,19 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
           northingMax: drawnBox.northingMax,
         }));
       } else if (datasetPoints && datasetPoints.length >= 3) {
-        // Exclude points designated as closure control point from plot corner beacons & table
-        const closurePt = datasetPoints.find((p) => p.group === 'Closure Control Point');
-        const controlPt = datasetPoints.find((p) => p.group === 'Control Point (Base)');
+        // Detect control points and strictly isolate plot corner points
+        const detected = detectControlAndPlotPoints(datasetPoints);
+        const closurePt = detected.closurePoint || datasetPoints.find((p) => p.group === 'Closure Control Point');
+        const controlPt = detected.controlPoint || datasetPoints.find((p) => p.group === 'Control Point (Base)' || isControlStationName(p.name));
 
         // Plot corner points (excluding control point and closure point)
-        let cornerPoints = datasetPoints.filter(
-          (p) => p.group !== 'Control Point (Base)' && p.group !== 'Closure Control Point'
-        );
+        let cornerPoints = detected.plotCorners.length >= 3
+          ? detected.plotCorners
+          : datasetPoints.filter(
+              (p) => p.group !== 'Control Point (Base)' && p.group !== 'Closure Control Point' && !isControlStationName(p.name)
+            );
         if (cornerPoints.length < 3) {
-          // Fallback: take all except closure
-          cornerPoints = datasetPoints.filter((p) => p.group !== 'Closure Control Point');
+          cornerPoints = datasetPoints.filter((p) => !isControlStationName(p.name));
         }
 
         const beacons: BeaconEntry[] = cornerPoints.map((p, idx) => {
@@ -1105,15 +1117,18 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         return;
       }
 
-      // Exclude points designated as closure control point from plot corner beacons & table
-      const closurePt = parsedDataset.points.find((p) => p.group === 'Closure Control Point');
-      const controlPt = parsedDataset.points.find((p) => p.group === 'Control Point (Base)');
+      // Detect control points and strictly isolate plot corner points
+      const detected = detectControlAndPlotPoints(parsedDataset.points);
+      const closurePt = detected.closurePoint || parsedDataset.points.find((p) => p.group === 'Closure Control Point');
+      const controlPt = detected.controlPoint || parsedDataset.points.find((p) => p.group === 'Control Point (Base)' || isControlStationName(p.name));
 
-      let cornerPoints = parsedDataset.points.filter(
-        (p) => p.group !== 'Control Point (Base)' && p.group !== 'Closure Control Point'
-      );
+      let cornerPoints = detected.plotCorners.length >= 3
+        ? detected.plotCorners
+        : parsedDataset.points.filter(
+            (p) => p.group !== 'Control Point (Base)' && p.group !== 'Closure Control Point' && !isControlStationName(p.name)
+          );
       if (cornerPoints.length < 3) {
-        cornerPoints = parsedDataset.points.filter((p) => p.group !== 'Closure Control Point');
+        cornerPoints = parsedDataset.points.filter((p) => !isControlStationName(p.name));
       }
 
       const beacons: BeaconEntry[] = cornerPoints.map((p, idx) => {
@@ -1171,6 +1186,24 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         gridInterval: targetInterval,
         beacons,
         tieLines: controlPt ? tieLines : config.tieLines,
+        controlPoint: controlPt ? {
+          id: controlPt.id || `ctrl_${Date.now()}`,
+          name: controlPt.name,
+          northingFt: controlPt.northingFt ?? 0,
+          eastingFt: controlPt.eastingFt ?? 0,
+          lat: controlPt.lat ?? 0,
+          lon: controlPt.lon ?? 0,
+          role: 'control',
+        } : config.controlPoint,
+        closurePoint: closurePt ? {
+          id: closurePt.id || `closure_${Date.now()}`,
+          name: closurePt.name,
+          northingFt: closurePt.northingFt ?? 0,
+          eastingFt: closurePt.eastingFt ?? 0,
+          lat: closurePt.lat ?? 0,
+          lon: closurePt.lon ?? 0,
+          role: 'closure',
+        } : config.closurePoint,
         eastingMin: autoGrid.eastingMin,
         eastingMax: autoGrid.eastingMax,
         northingMin: autoGrid.northingMin,
@@ -1179,6 +1212,8 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         layoutShiftX: 0,
         layoutShiftY: 0,
         tablePosition: undefined,
+        tableCustomWidth: undefined,
+        tableCustomScale: undefined,
         northArrowPosition: undefined,
       });
 
@@ -1826,7 +1861,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                   Cadastral Plan Generator
                 </h2>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-amber-500/25 text-amber-300 border border-amber-500/40 shadow-sm">
-                  v3.3.2
+                  v3.3.3
                 </span>
                 <span className="hidden sm:inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
                   EPSG:2136
@@ -2508,41 +2543,44 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
 
                         {/* Main Cadastral Map Canvas & 4-Line Grid Intersections */}
                         <div className="relative flex-1 flex flex-col items-center justify-center overflow-visible">
-                          <CadastralMapCanvas
-                            config={config}
-                            showEditHints={showEditHints}
-                            onUpdateConfig={handleUpdateConfig}
-                            onRenameBeacon={handleRenameBeacon}
-                            editingBeaconId={editingBeaconId}
-                            setEditingBeaconId={setEditingBeaconId}
-                            draggingBeaconId={draggingBeaconId}
-                            onLabelMouseDown={handleLabelMouseDown}
-                            onNorthArrowMouseDown={handleNorthArrowMouseDown}
-                            onLayoutMouseDown={handleLayoutMouseDown}
-                            isDraggingLayout={draggingElement === 'layout'}
-                            inquiryMode={inquiryMode}
-                            clickedInquiryPoints={clickedInquiryPoints}
-                            onCanvasClick={handleCanvasClick}
-                            onBeaconClick={handleBeaconClick}
-                            snapSettings={snapSettings}
-                            onUpdateSnapSettings={(updated) => setSnapSettings((prev) => ({ ...prev, ...updated }))}
-                          />
+                          <div className="relative overflow-visible" style={{ width: `${mapBoxWidth}px`, height: `${mapBoxHeight}px` }}>
+                            <CadastralMapCanvas
+                              config={config}
+                              showEditHints={showEditHints}
+                              onUpdateConfig={handleUpdateConfig}
+                              onRenameBeacon={handleRenameBeacon}
+                              editingBeaconId={editingBeaconId}
+                              setEditingBeaconId={setEditingBeaconId}
+                              draggingBeaconId={draggingBeaconId}
+                              onLabelMouseDown={handleLabelMouseDown}
+                              onNorthArrowMouseDown={handleNorthArrowMouseDown}
+                              onLayoutMouseDown={handleLayoutMouseDown}
+                              isDraggingLayout={draggingElement === 'layout'}
+                              inquiryMode={inquiryMode}
+                              clickedInquiryPoints={clickedInquiryPoints}
+                              onCanvasClick={handleCanvasClick}
+                              onBeaconClick={handleBeaconClick}
+                              snapSettings={snapSettings}
+                              onUpdateSnapSettings={(updated) => setSnapSettings((prev) => ({ ...prev, ...updated }))}
+                            />
 
-                          {/* Plan Data Table Overlay */}
-                          <CadastralPlanDataTable
-                            config={config}
-                            boundarySchedule={boundarySchedule}
-                            showEditHints={showEditHints}
-                            onRenameBeacon={handleRenameBeacon}
-                            onAddTableColumn={handleAddTableColumn}
-                            onAddTableRow={handleAddTableRow}
-                            onUpdateCustomRowCell={handleUpdateCustomRowCell}
-                            onUpdateTieLineBeacon={handleUpdateTieLineBeacon}
-                            onUpdateTieLineCustomValue={handleUpdateTieLineCustomValue}
-                            onUpdateScheduleCustomValue={handleUpdateScheduleCustomValue}
-                            onTableMouseDown={handleTableMouseDown}
-                            onUpdateConfig={handleUpdateConfig}
-                          />
+                            {/* Plan Data Table Overlay */}
+                            <CadastralPlanDataTable
+                              config={config}
+                              boundarySchedule={boundarySchedule}
+                              showEditHints={showEditHints}
+                              layoutMetrics={layout}
+                              onRenameBeacon={handleRenameBeacon}
+                              onAddTableColumn={handleAddTableColumn}
+                              onAddTableRow={handleAddTableRow}
+                              onUpdateCustomRowCell={handleUpdateCustomRowCell}
+                              onUpdateTieLineBeacon={handleUpdateTieLineBeacon}
+                              onUpdateTieLineCustomValue={handleUpdateTieLineCustomValue}
+                              onUpdateScheduleCustomValue={handleUpdateScheduleCustomValue}
+                              onTableMouseDown={handleTableMouseDown}
+                              onUpdateConfig={handleUpdateConfig}
+                            />
+                          </div>
                         </div>
 
                         {/* Official Cadastral Footer Block */}

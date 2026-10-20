@@ -9,6 +9,8 @@ import {
   formatBearingDMS,
   formatDistanceFt,
   getPaperScaleRatio,
+  isControlStationName,
+  CadastralCanvasLayout,
 } from '../../utils/cadastralPlan';
 
 interface CadastralPlanDataTableProps {
@@ -24,6 +26,7 @@ interface CadastralPlanDataTableProps {
   onUpdateScheduleCustomValue: (row: CadastralBoundaryScheduleRow, colId: string, value: string) => void;
   onTableMouseDown?: (e: React.MouseEvent) => void;
   onUpdateConfig?: (updated: Partial<CadastralPlanConfig>) => void;
+  layoutMetrics?: CadastralCanvasLayout;
 }
 
 type CornerHandle = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
@@ -32,6 +35,7 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
   config,
   boundarySchedule,
   showEditHints,
+  layoutMetrics,
   onRenameBeacon,
   onAddTableColumn,
   onAddTableRow,
@@ -47,8 +51,111 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
   const [isCompactWidth, setIsCompactWidth] = useState(false);
 
   const sf = getPaperScaleRatio(config.paperSize);
-  const baseStandardWidth = (isCompactWidth ? 380 : 480) * sf;
-  const currentTableWidth = config.tableCustomWidth !== undefined ? config.tableCustomWidth : baseStandardWidth;
+
+  // Total column count including base 6 columns plus any user-added custom columns
+  const customColsCount = config.customColumns?.length || 0;
+  const totalColumns = 6 + customColsCount;
+
+  // Filter boundary schedule if control stations tie-in is turned off
+  const displaySchedule = useMemo(() => {
+    if (config.includeControlInPlanData === false) {
+      return boundarySchedule.filter(
+        (row) => !isControlStationName(row.beaconFrom, config) && !isControlStationName(row.beaconTo, config)
+      );
+    }
+    return boundarySchedule;
+  }, [boundarySchedule, config]);
+
+  // Total row count
+  const totalRows =
+    (config.includeControlInPlanData !== false ? (config.tieLines?.length || 0) : 0) +
+    displaySchedule.length +
+    (config.customRows?.length || 0);
+
+  // Standard table base width: strictly 900 feet in canvas coordinates (fits perfectly within two 1,000 ft grid lines)
+  const standard900FtWidth = layoutMetrics
+    ? Math.round(900 * layoutMetrics.pxPerFoot)
+    : (isCompactWidth ? 280 : 330) * sf;
+  const currentTableWidth = config.tableCustomWidth !== undefined ? config.tableCustomWidth : standard900FtWidth;
+
+  // Auto-placement: Centered horizontally between two grid lines, placed at top or below parcel depending on clearance
+  const defaultPlacement = useMemo(() => {
+    if (!layoutMetrics) {
+      return {
+        x: Math.round(25 * sf),
+        y: Math.round(6 * sf),
+      };
+    }
+
+    const { toSvgX, toSvgY, fromSvgX, gridLeft, gridRight, gridTop, gridBottom, gridInnerWidth, pxPerFoot } = layoutMetrics;
+    const targetW = config.tableCustomWidth !== undefined ? config.tableCustomWidth : Math.round(900 * pxPerFoot);
+
+    const interval = config.gridInterval || 1000;
+    const eastings = config.beacons && config.beacons.length > 0
+      ? config.beacons.map((b) => b.eastingFt)
+      : [fromSvgX(gridLeft + gridInnerWidth / 2)];
+    const plotCenterE = (Math.min(...eastings) + Math.max(...eastings)) / 2;
+    const eMin = fromSvgX(gridLeft);
+    const eMax = fromSvgX(gridRight);
+
+    // Find the 1,000 ft grid interval framing the parcel
+    let cellEStart = Math.floor((plotCenterE - eMin) / interval) * interval + eMin;
+    if (cellEStart < eMin) cellEStart = eMin;
+    if (cellEStart + interval > eMax) cellEStart = Math.max(eMin, eMax - interval);
+    const cellEEnd = cellEStart + interval;
+
+    const cellLeftSvgX = toSvgX(cellEStart);
+    const cellRightSvgX = toSvgX(cellEEnd);
+    const cellWidthSvg = Math.abs(cellRightSvgX - cellLeftSvgX);
+
+    // Centered horizontally between the two grid lines: exactly 50 ft inside each grid line
+    const targetLeft = Math.round(cellLeftSvgX + (cellWidthSvg - targetW) / 2);
+
+    const estimatedH = Math.round((34 + totalRows * 13.5) * sf * (config.tableCustomScale || 1.0));
+    const clearance = Math.max(18, 22 * sf);
+
+    if (config.beacons && config.beacons.length >= 2) {
+      const beaconYs = config.beacons.map((b) => toSvgY(b.northingFt));
+      const plotTopY = Math.min(...beaconYs);    // Top of parcel in SVG
+      const plotBottomY = Math.max(...beaconYs); // Bottom of parcel in SVG
+
+      const spaceAbove = plotTopY - gridTop;
+      const spaceBelow = gridBottom - plotBottomY;
+
+      // Place table at top of parcel or below parcel within the two grid lines
+      if (spaceAbove >= estimatedH + clearance || spaceAbove >= spaceBelow) {
+        return {
+          x: targetLeft,
+          y: Math.round(gridTop + 8 * sf),
+        };
+      } else {
+        return {
+          x: targetLeft,
+          y: Math.round(plotBottomY + clearance),
+        };
+      }
+    }
+
+    return {
+      x: targetLeft,
+      y: Math.round(gridTop + 8 * sf),
+    };
+  }, [layoutMetrics, config.beacons, config.gridInterval, config.tableCustomWidth, config.tableCustomScale, sf, totalRows]);
+
+  const defaultTableLeft = defaultPlacement.x;
+  const defaultTableTop = defaultPlacement.y;
+
+  // Position: either custom moved {x, y} or default centered within the two grid lines
+  const curPos = config.tablePosition || { x: defaultTableLeft, y: defaultTableTop };
+  const posStyle: React.CSSProperties = {
+    position: 'absolute',
+    left: `${curPos.x}px`,
+    top: `${curPos.y}px`,
+    transform: 'none',
+    width: `${Math.round(currentTableWidth)}px`,
+    maxWidth: `${Math.round(currentTableWidth)}px`,
+    boxSizing: 'border-box',
+  };
 
   // Active corner resizing state
   const [isResizing, setIsResizing] = useState<CornerHandle | null>(null);
@@ -64,16 +171,6 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
   const distanceDecimals = config.tableDistanceDecimals !== undefined ? config.tableDistanceDecimals : 2;
   const bearingFormat = config.tableBearingFormat || 'dms';
 
-  // Total column count including base 6 columns plus any user-added custom columns
-  const customColsCount = config.customColumns?.length || 0;
-  const totalColumns = 6 + customColsCount;
-
-  // Total row count
-  const totalRows =
-    (config.tieLines?.length || 0) +
-    boundarySchedule.length +
-    (config.customRows?.length || 0);
-
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Dynamic automatic font and padding scaling:
@@ -83,62 +180,31 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
     if (config.tableCustomScale !== undefined) {
       return Math.max(0.35, Math.min(2.0, config.tableCustomScale));
     }
-    const widthRatio = currentTableWidth / (480 * sf);
+    const widthRatio = currentTableWidth / (330 * sf);
     return Math.max(0.35, Math.min(2.0, widthRatio));
   }, [config.tableCustomScale, currentTableWidth, sf]);
 
   const fontSizeStyle = useMemo(() => {
-    let baseFontSize = 7.5;
-    let basePaddingY = 2.5;
-    let basePaddingX = 4.0;
+    // Crisp compact font sizing and narrow padding so all 6 statutory columns fit neatly in 900 ft
+    const baseFontSize = totalColumns >= 8 || totalRows >= 8 ? 5.8 : 6.4;
+    const basePaddingY = 1.0;
+    const basePaddingX = 1.5;
 
-    if (totalColumns >= 9 || totalRows >= 9) {
-      baseFontSize = 6.2;
-      basePaddingY = 1.0;
-      basePaddingX = 2.0;
-    } else if (totalColumns >= 8 || totalRows >= 7) {
-      baseFontSize = 6.8;
-      basePaddingY = 1.8;
-      basePaddingX = 2.8;
-    }
-
-    // Proportional scaling for text height and padding:
-    // When reduced (e.g. to fit within two 1,000 ft grid intervals, width ~200-330px),
-    // text height scales down gracefully down to 3.2px - 3.8px,
-    // cell padding scales down to 0.3px - 0.8px,
-    // and figures (coordinates, bearings, distances) remain crisp and perfectly aligned.
-    const scaledFontSize = Math.max(3.2, Number((baseFontSize * sf * dynamicScaleFactor).toFixed(2)));
-    const scaledPaddingY = Math.max(0.3, Number((basePaddingY * sf * dynamicScaleFactor).toFixed(2)));
-    const scaledPaddingX = Math.max(0.6, Number((basePaddingX * sf * dynamicScaleFactor).toFixed(2)));
-    const scaledLineHeight = Math.max(1.05, Math.min(1.35, 1.2 * dynamicScaleFactor));
-    const headerTitleSize = Math.max(4.8, Number((9.0 * sf * dynamicScaleFactor).toFixed(2)));
+    const scaledFontSize = Math.max(3.6, Math.min(7.5, Number((baseFontSize * sf * dynamicScaleFactor).toFixed(2))));
+    const scaledPaddingY = Math.max(0.2, Math.min(1.6, Number((basePaddingY * sf * dynamicScaleFactor).toFixed(2))));
+    const scaledPaddingX = Math.max(0.4, Math.min(2.0, Number((basePaddingX * sf * dynamicScaleFactor).toFixed(2))));
+    const scaledLineHeight = Math.max(1.05, Math.min(1.25, 1.15 * dynamicScaleFactor));
+    const headerTitleSize = Math.max(4.6, Math.min(9.0, Number((7.8 * sf * dynamicScaleFactor).toFixed(2))));
 
     return {
       fontSize: `${scaledFontSize}px`,
       lineHeight: `${scaledLineHeight.toFixed(2)}`,
       padding: `${scaledPaddingY}px ${scaledPaddingX}px`,
+      letterSpacing: '-0.025em',
       headerTitleSize: `${headerTitleSize}px`,
       controlsScale: Math.max(0.65, Math.min(1.0, dynamicScaleFactor)),
     };
   }, [totalColumns, totalRows, sf, dynamicScaleFactor]);
-
-  // Position: either custom moved {x, y} or default top centered (x: 25, y: 6)
-  const curPos = config.tablePosition || { x: 25 * sf, y: 6 * sf };
-  const posStyle: React.CSSProperties = config.tablePosition
-    ? {
-        position: 'absolute',
-        left: `${config.tablePosition.x}px`,
-        top: `${config.tablePosition.y}px`,
-        transform: 'none',
-        width: `${Math.round(currentTableWidth)}px`,
-      }
-    : {
-        position: 'absolute',
-        top: `${Math.round(6 * sf)}px`,
-        left: '50%',
-        transform: 'translateX(-50%)',
-        width: `${Math.round(currentTableWidth)}px`,
-      };
 
   // Corner resize mouse down & touch start handler
   const handleCornerResizeMouseDown = (corner: CornerHandle, e: React.MouseEvent | React.TouchEvent) => {
@@ -152,8 +218,8 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
     const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
 
     const el = containerRef.current;
-    const renderedLeft = el ? el.offsetLeft : (config.tablePosition ? config.tablePosition.x : 25 * sf);
-    const renderedTop = el ? el.offsetTop : (config.tablePosition ? config.tablePosition.y : 6 * sf);
+    const renderedLeft = el ? el.offsetLeft : curPos.x;
+    const renderedTop = el ? el.offsetTop : curPos.y;
 
     resizeStartRef.current = {
       corner,
@@ -265,17 +331,18 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
     setShowPlacementMenu(false);
   };
 
-  // Automatic Fit inside two 1,000 ft grid cells preset (v3.3.2)
+  // Automatic Fit inside two 1,000 ft grid cells preset (900 ft wide table)
   const handleFitTwoGrids = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!onUpdateConfig) return;
-    // Standard Ghana Grid 1,000 ft cell width in canvas coordinates scaled:
-    // Fits cleanly across 2 grid intervals (approx 320px * sf) with crisp auto-scaled typography
-    const twoGridWidth = Math.round(330 * sf);
-    const twoGridScale = Number((twoGridWidth / (480 * sf)).toFixed(2));
+    const targetWidth = layoutMetrics
+      ? Math.round(900 * layoutMetrics.pxPerFoot)
+      : Math.round(330 * sf);
+    const targetScale = Number((targetWidth / (480 * sf)).toFixed(2));
     onUpdateConfig({
-      tableCustomWidth: twoGridWidth,
-      tableCustomScale: twoGridScale,
+      tableCustomWidth: targetWidth,
+      tableCustomScale: targetScale,
+      tablePosition: undefined, // Reset to auto position centered between 2 grid lines
     });
     setShowPlacementMenu(false);
   };
@@ -637,44 +704,77 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
         PLAN DATA
       </div>
 
-      {/* Grid Table with Clean Intersecting Border Lines & Auto-Adjusting Text/Padding/Figures */}
+      {/* Grid Table with Fixed Proportional Columns (20%, 16%, 16%, 18%, 12%, 18%) fitting 900 ft width */}
       <table
-        style={{ fontSize: fontSizeStyle.fontSize, lineHeight: fontSizeStyle.lineHeight }}
-        className="w-full font-mono border-collapse border border-black whitespace-nowrap"
+        style={{
+          fontSize: fontSizeStyle.fontSize,
+          lineHeight: fontSizeStyle.lineHeight,
+          tableLayout: 'fixed',
+          width: '100%',
+        }}
+        className="w-full font-mono border-collapse border border-black table-fixed whitespace-nowrap"
       >
+        <colgroup>
+          <col style={{ width: customColsCount > 0 ? '18%' : '20%' }} />
+          <col style={{ width: customColsCount > 0 ? '15%' : '16%' }} />
+          <col style={{ width: customColsCount > 0 ? '15%' : '16%' }} />
+          <col style={{ width: customColsCount > 0 ? '17%' : '18%' }} />
+          <col style={{ width: customColsCount > 0 ? '11%' : '12%' }} />
+          <col style={{ width: customColsCount > 0 ? '16%' : '18%' }} />
+          {config.customColumns?.map((col) => (
+            <col key={col.id} style={{ width: `${Math.round(8 / customColsCount)}%` }} />
+          ))}
+        </colgroup>
         <thead>
           <tr className="border-b border-black bg-neutral-100/90 text-neutral-900">
-            <th className="border-r border-black font-bold text-center" style={{ padding: fontSizeStyle.padding }}>
-              <InlineText value="BEACON FROM" onChange={() => {}} isEditingGlobal={showEditHints} />
+            <th
+              className="border-r border-black font-bold text-center overflow-hidden"
+              style={{ padding: fontSizeStyle.padding }}
+            >
+              <div className="leading-tight">BEACON</div>
+              <div className="leading-tight text-[0.9em]">FROM</div>
             </th>
-            <th className="border-r border-black font-bold text-center" style={{ padding: fontSizeStyle.padding }}>
-              <div>NORTHINGS (X)</div>
-              <div className="text-[0.85em] font-normal leading-tight">(FEET)</div>
-            </th>
-            <th className="border-r border-black font-bold text-center" style={{ padding: fontSizeStyle.padding }}>
-              <div>EASTINGS (Y)</div>
-              <div className="text-[0.85em] font-normal leading-tight">(FEET)</div>
-            </th>
-            <th className="border-r border-black font-bold text-center" style={{ padding: fontSizeStyle.padding }}>
-              <div>BEARING DEG.</div>
-              <div className="text-[0.85em] font-normal leading-tight">
-                {bearingFormat === 'dm' ? "MIN." : "MIN. SEC."}
-              </div>
-            </th>
-            <th className="border-r border-black font-bold text-center" style={{ padding: fontSizeStyle.padding }}>
-              <div>DISTANCE</div>
+            <th
+              className="border-r border-black font-bold text-center overflow-hidden"
+              style={{ padding: fontSizeStyle.padding }}
+            >
+              <div className="leading-tight">NORTHINGS (X)</div>
               <div className="text-[0.85em] font-normal leading-tight">(FEET)</div>
             </th>
             <th
-              className={`font-bold text-center ${customColsCount > 0 ? 'border-r border-black' : ''}`}
+              className="border-r border-black font-bold text-center overflow-hidden"
               style={{ padding: fontSizeStyle.padding }}
             >
-              <InlineText value="BEACON TO" onChange={() => {}} isEditingGlobal={showEditHints} />
+              <div className="leading-tight">EASTINGS (Y)</div>
+              <div className="text-[0.85em] font-normal leading-tight">(FEET)</div>
+            </th>
+            <th
+              className="border-r border-black font-bold text-center overflow-hidden"
+              style={{ padding: fontSizeStyle.padding }}
+            >
+              <div className="leading-tight">BEARING</div>
+              <div className="text-[0.85em] font-normal leading-tight">
+                {bearingFormat === 'dm' ? "DEG. MIN." : "DEG. MIN. SEC."}
+              </div>
+            </th>
+            <th
+              className="border-r border-black font-bold text-center overflow-hidden"
+              style={{ padding: fontSizeStyle.padding }}
+            >
+              <div className="leading-tight">DISTANCE</div>
+              <div className="text-[0.85em] font-normal leading-tight">(FEET)</div>
+            </th>
+            <th
+              className={`font-bold text-center overflow-hidden ${customColsCount > 0 ? 'border-r border-black' : ''}`}
+              style={{ padding: fontSizeStyle.padding }}
+            >
+              <div className="leading-tight">BEACON</div>
+              <div className="leading-tight text-[0.9em]">TO</div>
             </th>
             {config.customColumns?.map((col, cIdx) => (
               <th
                 key={col.id}
-                className={`font-bold ${cIdx < customColsCount - 1 ? 'border-r border-black' : ''}`}
+                className={`font-bold overflow-hidden ${cIdx < customColsCount - 1 ? 'border-r border-black' : ''}`}
                 style={{
                   padding: fontSizeStyle.padding,
                   textAlign: col.align === 'center' ? 'center' : col.align === 'right' ? 'right' : 'left',
@@ -692,17 +792,17 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
           </tr>
         </thead>
         <tbody>
-          {/* 1. Official Tie Lines from Control Survey Pillars */}
-          {config.tieLines?.map((tl, idx) => (
+          {/* 1. Official Tie Lines from Control Survey Pillars (included only when control data enabled) */}
+          {config.includeControlInPlanData !== false && config.tieLines?.map((tl, idx) => (
             <tr key={tl.id || idx} className="border-b border-black italic text-neutral-800 bg-amber-50/50">
-              <td className="border-r border-black font-bold" style={{ padding: fontSizeStyle.padding }}>
+              <td className="border-r border-black font-bold overflow-hidden text-ellipsis" style={{ padding: fontSizeStyle.padding }}>
                 <InlineText
                   value={tl.beaconFrom}
                   onChange={(val) => onUpdateTieLineBeacon(idx, 'beaconFrom', val)}
                   isEditingGlobal={showEditHints}
                 />
               </td>
-              <td className="border-r border-black text-right" style={{ padding: fontSizeStyle.padding }}>
+              <td className="border-r border-black text-right font-mono overflow-hidden text-ellipsis" style={{ padding: fontSizeStyle.padding }}>
                 <InlineText
                   value={(tl.northingX ?? 0).toFixed(2)}
                   onChange={(val) => {
@@ -712,7 +812,7 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                   isEditingGlobal={showEditHints}
                 />
               </td>
-              <td className="border-r border-black text-right" style={{ padding: fontSizeStyle.padding }}>
+              <td className="border-r border-black text-right font-mono overflow-hidden text-ellipsis" style={{ padding: fontSizeStyle.padding }}>
                 <InlineText
                   value={(tl.eastingY ?? 0).toFixed(2)}
                   onChange={(val) => {
@@ -722,7 +822,7 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                   isEditingGlobal={showEditHints}
                 />
               </td>
-              <td className="border-r border-black text-center" style={{ padding: fontSizeStyle.padding }}>
+              <td className="border-r border-black text-center font-mono overflow-hidden text-ellipsis tracking-tighter" style={{ padding: fontSizeStyle.padding }}>
                 <InlineText
                   value={formatBearingCustom(tl.bearingDeg, tl.bearingMin, undefined, bearingFormat)}
                   onChange={(val) => {
@@ -733,7 +833,7 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                   isEditingGlobal={showEditHints}
                 />
               </td>
-              <td className="border-r border-black text-right" style={{ padding: fontSizeStyle.padding }}>
+              <td className="border-r border-black text-right font-mono overflow-hidden text-ellipsis" style={{ padding: fontSizeStyle.padding }}>
                 <InlineText
                   value={formatDistanceCustom(tl.distanceFt, distanceDecimals)}
                   onChange={(val) => {
@@ -744,7 +844,7 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                 />
               </td>
               <td
-                className={`text-right font-bold ${customColsCount > 0 ? 'border-r border-black' : ''}`}
+                className={`text-right font-bold overflow-hidden text-ellipsis ${customColsCount > 0 ? 'border-r border-black' : ''}`}
                 style={{ padding: fontSizeStyle.padding }}
               >
                 <InlineText
@@ -756,7 +856,7 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
               {config.customColumns?.map((col, cIdx) => (
                 <td
                   key={col.id}
-                  className={`${cIdx < customColsCount - 1 ? 'border-r border-black' : ''}`}
+                  className={`overflow-hidden text-ellipsis ${cIdx < customColsCount - 1 ? 'border-r border-black' : ''}`}
                   style={{
                     padding: fontSizeStyle.padding,
                     textAlign: col.align === 'center' ? 'center' : col.align === 'right' ? 'right' : 'left',
@@ -773,10 +873,10 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
           ))}
 
           {/* 2. Boundary Schedule (Closed Traverse) */}
-          {boundarySchedule.map((row, idx) => {
+          {displaySchedule.map((row, idx) => {
             const beaconObj = config.beacons.find((b) => b.name === row.beaconFrom);
             const isLast =
-              idx === boundarySchedule.length - 1 &&
+              idx === displaySchedule.length - 1 &&
               (!config.customRows || config.customRows.length === 0);
 
             return (

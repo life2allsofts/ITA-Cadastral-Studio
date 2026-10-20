@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   X,
   FileCode,
@@ -70,9 +70,17 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
   const [tablePlacement, setTablePlacement] = useState<CadTablePlacement>('top');
   const [northArrowPlacement, setNorthArrowPlacement] = useState<CadNorthArrowPlacement>('top_right');
 
-  // Custom Filename
   const defaultBaseName = `Cadastral_Plan_${(config.locality || 'Site').replace(/[^a-zA-Z0-9_-]/g, '_')}_EPSG2136`;
   const [customFilename, setCustomFilename] = useState('');
+
+  // Strictly enforce control points are excluded by default when modal opens (v3.3.4)
+  useEffect(() => {
+    if (isOpen) {
+      setIncludeControlPoints(false);
+      setFormat(initialFormat);
+      setIncludeBearingsDistances(false);
+    }
+  }, [isOpen, initialFormat]);
 
   // Calculate distance between parcel center and control point if present
   const controlInfo = useMemo(() => {
@@ -160,6 +168,7 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
       includeGridLines,
       includeGridLabels,
       includeControlPoints,
+      includeDiagramOfSurvey: includeControlPoints,
       format,
       tablePlacement,
       northArrowPlacement,

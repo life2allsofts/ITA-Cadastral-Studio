@@ -13,6 +13,8 @@ import {
   computeAllRoadGeometries,
   ROAD_PRESETS,
   computeInwardOffsetPolygon,
+  DEFAULT_GRID_TEXT_HEIGHT,
+  DEFAULT_CORNER_TEXT_HEIGHT,
 } from '../../utils/cadastralPlan';
 import { InquiryMode, InquiryPoint } from './inquiryTypes';
 import { InlineText } from './InlineText';
@@ -104,11 +106,73 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
   const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
   const touchInitialOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
 
+  // Double-Click Text Height Adjustment State (v3.3.3)
+  const [textHeightModal, setTextHeightModal] = useState<{
+    type: 'grid' | 'corner';
+    title: string;
+    currentValue: number;
+    beaconId?: string;
+    beaconName?: string;
+  } | null>(null);
+  const [tempTextHeight, setTempTextHeight] = useState<number>(20);
+  const [tempBeaconName, setTempBeaconName] = useState<string>('');
+
+  const handleOpenGridTextModal = useCallback((e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    const curVal = config.gridTextHeight ?? DEFAULT_GRID_TEXT_HEIGHT;
+    setTempTextHeight(curVal);
+    setTextHeightModal({
+      type: 'grid',
+      title: 'Grid Coordinate Text Height',
+      currentValue: curVal,
+    });
+  }, [config.gridTextHeight]);
+
+  const handleOpenCornerTextModal = useCallback((beacon: BeaconEntry, e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    const curVal = config.cornerTextHeight ?? DEFAULT_CORNER_TEXT_HEIGHT;
+    setTempTextHeight(curVal);
+    setTempBeaconName(beacon.name);
+    setTextHeightModal({
+      type: 'corner',
+      title: 'Plot Corner Label Text Height',
+      currentValue: curVal,
+      beaconId: beacon.id,
+      beaconName: beacon.name,
+    });
+  }, [config.cornerTextHeight]);
+
+  const handleSaveTextHeight = useCallback(() => {
+    if (!textHeightModal) return;
+    if (textHeightModal.type === 'grid') {
+      onUpdateConfig({ gridTextHeight: tempTextHeight });
+    } else if (textHeightModal.type === 'corner') {
+      onUpdateConfig({ cornerTextHeight: tempTextHeight });
+      if (textHeightModal.beaconId && tempBeaconName && tempBeaconName !== textHeightModal.beaconName) {
+        onRenameBeacon(textHeightModal.beaconId, tempBeaconName);
+      }
+    }
+    setTextHeightModal(null);
+  }, [textHeightModal, tempTextHeight, tempBeaconName, onUpdateConfig, onRenameBeacon]);
+
   // Dynamic canvas bounds based on paper format (A4 to A0)
   const { mapBoxWidth, mapBoxHeight, scaleFactor } = useMemo(
     () => getMapBoxDimensionsForPaper(config.paperSize),
     [config.paperSize]
   );
+
+  // Dynamic font sizes based on configured text heights (v3.3.3: Grid text = 20 by default, Corner labels = 10 by default)
+  const gridTextH = config.gridTextHeight !== undefined && config.gridTextHeight > 0
+    ? config.gridTextHeight
+    : DEFAULT_GRID_TEXT_HEIGHT;
+  const cornerTextH = config.cornerTextHeight !== undefined && config.cornerTextHeight > 0
+    ? config.cornerTextHeight
+    : DEFAULT_CORNER_TEXT_HEIGHT;
+
+  const gridFontSize = Math.max(6, Math.round(10 * scaleFactor * (gridTextH / 20)));
+  const cornerFontSize = Math.max(6, Math.round(9 * scaleFactor * (cornerTextH / 10)));
 
   const layoutShiftX = config.layoutShiftX || 0;
   const layoutShiftY = config.layoutShiftY || 0;
@@ -320,7 +384,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
   const selectedRef = config.selectedGridTextRef;
 
   return (
-    <div className="relative flex-1 flex flex-col items-center justify-center min-h-[500px] w-full overflow-visible">
+    <div className="relative w-full h-full overflow-visible flex items-center justify-center">
       {/* SVG Map Rendering with Exact Intersecting Grid Lines & Crosshairs */}
       <svg
         id="cadastral-map-svg"
@@ -418,12 +482,15 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                     />
                   )}
 
-                  {/* Top Grid Label (Movable & Selectable) */}
+                  {/* Top Grid Label (Movable, Selectable & Double-Click Editable) */}
                   <g
+                    data-testid={`grid-label-top-${topKey}`}
                     onMouseDown={(ev) => handleGridTextMouseDown(topKey, ev)}
                     onTouchStart={(ev) => handleGridTextTouchStart(topKey, ev)}
+                    onDoubleClick={handleOpenGridTextModal}
                     className="cursor-move group/gtext"
                   >
+                    <title>Click and drag to move • Double-click to adjust text height (v3.3.3)</title>
                     <rect
                       x={topLabelX - 28 * scaleFactor}
                       y={topLabelY - 12 * scaleFactor}
@@ -440,7 +507,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                       x={topLabelX}
                       y={topLabelY}
                       textAnchor="middle"
-                      style={{ fontSize: `${(10 * scaleFactor).toFixed(1)}px` }}
+                      style={{ fontSize: `${gridFontSize}px` }}
                       className="font-mono font-bold select-none pointer-events-none"
                       fill="#000"
                     >
@@ -448,12 +515,14 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                     </text>
                   </g>
 
-                  {/* Bottom Grid Label (Movable & Selectable) */}
+                  {/* Bottom Grid Label (Movable, Selectable & Double-Click Editable) */}
                   <g
                     onMouseDown={(ev) => handleGridTextMouseDown(botKey, ev)}
                     onTouchStart={(ev) => handleGridTextTouchStart(botKey, ev)}
+                    onDoubleClick={handleOpenGridTextModal}
                     className="cursor-move group/gtext"
                   >
+                    <title>Click and drag to move • Double-click to adjust text height (v3.3.3)</title>
                     <rect
                       x={botLabelX - 28 * scaleFactor}
                       y={botLabelY - 12 * scaleFactor}
@@ -470,7 +539,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                       x={botLabelX}
                       y={botLabelY}
                       textAnchor="middle"
-                      style={{ fontSize: `${(10 * scaleFactor).toFixed(1)}px` }}
+                      style={{ fontSize: `${gridFontSize}px` }}
                       className="font-mono font-bold select-none pointer-events-none"
                       fill="#000"
                     >
@@ -552,12 +621,14 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                     />
                   )}
 
-                  {/* Left Grid Label (Movable & Selectable) */}
+                  {/* Left Grid Label (Movable, Selectable & Double-Click Editable) */}
                   <g
                     onMouseDown={(ev) => handleGridTextMouseDown(leftKey, ev)}
                     onTouchStart={(ev) => handleGridTextTouchStart(leftKey, ev)}
+                    onDoubleClick={handleOpenGridTextModal}
                     className="cursor-move group/gtext"
                   >
+                    <title>Click and drag to move • Double-click to adjust text height (v3.3.3)</title>
                     <rect
                       x={leftLabelX - (48 * scaleFactor)}
                       y={leftLabelY - (12 * scaleFactor)}
@@ -574,7 +645,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                       x={leftLabelX}
                       y={leftLabelY}
                       textAnchor="end"
-                      style={{ fontSize: `${(10 * scaleFactor).toFixed(1)}px` }}
+                      style={{ fontSize: `${gridFontSize}px` }}
                       className="font-mono font-bold select-none pointer-events-none"
                       fill="#000"
                     >
@@ -582,12 +653,14 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                     </text>
                   </g>
 
-                  {/* Right Grid Label (Movable & Selectable) */}
+                  {/* Right Grid Label (Movable, Selectable & Double-Click Editable) */}
                   <g
                     onMouseDown={(ev) => handleGridTextMouseDown(rightKey, ev)}
                     onTouchStart={(ev) => handleGridTextTouchStart(rightKey, ev)}
+                    onDoubleClick={handleOpenGridTextModal}
                     className="cursor-move group/gtext"
                   >
+                    <title>Click and drag to move • Double-click to adjust text height (v3.3.3)</title>
                     <rect
                       x={rightLabelX - (2 * scaleFactor)}
                       y={rightLabelY - (12 * scaleFactor)}
@@ -604,7 +677,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                       x={rightLabelX}
                       y={rightLabelY}
                       textAnchor="start"
-                      style={{ fontSize: `${(10 * scaleFactor).toFixed(1)}px` }}
+                      style={{ fontSize: `${gridFontSize}px` }}
                       className="font-mono font-bold select-none pointer-events-none"
                       fill="#000"
                     >
@@ -870,17 +943,15 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                 </foreignObject>
               ) : (
                 <g
+                  data-testid={`beacon-label-group-${b.id}`}
                   onMouseDown={(e) => onLabelMouseDown(b.id, e)}
                   onTouchStart={(e) => handleBeaconTouchStart(b.id, e)}
                   onTouchMove={(e) => handleBeaconTouchMove(b.id, e)}
                   onTouchEnd={handleBeaconTouchEnd}
-                  onDoubleClick={(e) => {
-                    e.stopPropagation();
-                    // On desktop/mobile, double-tap toggles move mode
-                    setActiveMobileMoveBeaconId((prev) => (prev === b.id ? null : b.id));
-                  }}
+                  onDoubleClick={(e) => handleOpenCornerTextModal(b, e)}
                   className={`cursor-grab ${isDraggingThis ? 'cursor-grabbing' : ''}`}
                 >
+                  <title>Drag to reposition • Double-click to adjust corner text height & label (v3.3.3)</title>
                   <rect
                     x={rectX}
                     y={rectY}
@@ -898,7 +969,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                     y={textY}
                     textAnchor={textAnchor}
                     dominantBaseline={dominantBaseline}
-                    style={{ fontSize: `${Math.round(9 * scaleFactor)}px` }}
+                    style={{ fontSize: `${cornerFontSize}px` }}
                     className={`font-mono font-bold tracking-tight select-none pointer-events-none ${
                       activeMobileMoveBeaconId === b.id ? 'fill-amber-900 font-extrabold' : 'fill-black'
                     }`}
@@ -1130,6 +1201,142 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           />
         </div>
       </div>
+
+      {/* Interactive Double-Click Text Height Adjustment Dialog (v3.3.3) */}
+      {textHeightModal && (
+        <div
+          data-testid="text-height-modal-backdrop"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 no-print animate-in fade-in duration-100"
+          onClick={() => setTextHeightModal(null)}
+        >
+          <div
+            data-testid="text-height-modal-container"
+            className="bg-slate-900 border border-slate-700 rounded-2xl p-5 shadow-2xl max-w-sm w-full space-y-4 text-slate-100 select-none animate-in zoom-in-95 duration-100"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-800 pb-2.5">
+              <div className="flex items-center gap-2">
+                <Settings2 className="w-4 h-4 text-amber-400" />
+                <h4 className="text-sm font-bold text-amber-400">{textHeightModal.title}</h4>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTextHeightModal(null)}
+                className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {textHeightModal.type === 'corner' && (
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-semibold text-slate-300">Beacon / Corner Label Name</label>
+                <input
+                  type="text"
+                  value={tempBeaconName}
+                  onChange={(e) => setTempBeaconName(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-amber-300 font-mono font-bold focus:outline-none focus:border-amber-500"
+                  placeholder="e.g. SGGA.C3335/26/1"
+                />
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-slate-300">
+                  {textHeightModal.type === 'grid' ? 'Grid Text Height' : 'Corner Label Text Height'}
+                </label>
+                <div className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono font-extrabold text-xs">
+                  {tempTextHeight} {textHeightModal.type === 'grid' ? '(Default: 20)' : '(Default: 10)'}
+                </div>
+              </div>
+
+              {/* Number Input & Step Buttons */}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTempTextHeight((prev) => Math.max(2, prev - 1))}
+                  className="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold text-base flex items-center justify-center cursor-pointer border border-slate-700"
+                >
+                  -
+                </button>
+                <input
+                  type="number"
+                  min="2"
+                  max="100"
+                  value={tempTextHeight}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    if (!isNaN(val) && val > 0) setTempTextHeight(val);
+                  }}
+                  className="flex-1 text-center bg-slate-950 border border-slate-700 rounded-xl py-1.5 text-sm font-mono font-bold text-amber-300 focus:outline-none focus:border-amber-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setTempTextHeight((prev) => prev + 1)}
+                  className="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold text-base flex items-center justify-center cursor-pointer border border-slate-700"
+                >
+                  +
+                </button>
+              </div>
+
+              {/* Slider */}
+              <input
+                type="range"
+                min={textHeightModal.type === 'grid' ? 6 : 4}
+                max={textHeightModal.type === 'grid' ? 50 : 30}
+                step={1}
+                value={tempTextHeight}
+                onChange={(e) => setTempTextHeight(Number(e.target.value))}
+                className="w-full accent-amber-500 h-1.5 bg-slate-800 rounded-lg cursor-pointer"
+              />
+
+              {/* Quick Presets */}
+              <div className="flex items-center gap-1.5 flex-wrap pt-1">
+                {(textHeightModal.type === 'grid'
+                  ? [15, 18, 20, 24, 28, 32]
+                  : [6, 8, 10, 12, 14, 16]
+                ).map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setTempTextHeight(preset)}
+                    className={`px-2.5 py-1 text-xs font-mono rounded-lg border transition-all cursor-pointer ${
+                      tempTextHeight === preset
+                        ? 'bg-amber-500 text-slate-950 font-bold border-amber-400 shadow-sm'
+                        : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-slate-200'
+                    }`}
+                  >
+                    {preset} {preset === (textHeightModal.type === 'grid' ? 20 : 10) ? '★' : ''}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <p className="text-[11px] text-slate-400 leading-tight">
+              Adjusts text size on live plan canvas and exports to DXF and DWG with exact matching dimensions.
+            </p>
+
+            {/* Buttons */}
+            <div className="flex items-center gap-2 pt-1 border-t border-slate-800">
+              <button
+                type="button"
+                onClick={() => setTextHeightModal(null)}
+                className="flex-1 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveTextHeight}
+                className="flex-1 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-colors cursor-pointer shadow-md shadow-amber-500/20"
+              >
+                Apply Text Height
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

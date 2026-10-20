@@ -116,6 +116,12 @@ export function getPaperDimensions(paperSize: CadastralPaperSize = 'A4'): PaperD
   return PAPER_DIMENSIONS[paperSize] || PAPER_DIMENSIONS.A4;
 }
 
+// Statutory Cadastral Layout and Drafting Constants (v3.3.3)
+export const DEFAULT_LAYOUT_LENGTH_FT = 2253; // Length (horizontal) of Site Plan layout: 2,253 feet
+export const DEFAULT_LAYOUT_WIDTH_FT = 1534;  // Width (vertical) of Site Plan layout: 1,534 feet
+export const DEFAULT_GRID_TEXT_HEIGHT = 20;   // Default Grid text height: 20 (ft / CAD units)
+export const DEFAULT_CORNER_TEXT_HEIGHT = 10; // Default Plot corner labels text height: 10 (ft / CAD units)
+
 export interface CadastralPlanConfig {
   title: string; // "PLAN OF LAND"
   clientNames: string; // "WILLIAM APPIAGYEI AND HANNAH ASIEDUAA BOATENG"
@@ -175,6 +181,14 @@ export interface CadastralPlanConfig {
   gridMarginBottom?: number; // Custom bottom margin below grid lines (px, default: 40)
   gridMarginLeft?: number; // Custom left margin (px, default: 60)
   gridMarginRight?: number; // Custom right margin (px, default: 60)
+
+  // Site Plan Layout Dimensions (v3.3.3: 2253 ft by 1534 ft by default, adjustable in settings)
+  layoutLengthFt?: number; // Length (horizontal) of layout: default 2253 ft
+  layoutWidthFt?: number;  // Width (vertical) of layout: default 1534 ft
+
+  // Statutory Cadastral Drafting Text Heights (v3.3.3: Grid text = 20 by default, Corner labels = 10 by default)
+  gridTextHeight?: number; // Text height of coordinate grid numbers: default 20 (ft / CAD units)
+  cornerTextHeight?: number; // Text height of plot corner beacon labels: default 10 (ft / CAD units)
 
   // Movable Grid Coordinate Text & Extension Controls (v3.1.6)
   gridTextOffsets?: Record<string, { x: number; y: number }>; // Custom px offsets for specific grid labels (e.g. top_1311000, left_390000)
@@ -754,7 +768,11 @@ export function computeGridBoundsForPaperAndScale(
   // 3. Determine target cells based on paper size and parcel extent
   const paperCells = getGridCellCountForPaperSize(paperSize);
   const targetCellsX = Math.max(paperCells.cellsX, Math.ceil(spanE / interval) || 1);
-  const targetCellsY = Math.max(paperCells.cellsY, Math.ceil(spanN / interval) || 1);
+  // Ensure enough vertical cells are allocated so there is always sufficient room for the 900 ft table (~240 ft height + 100 ft buffer)
+  let targetCellsY = Math.max(paperCells.cellsY, Math.ceil(spanN / interval) || 1);
+  if (targetCellsY * interval - spanN < 360) {
+    targetCellsY = Math.max(targetCellsY, Math.ceil((spanN + 380) / interval) || 1);
+  }
 
   // 4. Generate Easting grid bounds (symmetric multi-cell framing)
   const totalSpanE = targetCellsX * interval;
@@ -765,11 +783,16 @@ export function computeGridBoundsForPaperAndScale(
   while (eastingMin + totalSpanE < maxE) eastingMin += stepE;
   const eastingMax = eastingMin + totalSpanE;
 
-  // 5. Generate Northing grid bounds (symmetric multi-cell framing)
+  // 5. Generate Northing grid bounds (framed with ample space at the top to contain Plan Data Table without being too close to parcel)
   const totalSpanN = targetCellsY * interval;
   const extraSpanN = totalSpanN - spanN;
   const stepN = interval >= 1000 ? 100 : interval >= 500 ? 50 : 10;
-  let northingMin = Math.floor((minN - extraSpanN / 2) / stepN) * stepN;
+  // Reserve comfortable vertical clearance for the 900 ft Plan Data Table at the top of the parcel (at least 320-380 ft above parcel)
+  const spaceAboveTarget = extraSpanN >= 360
+    ? Math.max(340, Math.min(extraSpanN - 90, extraSpanN * 0.62))
+    : extraSpanN * 0.55;
+  const spaceBelowTarget = extraSpanN - spaceAboveTarget;
+  let northingMin = Math.floor((minN - spaceBelowTarget) / stepN) * stepN;
   while (northingMin > minN) northingMin -= stepN;
   while (northingMin + totalSpanN < maxN) northingMin += stepN;
   const northingMax = northingMin + totalSpanN;
@@ -1237,13 +1260,9 @@ export function computeCadastralCanvasLayout(
   const layoutShiftX = (config.layoutShiftX || 0) * scaleFactor;
   const layoutShiftY = (config.layoutShiftY || 0) * scaleFactor;
 
-  // In v3.2.5: Assigned default distance between Plan Data Table and grid lines.
-  // Standard table with title, headers, 4-6 boundary rows, and tie line is ~135-145px high.
-  // We guarantee at least 25px clear distance headroom so grid lines NEVER overlap with the plan data table by default.
-  const defaultTableRows = (config.beacons?.length || 4) + (config.tieLines?.length || 1) + (config.customRows?.length || 0);
-  const estimatedTableHeight = Math.min(220, Math.max(130, 45 + defaultTableRows * 17));
-  const assignedDefaultMarginTop = Math.max(165, estimatedTableHeight + 25);
-  const baseMarginTop = (config.gridMarginTop !== undefined ? config.gridMarginTop : assignedDefaultMarginTop) * scaleFactor;
+  // In v3.3.3: Plan Data Table sits within the two grid lines at the top of the grid (matching DXF export).
+  // The grid neatline is framed symmetrically with clear margins for grid labels.
+  const baseMarginTop = (config.gridMarginTop !== undefined ? config.gridMarginTop : 45) * scaleFactor;
   const baseMarginBottom = (config.gridMarginBottom !== undefined ? config.gridMarginBottom : 40) * scaleFactor;
   const baseMarginLeft = (config.gridMarginLeft !== undefined ? config.gridMarginLeft : 60) * scaleFactor;
   const baseMarginRight = (config.gridMarginRight !== undefined ? config.gridMarginRight : 60) * scaleFactor;
@@ -1871,6 +1890,48 @@ export function detectControlAndPlotPoints(
       northingFt: p.northingFt,
     })),
   };
+}
+
+/**
+ * Checks if a beacon label or station name represents a geodetic control station or reference pillar.
+ * Robust against variations with slashes, spaces, hyphens, and standard Ghanaian Survey prefixes.
+ */
+export function isControlStationName(name?: string, config?: CadastralPlanConfig): boolean {
+  if (!name) return false;
+  const clean = name.trim().toUpperCase().replace(/[\s\/\-_.]+/g, '');
+  if (!clean) return false;
+
+  // Check matching against configured control station
+  if (config?.controlPoint?.name) {
+    const cpClean = config.controlPoint.name.trim().toUpperCase().replace(/[\s\/\-_.]+/g, '');
+    if (clean === cpClean || clean.includes(cpClean) || cpClean.includes(clean)) return true;
+  }
+  // Check matching against configured closure station
+  if (config?.closurePoint?.name) {
+    const clClean = config.closurePoint.name.trim().toUpperCase().replace(/[\s\/\-_.]+/g, '');
+    if (clean === clClean || clean.includes(clClean) || clClean.includes(clean)) return true;
+  }
+  // Check matching against configured tie lines (beaconFrom is the control pillar)
+  if (config?.tieLines) {
+    for (const tl of config.tieLines) {
+      if (tl.beaconFrom) {
+        const tlClean = tl.beaconFrom.trim().toUpperCase().replace(/[\s\/\-_.]+/g, '');
+        if (clean === tlClean || clean.includes(tlClean) || tlClean.includes(clean)) return true;
+      }
+    }
+  }
+
+  // Common Ghanaian statutory geodetic survey control pillar patterns:
+  // e.g. SGGA J799/14/4, SGGA J799 14 4, SGS 2600, CP-01, PBN 12, GCS 400
+  const rawUpper = name.trim().toUpperCase();
+  if (/^SGGA\s*J/i.test(rawUpper)) return true;
+  if (/^SGS\s*[0-9]/i.test(rawUpper)) return true;
+  if (/^CP[\s\-_0-9]/i.test(rawUpper)) return true;
+  if (/^PBN[\s\-_0-9]/i.test(rawUpper)) return true;
+  if (/^GCS[\s\-_0-9]/i.test(rawUpper)) return true;
+  if (/CONTROL|CLOSURE|PILLAR|BASE\s*STATION/i.test(rawUpper)) return true;
+
+  return false;
 }
 
 /**

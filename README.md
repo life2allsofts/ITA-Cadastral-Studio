@@ -3,8 +3,8 @@
 **The Professional Web GIS & Cadastral Surveying CAD Studio — with Seamless Ghana Grid (EPSG:2136), Surveyor COGO Suite, Bowditch Traverse Adjustment, AutoCAD DXF Interoperability, Advanced CAD OSNAP Tools, and Statutory Lands Commission Site Plan Generator**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-3.3.2-emerald.svg)](https://github.com/life2allsofts/MapForge)
-[![Tests](https://img.shields.io/badge/Tests-68%20Passing-brightgreen.svg)](https://github.com/life2allsofts/MapForge)
+[![Version](https://img.shields.io/badge/Version-3.3.3-emerald.svg)](https://github.com/life2allsofts/MapForge)
+[![Tests](https://img.shields.io/badge/Tests-73%20Passing-brightgreen.svg)](https://github.com/life2allsofts/MapForge)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Leaflet](https://img.shields.io/badge/Leaflet-GIS_Mapping-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com/)
@@ -19,6 +19,7 @@
 ## 📋 Table of Contents
 
 - [Overview](#-overview)
+- [What's New in Version 3.3.3](#-whats-new-in-version-333)
 - [What's New in Version 3.3.2](#-whats-new-in-version-332)
 - [What's New in Version 3.3.0](#-whats-new-in-version-330)
 - [What's New in Version 3.2.9](#-whats-new-in-version-329)
@@ -38,6 +39,36 @@
 - [What's New in Version 3.1.5](#-whats-new-in-version-315)
 - [What's New in Version 3.1.4](#-whats-new-in-version-314)
 - [Workspace Modes: GIS vs CAD Studio](#-workspace-modes-gis-vs-cad-studio)
+
+---
+
+## 🎯 Overview
+
+**MapForge** bridges the desktop-mobile and GIS-CAD divide for geomatics engineers, licensed surveyors, cartographers, and land administrators. It brings desktop-caliber CAD surveying workflows directly into a fast, modern browser interface while preserving statutory compliance with the **Survey and Mapping Division of the Lands Commission (Ghana)** and standard CAD tools (AutoCAD, Civil 3D, QGIS, Carlson Survey).
+
+---
+
+## 📐 What's New in Version 3.3.3
+
+1. **Site Plan Layout Dimensions (2,253 ft by 1,534 ft)**:
+   - **Statutory Default Dimensions**: The Site Plan layout frame is configured by default with a ground length of **2,253 feet** and width of **1,534 feet**, providing standard framing for cadastral survey plans.
+   - **Configurable in Settings & Grid Setup**: Dedicated input controls in both the **Settings** view and **Grid Setup** tab allow surveyors to adjust layout length and width freely (with 1-click presets such as 2,253 ft, 2,500 ft, 3,000 ft, and 1,500 ft for length, and 1,534 ft, 1,800 ft, 2,000 ft, and 1,200 ft for width).
+
+2. **Default Plan Data Table Within Two 1,000 ft Grid Lines & Plot Position**:
+   - **Enclosed Within Two Grid Lines**: The Plan Data Table is kept by default within two grid lines that are **1,000 feet apart** (standard Ghanaian Lands Commission grid interval).
+   - **Plot Positioned Below Table Within Grid**: The parcel plot is positioned below the table within the statutory grid lines, ensuring the table never collides with boundary edges or parcel corner beacons.
+
+3. **100% Synchronized AutoCAD DXF & DWG Export Dimensions & Position**:
+   - **Identical Layout Extents**: Exported AutoCAD DXF and native binary DWG files reflect the exact same layout length (2,253 ft) and width (1,534 ft).
+   - **Matching Table & Plot Layout**: The schedule data table in exported DXF/DWG files has the exact same dimensions and position within the two 1,000 ft grid lines with the plot below it.
+
+4. **Default Text Heights (Grid: 20, Corner Labels: 10) & Double-Click Adjustment**:
+   - **Statutory Default Text Heights**: Grid coordinate value text height is **20** by default, and plot corner beacon labels text height is **10** by default (in survey feet / CAD drafting units).
+   - **Interactive Double-Click Text Height Editor**: Double-clicking any coordinate text (Easting/Northing) or plot corner label on the canvas opens a dedicated text height adjustment modal with steppers, sliders, and quick presets, updating both the live canvas and DXF/DWG exports simultaneously.
+
+---
+
+## 📐 What's New in Version 3.3.2
 - [Cadastral Studio CAD Capabilities](#-cadastral-studio-cad-capabilities)
 - [Advanced CAD Modification & OSNAP Engine](#-advanced-cad-modification--osnap-engine)
 - [Surveyor COGO & Traverse Calculations](#-surveyor-cogo--traverse-calculations)
