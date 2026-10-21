@@ -1157,8 +1157,9 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
               }
             : {
                 position: 'absolute',
-                top: `${Math.round(135 * scaleFactor)}px`, // Default: positioned cleanly at the left beside the grid line without table collision
-                left: `${Math.round(16 * scaleFactor)}px`,
+                // Default: on the left outside the grid graticles, between the first northings grid line at bottom and last at top (v3.3.4)
+                left: `${Math.max(6, Math.round((gridLeft - 32 * scaleFactor) / 2))}px`,
+                top: `${Math.round((gridTop + gridBottom) / 2 - 36 * scaleFactor)}px`,
               }
         }
         className="flex flex-col items-center z-30 select-none group"

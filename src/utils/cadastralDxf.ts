@@ -28,6 +28,8 @@ import {
   DEFAULT_GRID_TEXT_HEIGHT,
   DEFAULT_CORNER_TEXT_HEIGHT,
   isControlStationName,
+  formatBearingCustom,
+  formatDistanceCustom,
 } from './cadastralPlan';
 
 import {
@@ -53,7 +55,7 @@ export interface CadastralAreaStats {
 }
 
 export type CadTablePlacement = 'top' | 'bottom' | 'top_right' | 'top_left' | 'bottom_right' | 'bottom_left' | 'custom';
-export type CadNorthArrowPlacement = 'top_right' | 'top_left' | 'bottom_right' | 'bottom_left' | 'custom';
+export type CadNorthArrowPlacement = 'left' | 'top_right' | 'top_left' | 'bottom_right' | 'bottom_left' | 'custom';
 
 export interface CadastralDxfExportOptions {
   includeLayoutBorder?: boolean;      // Master Sheet Border & Margin Neatlines (SHEET_BORDER)
@@ -219,6 +221,13 @@ export class DxfBuilder {
     if (valign === 'middle') vCode = 2;
     if (valign === 'top') vCode = 3;
 
+    // In DXF format, convert degree symbol ° to AutoCAD's standard %%d control code.
+    // In ASCII DXF, UTF-8 '°' (bytes 0xC2 0xB0) is interpreted by AutoCAD as 'Â°'.
+    // %%d is AutoCAD's universal degree character code and renders cleanly as ° in all CAD viewers.
+    const dxfText = text
+      .replace(/Â°/g, '%%d')
+      .replace(/°/g, '%%d');
+
     const lines = [
       '0', 'TEXT',
       '8', layer,
@@ -226,7 +235,7 @@ export class DxfBuilder {
       '20', y.toFixed(3),
       '30', '0.000',
       '40', Math.max(0.2, height).toFixed(3),
-      '1', text,
+      '1', dxfText,
     ];
 
     if (rotationDeg !== 0) {
@@ -242,7 +251,8 @@ export class DxfBuilder {
     }
 
     this.entities.push({ type: 'TEXT', layer, lines });
-    this.structured.push({ kind: 'text', layer, x, y, text, height, halign, valign, rotationDeg });
+    const dwgText = text.replace(/Â°/g, '°');
+    this.structured.push({ kind: 'text', layer, x, y, text: dwgText, height, halign, valign, rotationDeg });
   }
 
   addPolyline(layer: string, points: [number, number][], closed: boolean = true) {
@@ -279,6 +289,7 @@ export class DxfBuilder {
     // 1. HEADER SECTION
     lines.push('0', 'SECTION', '2', 'HEADER');
     lines.push('9', '$ACADVER', '1', 'AC1009'); // AutoCAD R12 / 2000 AC1009 universal
+    lines.push('9', '$DWGCODEPAGE', '3', 'ANSI_1252'); // Standard Windows ANSI codepage
     lines.push('9', '$INSUNITS', '70', '2'); // 2 = US Survey Feet
     lines.push('9', '$MEASUREMENT', '70', '0'); // English (Imperial / Survey Feet)
     lines.push(
@@ -405,7 +416,9 @@ export class DxfBuilder {
     lines.push('0', 'ENDSEC');
     lines.push('0', 'EOF');
 
-    return lines.join('\n');
+    const output = lines.join('\n');
+    // Ensure all degree signs in the entire DXF use standard AutoCAD %%d control sequence (never Â°)
+    return output.replace(/Â°/g, '%%d').replace(/°/g, '%%d');
   }
 
   toDwgBuffer(): Uint8Array {
@@ -533,7 +546,7 @@ export function buildCadastralPlanDxfBuilder(
     includeDiagramOfSurvey: options?.includeDiagramOfSurvey ?? (options?.includeControlPoints ?? false),
     format: options?.format ?? 'dxf',
     tablePlacement: options?.tablePlacement ?? 'top',
-    northArrowPlacement: options?.northArrowPlacement ?? 'top_right',
+    northArrowPlacement: options?.northArrowPlacement ?? 'left',
   };
 
   const builder = new DxfBuilder();
@@ -1141,13 +1154,14 @@ export function buildCadastralPlanDxfBuilder(
 
           const tieMidE = (tie.eastingY + targetB.eastingFt) / 2;
           const tieMidN = (tie.northingX + targetB.northingFt) / 2;
-          const tieBearing = `${tie.bearingDeg}° ${tie.bearingMin}' 00"`;
+          const tieBearing = formatBearingCustom(tie.bearingDeg, tie.bearingMin, undefined, config.tableBearingFormat || 'dm', config.tableBearingDecimals);
+          const tieDist = formatDistanceCustom(tie.distanceFt, config.tableDistanceDecimals !== undefined ? config.tableDistanceDecimals : 1, config.tableDistanceShowUnit);
 
           builder.addText(
             'TIE_LINES',
             tieMidE,
             tieMidN,
-            `TIE: ${tieBearing}  ${tie.distanceFt.toFixed(1)}'`,
+            `TIE: ${tieBearing}  ${tieDist}`,
             5.5 * scaleFactor * feetPerPx,
             'center',
             'middle'
@@ -1169,11 +1183,13 @@ export function buildCadastralPlanDxfBuilder(
         'left',
         'baseline'
       );
+      const legBearing = formatBearingCustom(leg.bearingDeg, leg.bearingMin, leg.bearingSec, config.tableBearingFormat || 'dm', config.tableBearingDecimals);
+      const legDist = formatDistanceCustom(leg.distanceFt, config.tableDistanceDecimals !== undefined ? config.tableDistanceDecimals : 1, config.tableDistanceShowUnit);
       builder.addText(
         'TIE_LINES',
         (cp.eastingFt + targetB.eastingFt) / 2,
         (cp.northingFt + targetB.northingFt) / 2,
-        `TIE: ${leg.bearingFormatted}  ${leg.distanceFt.toFixed(1)}'`,
+        `TIE: ${legBearing}  ${legDist}`,
         5.5 * scaleFactor * feetPerPx,
         'center',
         'middle'
@@ -1187,24 +1203,29 @@ export function buildCadastralPlanDxfBuilder(
   // 5. VECTOR NORTH ARROW
   // -------------------------------------------------------------
   if (opts.includeNorthArrow) {
-    const naPlacement = opts.northArrowPlacement || 'top_right';
-    const naOffset = config.northArrowPosition || { x: 0, y: 0 };
-    let baseNaX = eMax - 60 * scaleFactor * feetPerPx;
-    let baseNaY = nMax - 60 * scaleFactor * feetPerPx;
+    const naPlacement = opts.northArrowPlacement || 'left';
+    // Default 'left': on the left between the first northings grid line at the bottom and last at the top, outside the grid graticles (v3.3.4)
+    let naX = eMin - 75 * scaleFactor * feetPerPx;
+    let naY = (nMin + nMax) / 2;
 
-    if (naPlacement === 'top_left') {
-      baseNaX = eMin + 60 * scaleFactor * feetPerPx;
-      baseNaY = nMax - 60 * scaleFactor * feetPerPx;
+    if (config.northArrowPosition && (config.northArrowPosition.x !== 0 || config.northArrowPosition.y !== 0)) {
+      // 1:1 mapping from canvas pixel coordinates to DXF/DWG ground survey coordinates
+      naX = fromSvgX(config.northArrowPosition.x + 14 * scaleFactor);
+      naY = fromSvgY(config.northArrowPosition.y + 25 * scaleFactor);
+    } else if (naPlacement === 'top_left') {
+      naX = eMin - 75 * scaleFactor * feetPerPx;
+      naY = nMax - 60 * scaleFactor * feetPerPx;
+    } else if (naPlacement === 'top_right') {
+      naX = eMax + 60 * scaleFactor * feetPerPx;
+      naY = nMax - 60 * scaleFactor * feetPerPx;
     } else if (naPlacement === 'bottom_right') {
-      baseNaX = eMax - 60 * scaleFactor * feetPerPx;
-      baseNaY = nMin + 70 * scaleFactor * feetPerPx;
+      naX = eMax + 60 * scaleFactor * feetPerPx;
+      naY = nMin + 70 * scaleFactor * feetPerPx;
     } else if (naPlacement === 'bottom_left') {
-      baseNaX = eMin + 60 * scaleFactor * feetPerPx;
-      baseNaY = nMin + 70 * scaleFactor * feetPerPx;
+      naX = eMin - 75 * scaleFactor * feetPerPx;
+      naY = nMin + 70 * scaleFactor * feetPerPx;
     }
 
-    const naX = baseNaX + naOffset.x * feetPerPx;
-    const naY = baseNaY - naOffset.y * feetPerPx;
     const naSize = 40 * scaleFactor * feetPerPx;
 
     // Arrow shaft
@@ -1262,6 +1283,11 @@ export function buildCadastralPlanDxfBuilder(
       isTieLine?: boolean;
     }
 
+    const distanceDecimals = config.tableDistanceDecimals !== undefined ? config.tableDistanceDecimals : 1;
+    const bearingFormat = config.tableBearingFormat || 'dm';
+    const bearingDecimals = config.tableBearingDecimals !== undefined ? config.tableBearingDecimals : (bearingFormat === 'dm' ? 0 : 1);
+    const showDistanceUnit = config.tableDistanceShowUnit === true;
+
     const tableDataRows: PlanDataTableRow[] = [];
 
     // 1. Official tie lines from survey control stations (included ONLY when control points toggle selected)
@@ -1275,14 +1301,12 @@ export function buildCadastralPlanDxfBuilder(
     if (opts.includeControlPoints) {
       if (config.tieLines && config.tieLines.length > 0) {
         config.tieLines.forEach((tl) => {
-          const bDeg = String(tl.bearingDeg ?? 0).padStart(3, '0');
-          const bMin = String(tl.bearingMin ?? 0).padStart(2, '0');
           tableDataRows.push({
             beaconFrom: tl.beaconFrom || '',
             northingX: (tl.northingX ?? 0).toFixed(2),
             eastingY: (tl.eastingY ?? 0).toFixed(2),
-            bearingFormatted: `${bDeg}° ${bMin}' 00"`,
-            distanceFormatted: (tl.distanceFt ?? 0).toFixed(2),
+            bearingFormatted: formatBearingCustom(tl.bearingDeg, tl.bearingMin, undefined, bearingFormat, bearingDecimals),
+            distanceFormatted: formatDistanceCustom(tl.distanceFt ?? 0, distanceDecimals, showDistanceUnit),
             beaconTo: tl.beaconTo || '',
             isTieLine: true,
           });
@@ -1291,14 +1315,12 @@ export function buildCadastralPlanDxfBuilder(
         const cp = config.controlPoint;
         const targetB = beacons[0];
         const leg = calculateBearingAndDistance(cp.eastingFt, cp.northingFt, targetB.eastingFt, targetB.northingFt);
-        const bDeg = String(leg.bearingDeg).padStart(3, '0');
-        const bMin = String(leg.bearingMin).padStart(2, '0');
         tableDataRows.push({
           beaconFrom: cp.name || 'Control Station',
           northingX: cp.northingFt.toFixed(2),
           eastingY: cp.eastingFt.toFixed(2),
-          bearingFormatted: `${bDeg}° ${bMin}' 00"`,
-          distanceFormatted: leg.distanceFt.toFixed(2),
+          bearingFormatted: formatBearingCustom(leg.bearingDeg, leg.bearingMin, leg.bearingSec, bearingFormat, bearingDecimals),
+          distanceFormatted: formatDistanceCustom(leg.distanceFt, distanceDecimals, showDistanceUnit),
           beaconTo: targetB.name,
           isTieLine: true,
         });
@@ -1312,15 +1334,12 @@ export function buildCadastralPlanDxfBuilder(
       if (!opts.includeControlPoints && (controlStationNames.has(fromName) || isControlStationName(row.beaconFrom, config) || isControlStationName(row.beaconTo, config))) {
         return;
       }
-      const bDeg = String(row.bearingDeg).padStart(3, '0');
-      const bMin = String(row.bearingMin).padStart(2, '0');
-      const bSec = String(row.bearingSec ?? 0).padStart(2, '0');
       tableDataRows.push({
         beaconFrom: row.beaconFrom,
         northingX: row.northingX.toFixed(2),
         eastingY: row.eastingY.toFixed(2),
-        bearingFormatted: `${bDeg}° ${bMin}' ${bSec}"`,
-        distanceFormatted: row.distanceFt.toFixed(2),
+        bearingFormatted: formatBearingCustom(row.bearingDeg, row.bearingMin, row.bearingSec, bearingFormat, bearingDecimals),
+        distanceFormatted: formatDistanceCustom(row.distanceFt, distanceDecimals, showDistanceUnit),
         beaconTo: row.beaconTo,
         isTieLine: false,
       });
@@ -1329,15 +1348,18 @@ export function buildCadastralPlanDxfBuilder(
     // 3. Custom rows (if any)
     if (config.customRows && config.customRows.length > 0) {
       config.customRows.forEach((cr) => {
-        const bDeg = cr.bearingDeg !== undefined ? String(cr.bearingDeg).padStart(3, '0') : '000';
-        const bMin = cr.bearingMin !== undefined ? String(cr.bearingMin).padStart(2, '0') : '00';
-        const bearingStr = cr.bearingDeg !== undefined ? `${bDeg}° ${bMin}' 00"` : '';
+        const bearingStr = cr.bearingDeg !== undefined
+          ? formatBearingCustom(Number(cr.bearingDeg) || 0, Number(cr.bearingMin) || 0, undefined, bearingFormat, bearingDecimals)
+          : '';
+        const distStr = cr.distanceFt !== undefined
+          ? (typeof cr.distanceFt === 'number' ? formatDistanceCustom(cr.distanceFt, distanceDecimals, showDistanceUnit) : String(cr.distanceFt))
+          : '';
         tableDataRows.push({
           beaconFrom: cr.beaconFrom || '',
           northingX: cr.northingX !== undefined ? (typeof cr.northingX === 'number' ? cr.northingX.toFixed(2) : String(cr.northingX)) : '',
           eastingY: cr.eastingY !== undefined ? (typeof cr.eastingY === 'number' ? cr.eastingY.toFixed(2) : String(cr.eastingY)) : '',
           bearingFormatted: bearingStr,
-          distanceFormatted: cr.distanceFt !== undefined ? (typeof cr.distanceFt === 'number' ? cr.distanceFt.toFixed(2) : String(cr.distanceFt)) : '',
+          distanceFormatted: distStr,
           beaconTo: cr.beaconTo || '',
           isTieLine: false,
         });
@@ -1505,9 +1527,10 @@ export function buildCadastralPlanDxfBuilder(
     builder.addText('SCHEDULE_TABLE', (c2 + c3) / 2, line1Y, 'EASTINGS (Y)', hTextSize, 'center', 'middle');
     builder.addText('SCHEDULE_TABLE', (c2 + c3) / 2, line2Y, '(FEET)', subTextSize, 'center', 'middle');
 
-    // Column 3: BEARING DEG. / MIN. SEC.
-    builder.addText('SCHEDULE_TABLE', (c3 + c4) / 2, line1Y, 'BEARING DEG.', hTextSize, 'center', 'middle');
-    builder.addText('SCHEDULE_TABLE', (c3 + c4) / 2, line2Y, 'MIN. SEC.', subTextSize, 'center', 'middle');
+    // Column 3: BEARING / DEG. MIN. (or MIN. SEC.)
+    const bearingHeaderSub = bearingFormat.startsWith('dm') ? 'DEG. MIN.' : bearingFormat.startsWith('dms') ? 'MIN. SEC.' : 'DEC. DEG.';
+    builder.addText('SCHEDULE_TABLE', (c3 + c4) / 2, line1Y, 'BEARING', hTextSize, 'center', 'middle');
+    builder.addText('SCHEDULE_TABLE', (c3 + c4) / 2, line2Y, bearingHeaderSub, subTextSize, 'center', 'middle');
 
     // Column 4: DISTANCE / (FEET)
     builder.addText('SCHEDULE_TABLE', (c4 + c5) / 2, line1Y, 'DISTANCE', hTextSize, 'center', 'middle');
@@ -1640,6 +1663,19 @@ export function buildCadastralPlanDxfBuilder(
         'bottom'
       );
     }
+
+    // Statutory requirement: The Diagram of Survey should always have "NOT DRAWN TO SCALE" at the bottom (v3.3.4)
+    const diagMidE = (eMin + eMax) / 2;
+    const diagBottomN = nMin - 24 * scaleFactor * feetPerPx;
+    builder.addText(
+      'DIAGRAM_OF_SURVEY',
+      diagMidE,
+      diagBottomN,
+      'NOT DRAWN TO SCALE',
+      7.0 * scaleFactor * feetPerPx,
+      'center',
+      'middle'
+    );
   }
 
   // Fallback bounding box (used only if no entities were recorded)

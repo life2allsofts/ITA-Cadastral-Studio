@@ -240,7 +240,8 @@ export function exportProjectToDXF(
   lines.push('0', 'ENDSEC');
   lines.push('0', 'EOF');
 
-  return lines.join('\n');
+  const rawDxf = lines.join('\n');
+  return rawDxf.replace(/Â°/g, '%%d').replace(/°/g, '%%d');
 }
 
 /**

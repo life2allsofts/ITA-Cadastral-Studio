@@ -171,28 +171,39 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
             {/* Whole Circle Bearing (WCB) Format */}
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-300">Whole Circle Bearing (WCB) Azimuth</label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  onClick={() => onUpdateSettings({ bearingFormat: 'DMS' })}
-                  className={`p-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer text-left ${
-                    (settings.bearingFormat || 'DMS') === 'DMS'
-                      ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/60 font-bold'
-                      : 'bg-slate-800/60 border-slate-700/80 text-slate-300 hover:bg-slate-800'
-                  }`}
-                >
-                  <div className="font-semibold">DMS Standard</div>
-                  <div className="text-[10px] text-slate-400 font-mono">124° 30' 15"</div>
-                </button>
+              <div className="grid grid-cols-3 gap-1.5">
                 <button
                   onClick={() => onUpdateSettings({ bearingFormat: 'DM' })}
                   className={`p-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer text-left ${
-                    settings.bearingFormat === 'DM'
+                    (settings.bearingFormat || 'DM') === 'DM'
                       ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/60 font-bold'
                       : 'bg-slate-800/60 border-slate-700/80 text-slate-300 hover:bg-slate-800'
                   }`}
                 >
-                  <div className="font-semibold">Deg & Min (DM)</div>
-                  <div className="text-[10px] text-slate-400 font-mono">124° 30.25'</div>
+                  <div className="font-semibold text-[11px]">DM (Default)</div>
+                  <div className="text-[9.5px] text-cyan-400 font-mono">056°01'</div>
+                </button>
+                <button
+                  onClick={() => onUpdateSettings({ bearingFormat: 'DM_DEC' as any })}
+                  className={`p-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer text-left ${
+                    (settings.bearingFormat as string) === 'DM_DEC'
+                      ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/60 font-bold'
+                      : 'bg-slate-800/60 border-slate-700/80 text-slate-300 hover:bg-slate-800'
+                  }`}
+                >
+                  <div className="font-semibold text-[11px]">DM (Decimals)</div>
+                  <div className="text-[9.5px] text-slate-400 font-mono">056°01.3'</div>
+                </button>
+                <button
+                  onClick={() => onUpdateSettings({ bearingFormat: 'DMS' })}
+                  className={`p-2 rounded-xl border text-xs font-medium transition-colors cursor-pointer text-left ${
+                    settings.bearingFormat === 'DMS'
+                      ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/60 font-bold'
+                      : 'bg-slate-800/60 border-slate-700/80 text-slate-300 hover:bg-slate-800'
+                  }`}
+                >
+                  <div className="font-semibold text-[11px]">DMS Sec</div>
+                  <div className="text-[9.5px] text-slate-400 font-mono">056°01'15"</div>
                 </button>
               </div>
             </div>
@@ -206,7 +217,7 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
                     key={dec}
                     onClick={() => onUpdateSettings({ distanceDecimals: dec })}
                     className={`py-1.5 rounded-lg border text-xs font-mono font-bold transition-colors cursor-pointer text-center ${
-                      (settings.distanceDecimals ?? 2) === dec
+                      (settings.distanceDecimals ?? 1) === dec
                         ? 'bg-amber-500/20 text-amber-300 border-amber-500/60 shadow-sm'
                         : 'bg-slate-800/60 border-slate-700/80 text-slate-400 hover:bg-slate-800'
                     }`}

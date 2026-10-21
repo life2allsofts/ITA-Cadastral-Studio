@@ -820,18 +820,19 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         id: 'movable-table-wcb',
         category: 'cadastral',
         categoryLabel: 'Cadastral Plan',
-        title: '12. Movable Plan Data Table & WCB Formatting',
+        title: '12. Plan Data Table Formatting (v3.3.4) & WCB Precision',
         icon: <Table className="w-5 h-5 text-blue-400" />,
-        summary: 'Drag schedule table anywhere on canvas, Whole Circle Bearing DMS/DM toggles, and distance precision.',
+        summary: 'Bearing in Degree, minutes without decimals by default (056°01\'), distance with 1 decimal place (543.5\'), and settings options.',
         content: (
           <div className="space-y-3 text-xs leading-relaxed text-slate-300">
             <p>
-              Flexible schedule of boundary coordinates, bearings, and parcel distances:
+              Flexible schedule of boundary coordinates, bearings, and parcel distances adhering to statutory precision standards (v3.3.4):
             </p>
             <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li><strong className="text-blue-300">Drag & Drop Positioning:</strong> Click and drag the table on the plan preview to avoid overlapping boundaries.</li>
-              <li><strong className="text-amber-300">WCB Format Toggle:</strong> Whole Circle Bearing in DMS (<code className="text-slate-200">DDD° MM' SS"</code>) or DM (<code className="text-slate-200">DDD° MM'</code>).</li>
-              <li><strong className="text-emerald-300">Distance Decimals:</strong> 0 to 4 decimal places with dual Feet and Metres options.</li>
+              <li><strong className="text-cyan-300">Default Bearing Format (v3.3.4):</strong> Whole Circle Bearing (WCB) formats as <code className="text-cyan-300 font-bold bg-slate-900 px-1 py-0.5 rounded">056°01'</code> (Degree, minutes without decimals) by default.</li>
+              <li><strong className="text-amber-300">Bearing Settings Options:</strong> Choose between <span className="text-white font-semibold">Deg, Min without decimals</span> (<code className="text-amber-200">056°01'</code>), <span className="text-white font-semibold">Deg, Min with decimals</span> (<code className="text-amber-200">056°01.3'</code>), or standard <span className="text-white font-semibold">DMS</span> (<code className="text-amber-200">056°01'15"</code>).</li>
+              <li><strong className="text-emerald-300">Default Distance Precision (v3.3.4):</strong> Distances default to 1 decimal place (e.g. <code className="text-emerald-300 font-bold bg-slate-900 px-1 py-0.5 rounded">543.5'</code>, <code className="text-emerald-300 font-bold bg-slate-900 px-1 py-0.5 rounded">26.4'</code>, <code className="text-emerald-300 font-bold bg-slate-900 px-1 py-0.5 rounded">1.3'</code>), customizable from 0 to 4 decimal places.</li>
+              <li><strong className="text-blue-300">Drag & Drop Positioning:</strong> Click and drag the table anywhere on the plan preview or click <span className="text-white font-semibold">2-Grid</span> to auto-fit within two 1,000 ft grid cells.</li>
             </ul>
           </div>
         ),
@@ -840,16 +841,17 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         id: 'movable-north-inline-text',
         category: 'cadastral',
         categoryLabel: 'Cadastral Plan',
-        title: '13. Movable True North Arrow & Inline Typography Editing',
+        title: '13. True North Arrow & Diagram of Survey Notice (v3.3.4)',
         icon: <Move className="w-5 h-5 text-purple-400" />,
-        summary: 'Drag Ghana Lands Commission star north arrow, and 1-click inline text editing on plan canvas.',
+        summary: 'Default North arrow placement on left outside grid graticles, and statutory NOT DRAWN TO SCALE diagram footer.',
         content: (
           <div className="space-y-3 text-xs leading-relaxed text-slate-300">
             <p>
-              Fine-tune the presentation of your statutory site plan:
+              Standard cadastral orientation and statutory drafting notices:
             </p>
             <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li><strong className="text-purple-300">Movable True North Arrow:</strong> Drag the Ghana Lands Commission star north arrow to any clear spot.</li>
+              <li><strong className="text-purple-300">Default North Arrow Placement (v3.3.4):</strong> Automatically placed on the left side, centered vertically between the first northing grid line at the bottom and the last northing line at the top, outside the grid graticles. Synchronized across interactive canvas and AutoCAD DXF/DWG exports.</li>
+              <li><strong className="text-amber-300">Diagram of Survey Statutory Notice:</strong> The Diagram of Survey sheet always prominently features the statutory <code className="text-amber-300 font-bold bg-slate-900 px-1 py-0.5 rounded">NOT DRAWN TO SCALE</code> notice along the bottom neatline border.</li>
               <li><strong className="text-cyan-300">Direct Inline Editing:</strong> Double-click on any text element on the sheet (plan title, applicant, locality, or beacon name) to edit directly.</li>
             </ul>
           </div>
@@ -1625,7 +1627,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               <div className="flex items-center gap-2">
                 <h2 className="font-extrabold text-sm text-white tracking-tight">Interactive User Guide</h2>
                 <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  v3.3.3
+                  v3.3.4
                 </span>
                 <span className="px-1.5 py-0.2 rounded text-[10px] font-mono text-cyan-300 bg-cyan-500/20 border border-cyan-500/30 hidden sm:inline-block">
                   25 Complete Feature Guides

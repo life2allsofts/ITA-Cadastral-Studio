@@ -817,6 +817,25 @@ export const CadastralDiagramOfSurvey: React.FC<CadastralDiagramOfSurveyProps> =
             )}
           </svg>
         </div>
+
+        {/* Statutory Diagram of Survey Footer: NOT DRAWN TO SCALE (Always Present per Cadastral Standard v3.3.4) */}
+        <div
+          style={{
+            paddingBottom: `${Math.round(10 * sf)}px`,
+            paddingTop: `${Math.round(6 * sf)}px`,
+          }}
+          className="text-center select-none flex-shrink-0 z-10 bg-white border-t border-neutral-200"
+        >
+          <div
+            style={{
+              fontSize: `${Math.max(10, Math.round(11 * sf))}px`,
+              letterSpacing: '0.18em',
+            }}
+            className="font-serif font-black uppercase text-black tracking-widest"
+          >
+            NOT DRAWN TO SCALE
+          </div>
+        </div>
       </div>
     </div>
   );

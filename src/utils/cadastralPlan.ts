@@ -168,11 +168,13 @@ export interface CadastralPlanConfig {
   tablePosition?: { x: number; y: number };
   northArrowPosition?: { x: number; y: number };
 
-  // Plan Data Table Formatting & Corner-Adjustable Scaling Options (v3.3.2)
+  // Plan Data Table Formatting & Corner-Adjustable Scaling Options (v3.3.4)
   tableCustomWidth?: number; // Custom table width in px (adjustable by pulling corners/handles)
   tableCustomScale?: number; // Custom scale factor for text height and row padding (auto-computed from width or user-scaled, default: 1.0)
-  tableDistanceDecimals?: number; // 0, 1, 2, 3, 4 (default: 2)
-  tableBearingFormat?: 'dms' | 'dm'; // 'dms' (057° 36' 15" or 057° 36') vs 'dm' (057° 36.3' or 057° 36')
+  tableDistanceDecimals?: number; // 0, 1, 2, 3, 4 (default: 1)
+  tableDistanceShowUnit?: boolean; // Whether to append foot mark (') on distances (e.g. 543.5')
+  tableBearingFormat?: 'dm' | 'dm_dec' | 'dms' | 'dms_dec' | 'deg_dec'; // 'dm' (056°01' no decimals default), 'dm_dec' (056°01.3'), 'dms' (056°01'15"), 'dms_dec', 'deg_dec'
+  tableBearingDecimals?: number; // Decimal places for bearing when format with decimals is selected (0, 1, 2, 3; default: 1)
 
   // Movable Layout & Sheet Margin Framing (Moves layout frame/margins without altering ground coordinates or shifting the plot relative to grid lines)
   layoutShiftX?: number; // Shifts entire grid layout horizontally (px)
@@ -417,54 +419,93 @@ export interface RoadAreaBreakdown {
 /**
  * Format bearing into 000 00 00 standard (e.g. "057° 36'" or "001° 06'")
  */
-export function formatBearingDMS(deg: number, min: number, sec?: number): string {
+/**
+ * Format bearing into 000°00' standard (e.g. "056°01'" or "056°01'15\"")
+ */
+export function formatBearingDMS(deg: number, min: number, sec?: number, dxfEscape: boolean = false): string {
   const padDeg = (n: number) => Math.abs(Math.floor(n)).toString().padStart(3, '0');
   const padMin = (n: number) => Math.abs(Math.floor(n)).toString().padStart(2, '0');
   const padSec = (n: number) => Math.abs(Math.round(n)).toString().padStart(2, '0');
+  const degSymbol = dxfEscape ? '%%d' : '°';
   if (sec !== undefined && sec > 0) {
-    return `${padDeg(deg)}° ${padMin(min)}' ${padSec(sec)}"`;
+    return `${padDeg(deg)}${degSymbol}${padMin(min)}'${padSec(sec)}"`;
   }
-  return `${padDeg(deg)}° ${padMin(min)}'`;
+  return `${padDeg(deg)}${degSymbol}${padMin(min)}'`;
 }
 
 /**
- * Format bearing according to configuration: DMS (057° 36' 15" or 057° 36') vs DM (057° 36.3' or 057° 36')
+ * Format bearing according to configuration:
+ *  - 'dm' [DEFAULT]: Degree, minutes WITHOUT decimals as in 056°01'
+ *  - 'dm_dec': Degree, minutes WITH decimals as in 056°01.3' (or configurable dp)
+ *  - 'dms': Degree, minutes, seconds as in 056°01'15"
+ *  - 'dms_dec': Degree, minutes, seconds with decimals as in 056°01'15.2"
+ *  - 'deg_dec': Decimal degrees as in 056.021°
  */
 export function formatBearingCustom(
   deg: number,
   min: number,
   sec?: number,
-  format: 'dms' | 'dm' = 'dms'
+  format: 'dm' | 'dm_dec' | 'dms' | 'dms_dec' | 'deg_dec' | string = 'dm',
+  decimals?: number,
+  dxfEscape: boolean = false
 ): string {
   const padDeg = (n: number) => Math.abs(Math.floor(n)).toString().padStart(3, '0');
-  const d = padDeg(deg);
-
-  if (format === 'dm') {
-    if (sec !== undefined && sec > 0) {
-      const minDecimal = (min + sec / 60).toFixed(1);
-      const parts = minDecimal.split('.');
-      const paddedMin = parts[0].padStart(2, '0') + '.' + parts[1];
-      return `${d}° ${paddedMin}'`;
-    }
-    const padMin = (n: number) => Math.abs(Math.floor(n)).toString().padStart(2, '0');
-    return `${d}° ${padMin(min)}'`;
-  }
-
-  // Standard DMS
   const padMin = (n: number) => Math.abs(Math.floor(n)).toString().padStart(2, '0');
   const padSec = (n: number) => Math.abs(Math.round(n)).toString().padStart(2, '0');
-  if (sec !== undefined && sec > 0) {
-    return `${d}° ${padMin(min)}' ${padSec(sec)}"`;
+  const degSymbol = dxfEscape ? '%%d' : '°';
+
+  const rawDeg = Math.abs(deg) || 0;
+  const rawMin = Math.abs(min) || 0;
+  const rawSec = Math.abs(sec || 0);
+
+  // Decimal Degrees
+  if (format === 'deg_dec') {
+    const totalDeg = rawDeg + rawMin / 60 + rawSec / 3600;
+    const dp = decimals !== undefined ? Math.max(1, Math.min(6, decimals)) : 3;
+    const fixed = totalDeg.toFixed(dp);
+    const parts = fixed.split('.');
+    return `${padDeg(Number(parts[0]))}.${parts[1]}${degSymbol}`;
   }
-  return `${d}° ${padMin(min)}'`;
+
+  // Standard DMS (No seconds decimal)
+  if (format === 'dms') {
+    const s = Math.round(rawSec);
+    const m = rawMin + Math.floor(s / 60);
+    const finalSec = s % 60;
+    const finalMin = m % 60;
+    const finalDeg = (rawDeg + Math.floor(m / 60)) % 360;
+    return `${padDeg(finalDeg)}${degSymbol}${padMin(finalMin)}'${padSec(finalSec)}"`;
+  }
+
+  // DMS with decimal seconds
+  if (format === 'dms_dec') {
+    const dp = decimals !== undefined ? Math.max(1, Math.min(4, decimals)) : 1;
+    const secStr = rawSec.toFixed(dp);
+    const [secWhole, secFrac] = secStr.split('.');
+    return `${padDeg(rawDeg)}${degSymbol}${padMin(rawMin)}'${secWhole.padStart(2, '0')}.${secFrac}"`;
+  }
+
+  // Degree, Minutes WITH decimal places on minutes (e.g. 056°01.3')
+  if (format === 'dm_dec') {
+    const dp = decimals !== undefined ? Math.max(1, Math.min(4, decimals)) : 1;
+    const totalMin = rawMin + rawSec / 60;
+    const minStr = totalMin.toFixed(dp);
+    const [minWhole, minFrac] = minStr.split('.');
+    return `${padDeg(rawDeg)}${degSymbol}${minWhole.padStart(2, '0')}.${minFrac}'`;
+  }
+
+  // Default: 'dm' (Degree, minutes WITHOUT decimals as in 056°01')
+  return `${padDeg(rawDeg)}${degSymbol}${padMin(rawMin)}'`;
 }
 
 /**
  * Format distance according to custom decimal places (e.g. 0, 1, 2, 3, 4)
+ * Default is 1 decimal place (e.g. "543.5" or "543.5'").
  */
-export function formatDistanceCustom(dist: number, decimals: number = 2): string {
-  if (isNaN(dist)) return '0.00';
-  return dist.toFixed(Math.max(0, Math.min(6, decimals)));
+export function formatDistanceCustom(dist: number, decimals: number = 1, showUnit: boolean = false): string {
+  if (isNaN(dist)) return (0).toFixed(Math.max(0, Math.min(6, decimals))) + (showUnit ? "'" : '');
+  const val = dist.toFixed(Math.max(0, Math.min(6, decimals)));
+  return showUnit ? `${val}'` : val;
 }
 
 /**
@@ -476,6 +517,7 @@ export function formatDistanceFt(dist: number): string {
 
 /**
  * Calculate Whole Circle Bearing (WCB) in Degrees, Minutes, Seconds from (E1, N1) to (E2, N2)
+ * Default bearingFormatted is Degree, minutes without decimals as in 056°01'.
  */
 export function calculateBearingAndDistance(
   e1: number,
@@ -486,7 +528,7 @@ export function calculateBearingAndDistance(
   const dE = e2 - e1;
   const dN = n2 - n1;
   const rawDist = Math.sqrt(dE * dE + dN * dN);
-  const distanceFt = Math.round(rawDist * 10) / 10; // 1 decimal place
+  const distanceFt = Math.round(rawDist * 10) / 10; // 1 decimal place by default
 
   let rad = Math.atan2(dE, dN);
   let deg = (rad * 180) / Math.PI;
@@ -499,7 +541,8 @@ export function calculateBearingAndDistance(
   const bearingMin = Math.floor(remainderMinutes);
   const bearingSec = Math.round((remainderMinutes - bearingMin) * 60);
 
-  const bearingFormatted = formatBearingDMS(bearingDeg, bearingMin, bearingSec);
+  // Default: Degree, minutes without decimals as in 056°01' (v3.3.4 standard)
+  const bearingFormatted = formatBearingCustom(bearingDeg, bearingMin, bearingSec, 'dm');
 
   return {
     bearingDeg,

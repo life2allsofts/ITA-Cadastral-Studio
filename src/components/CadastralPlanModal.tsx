@@ -355,8 +355,12 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     e.stopPropagation();
     setDraggingElement('northArrow');
     setElementDragStartPos({ x: e.clientX, y: e.clientY });
-    // Default north arrow pos: x: 16, y: 135
-    const curPos = config.northArrowPosition || { x: 16, y: 135 };
+    // Default north arrow pos: on the left outside grid graticles, between bottom & top northing lines
+    const defaultArrowPos = {
+      x: Math.max(6, Math.round((layout.gridLeft - 32 * scaleFactor) / 2)),
+      y: Math.round((layout.gridTop + layout.gridBottom) / 2 - 36 * scaleFactor),
+    };
+    const curPos = config.northArrowPosition || defaultArrowPos;
     setElementInitialPos(curPos);
   };
 
@@ -1861,7 +1865,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                   Cadastral Plan Generator
                 </h2>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-amber-500/25 text-amber-300 border border-amber-500/40 shadow-sm">
-                  v3.3.3
+                  v3.3.4
                 </span>
                 <span className="hidden sm:inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
                   EPSG:2136

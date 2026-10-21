@@ -66,9 +66,9 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
   const [includeGridLabels, setIncludeGridLabels] = useState(false);
   const [includeControlPoints, setIncludeControlPoints] = useState(false); // Unchecked by default!
 
-  // Table & North Arrow placement customization (v3.2.4)
+  // Table & North Arrow placement customization (v3.3.4)
   const [tablePlacement, setTablePlacement] = useState<CadTablePlacement>('top');
-  const [northArrowPlacement, setNorthArrowPlacement] = useState<CadNorthArrowPlacement>('top_right');
+  const [northArrowPlacement, setNorthArrowPlacement] = useState<CadNorthArrowPlacement>('left');
 
   const defaultBaseName = `Cadastral_Plan_${(config.locality || 'Site').replace(/[^a-zA-Z0-9_-]/g, '_')}_EPSG2136`;
   const [customFilename, setCustomFilename] = useState('');
@@ -525,12 +525,13 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
                             Vector North Arrow Placement
                           </span>
                         </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
                           {[
-                            { id: 'top_right', label: 'Top-Right (Std)' },
+                            { id: 'left', label: 'Left (Default)' },
                             { id: 'top_left', label: 'Top-Left' },
-                            { id: 'bottom_right', label: 'Bottom-Right' },
+                            { id: 'top_right', label: 'Top-Right' },
                             { id: 'bottom_left', label: 'Bottom-Left' },
+                            { id: 'bottom_right', label: 'Bottom-Right' },
                           ].map((opt) => (
                             <button
                               key={opt.id}
