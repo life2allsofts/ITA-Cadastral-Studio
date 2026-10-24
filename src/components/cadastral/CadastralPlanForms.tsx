@@ -748,6 +748,23 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
             />
           </div>
 
+          <div>
+            <label className="block text-slate-400 text-xs font-medium mb-1 flex items-center justify-between">
+              <span>Footnote (Right Above Footer)</span>
+              <span className="text-[10px] text-amber-400 font-mono">v3.3.5</span>
+            </label>
+            <input
+              type="text"
+              value={config.footnoteText || 'NB: COORDINATES ARE BASED ON NEW CORS'}
+              onChange={(e) => onUpdateConfig({ footnoteText: e.target.value })}
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-amber-300 font-serif font-bold uppercase focus:outline-none focus:border-amber-500"
+              placeholder="NB: COORDINATES ARE BASED ON NEW CORS"
+            />
+            <p className="text-[10px] text-slate-500 mt-1">
+              Statutory footnote displayed directly above the surveyor certification block and exported to CAD / DXF.
+            </p>
+          </div>
+
           <div className="bg-slate-900/60 p-4 rounded-xl border border-slate-800 space-y-3.5">
             <div className="flex items-center justify-between">
               <label className="block text-slate-200 text-xs font-bold flex items-center gap-1.5">

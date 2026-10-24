@@ -134,6 +134,20 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
         </div>
       </div>
 
+      {/* Statutory Footnote Bar (v3.3.5: Placed right above the footer) */}
+      <div className="w-full px-2 py-0.5 flex items-center justify-start select-text bg-white">
+        <span
+          style={{ fontSize: `${Math.max(7, Math.round(8.5 * sf))}px` }}
+          className="font-serif font-bold tracking-wider text-black uppercase"
+        >
+          <InlineText
+            value={config.footnoteText || 'NB: COORDINATES ARE BASED ON NEW CORS'}
+            onChange={(val) => onUpdateConfig({ footnoteText: val })}
+            isEditingGlobal={showEditHints}
+          />
+        </span>
+      </div>
+
       {/* Main Footer 3-Column Layout */}
       <div
         ref={containerRef}

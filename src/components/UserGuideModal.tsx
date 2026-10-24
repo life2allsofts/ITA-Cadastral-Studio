@@ -842,18 +842,19 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         id: 'movable-north-inline-text',
         category: 'cadastral',
         categoryLabel: 'Cadastral Plan',
-        title: '13. True North Arrow & Diagram of Survey Notice (v3.3.4)',
+        title: '13. True North Arrow & Statutory CORS Footnote (v3.3.5)',
         icon: <Move className="w-5 h-5 text-purple-400" />,
-        summary: 'Default North arrow placement on left outside grid graticles, and statutory NOT DRAWN TO SCALE diagram footer.',
+        summary: 'North arrow centered 118 ft from eastings grid line in middle of 236 ft neatline space, and NB: COORDINATES ARE BASED ON NEW CORS footnote.',
         content: (
           <div className="space-y-3 text-xs leading-relaxed text-slate-300">
             <p>
-              Standard cadastral orientation and statutory drafting notices:
+              Standard cadastral orientation and statutory drafting notices (v3.3.5):
             </p>
             <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li><strong className="text-purple-300">Default North Arrow Placement (v3.3.4):</strong> Automatically placed on the left side, centered vertically between the first northing grid line at the bottom and the last northing line at the top, outside the grid graticles. Synchronized across interactive canvas and AutoCAD DXF/DWG exports.</li>
-              <li><strong className="text-amber-300">Diagram of Survey Statutory Notice:</strong> The Diagram of Survey sheet always prominently features the statutory <code className="text-amber-300 font-bold bg-slate-900 px-1 py-0.5 rounded">NOT DRAWN TO SCALE</code> notice along the bottom neatline border.</li>
-              <li><strong className="text-cyan-300">Direct Inline Editing:</strong> Double-click on any text element on the sheet (plan title, applicant, locality, or beacon name) to edit directly.</li>
+              <li><strong className="text-purple-300">North Arrow Placement (v3.3.5):</strong> The distance between the layout neatline and the grid is 236 feet; the North Arrow is precisely centered in the middle of this distance at <span className="text-purple-300 font-bold">118 feet from the eastings grid line on the left</span>, centered vertically between bottom and top northing lines. This eliminates any overlap with the grid lines in both the plan only view and when printing. Fully synchronized with AutoCAD DXF/DWG exports.</li>
+              <li><strong className="text-amber-300">Statutory CORS Footnote (v3.3.5):</strong> Displays the official footnote <code className="text-amber-300 font-bold bg-slate-900 px-1 py-0.5 rounded">NB: COORDINATES ARE BASED ON NEW CORS</code> positioned directly above the surveyor certification footer on the sheet and in CAD exports.</li>
+              <li><strong className="text-cyan-300">Diagram of Survey Statutory Notice:</strong> The Diagram of Survey sheet always prominently features the statutory <code className="text-cyan-300 font-bold bg-slate-900 px-1 py-0.5 rounded">NOT DRAWN TO SCALE</code> notice along the bottom neatline border.</li>
+              <li><strong className="text-emerald-300">Direct Inline Editing:</strong> Double-click on any text element on the sheet (plan title, applicant, locality, footnote, or beacon name) to edit directly.</li>
             </ul>
           </div>
         ),

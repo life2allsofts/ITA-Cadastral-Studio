@@ -1147,6 +1147,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
       </svg>
 
       {/* Standard Cadastral True North Arrow & Reference Meridian Indicator (Movable) */}
+      {/* Standard Cadastral True North Arrow & Reference Meridian Indicator (Movable, v3.3.5: 118 ft from eastings grid line) */}
       <div
         style={
           config.northArrowPosition
@@ -1154,12 +1155,14 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                 position: 'absolute',
                 left: `${config.northArrowPosition.x}px`,
                 top: `${config.northArrowPosition.y}px`,
+                transform: 'translateX(-50%)',
               }
             : {
                 position: 'absolute',
-                // Default: on the left outside the grid graticles, between the first northings grid line at bottom and last at top (v3.3.4)
-                left: `${Math.max(6, Math.round((gridLeft - 32 * scaleFactor) / 2))}px`,
+                // In the middle of the 236 ft distance between layout neatline and grid = 118 ft from eastings grid line on the left (v3.3.5)
+                left: `${Math.round(toSvgX(gridInfo.gridEastingMin - 118))}px`,
                 top: `${Math.round((gridTop + gridBottom) / 2 - 36 * scaleFactor)}px`,
+                transform: 'translateX(-50%)',
               }
         }
         className="flex flex-col items-center z-30 select-none group"
@@ -1190,7 +1193,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
         <div
           style={{
             fontSize: `${(7.5 * scaleFactor).toFixed(1)}px`,
-            maxWidth: `${Math.round(95 * scaleFactor)}px`,
+            maxWidth: `${Math.round(76 * scaleFactor)}px`,
           }}
           className="italic font-serif leading-tight mt-0.5 text-center whitespace-pre-line text-neutral-800"
         >

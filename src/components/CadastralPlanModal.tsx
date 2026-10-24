@@ -355,9 +355,9 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     e.stopPropagation();
     setDraggingElement('northArrow');
     setElementDragStartPos({ x: e.clientX, y: e.clientY });
-    // Default north arrow pos: on the left outside grid graticles, between bottom & top northing lines
+    // Default north arrow pos: 118 ft from eastings grid line on the left, between bottom & top northing lines (v3.3.5)
     const defaultArrowPos = {
-      x: Math.max(6, Math.round((layout.gridLeft - 32 * scaleFactor) / 2)),
+      x: Math.round(layout.toSvgX(gridInfo.gridEastingMin - 118)),
       y: Math.round((layout.gridTop + layout.gridBottom) / 2 - 36 * scaleFactor),
     };
     const curPos = config.northArrowPosition || defaultArrowPos;
@@ -627,6 +627,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       gridTextHeight: saved?.gridTextHeight || 20,   // Grid text height: 20
       cornerTextHeight: saved?.cornerTextHeight || 10, // Plot corner labels text height: 10
       tableTextHeight: saved?.tableTextHeight || 10,  // Plan Data Table text height: 10 (default)
+      footnoteText: saved?.footnoteText || 'NB: COORDINATES ARE BASED ON NEW CORS', // Statutory CORS footnote (v3.3.5)
     };
   });
 

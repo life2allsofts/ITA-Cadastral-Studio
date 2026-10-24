@@ -122,6 +122,7 @@ export const DEFAULT_LAYOUT_WIDTH_FT = 1534;  // Width (vertical) of Site Plan l
 export const DEFAULT_GRID_TEXT_HEIGHT = 20;   // Default Grid text height: 20 (ft / CAD units)
 export const DEFAULT_CORNER_TEXT_HEIGHT = 10; // Default Plot corner labels text height: 10 (ft / CAD units)
 export const DEFAULT_TABLE_TEXT_HEIGHT = 10;  // Default Plan Data Table text height: 10 (ft / CAD units, v3.3.5)
+export const DEFAULT_FOOTNOTE_TEXT = 'NB: COORDINATES ARE BASED ON NEW CORS'; // Statutory CORS coordinate footnote (v3.3.5)
 
 export interface CadastralPlanConfig {
   title: string; // "PLAN OF LAND"
@@ -214,6 +215,7 @@ export interface CadastralPlanConfig {
   regionalSignLine?: string; // "..................................................."
   forDirectorTitle?: string; // "FOR: DIRECTOR OF SURVEYS"
   regionalSurveyorTitle?: string; // "Regional Surveyor,"
+  footnoteText?: string; // "NB: COORDINATES ARE BASED ON NEW CORS" (Footnote placed right above the footer, v3.3.5)
 
   // Regional Number (v3.2.9: e.g. "SGGA B1258/26" for beacon "SGGA B1258/26/1")
   regionalNumber?: string;

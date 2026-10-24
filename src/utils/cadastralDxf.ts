@@ -787,6 +787,17 @@ export function buildCadastralPlanDxfBuilder(
   if (opts.includeFooter) {
     builder.addRect('CERTIFICATE_FOOTER', footerLeft, footerBottom, footerRight, footerTop);
 
+    // Statutory Footnote right above the footer: "NB: COORDINATES ARE BASED ON NEW CORS" (v3.3.5)
+    builder.addText(
+      'CERTIFICATE_FOOTER',
+      footerLeft + 12 * feetPerPx,
+      footerTop + 8 * scaleFactor * feetPerPx,
+      config.footnoteText || 'NB: COORDINATES ARE BASED ON NEW CORS',
+      6.0 * scaleFactor * feetPerPx,
+      'left',
+      'bottom'
+    );
+
     // Default Statutory division: Surveyor 56%, APPROVED SEAL 18%, APPROVED BY 26%
     const footerCols = config.footerColumnWidths || [56, 18, 26];
     const fCol1Right = footerLeft + (footerWidth * footerCols[0]) / 100;
@@ -1204,16 +1215,16 @@ export function buildCadastralPlanDxfBuilder(
   // -------------------------------------------------------------
   if (opts.includeNorthArrow) {
     const naPlacement = opts.northArrowPlacement || 'left';
-    // Default 'left': on the left between the first northings grid line at the bottom and last at the top, outside the grid graticles (v3.3.4)
-    let naX = eMin - 75 * scaleFactor * feetPerPx;
+    // Default 'left': In the middle of the 236 ft distance between layout neatline and grid = 118 ft from eastings grid line on the left (v3.3.5)
+    let naX = eMin - 118;
     let naY = (nMin + nMax) / 2;
 
     if (config.northArrowPosition && (config.northArrowPosition.x !== 0 || config.northArrowPosition.y !== 0)) {
       // 1:1 mapping from canvas pixel coordinates to DXF/DWG ground survey coordinates
-      naX = fromSvgX(config.northArrowPosition.x + 14 * scaleFactor);
+      naX = fromSvgX(config.northArrowPosition.x);
       naY = fromSvgY(config.northArrowPosition.y + 25 * scaleFactor);
     } else if (naPlacement === 'top_left') {
-      naX = eMin - 75 * scaleFactor * feetPerPx;
+      naX = eMin - 118;
       naY = nMax - 60 * scaleFactor * feetPerPx;
     } else if (naPlacement === 'top_right') {
       naX = eMax + 60 * scaleFactor * feetPerPx;
@@ -1222,7 +1233,7 @@ export function buildCadastralPlanDxfBuilder(
       naX = eMax + 60 * scaleFactor * feetPerPx;
       naY = nMin + 70 * scaleFactor * feetPerPx;
     } else if (naPlacement === 'bottom_left') {
-      naX = eMin - 75 * scaleFactor * feetPerPx;
+      naX = eMin - 118;
       naY = nMin + 70 * scaleFactor * feetPerPx;
     }
 
@@ -1245,6 +1256,22 @@ export function buildCadastralPlanDxfBuilder(
       'center',
       'bottom'
     );
+
+    // Reference Meridian text under North Arrow
+    if (config.referenceMeridian) {
+      const merLines = config.referenceMeridian.split('\n');
+      merLines.forEach((mLine, mIdx) => {
+        builder.addText(
+          'NORTH_ARROW',
+          naX,
+          naY - naSize / 2 - (10 + mIdx * 10) * scaleFactor * feetPerPx,
+          mLine.replace('°', '%%d'),
+          4.5 * scaleFactor * feetPerPx,
+          'center',
+          'middle'
+        );
+      });
+    }
   }
 
   // -------------------------------------------------------------
