@@ -136,10 +136,10 @@ export default function App() {
       } else {
         setCadastralInitialClosurePoint(null);
       }
-      if ('diagramViewMode' in boxOrPaperSize) {
+      if ('diagramViewMode' in boxOrPaperSize && boxOrPaperSize.diagramViewMode) {
         setCadastralInitialDiagramViewMode(boxOrPaperSize.diagramViewMode);
       } else {
-        setCadastralInitialDiagramViewMode(null);
+        setCadastralInitialDiagramViewMode('site-plan');
       }
       if ('eastingMin' in boxOrPaperSize) {
         setDrawnCadastralBox({
@@ -160,7 +160,7 @@ export default function App() {
       setCadastralInitialBeacons(null);
       setCadastralInitialControlPoint(null);
       setCadastralInitialClosurePoint(null);
-      setCadastralInitialDiagramViewMode(null);
+      setCadastralInitialDiagramViewMode('site-plan');
       setDrawnCadastralBox(null);
       setCadastralInitialPaperSize(boxOrPaperSize as any);
       if (scaleRatio) setCadastralInitialScaleRatio(scaleRatio);
@@ -169,7 +169,7 @@ export default function App() {
       setCadastralInitialBeacons(null);
       setCadastralInitialControlPoint(null);
       setCadastralInitialClosurePoint(null);
-      setCadastralInitialDiagramViewMode(null);
+      setCadastralInitialDiagramViewMode('site-plan');
       setDrawnCadastralBox(null);
       setCadastralInitialGridInterval(1000);
     }
@@ -212,7 +212,7 @@ export default function App() {
       beacons,
       controlPoint,
       closurePoint,
-      diagramViewMode: controlPoint ? 'diagram' : 'site-plan',
+      diagramViewMode: 'site-plan',
       paperSize: paperSize || cadastralInitialPaperSize || 'A4',
       scaleRatio: scaleRatio || cadastralInitialScaleRatio || 2500,
       gridInterval: 1000,
@@ -264,12 +264,17 @@ export default function App() {
   const [isLeftMenuOpen, setIsLeftMenuOpen] = useState(false);
   const [isRightMenuOpen, setIsRightMenuOpen] = useState(false);
 
-  // Modal toggles (v3.3.0: Site Plan Generator & User Guide greet user by default)
+  // Modal toggles (v3.3.5: Tutorial Screen greets user when opened for the first time)
   const [isSitePlanEntryOpen, setIsSitePlanEntryOpen] = useState<boolean>(() => {
     try {
+      const hideGuide = localStorage.getItem('mapforge_hide_guide_on_startup') === 'true';
+      // When app is opened for the first time, tutorial greets user first without site plan modal obscuring it
+      if (!hideGuide) {
+        return false;
+      }
       return localStorage.getItem('mapforge_hide_siteplan_on_startup') !== 'true';
     } catch {
-      return true;
+      return false;
     }
   });
   const [isUserGuideOpen, setIsUserGuideOpen] = useState<boolean>(() => {
@@ -912,13 +917,23 @@ export default function App() {
       {/* Interactive User Guide Modal / Floating Walkthrough Screen */}
       <UserGuideModal
         isOpen={isUserGuideOpen}
-        onClose={() => setIsUserGuideOpen(false)}
+        onClose={() => {
+          setIsUserGuideOpen(false);
+          if (appMode === 'siteplan' && localStorage.getItem('mapforge_hide_siteplan_on_startup') !== 'true') {
+            setIsSitePlanEntryOpen(true);
+          }
+        }}
         onTrySampleCode={() => {
           setActiveTab('code');
           setIsSidePanelOpen(true);
         }}
         onOpenCadastralPlan={(paperSize, scaleRatio, tab) => {
-          handleOpenCadastralPlan(paperSize, scaleRatio, tab);
+          handleOpenCadastralPlan({
+            paperSize,
+            scaleRatio,
+            tab,
+            diagramViewMode: 'site-plan',
+          });
         }}
         onOpenCSVImport={handleOpenCSVImport}
         onOpenSitePlanEntry={handleOpenSitePlanEntry}
@@ -947,7 +962,9 @@ export default function App() {
         onGeneratePlan={handleGeneratePlanFromEntry}
         onOpenGisAreaTool={handleOpenGisAreaPolygonTool}
         onContinueCurrentPlan={() => {
-          handleOpenCadastralPlan();
+          handleOpenCadastralPlan({
+            diagramViewMode: 'site-plan',
+          });
           setIsSitePlanEntryOpen(false);
         }}
         currentBeaconCount={cadastralInitialBeacons?.length || (drawnCadastralBox ? 4 : 0)}

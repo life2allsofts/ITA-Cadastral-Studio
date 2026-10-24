@@ -94,8 +94,28 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
   onOpenSitePlanEntry,
   initialTopicId,
 }) => {
-  // Display mode: 'popup' (floating walkthrough window - workspace visible), 'modal' (full dialog), 'minimized' (corner pill)
-  const [displayMode, setDisplayMode] = useState<GuideDisplayMode>('popup');
+  // Display mode: 'modal' (full tutorial dialog - greets user on first launch), 'popup' (floating walkthrough window), 'minimized' (corner pill)
+  const [displayMode, setDisplayModeState] = useState<GuideDisplayMode>(() => {
+    try {
+      const saved = localStorage.getItem('mapforge_guide_display_mode');
+      if (saved === 'popup' || saved === 'modal' || saved === 'minimized') {
+        return saved;
+      }
+      return 'modal';
+    } catch {
+      return 'modal';
+    }
+  });
+
+  const setDisplayMode = (mode: GuideDisplayMode) => {
+    setDisplayModeState(mode);
+    try {
+      localStorage.setItem('mapforge_guide_display_mode', mode);
+    } catch {
+      // ignore
+    }
+  };
+
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<GuideCategory>('workflow');
@@ -155,7 +175,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       {
         id: 'welcome-overview',
         category: 'workflow',
-        categoryLabel: 'Welcome Overview (v3.3.0)',
+        categoryLabel: 'Welcome Overview (v3.3.5)',
         title: 'Welcome to MapForge: Understanding the 2 Uses of the App',
         icon: <Sparkles className="w-5 h-5 text-amber-400" />,
         summary: 'Primary: Statutory Lands Commission Site Plan Generator. Secondary: Web GIS & Cadastral Surveying CAD Studio.',
@@ -196,7 +216,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
                   onClick={() => {
                     if (onOpenSitePlanEntry) onOpenSitePlanEntry();
                     else if (onOpenCadastralPlan) onOpenCadastralPlan();
-                    onClose();
+                    setDisplayMode('popup');
                   }}
                   className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
                 >
@@ -226,7 +246,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
                   type="button"
                   onClick={() => {
                     if (onSwitchToGis) onSwitchToGis();
-                    onClose();
+                    setDisplayMode('popup');
                   }}
                   className="py-2 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
@@ -237,7 +257,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
                   type="button"
                   onClick={() => {
                     if (onSwitchToCad) onSwitchToCad();
-                    onClose();
+                    setDisplayMode('popup');
                   }}
                   className="py-2 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                 >
@@ -257,7 +277,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
             } else if (onOpenCadastralPlan) {
               onOpenCadastralPlan();
             }
-            onClose();
+            setDisplayMode('popup');
           },
         },
       },
@@ -333,6 +353,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               icon: <FileSpreadsheet className="w-3.5 h-3.5" />,
               onClick: () => {
                 onOpenCSVImport();
+                setDisplayMode('popup');
               },
             }
           : undefined,
@@ -403,6 +424,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               icon: <Sliders className="w-3.5 h-3.5" />,
               onClick: () => {
                 onOpenCSVImport();
+                setDisplayMode('popup');
               },
             }
           : undefined,
@@ -470,6 +492,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               icon: <ArrowUpRight className="w-3.5 h-3.5" />,
               onClick: () => {
                 onOpenCadastralPlan('A4', 2500, 'preview');
+                setDisplayMode('popup');
               },
             }
           : undefined,
@@ -524,6 +547,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               icon: <Award className="w-3.5 h-3.5" />,
               onClick: () => {
                 onOpenCadastralPlan(undefined, undefined, 'details');
+                setDisplayMode('popup');
               },
             }
           : undefined,
@@ -580,6 +604,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               icon: <Table className="w-3.5 h-3.5" />,
               onClick: () => {
                 onOpenCadastralPlan(undefined, undefined, 'table');
+                setDisplayMode('popup');
               },
             }
           : undefined,
@@ -627,6 +652,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               icon: <Grid className="w-3.5 h-3.5" />,
               onClick: () => {
                 onOpenCadastralPlan(undefined, undefined, 'grid');
+                setDisplayMode('popup');
               },
             }
           : undefined,
@@ -686,6 +712,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               icon: <Printer className="w-3.5 h-3.5" />,
               onClick: () => {
                 onOpenCadastralPlan(undefined, undefined, 'preview');
+                setDisplayMode('popup');
               },
             }
           : undefined,
@@ -732,6 +759,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               icon: <Compass className="w-3.5 h-3.5" />,
               onClick: () => {
                 onSwitchToCad();
+                setDisplayMode('popup');
               },
             }
           : undefined,
@@ -766,6 +794,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               icon: <FileText className="w-3.5 h-3.5" />,
               onClick: () => {
                 onOpenCadastralPlan();
+                setDisplayMode('popup');
               },
             }
           : undefined,
@@ -966,6 +995,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               icon: <Waypoints className="w-3.5 h-3.5" />,
               onClick: () => {
                 onOpenCadastralPlan(undefined, undefined, 'roads');
+                setDisplayMode('popup');
               },
             }
           : undefined,
@@ -995,6 +1025,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               icon: <Crosshair className="w-3.5 h-3.5" />,
               onClick: () => {
                 onSwitchToCad();
+                setDisplayMode('popup');
               },
             }
           : undefined,
@@ -1074,6 +1105,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               icon: <Crosshair className="w-3.5 h-3.5" />,
               onClick: () => {
                 onOpenCoordTool();
+                setDisplayMode('popup');
               },
             }
           : undefined,
@@ -1135,6 +1167,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
           icon: <Sparkles className="w-3.5 h-3.5" />,
           onClick: () => {
             onTrySampleCode();
+            setDisplayMode('popup');
           },
         },
       },
@@ -1206,6 +1239,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
           icon: <FileSpreadsheet className="w-3.5 h-3.5" />,
           onClick: () => {
             onOpenCadastralPlan();
+            setDisplayMode('popup');
           },
         },
       },
@@ -1258,7 +1292,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
   // -------------------------------------------------------------
   if (displayMode === 'minimized') {
     return (
-      <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[100000] bg-slate-900/98 border border-amber-500/80 px-3.5 py-2 rounded-full shadow-2xl flex items-center gap-2.5 animate-in fade-in zoom-in-95 duration-200">
+      <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[1100000] bg-slate-900/98 border border-amber-500/80 px-3.5 py-2 rounded-full shadow-2xl flex items-center gap-2.5 animate-in fade-in zoom-in-95 duration-200">
         <div
           className="flex items-center gap-2 cursor-pointer select-none"
           onClick={() => setDisplayMode('popup')}
@@ -1314,12 +1348,12 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
     }[desktopDockPosition];
 
     return (
-      <div className="fixed inset-0 z-[100000] pointer-events-none flex flex-col justify-end sm:justify-start">
+      <div className="fixed inset-0 z-[1100000] pointer-events-none flex flex-col justify-end sm:justify-start">
         {/* Floating Pop-up Window */}
         <div
           ref={popupDrag.elementRef}
           style={popupDrag.draggableStyle}
-          className={`pointer-events-auto bg-slate-900/98 backdrop-blur-md border-2 border-amber-500/80 rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all duration-200 
+          className={`pointer-events-auto bg-slate-900 border-2 border-amber-500/80 rounded-t-2xl sm:rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all duration-200 
             w-full sm:w-[480px] max-w-full sm:max-w-[calc(100vw-32px)] 
             ${isMobileCollapsed ? 'h-16' : 'max-h-[52vh] sm:max-h-[82vh] h-auto'}
             ${popupDrag.position ? '' : `fixed bottom-0 left-0 right-0 sm:left-auto sm:right-auto ${dockClasses}`}
@@ -1601,16 +1635,12 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
   // -------------------------------------------------------------
   return (
     <div
-      className={`fixed inset-0 z-[100000] flex items-center justify-center p-2 sm:p-4 transition-colors duration-200 ${
-        modalDrag.position
-          ? 'pointer-events-none bg-transparent'
-          : 'bg-black/75 backdrop-blur-sm pointer-events-auto'
-      } animate-in fade-in duration-200`}
+      className="fixed inset-0 z-[1100000] flex items-center justify-center p-2 sm:p-4 pointer-events-none bg-transparent transition-colors duration-200 animate-in fade-in duration-200"
     >
       <div
         ref={modalDrag.elementRef}
         style={modalDrag.draggableStyle}
-        className={`pointer-events-auto bg-slate-900 border border-amber-500/60 rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all duration-200 w-full max-w-5xl h-[92vh] max-h-[820px] ${
+        className={`pointer-events-auto bg-slate-900 border-2 border-amber-500/70 rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all duration-200 w-full max-w-5xl h-[92vh] max-h-[820px] ${
           modalDrag.isDragging ? 'ring-2 ring-amber-400 shadow-amber-500/30' : ''
         }`}
       >

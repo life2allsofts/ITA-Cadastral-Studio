@@ -586,7 +586,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       controlPoint: initialControl || saved?.controlPoint || null,
       closurePoint: initialClosure || saved?.closurePoint || null,
       showDiagramOfSurvey: (initialControl !== null) || saved?.showDiagramOfSurvey || false,
-      diagramViewMode: initialDiagramViewMode || saved?.diagramViewMode || (initialControl ? 'side-by-side' : 'site-plan'),
+      diagramViewMode: initialDiagramViewMode || saved?.diagramViewMode || 'site-plan',
       includeControlInPlanData: saved?.includeControlInPlanData ?? true,
       diagramShowRayArrows: saved?.diagramShowRayArrows ?? true,
       diagramShowDoubleArrows: saved?.diagramShowDoubleArrows ?? true,
@@ -649,7 +649,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
           ...prev,
           controlPoint: initialControlPoint,
           showDiagramOfSurvey: !!initialControlPoint,
-          diagramViewMode: initialDiagramViewMode || (initialControlPoint ? 'side-by-side' : prev.diagramViewMode),
+          diagramViewMode: initialDiagramViewMode || 'site-plan',
         }));
       }
       if (initialClosurePoint !== undefined) {
