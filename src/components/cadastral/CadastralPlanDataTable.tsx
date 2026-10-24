@@ -76,7 +76,20 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
   const standard900FtWidth = layoutMetrics
     ? Math.round(900 * layoutMetrics.pxPerFoot)
     : (isCompactWidth ? 280 : 330) * sf;
-  const currentTableWidth = config.tableCustomWidth !== undefined ? config.tableCustomWidth : standard900FtWidth;
+
+  // Table Text Height (Default: 10 in statutory CAD survey units, v3.3.5)
+  const tableTextHeight = config.tableTextHeight !== undefined && config.tableTextHeight > 0
+    ? config.tableTextHeight
+    : 10;
+  const textHeightRatio = tableTextHeight / 10;
+  // Exceeds standard size when user increases text height beyond default 10
+  const isTextHeightExceeded = tableTextHeight > 10;
+
+  // When text height exceeds default 10 (exceeds current column/row size), automatically adjust table and column widths
+  const autoExpandedWidth = Math.round(standard900FtWidth * (1 + (textHeightRatio - 1) * 0.72));
+  const currentTableWidth = config.tableCustomWidth !== undefined
+    ? (isTextHeightExceeded ? Math.max(config.tableCustomWidth, autoExpandedWidth) : config.tableCustomWidth)
+    : (isTextHeightExceeded ? autoExpandedWidth : standard900FtWidth);
 
   // Auto-placement: Centered horizontally between two grid lines, placed at top or below parcel depending on clearance
   const defaultPlacement = useMemo(() => {
@@ -88,7 +101,7 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
     }
 
     const { toSvgX, toSvgY, fromSvgX, gridLeft, gridRight, gridTop, gridBottom, gridInnerWidth, pxPerFoot } = layoutMetrics;
-    const targetW = config.tableCustomWidth !== undefined ? config.tableCustomWidth : Math.round(900 * pxPerFoot);
+    const targetW = currentTableWidth;
 
     const interval = config.gridInterval || 1000;
     const eastings = config.beacons && config.beacons.length > 0
@@ -111,7 +124,7 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
     // Centered horizontally between the two grid lines: exactly 50 ft inside each grid line
     const targetLeft = Math.round(cellLeftSvgX + (cellWidthSvg - targetW) / 2);
 
-    const estimatedH = Math.round((34 + totalRows * 13.5) * sf * (config.tableCustomScale || 1.0));
+    const estimatedH = Math.round((34 + totalRows * 13.5) * sf * (config.tableCustomScale || 1.0) * (isTextHeightExceeded ? textHeightRatio : 1.0));
     const clearance = Math.max(18, 22 * sf);
 
     if (config.beacons && config.beacons.length >= 2) {
@@ -140,7 +153,7 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
       x: targetLeft,
       y: Math.round(gridTop + 8 * sf),
     };
-  }, [layoutMetrics, config.beacons, config.gridInterval, config.tableCustomWidth, config.tableCustomScale, sf, totalRows]);
+  }, [layoutMetrics, config.beacons, config.gridInterval, currentTableWidth, config.tableCustomScale, sf, totalRows, isTextHeightExceeded, textHeightRatio]);
 
   const defaultTableLeft = defaultPlacement.x;
   const defaultTableTop = defaultPlacement.y;
@@ -153,7 +166,8 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
     top: `${curPos.y}px`,
     transform: 'none',
     width: `${Math.round(currentTableWidth)}px`,
-    maxWidth: `${Math.round(currentTableWidth)}px`,
+    maxWidth: isTextHeightExceeded ? 'none' : `${Math.round(currentTableWidth)}px`,
+    minWidth: `${Math.round(currentTableWidth)}px`,
     boxSizing: 'border-box',
   };
 
@@ -189,24 +203,37 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
   const fontSizeStyle = useMemo(() => {
     // Crisp compact font sizing and narrow padding so all 6 statutory columns fit neatly in 900 ft
     const baseFontSize = totalColumns >= 8 || totalRows >= 8 ? 5.8 : 6.4;
+    // When text height is increased, scale font size proportionally
+    const effectiveBaseFontSize = baseFontSize * (isTextHeightExceeded ? textHeightRatio : 1.0);
     const basePaddingY = 1.0;
     const basePaddingX = 1.5;
 
-    const scaledFontSize = Math.max(3.6, Math.min(7.5, Number((baseFontSize * sf * dynamicScaleFactor).toFixed(2))));
-    const scaledPaddingY = Math.max(0.2, Math.min(1.6, Number((basePaddingY * sf * dynamicScaleFactor).toFixed(2))));
-    const scaledPaddingX = Math.max(0.4, Math.min(2.0, Number((basePaddingX * sf * dynamicScaleFactor).toFixed(2))));
-    const scaledLineHeight = Math.max(1.05, Math.min(1.25, 1.15 * dynamicScaleFactor));
-    const headerTitleSize = Math.max(4.6, Math.min(9.0, Number((7.8 * sf * dynamicScaleFactor).toFixed(2))));
+    const scaledFontSize = Math.max(3.6, Math.min(18.0, Number((effectiveBaseFontSize * sf * dynamicScaleFactor).toFixed(2))));
+    
+    // Automatically adjust row padding and line height when text height exceeds current column/row size
+    const scaledPaddingY = isTextHeightExceeded
+      ? Math.max(0.4, Math.min(4.5, Number((basePaddingY * sf * dynamicScaleFactor * (1 + (textHeightRatio - 1) * 0.75)).toFixed(2))))
+      : Math.max(0.2, Math.min(1.6, Number((basePaddingY * sf * dynamicScaleFactor).toFixed(2))));
+      
+    const scaledPaddingX = isTextHeightExceeded
+      ? Math.max(0.6, Math.min(5.0, Number((basePaddingX * sf * dynamicScaleFactor * (1 + (textHeightRatio - 1) * 0.55)).toFixed(2))))
+      : Math.max(0.4, Math.min(2.0, Number((basePaddingX * sf * dynamicScaleFactor).toFixed(2))));
+      
+    const scaledLineHeight = isTextHeightExceeded
+      ? Math.max(1.15, Math.min(1.4, 1.25 * dynamicScaleFactor))
+      : Math.max(1.05, Math.min(1.25, 1.15 * dynamicScaleFactor));
+      
+    const headerTitleSize = Math.max(4.6, Math.min(16.0, Number((7.8 * sf * dynamicScaleFactor * (isTextHeightExceeded ? Math.max(1, textHeightRatio * 0.85) : 1)).toFixed(2))));
 
     return {
       fontSize: `${scaledFontSize}px`,
       lineHeight: `${scaledLineHeight.toFixed(2)}`,
       padding: `${scaledPaddingY}px ${scaledPaddingX}px`,
-      letterSpacing: '-0.025em',
+      letterSpacing: isTextHeightExceeded ? 'normal' : '-0.025em',
       headerTitleSize: `${headerTitleSize}px`,
       controlsScale: Math.max(0.65, Math.min(1.0, dynamicScaleFactor)),
     };
-  }, [totalColumns, totalRows, sf, dynamicScaleFactor]);
+  }, [totalColumns, totalRows, sf, dynamicScaleFactor, isTextHeightExceeded, textHeightRatio]);
 
   // Corner resize mouse down & touch start handler
   const handleCornerResizeMouseDown = (corner: CornerHandle, e: React.MouseEvent | React.TouchEvent) => {
@@ -450,16 +477,80 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
               title="Configure Distance Decimal Places and Bearing Format"
             >
               <SlidersHorizontal className="w-2.5 h-2.5" />
-              <span>{bearingFormat.toUpperCase()} • {distanceDecimals}dp</span>
+              <span>{bearingFormat.toUpperCase()} • {distanceDecimals}dp • H:{tableTextHeight}</span>
             </button>
 
             {showFormatMenu && (
               <div
-                className="absolute left-0 top-full mt-1 bg-slate-900 border border-slate-700 text-slate-200 rounded-lg shadow-2xl p-2 z-50 w-52 space-y-2 font-sans text-[9px]"
+                className="absolute left-0 top-full mt-1 bg-slate-900 border border-slate-700 text-slate-200 rounded-lg shadow-2xl p-2 z-50 w-56 space-y-2 font-sans text-[9px]"
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="text-[8px] font-bold uppercase text-cyan-400 border-b border-slate-800 pb-1">
-                  Table Formatting Options (v3.3.4)
+                <div className="text-[8px] font-bold uppercase text-cyan-400 border-b border-slate-800 pb-1 flex items-center justify-between">
+                  <span>Table Formatting Options (v3.3.5)</span>
+                  <span className="text-[7.5px] font-mono text-emerald-400">H: {tableTextHeight}</span>
+                </div>
+
+                {/* Table Text Height (Default: 10, v3.3.5) */}
+                <div className="bg-slate-950/80 p-1.5 rounded-lg border border-slate-800">
+                  <div className="text-[8px] font-bold text-slate-300 mb-1 flex items-center justify-between">
+                    <span>Table Text Height:</span>
+                    <span className="text-emerald-400 font-mono font-bold">
+                      {tableTextHeight} {tableTextHeight === 10 ? '(Default)' : ''}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => onUpdateConfig?.({ tableTextHeight: Math.max(6, tableTextHeight - 1) })}
+                      className="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold flex items-center justify-center cursor-pointer transition-colors"
+                      title="Decrease text height"
+                    >
+                      -
+                    </button>
+                    <input
+                      type="number"
+                      min={6}
+                      max={26}
+                      value={tableTextHeight}
+                      onChange={(e) => {
+                        const val = parseInt(e.target.value, 10);
+                        if (!isNaN(val) && val >= 6 && val <= 26) {
+                          onUpdateConfig?.({ tableTextHeight: val });
+                        }
+                      }}
+                      className="w-10 text-center bg-slate-900 border border-slate-700 rounded py-0.5 text-[8.5px] font-mono font-bold text-emerald-300 focus:outline-none focus:border-emerald-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => onUpdateConfig?.({ tableTextHeight: Math.min(26, tableTextHeight + 1) })}
+                      className="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold flex items-center justify-center cursor-pointer transition-colors"
+                      title="Increase text height"
+                    >
+                      +
+                    </button>
+                    <div className="flex-1 grid grid-cols-4 gap-0.5 ml-1">
+                      {[8, 10, 12, 14].map((preset) => (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => onUpdateConfig?.({ tableTextHeight: preset })}
+                          className={`py-0.5 text-center text-[7.5px] font-bold rounded transition-colors cursor-pointer ${
+                            tableTextHeight === preset
+                              ? 'bg-emerald-500 text-slate-950 shadow'
+                              : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
+                          }`}
+                        >
+                          {preset}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="text-[7px] text-slate-400 mt-1 flex items-center justify-between">
+                    <span>Auto text wrap &amp; col expand:</span>
+                    <span className={isTextHeightExceeded ? 'text-amber-400 font-bold' : 'text-slate-500 font-semibold'}>
+                      {isTextHeightExceeded ? 'Active (Exceeds size)' : 'Standard (Fits)'}
+                    </span>
+                  </div>
                 </div>
 
                 {/* Distance Decimals & Unit */}
@@ -775,52 +866,62 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
         PLAN DATA
       </div>
 
-      {/* Grid Table with Fixed Proportional Columns (20%, 16%, 16%, 18%, 12%, 18%) fitting 900 ft width */}
+      {/* Grid Table with Fixed Proportional Columns (or Auto-Adjusted Columns with Text Wrap when text height exceeds standard size) */}
       <table
         style={{
           fontSize: fontSizeStyle.fontSize,
           lineHeight: fontSizeStyle.lineHeight,
-          tableLayout: 'fixed',
+          tableLayout: isTextHeightExceeded ? 'auto' : 'fixed',
           width: '100%',
         }}
-        className="w-full font-mono border-collapse border border-black table-fixed whitespace-nowrap"
+        className={`w-full font-mono border-collapse border border-black ${
+          isTextHeightExceeded ? 'table-auto whitespace-normal break-words' : 'table-fixed whitespace-nowrap'
+        }`}
       >
         <colgroup>
-          <col style={{ width: customColsCount > 0 ? '18%' : '20%' }} />
-          <col style={{ width: customColsCount > 0 ? '15%' : '16%' }} />
-          <col style={{ width: customColsCount > 0 ? '15%' : '16%' }} />
-          <col style={{ width: customColsCount > 0 ? '17%' : '18%' }} />
-          <col style={{ width: customColsCount > 0 ? '11%' : '12%' }} />
-          <col style={{ width: customColsCount > 0 ? '16%' : '18%' }} />
+          <col style={{ width: customColsCount > 0 ? '18%' : '20%', minWidth: isTextHeightExceeded ? `${Math.round(48 * sf * textHeightRatio)}px` : undefined }} />
+          <col style={{ width: customColsCount > 0 ? '15%' : '16%', minWidth: isTextHeightExceeded ? `${Math.round(44 * sf * textHeightRatio)}px` : undefined }} />
+          <col style={{ width: customColsCount > 0 ? '15%' : '16%', minWidth: isTextHeightExceeded ? `${Math.round(44 * sf * textHeightRatio)}px` : undefined }} />
+          <col style={{ width: customColsCount > 0 ? '17%' : '18%', minWidth: isTextHeightExceeded ? `${Math.round(48 * sf * textHeightRatio)}px` : undefined }} />
+          <col style={{ width: customColsCount > 0 ? '11%' : '12%', minWidth: isTextHeightExceeded ? `${Math.round(38 * sf * textHeightRatio)}px` : undefined }} />
+          <col style={{ width: customColsCount > 0 ? '16%' : '18%', minWidth: isTextHeightExceeded ? `${Math.round(48 * sf * textHeightRatio)}px` : undefined }} />
           {config.customColumns?.map((col) => (
-            <col key={col.id} style={{ width: `${Math.round(8 / customColsCount)}%` }} />
+            <col key={col.id} style={{ width: `${Math.round(8 / customColsCount)}%`, minWidth: isTextHeightExceeded ? `${Math.round(32 * sf * textHeightRatio)}px` : undefined }} />
           ))}
         </colgroup>
         <thead>
           <tr className="border-b border-black bg-neutral-100/90 text-neutral-900">
             <th
-              className="border-r border-black font-bold text-center overflow-hidden"
+              className={`border-r border-black font-bold text-center ${
+                isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden whitespace-nowrap'
+              }`}
               style={{ padding: fontSizeStyle.padding }}
             >
               <div className="leading-tight">BEACON</div>
               <div className="leading-tight text-[0.9em]">FROM</div>
             </th>
             <th
-              className="border-r border-black font-bold text-center overflow-hidden"
+              className={`border-r border-black font-bold text-center ${
+                isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden whitespace-nowrap'
+              }`}
               style={{ padding: fontSizeStyle.padding }}
             >
               <div className="leading-tight">NORTHINGS (X)</div>
               <div className="text-[0.85em] font-normal leading-tight">(FEET)</div>
             </th>
             <th
-              className="border-r border-black font-bold text-center overflow-hidden"
+              className={`border-r border-black font-bold text-center ${
+                isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden whitespace-nowrap'
+              }`}
               style={{ padding: fontSizeStyle.padding }}
             >
               <div className="leading-tight">EASTINGS (Y)</div>
               <div className="text-[0.85em] font-normal leading-tight">(FEET)</div>
             </th>
             <th
-              className="border-r border-black font-bold text-center overflow-hidden"
+              className={`border-r border-black font-bold text-center ${
+                isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden whitespace-nowrap'
+              }`}
               style={{ padding: fontSizeStyle.padding }}
             >
               <div className="leading-tight">BEARING</div>
@@ -829,14 +930,18 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
               </div>
             </th>
             <th
-              className="border-r border-black font-bold text-center overflow-hidden"
+              className={`border-r border-black font-bold text-center ${
+                isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden whitespace-nowrap'
+              }`}
               style={{ padding: fontSizeStyle.padding }}
             >
               <div className="leading-tight">DISTANCE</div>
               <div className="text-[0.85em] font-normal leading-tight">(FEET)</div>
             </th>
             <th
-              className={`font-bold text-center overflow-hidden ${customColsCount > 0 ? 'border-r border-black' : ''}`}
+              className={`font-bold text-center ${
+                isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden whitespace-nowrap'
+              } ${customColsCount > 0 ? 'border-r border-black' : ''}`}
               style={{ padding: fontSizeStyle.padding }}
             >
               <div className="leading-tight">BEACON</div>
@@ -845,7 +950,9 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
             {config.customColumns?.map((col, cIdx) => (
               <th
                 key={col.id}
-                className={`font-bold overflow-hidden ${cIdx < customColsCount - 1 ? 'border-r border-black' : ''}`}
+                className={`font-bold ${
+                  isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden whitespace-nowrap'
+                } ${cIdx < customColsCount - 1 ? 'border-r border-black' : ''}`}
                 style={{
                   padding: fontSizeStyle.padding,
                   textAlign: col.align === 'center' ? 'center' : col.align === 'right' ? 'right' : 'left',
@@ -866,14 +973,24 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
           {/* 1. Official Tie Lines from Control Survey Pillars (included only when control data enabled) */}
           {config.includeControlInPlanData !== false && config.tieLines?.map((tl, idx) => (
             <tr key={tl.id || idx} className="border-b border-black italic text-neutral-800 bg-amber-50/50">
-              <td className="border-r border-black font-bold overflow-hidden text-ellipsis" style={{ padding: fontSizeStyle.padding }}>
+              <td
+                className={`border-r border-black font-bold ${
+                  isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden text-ellipsis whitespace-nowrap'
+                }`}
+                style={{ padding: fontSizeStyle.padding }}
+              >
                 <InlineText
                   value={tl.beaconFrom}
                   onChange={(val) => onUpdateTieLineBeacon(idx, 'beaconFrom', val)}
                   isEditingGlobal={showEditHints}
                 />
               </td>
-              <td className="border-r border-black text-right font-mono overflow-hidden text-ellipsis" style={{ padding: fontSizeStyle.padding }}>
+              <td
+                className={`border-r border-black text-right font-mono ${
+                  isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden text-ellipsis whitespace-nowrap'
+                }`}
+                style={{ padding: fontSizeStyle.padding }}
+              >
                 <InlineText
                   value={(tl.northingX ?? 0).toFixed(2)}
                   onChange={(val) => {
@@ -883,7 +1000,12 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                   isEditingGlobal={showEditHints}
                 />
               </td>
-              <td className="border-r border-black text-right font-mono overflow-hidden text-ellipsis" style={{ padding: fontSizeStyle.padding }}>
+              <td
+                className={`border-r border-black text-right font-mono ${
+                  isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden text-ellipsis whitespace-nowrap'
+                }`}
+                style={{ padding: fontSizeStyle.padding }}
+              >
                 <InlineText
                   value={(tl.eastingY ?? 0).toFixed(2)}
                   onChange={(val) => {
@@ -893,7 +1015,12 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                   isEditingGlobal={showEditHints}
                 />
               </td>
-              <td className="border-r border-black text-center font-mono overflow-hidden text-ellipsis tracking-tighter" style={{ padding: fontSizeStyle.padding }}>
+              <td
+                className={`border-r border-black text-center font-mono tracking-tighter ${
+                  isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden text-ellipsis whitespace-nowrap'
+                }`}
+                style={{ padding: fontSizeStyle.padding }}
+              >
                 <InlineText
                   value={formatBearingCustom(tl.bearingDeg, tl.bearingMin, undefined, bearingFormat, bearingDecimals)}
                   onChange={(val) => {
@@ -904,7 +1031,12 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                   isEditingGlobal={showEditHints}
                 />
               </td>
-              <td className="border-r border-black text-right font-mono overflow-hidden text-ellipsis" style={{ padding: fontSizeStyle.padding }}>
+              <td
+                className={`border-r border-black text-right font-mono ${
+                  isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden text-ellipsis whitespace-nowrap'
+                }`}
+                style={{ padding: fontSizeStyle.padding }}
+              >
                 <InlineText
                   value={formatDistanceCustom(tl.distanceFt, distanceDecimals, showDistanceUnit)}
                   onChange={(val) => {
@@ -915,7 +1047,9 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                 />
               </td>
               <td
-                className={`text-right font-bold overflow-hidden text-ellipsis ${customColsCount > 0 ? 'border-r border-black' : ''}`}
+                className={`text-right font-bold ${
+                  isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden text-ellipsis whitespace-nowrap'
+                } ${customColsCount > 0 ? 'border-r border-black' : ''}`}
                 style={{ padding: fontSizeStyle.padding }}
               >
                 <InlineText
@@ -927,7 +1061,9 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
               {config.customColumns?.map((col, cIdx) => (
                 <td
                   key={col.id}
-                  className={`overflow-hidden text-ellipsis ${cIdx < customColsCount - 1 ? 'border-r border-black' : ''}`}
+                  className={`${
+                    isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden text-ellipsis whitespace-nowrap'
+                  } ${cIdx < customColsCount - 1 ? 'border-r border-black' : ''}`}
                   style={{
                     padding: fontSizeStyle.padding,
                     textAlign: col.align === 'center' ? 'center' : col.align === 'right' ? 'right' : 'left',
@@ -955,7 +1091,12 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                 key={idx}
                 className={`${isLast ? '' : 'border-b border-black'} hover:bg-neutral-50 text-neutral-900`}
               >
-                <td className="border-r border-black font-semibold" style={{ padding: fontSizeStyle.padding }}>
+                <td
+                  className={`border-r border-black font-semibold ${
+                    isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden whitespace-nowrap'
+                  }`}
+                  style={{ padding: fontSizeStyle.padding }}
+                >
                   {beaconObj ? (
                     <InlineText
                       value={row.beaconFrom}
@@ -970,28 +1111,48 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                     />
                   )}
                 </td>
-                <td className="border-r border-black text-right" style={{ padding: fontSizeStyle.padding }}>
+                <td
+                  className={`border-r border-black text-right ${
+                    isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden whitespace-nowrap'
+                  }`}
+                  style={{ padding: fontSizeStyle.padding }}
+                >
                   <InlineText
                     value={(row.northingX ?? 0).toFixed(2)}
                     onChange={() => {}}
                     isEditingGlobal={showEditHints}
                   />
                 </td>
-                <td className="border-r border-black text-right" style={{ padding: fontSizeStyle.padding }}>
+                <td
+                  className={`border-r border-black text-right ${
+                    isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden whitespace-nowrap'
+                  }`}
+                  style={{ padding: fontSizeStyle.padding }}
+                >
                   <InlineText
                     value={(row.eastingY ?? 0).toFixed(2)}
                     onChange={() => {}}
                     isEditingGlobal={showEditHints}
                   />
                 </td>
-                <td className="border-r border-black text-center font-medium" style={{ padding: fontSizeStyle.padding }}>
+                <td
+                  className={`border-r border-black text-center font-medium ${
+                    isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden whitespace-nowrap'
+                  }`}
+                  style={{ padding: fontSizeStyle.padding }}
+                >
                   <InlineText
                     value={formatBearingCustom(row.bearingDeg, row.bearingMin, row.bearingSec, bearingFormat, bearingDecimals)}
                     onChange={() => {}}
                     isEditingGlobal={showEditHints}
                   />
                 </td>
-                <td className="border-r border-black text-right" style={{ padding: fontSizeStyle.padding }}>
+                <td
+                  className={`border-r border-black text-right ${
+                    isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden whitespace-nowrap'
+                  }`}
+                  style={{ padding: fontSizeStyle.padding }}
+                >
                   <InlineText
                     value={formatDistanceCustom(row.distanceFt, distanceDecimals, showDistanceUnit)}
                     onChange={() => {}}
@@ -999,7 +1160,9 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                   />
                 </td>
                 <td
-                  className={`text-right font-semibold ${customColsCount > 0 ? 'border-r border-black' : ''}`}
+                  className={`text-right font-semibold ${
+                    isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden whitespace-nowrap'
+                  } ${customColsCount > 0 ? 'border-r border-black' : ''}`}
                   style={{ padding: fontSizeStyle.padding }}
                 >
                   <InlineText
@@ -1011,7 +1174,9 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                 {config.customColumns?.map((col, cIdx) => (
                   <td
                     key={col.id}
-                    className={`${cIdx < customColsCount - 1 ? 'border-r border-black' : ''}`}
+                    className={`${
+                      isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden whitespace-nowrap'
+                    } ${cIdx < customColsCount - 1 ? 'border-r border-black' : ''}`}
                     style={{
                       padding: fontSizeStyle.padding,
                       textAlign: col.align === 'center' ? 'center' : col.align === 'right' ? 'right' : 'left',
@@ -1036,28 +1201,48 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                 key={row.id}
                 className={`${isLast ? '' : 'border-b border-black'} bg-emerald-50/50 text-neutral-900`}
               >
-                <td className="border-r border-black font-semibold" style={{ padding: fontSizeStyle.padding }}>
+                <td
+                  className={`border-r border-black font-semibold ${
+                    isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden whitespace-nowrap'
+                  }`}
+                  style={{ padding: fontSizeStyle.padding }}
+                >
                   <InlineText
                     value={row.beaconFrom || ''}
                     onChange={(val) => onUpdateCustomRowCell(row.id, 'beaconFrom', val)}
                     isEditingGlobal={showEditHints}
                   />
                 </td>
-                <td className="border-r border-black text-right" style={{ padding: fontSizeStyle.padding }}>
+                <td
+                  className={`border-r border-black text-right ${
+                    isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden whitespace-nowrap'
+                  }`}
+                  style={{ padding: fontSizeStyle.padding }}
+                >
                   <InlineText
                     value={row.northingX !== undefined ? String(row.northingX) : '-'}
                     onChange={(val) => onUpdateCustomRowCell(row.id, 'northingX', val)}
                     isEditingGlobal={showEditHints}
                   />
                 </td>
-                <td className="border-r border-black text-right" style={{ padding: fontSizeStyle.padding }}>
+                <td
+                  className={`border-r border-black text-right ${
+                    isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden whitespace-nowrap'
+                  }`}
+                  style={{ padding: fontSizeStyle.padding }}
+                >
                   <InlineText
                     value={row.eastingY !== undefined ? String(row.eastingY) : '-'}
                     onChange={(val) => onUpdateCustomRowCell(row.id, 'eastingY', val)}
                     isEditingGlobal={showEditHints}
                   />
                 </td>
-                <td className="border-r border-black text-center font-medium" style={{ padding: fontSizeStyle.padding }}>
+                <td
+                  className={`border-r border-black text-center font-medium ${
+                    isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden whitespace-nowrap'
+                  }`}
+                  style={{ padding: fontSizeStyle.padding }}
+                >
                   <InlineText
                     value={
                       row.bearingDeg !== undefined
@@ -1068,7 +1253,12 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                     isEditingGlobal={showEditHints}
                   />
                 </td>
-                <td className="border-r border-black text-right" style={{ padding: fontSizeStyle.padding }}>
+                <td
+                  className={`border-r border-black text-right ${
+                    isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden whitespace-nowrap'
+                  }`}
+                  style={{ padding: fontSizeStyle.padding }}
+                >
                   <InlineText
                     value={
                       row.distanceFt !== undefined
@@ -1082,7 +1272,9 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                   />
                 </td>
                 <td
-                  className={`text-right font-semibold ${customColsCount > 0 ? 'border-r border-black' : ''}`}
+                  className={`text-right font-semibold ${
+                    isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden whitespace-nowrap'
+                  } ${customColsCount > 0 ? 'border-r border-black' : ''}`}
                   style={{ padding: fontSizeStyle.padding }}
                 >
                   <InlineText
@@ -1094,7 +1286,9 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                 {config.customColumns?.map((col, cIdx) => (
                   <td
                     key={col.id}
-                    className={`${cIdx < customColsCount - 1 ? 'border-r border-black' : ''}`}
+                    className={`${
+                      isTextHeightExceeded ? 'whitespace-normal break-words leading-tight' : 'overflow-hidden whitespace-nowrap'
+                    } ${cIdx < customColsCount - 1 ? 'border-r border-black' : ''}`}
                     style={{
                       padding: fontSizeStyle.padding,
                       textAlign: col.align === 'center' ? 'center' : col.align === 'right' ? 'right' : 'left',

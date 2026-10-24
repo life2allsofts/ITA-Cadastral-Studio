@@ -1368,15 +1368,21 @@ export function buildCadastralPlanDxfBuilder(
 
     const tableOffset = config.tablePosition || { x: 0, y: 0 };
     const tableScale = config.tableCustomScale || 1.0;
-    const titleRowH = 16 * scaleFactor * feetPerPx * tableScale;
-    const headerRowH = 22 * scaleFactor * feetPerPx * tableScale;
-    const rowHeight = 14 * scaleFactor * feetPerPx * tableScale;
+    const tableTextH = config.tableTextHeight !== undefined && config.tableTextHeight > 0 ? config.tableTextHeight : 10;
+    const textHeightRatio = tableTextH / 10;
+    const isTextHeightExceeded = tableTextH > 10;
+
+    const effectiveScale = tableScale * (isTextHeightExceeded ? textHeightRatio : 1.0);
+    const titleRowH = 16 * scaleFactor * feetPerPx * effectiveScale;
+    const headerRowH = 22 * scaleFactor * feetPerPx * effectiveScale;
+    const rowHeight = 14 * scaleFactor * feetPerPx * effectiveScale;
     const totalTableH = titleRowH + headerRowH + tableDataRows.length * rowHeight;
 
-    // Table width is strictly 900 ft to fit perfectly within two 1,000 ft grid lines with 50 ft margin on each side
-    const tableWidth = config.tableCustomWidth
+    // Table width is strictly 900 ft to fit perfectly within two 1,000 ft grid lines with 50 ft margin on each side (or auto-expanded when text height exceeds standard size)
+    const baseTableWidth = config.tableCustomWidth
       ? Math.max(260 * scaleFactor * feetPerPx, config.tableCustomWidth * feetPerPx)
       : 900;
+    const tableWidth = isTextHeightExceeded ? Math.max(baseTableWidth, 900 * (1 + (textHeightRatio - 1) * 0.72)) : baseTableWidth;
 
     const interval = config.gridInterval || 1000;
     const plotEastings = beacons.map((b) => b.eastingFt);
@@ -1505,8 +1511,8 @@ export function buildCadastralPlanDxfBuilder(
     // Column Headers (2 lines centered for crystal-clear readability)
     const line1Y = titleBottomY - headerRowH * 0.35;
     const line2Y = titleBottomY - headerRowH * 0.72;
-    const hTextSize = 4.3 * scaleFactor * feetPerPx * tableScale;
-    const subTextSize = 3.6 * scaleFactor * feetPerPx * tableScale;
+    const hTextSize = 4.3 * scaleFactor * feetPerPx * effectiveScale;
+    const subTextSize = 3.6 * scaleFactor * feetPerPx * effectiveScale;
 
     // Column 0: BEACON FROM
     builder.addText(
@@ -1552,7 +1558,7 @@ export function buildCadastralPlanDxfBuilder(
       const rowTop = headerBottomY - rIdx * rowHeight;
       const rowBottom = rowTop - rowHeight;
       const rowMidY = (rowTop + rowBottom) / 2;
-      const cellTextH = 4.0 * scaleFactor * feetPerPx * tableScale;
+      const cellTextH = 4.0 * scaleFactor * feetPerPx * effectiveScale;
 
       // Horizontal row divider line
       builder.addLine('SCHEDULE_TABLE', tblLeft, rowBottom, tblRight, rowBottom);

@@ -1920,22 +1920,24 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
     const bearingFormat = config.tableBearingFormat || 'dm';
     const bearingDecimals = config.tableBearingDecimals !== undefined ? config.tableBearingDecimals : (bearingFormat === 'dm' ? 0 : 1);
     const showDistanceUnit = config.tableDistanceShowUnit === true;
+    const tableTextHeight = config.tableTextHeight !== undefined && config.tableTextHeight > 0 ? config.tableTextHeight : 10;
+    const isTextHeightExceeded = tableTextHeight > 10;
 
     return (
       <div className="no-print max-w-4xl mx-auto space-y-6 animate-in fade-in duration-150">
-        {/* Table Formatting: Distance Decimals & Bearing Format (v3.3.4) */}
+        {/* Table Formatting: Distance Decimals, Bearing Format & Text Height (v3.3.5) */}
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-sm font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-2">
-                <SlidersHorizontal className="w-4 h-4" /> Plan Data Table Formatting (v3.3.4)
+                <SlidersHorizontal className="w-4 h-4" /> Plan Data Table Formatting (v3.3.5)
               </h3>
               <p className="text-xs text-slate-400 mt-1">
-                Customize precision: Bearing in Degree, Minutes without decimals by default (056°01'), with options for decimals and DMS, and distance with 1 decimal place by default (543.5').
+                Customize precision &amp; text height: Default text height of 10 with auto text wrap when exceeding column/row size, bearing without decimals (056°01'), and 1 decimal place distance (543.5').
               </p>
             </div>
             <div className="px-2.5 py-1 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-cyan-300 font-mono text-xs font-bold">
-              {bearingFormat === 'dm' ? 'DEG. MIN. (NO DEC)' : bearingFormat === 'dm_dec' ? 'DEG. MIN. (DEC)' : bearingFormat.toUpperCase()} • {distanceDecimals} dp
+              {bearingFormat === 'dm' ? 'DEG. MIN. (NO DEC)' : bearingFormat === 'dm_dec' ? 'DEG. MIN. (DEC)' : bearingFormat.toUpperCase()} • {distanceDecimals} dp • H:{tableTextHeight}
             </div>
           </div>
 
@@ -2063,6 +2065,79 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
 
               <div className="text-[11px] text-slate-400 font-mono">
                 Preview: <span className="text-cyan-300 font-bold">{formatBearingCustom(56, 1, 13, bearingFormat, bearingDecimals)}</span>
+              </div>
+            </div>
+
+            {/* Table Text Height & Auto Text Wrap Card (Default: 10, v3.3.5) */}
+            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5 sm:col-span-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-xs font-semibold text-slate-200">Table Text Height &amp; Auto Text Wrap</span>
+                  <p className="text-[11px] text-slate-400">
+                    Default text height is <span className="text-emerald-400 font-bold">10</span>. When increased, the columns and table automatically expand with auto text wrap when exceeding current column/row sizes.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold ${
+                    isTextHeightExceeded ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'bg-slate-800 text-slate-400 border border-slate-700'
+                  }`}>
+                    {isTextHeightExceeded ? 'Auto-Wrap & Col Expand Active' : 'Standard 900 ft Bounds'}
+                  </span>
+                  <span className="text-xs font-mono font-bold text-emerald-400 bg-slate-900 px-2 py-1 rounded border border-slate-700">
+                    {tableTextHeight} pt
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <div className="flex items-center gap-1.5 bg-slate-900 border border-slate-800 rounded-lg p-1">
+                  <button
+                    type="button"
+                    onClick={() => onUpdateConfig({ tableTextHeight: Math.max(6, tableTextHeight - 1) })}
+                    className="w-7 h-7 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-sm font-bold flex items-center justify-center cursor-pointer transition-colors"
+                    title="Decrease table text height"
+                  >
+                    -
+                  </button>
+                  <input
+                    type="number"
+                    min={6}
+                    max={26}
+                    value={tableTextHeight}
+                    onChange={(e) => {
+                      const val = parseInt(e.target.value, 10);
+                      if (!isNaN(val) && val >= 6 && val <= 26) {
+                        onUpdateConfig({ tableTextHeight: val });
+                      }
+                    }}
+                    className="w-14 text-center bg-slate-950 border border-slate-700 rounded py-1 text-xs font-mono font-bold text-emerald-300 focus:outline-none focus:border-emerald-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onUpdateConfig({ tableTextHeight: Math.min(26, tableTextHeight + 1) })}
+                    className="w-7 h-7 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-sm font-bold flex items-center justify-center cursor-pointer transition-colors"
+                    title="Increase table text height"
+                  >
+                    +
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1">
+                  {[6, 8, 10, 12, 14, 16, 20].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => onUpdateConfig({ tableTextHeight: preset })}
+                      className={`px-2.5 py-1 text-xs font-mono rounded-lg border transition-colors cursor-pointer ${
+                        tableTextHeight === preset
+                          ? 'bg-emerald-500 text-slate-950 font-bold border-emerald-400 shadow-sm'
+                          : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+                      }`}
+                    >
+                      {preset}{preset === 10 ? ' (Def)' : ''}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           </div>

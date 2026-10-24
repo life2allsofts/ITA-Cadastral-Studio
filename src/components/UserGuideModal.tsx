@@ -820,19 +820,20 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         id: 'movable-table-wcb',
         category: 'cadastral',
         categoryLabel: 'Cadastral Plan',
-        title: '12. Plan Data Table Formatting (v3.3.4) & WCB Precision',
+        title: '12. Plan Data Table Formatting & Text Height (v3.3.5)',
         icon: <Table className="w-5 h-5 text-blue-400" />,
-        summary: 'Bearing in Degree, minutes without decimals by default (056°01\'), distance with 1 decimal place (543.5\'), and settings options.',
+        summary: 'Default text height 10 with auto text wrap when exceeding size, 056°01\' bearing without decimals, and 1-dp distance.',
         content: (
           <div className="space-y-3 text-xs leading-relaxed text-slate-300">
             <p>
-              Flexible schedule of boundary coordinates, bearings, and parcel distances adhering to statutory precision standards (v3.3.4):
+              Flexible schedule of boundary coordinates, bearings, and parcel distances adhering to statutory precision standards (v3.3.5):
             </p>
             <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li><strong className="text-cyan-300">Default Bearing Format (v3.3.4):</strong> Whole Circle Bearing (WCB) formats as <code className="text-cyan-300 font-bold bg-slate-900 px-1 py-0.5 rounded">056°01'</code> (Degree, minutes without decimals) by default.</li>
+              <li><strong className="text-emerald-300">Table Text Height &amp; Auto Text Wrap (v3.3.5):</strong> Configurable text height defaulting to <span className="text-emerald-400 font-bold">10</span>. When increased, the columns and table automatically expand with auto text wrap when exceeding current column/row sizes.</li>
+              <li><strong className="text-cyan-300">Default Bearing Format:</strong> Whole Circle Bearing (WCB) formats as <code className="text-cyan-300 font-bold bg-slate-900 px-1 py-0.5 rounded">056°01'</code> (Degree, minutes without decimals) by default.</li>
               <li><strong className="text-amber-300">Bearing Settings Options:</strong> Choose between <span className="text-white font-semibold">Deg, Min without decimals</span> (<code className="text-amber-200">056°01'</code>), <span className="text-white font-semibold">Deg, Min with decimals</span> (<code className="text-amber-200">056°01.3'</code>), or standard <span className="text-white font-semibold">DMS</span> (<code className="text-amber-200">056°01'15"</code>).</li>
-              <li><strong className="text-emerald-300">Default Distance Precision (v3.3.4):</strong> Distances default to 1 decimal place (e.g. <code className="text-emerald-300 font-bold bg-slate-900 px-1 py-0.5 rounded">543.5'</code>, <code className="text-emerald-300 font-bold bg-slate-900 px-1 py-0.5 rounded">26.4'</code>, <code className="text-emerald-300 font-bold bg-slate-900 px-1 py-0.5 rounded">1.3'</code>), customizable from 0 to 4 decimal places.</li>
-              <li><strong className="text-blue-300">Drag & Drop Positioning:</strong> Click and drag the table anywhere on the plan preview or click <span className="text-white font-semibold">2-Grid</span> to auto-fit within two 1,000 ft grid cells.</li>
+              <li><strong className="text-emerald-300">Default Distance Precision:</strong> Distances default to 1 decimal place (e.g. <code className="text-emerald-300 font-bold bg-slate-900 px-1 py-0.5 rounded">543.5'</code>, <code className="text-emerald-300 font-bold bg-slate-900 px-1 py-0.5 rounded">26.4'</code>, <code className="text-emerald-300 font-bold bg-slate-900 px-1 py-0.5 rounded">1.3'</code>), customizable from 0 to 4 decimal places.</li>
+              <li><strong className="text-blue-300">Drag &amp; Drop Positioning:</strong> Click and drag the table anywhere on the plan preview or click <span className="text-white font-semibold">2-Grid</span> to auto-fit within two 1,000 ft grid cells.</li>
             </ul>
           </div>
         ),
@@ -1627,7 +1628,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               <div className="flex items-center gap-2">
                 <h2 className="font-extrabold text-sm text-white tracking-tight">Interactive User Guide</h2>
                 <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  v3.3.4
+                  v3.3.5
                 </span>
                 <span className="px-1.5 py-0.2 rounded text-[10px] font-mono text-cyan-300 bg-cyan-500/20 border border-cyan-500/30 hidden sm:inline-block">
                   25 Complete Feature Guides

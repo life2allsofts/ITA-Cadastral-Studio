@@ -621,11 +621,12 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       // Grid lines and coordinate values visible by default (Ghana Survey Standard)
       showGridLines: (saved?.showGridLines === false && (saved as any)?.version === '3.3.0') ? false : true,
       showGridValues: (saved?.showGridValues === false && (saved as any)?.version === '3.3.0') ? false : true,
-      // Site Plan Layout Dimensions & Statutory Drafting Text Heights (v3.3.3)
+      // Site Plan Layout Dimensions & Statutory Drafting Text Heights (v3.3.5)
       layoutLengthFt: saved?.layoutLengthFt || 2253, // Length: 2,253 feet
       layoutWidthFt: saved?.layoutWidthFt || 1534,   // Width: 1,534 feet
       gridTextHeight: saved?.gridTextHeight || 20,   // Grid text height: 20
       cornerTextHeight: saved?.cornerTextHeight || 10, // Plot corner labels text height: 10
+      tableTextHeight: saved?.tableTextHeight || 10,  // Plan Data Table text height: 10 (default)
     };
   });
 
@@ -1865,7 +1866,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                   Cadastral Plan Generator
                 </h2>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-amber-500/25 text-amber-300 border border-amber-500/40 shadow-sm">
-                  v3.3.4
+                  v3.3.5
                 </span>
                 <span className="hidden sm:inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
                   EPSG:2136

@@ -116,11 +116,12 @@ export function getPaperDimensions(paperSize: CadastralPaperSize = 'A4'): PaperD
   return PAPER_DIMENSIONS[paperSize] || PAPER_DIMENSIONS.A4;
 }
 
-// Statutory Cadastral Layout and Drafting Constants (v3.3.3)
+// Statutory Cadastral Layout and Drafting Constants (v3.3.5)
 export const DEFAULT_LAYOUT_LENGTH_FT = 2253; // Length (horizontal) of Site Plan layout: 2,253 feet
 export const DEFAULT_LAYOUT_WIDTH_FT = 1534;  // Width (vertical) of Site Plan layout: 1,534 feet
 export const DEFAULT_GRID_TEXT_HEIGHT = 20;   // Default Grid text height: 20 (ft / CAD units)
 export const DEFAULT_CORNER_TEXT_HEIGHT = 10; // Default Plot corner labels text height: 10 (ft / CAD units)
+export const DEFAULT_TABLE_TEXT_HEIGHT = 10;  // Default Plan Data Table text height: 10 (ft / CAD units, v3.3.5)
 
 export interface CadastralPlanConfig {
   title: string; // "PLAN OF LAND"
@@ -168,9 +169,10 @@ export interface CadastralPlanConfig {
   tablePosition?: { x: number; y: number };
   northArrowPosition?: { x: number; y: number };
 
-  // Plan Data Table Formatting & Corner-Adjustable Scaling Options (v3.3.4)
+  // Plan Data Table Formatting & Corner-Adjustable Scaling Options (v3.3.5)
   tableCustomWidth?: number; // Custom table width in px (adjustable by pulling corners/handles)
   tableCustomScale?: number; // Custom scale factor for text height and row padding (auto-computed from width or user-scaled, default: 1.0)
+  tableTextHeight?: number; // Text height of plan data table: default 10 (v3.3.5)
   tableDistanceDecimals?: number; // 0, 1, 2, 3, 4 (default: 1)
   tableDistanceShowUnit?: boolean; // Whether to append foot mark (') on distances (e.g. 543.5')
   tableBearingFormat?: 'dm' | 'dm_dec' | 'dms' | 'dms_dec' | 'deg_dec'; // 'dm' (056°01' no decimals default), 'dm_dec' (056°01.3'), 'dms' (056°01'15"), 'dms_dec', 'deg_dec'
