@@ -119,6 +119,8 @@ interface CadastralPlanModalProps {
   onDatasetParsed?: (dataset: MapDataset) => void;
   onOpenUserGuide?: () => void;
   onBackToCsvImport?: (points?: any[], paperSize?: any, scaleRatio?: number) => void;
+  isFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
 }
 
 const PAPER_SIZES: { id: CadastralPaperSize; label: string; gridDesc: string; ticksDesc: string }[] = [
@@ -127,6 +129,21 @@ const PAPER_SIZES: { id: CadastralPaperSize; label: string; gridDesc: string; ti
   { id: 'A2', label: 'A2 Canvas', gridDesc: '3×3 Grid', ticksDesc: '16 Grid Ticks' },
   { id: 'A1', label: 'A1 Canvas', gridDesc: '5×5 Grid', ticksDesc: '36 Grid Ticks' },
   { id: 'A0', label: 'A0 Canvas', gridDesc: '7×7 Grid', ticksDesc: '64 Grid Ticks' },
+];
+
+const STUDIO_VIEWS: {
+  id: 'preview' | 'details' | 'table' | 'grid' | 'roads' | 'diagram' | 'settings';
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  desc: string;
+}[] = [
+  { id: 'preview', label: 'Plan Sheet', icon: FileText, desc: 'Interactive Cadastral Canvas & Print Preview' },
+  { id: 'details', label: 'Titles & Info', icon: Edit3, desc: 'Client Names, Title, Surveyor & Statutory Dates' },
+  { id: 'table', label: 'Plan Table', icon: Layers, desc: 'Boundary Schedule, Beacons, Bearings & Distances' },
+  { id: 'grid', label: 'Grid Setup', icon: Sliders, desc: 'Easting/Northing Grid Interval & Scale Ratios' },
+  { id: 'roads', label: 'Roads', icon: Route, desc: 'Right-of-Way Road Corridors & Area Breakdown' },
+  { id: 'diagram', label: 'Diagram of Survey', icon: Compass, desc: 'Not Drawn to Scale Survey Control Pillars & Rays' },
+  { id: 'settings', label: 'Settings', icon: Settings, desc: 'Survey CSV Data Editor & Plot Coordinates' },
 ];
 
 export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
@@ -146,6 +163,8 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   onDatasetParsed,
   onOpenUserGuide,
   onBackToCsvImport,
+  isFullscreen,
+  onToggleFullscreen,
 }) => {
   const printRef = useRef<HTMLDivElement>(null);
   const [activeTab, setActiveTab] = useState<'preview' | 'details' | 'grid' | 'table' | 'roads' | 'diagram' | 'settings'>(initialTab || 'preview');
@@ -161,6 +180,25 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   const [customAreaText, setCustomAreaText] = useState<string | null>(null);
   const [showEditHints, setShowEditHints] = useState(true);
   const [showPaperMenu, setShowPaperMenu] = useState(false);
+  const [showStudioMenu, setShowStudioMenu] = useState(false);
+  const studioMenuRef = useRef<HTMLDivElement>(null);
+
+  // Click-outside listener for Studio Menu dropdown
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent | TouchEvent) => {
+      if (studioMenuRef.current && !studioMenuRef.current.contains(e.target as Node)) {
+        setShowStudioMenu(false);
+      }
+    };
+    if (showStudioMenu) {
+      document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('touchstart', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+    };
+  }, [showStudioMenu]);
 
   // CSV Import Direct Header Dialog State
   const [showCsvImportModal, setShowCsvImportModal] = useState(false);
@@ -1758,17 +1796,55 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         margin: 0;
       }
       @media print {
+        *, *::before, *::after {
+          box-sizing: border-box !important;
+          scrollbar-width: none !important;
+          -ms-overflow-style: none !important;
+        }
+        *::-webkit-scrollbar {
+          display: none !important;
+          width: 0 !important;
+          height: 0 !important;
+          background: transparent !important;
+        }
         html, body {
           width: ${paperInfo.widthMm}mm !important;
           height: ${paperInfo.heightMm}mm !important;
+          overflow: hidden !important;
+          scrollbar-width: none !important;
         }
-        #cadastral-print-sheet {
+        #cadastral-print-sheet,
+        #cadastral-diagram-print-sheet {
           width: ${paperInfo.widthMm}mm !important;
           height: ${paperInfo.heightMm}mm !important;
           min-width: ${paperInfo.widthMm}mm !important;
           min-height: ${paperInfo.heightMm}mm !important;
           max-width: ${paperInfo.widthMm}mm !important;
           max-height: ${paperInfo.heightMm}mm !important;
+          overflow: hidden !important;
+          box-sizing: border-box !important;
+          padding: 8mm !important;
+          background: #ffffff !important;
+          page-break-inside: avoid !important;
+          break-inside: avoid !important;
+          border: none !important;
+          box-shadow: none !important;
+        }
+        #cadastral-diagram-print-sheet {
+          page-break-before: always !important;
+          break-before: page !important;
+        }
+        #cadastral-print-sheet .cadastral-diagram-sheet,
+        #cadastral-diagram-print-sheet .cadastral-diagram-sheet,
+        .cadastral-diagram-sheet {
+          width: 100% !important;
+          height: 100% !important;
+          padding: 0 !important;
+          margin: 0 !important;
+          overflow: hidden !important;
+          box-sizing: border-box !important;
+          border: none !important;
+          box-shadow: none !important;
         }
       }
     `;
@@ -1872,9 +1948,6 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                 <span className="hidden sm:inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
                   EPSG:2136
                 </span>
-                <span className="hidden lg:inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 items-center gap-1">
-                  <Edit3 className="w-2.5 h-2.5" /> Double-Click Text to Edit
-                </span>
               </div>
             </div>
 
@@ -1969,9 +2042,9 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
           </div>
 
           {/* Header Row 2: Menu Bar with Navigation Tabs, Canvas Setup & Live View Controls */}
-          <div className="px-3 sm:px-4 py-1.5 bg-slate-900/95 flex flex-wrap items-center justify-between gap-2">
-            {/* Left Menu Items: Undo/Redo, Paper Size, Navigation Tabs */}
-            <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="px-3 sm:px-4 py-1.5 bg-slate-900/95 flex items-center justify-between gap-2 relative z-30">
+            {/* Left Menu Items: Undo/Redo, Paper Size, Studio Dropdown */}
+            <div className="flex items-center gap-1.5 shrink-0">
               {/* Undo / Redo & Grid Lock */}
               <div className="flex items-center bg-slate-950/80 rounded-xl p-0.5 border border-slate-800 gap-0.5">
                 <button
@@ -2068,107 +2141,68 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
 
               <div className="w-[1px] h-4 bg-slate-800 mx-0.5 hidden sm:block" />
 
-              {/* Navigation View Tabs */}
-              <div className="flex rounded-xl bg-slate-950/90 p-0.5 border border-slate-800">
+              {/* Studio Navigation View Dropdown (Directly shows the 7 view buttons) */}
+              <div ref={studioMenuRef} className="relative z-50">
                 <button
                   type="button"
-                  onClick={() => setActiveTab('preview')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
-                    activeTab === 'preview'
-                      ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
+                  onClick={() => setShowStudioMenu((prev) => !prev)}
+                  className="px-2.5 py-1 rounded-xl text-xs font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 flex items-center gap-1.5 transition-all cursor-pointer shadow-sm shadow-amber-500/20 active:scale-95"
+                  title="Switch Studio View (Plan Sheet, Titles & Info, Plan Table, Grid Setup, Roads, Diagram of Survey, Settings)"
                 >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>Plan Sheet</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('details')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
-                    activeTab === 'details'
-                      ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  <Edit3 className="w-3.5 h-3.5" />
-                  <span>Titles & Info</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('table')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
-                    activeTab === 'table'
-                      ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  <Layers className="w-3.5 h-3.5" />
-                  <span>Plan Table</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('grid')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
-                    activeTab === 'grid'
-                      ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  <Sliders className="w-3.5 h-3.5" />
-                  <span>Grid Setup</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('roads')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
-                    activeTab === 'roads'
-                      ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  <Route className="w-3.5 h-3.5" />
-                  <span>Roads</span>
-                  {config.roads && config.roads.length > 0 && (
-                    <span className={`ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                      activeTab === 'roads' ? 'bg-slate-900 text-amber-300' : 'bg-slate-800 text-amber-400'
-                    }`}>
-                      {config.roads.length}
-                    </span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('diagram')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
-                    activeTab === 'diagram'
-                      ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  <Compass className="w-3.5 h-3.5" />
-                  <span>Diagram of Survey</span>
+                  <Layers className="w-3.5 h-3.5 text-slate-950" />
+                  <span>Studio: {STUDIO_VIEWS.find((v) => v.id === activeTab)?.label || 'Plan Sheet'}</span>
                   {config.controlPoint && (
-                    <span className={`ml-0.5 px-1.5 py-0.5 rounded-full text-[9px] font-bold ${
-                      activeTab === 'diagram' ? 'bg-slate-900 text-amber-300' : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                    }`}>
-                      Active
-                    </span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-950 animate-pulse" />
                   )}
+                  <ChevronDown className={`w-3 h-3 text-slate-950 transition-transform ${showStudioMenu ? 'rotate-180' : ''}`} />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('settings')}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1 ${
-                    activeTab === 'settings'
-                      ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                  title="Settings & Survey Points / CSV Editor"
-                >
-                  <Settings className="w-3.5 h-3.5" />
-                  <span>Settings</span>
-                </button>
+
+                {showStudioMenu && (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="absolute left-0 top-full mt-1.5 w-60 bg-slate-900/98 backdrop-blur-xl border border-slate-700 rounded-2xl p-1.5 shadow-2xl z-50 animate-in fade-in zoom-in-95 duration-100 space-y-1"
+                  >
+                    {STUDIO_VIEWS.map((tab) => {
+                      const isSelected = activeTab === tab.id;
+                      const TabIcon = tab.icon;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveTab(tab.id);
+                            setShowStudioMenu(false);
+                          }}
+                          className={`w-full px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between transition-colors cursor-pointer ${
+                            isSelected
+                              ? 'bg-amber-500 text-slate-950 font-bold shadow-sm'
+                              : 'text-slate-200 hover:bg-slate-800 hover:text-white'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5">
+                            <TabIcon className={`w-4 h-4 ${isSelected ? 'text-slate-950' : 'text-amber-400'}`} />
+                            <span className="text-xs">{tab.label}</span>
+                            {tab.id === 'roads' && config.roads && config.roads.length > 0 && (
+                              <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-bold ${
+                                isSelected ? 'bg-slate-900 text-amber-300' : 'bg-slate-800 text-amber-400'
+                              }`}>
+                                {config.roads.length}
+                              </span>
+                            )}
+                            {tab.id === 'diagram' && config.controlPoint && (
+                              <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-bold ${
+                                isSelected ? 'bg-slate-900 text-emerald-300' : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                              }`}>
+                                Active
+                              </span>
+                            )}
+                          </div>
+                          {isSelected && <Check className="w-4 h-4 text-slate-950 flex-shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -2417,36 +2451,10 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                   >
                     <RotateCcw className="w-3 h-3" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowEditHints(!showEditHints)}
-                    className="text-[10px] underline text-amber-400 hover:text-amber-300 px-1 cursor-pointer hidden xl:inline"
-                    title="Toggle edit highlight boxes"
-                  >
-                    {showEditHints ? 'Hide' : 'Hints'}
-                  </button>
                 </div>
               </div>
             )}
           </div>
-
-          {/* Interactive Screen-Only Diagram Hint (Never Printed) */}
-          {activeTab === 'preview' && (config.diagramViewMode === 'diagram' || config.diagramViewMode === 'side-by-side') && (
-            <div className="px-4 py-1 bg-amber-500/10 border-t border-amber-500/20 text-amber-300 text-[11px] font-semibold flex items-center justify-between print:hidden">
-              <div className="flex items-center gap-2">
-                <Compass className="w-3.5 h-3.5 text-amber-400 animate-pulse shrink-0" />
-                <span>Interactive Diagram: Click and drag Control Station, Closure Station, Plot, or Beacon Labels to reposition on sheet</span>
-              </div>
-              <button
-                type="button"
-                onClick={handleTriggerBackToCsv}
-                className="text-[10px] underline text-cyan-300 hover:text-cyan-200 font-bold flex items-center gap-1 cursor-pointer"
-              >
-                <ArrowLeft className="w-3 h-3" />
-                <span>Reassign point roles in CSV Import</span>
-              </button>
-            </div>
-          )}
         </header>
 
         {/* Modal Body */}
@@ -2474,7 +2482,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                   ref={previewViewportRef}
                   onWheel={handlePreviewWheel}
                   onMouseDown={toolMode === 'pan' ? handleStartPan : undefined}
-                  className={`w-full flex flex-col items-center justify-start overflow-auto relative touch-pan-x touch-pan-y py-2 ${
+                  className={`w-full flex flex-col items-center justify-start overflow-auto relative touch-pan-x touch-pan-y py-2 print:overflow-visible print:p-0 print:m-0 print:h-auto print:w-auto ${
                     toolMode === 'pan' ? (isPanning ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-default'
                   }`}
                 >
@@ -2490,7 +2498,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                           ? `${-(paperDim.previewHeightPx * (1 - previewZoom))}px`
                           : '16px',
                     }}
-                    className="transition-transform duration-75 print:transform-none print:m-0 flex-shrink-0"
+                    className="transition-transform duration-75 print:transform-none print:m-0 print:p-0 print:w-auto print:h-auto print:overflow-visible flex-shrink-0"
                   >
                     {config.diagramViewMode === 'diagram' ? (
                       <div
@@ -2501,7 +2509,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                           width: `${paperDim.previewWidthPx}px`,
                           height: `${paperDim.previewHeightPx}px`,
                         }}
-                        className="shadow-2xl relative select-none border border-neutral-300 box-border print:m-0"
+                        className="shadow-2xl relative select-none border border-neutral-300 box-border print:m-0 print:p-0 print:border-none print:shadow-none print:overflow-hidden bg-white flex flex-col justify-between"
                       >
                         <CadastralDiagramOfSurvey
                           config={config}
@@ -2868,11 +2876,13 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                         </div>
                         {config.diagramViewMode === 'side-by-side' && (
                           <div
+                            id="cadastral-diagram-print-sheet"
+                            data-paper={config.paperSize || 'A4'}
                             style={{
                               width: `${paperDim.previewWidthPx}px`,
                               height: `${paperDim.previewHeightPx}px`,
                             }}
-                            className="shadow-2xl relative select-none border border-neutral-300 box-border print:break-before-page"
+                            className="shadow-2xl relative select-none border border-neutral-300 box-border print:break-before-page print:m-0 print:p-0 print:border-none print:shadow-none print:overflow-hidden bg-white flex flex-col justify-between"
                           >
                             <CadastralDiagramOfSurvey
                               config={config}

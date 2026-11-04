@@ -312,7 +312,7 @@ export const CadastralDiagramOfSurvey: React.FC<CadastralDiagramOfSurveyProps> =
         height: `${heightPx}px`,
         padding: `${Math.round(24 * sf)}px`,
       }}
-      className={`bg-white text-black font-serif box-border select-none relative flex flex-col justify-between ${className}`}
+      className={`cadastral-diagram-sheet bg-white text-black font-serif box-border select-none relative flex flex-col justify-between print:w-full print:h-full print:max-w-full print:max-h-full print:p-0 print:m-0 print:border-none print:shadow-none print:overflow-hidden ${className}`}
     >
       {/* Master 2.5px Neatline Outer Border */}
       <div

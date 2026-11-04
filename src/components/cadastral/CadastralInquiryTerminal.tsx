@@ -57,16 +57,18 @@ export const CadastralInquiryTerminal: React.FC<CadastralInquiryTerminalProps> =
 
   // Close tools menu on click outside
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
+    const handleClickOutside = (e: MouseEvent | TouchEvent) => {
       if (toolsMenuRef.current && !toolsMenuRef.current.contains(e.target as Node)) {
         setShowToolsMenu(false);
       }
     };
     if (showToolsMenu) {
       document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('touchstart', handleClickOutside);
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
     };
   }, [showToolsMenu]);
 
@@ -188,7 +190,7 @@ export const CadastralInquiryTerminal: React.FC<CadastralInquiryTerminalProps> =
       </div>
 
       {/* Main Single-Line Command Bar (Height ~38px) */}
-      <div className="h-10 px-3 sm:px-4 flex items-center justify-between gap-2 overflow-hidden bg-slate-950">
+      <div className="h-10 px-3 sm:px-4 flex items-center justify-between gap-2 bg-slate-950 relative z-40">
         {/* Left Side: Terminal Icon + Active Tool Badge + One-Line Message */}
         <div className="flex items-center gap-2 min-w-0 flex-1">
           {/* Terminal Prompt Icon */}
@@ -291,11 +293,16 @@ export const CadastralInquiryTerminal: React.FC<CadastralInquiryTerminalProps> =
           )}
 
           {/* TOOLS & FEATURE BUTTONS MENU (Hidden in menu by default, opens on click) */}
-          <div ref={toolsMenuRef} className="relative">
+          <div ref={toolsMenuRef} className="relative z-50">
             <button
               type="button"
-              onClick={() => setShowToolsMenu((prev) => !prev)}
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm ${
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowToolsMenu((prev) => !prev);
+              }}
+              onMouseDown={(e) => e.stopPropagation()}
+              onTouchStart={(e) => e.stopPropagation()}
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm select-none ${
                 showToolsMenu || inquiryMode !== 'none'
                   ? 'bg-amber-500 text-slate-950 shadow-amber-500/20 font-extrabold'
                   : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
@@ -313,7 +320,12 @@ export const CadastralInquiryTerminal: React.FC<CadastralInquiryTerminalProps> =
 
             {/* The Dropdown Popover Menu with all feature buttons */}
             {showToolsMenu && (
-              <div className="absolute right-0 bottom-full mb-2 w-72 sm:w-80 bg-slate-900/98 backdrop-blur-xl border border-slate-700 rounded-2xl p-3 shadow-2xl z-50 animate-in fade-in zoom-in-95 duration-100">
+              <div
+                onClick={(e) => e.stopPropagation()}
+                onMouseDown={(e) => e.stopPropagation()}
+                onTouchStart={(e) => e.stopPropagation()}
+                className="absolute right-0 bottom-full mb-2 w-72 sm:w-80 bg-slate-900/98 backdrop-blur-xl border border-slate-700 rounded-2xl p-3 shadow-2xl z-[100] animate-in fade-in zoom-in-95 duration-100"
+              >
                 <div className="flex items-center justify-between border-b border-slate-800 pb-2 mb-2">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-slate-200">
                     <Sliders className="w-3.5 h-3.5 text-amber-400" />
