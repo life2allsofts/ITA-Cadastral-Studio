@@ -123,6 +123,20 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
   const [desktopDockPosition, setDesktopDockPosition] = useState<'bottom-right' | 'top-right' | 'bottom-left' | 'top-left'>('bottom-right');
   const [isMobileCollapsed, setIsMobileCollapsed] = useState(false);
 
+  // Responsive mobile screen state and mobile tab navigation
+  const [isMobileScreen, setIsMobileScreen] = useState<boolean>(
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  );
+  const [mobileTab, setMobileTab] = useState<'topics' | 'content'>('topics');
+
+  useEffect(() => {
+    const handleResize = () => {
+      setIsMobileScreen(window.innerWidth < 768);
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
   // Startup Greeting & "Do not show again" preference (v3.3.0)
   const [doNotShowAgain, setDoNotShowAgain] = useState<boolean>(() => {
     try {
@@ -175,7 +189,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       {
         id: 'welcome-overview',
         category: 'workflow',
-        categoryLabel: 'Welcome Overview (v3.3.5)',
+        categoryLabel: 'Welcome Overview (v3.3.6)',
         title: 'Welcome to MapForge: Understanding the 2 Uses of the App',
         icon: <Sparkles className="w-5 h-5 text-amber-400" />,
         summary: 'Primary: Statutory Lands Commission Site Plan Generator. Secondary: Web GIS & Cadastral Surveying CAD Studio.',
@@ -241,7 +255,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
                 <li><strong className="text-cyan-200">Surveyor COGO &amp; Traverse:</strong> Bowditch (Compass) Rule traverse closure adjustment, forward radiation, inverse bearing/distance, and road reservations.</li>
                 <li><strong className="text-cyan-200">AutoCAD Interoperability:</strong> Bidirectional ASCII DXF and native binary DWG export with layer selection and clean Zoom-to-Fit.</li>
               </ul>
-              <div className="grid grid-cols-2 gap-2 pt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -450,7 +464,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               </p>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 font-mono text-[11px]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 font-mono text-[11px]">
               <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800">
                 <div className="text-amber-300 font-bold">A4 Canvas</div>
                 <div className="text-slate-400 text-[10px]">1×1 Grid (4 corner ticks)</div>
@@ -1635,47 +1649,48 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
   // -------------------------------------------------------------
   return (
     <div
-      className="fixed inset-0 z-[1100000] flex items-center justify-center p-2 sm:p-4 pointer-events-none bg-transparent transition-colors duration-200 animate-in fade-in duration-200"
+      className="fixed inset-0 z-[1100000] flex items-center justify-center p-2 sm:p-4 pointer-events-none bg-black/60 backdrop-blur-sm transition-colors duration-200 animate-in fade-in duration-200"
     >
       <div
         ref={modalDrag.elementRef}
-        style={modalDrag.draggableStyle}
-        className={`pointer-events-auto bg-slate-900 border-2 border-amber-500/70 rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all duration-200 w-full max-w-5xl h-[92vh] max-h-[820px] ${
+        style={isMobileScreen ? undefined : modalDrag.draggableStyle}
+        className={`pointer-events-auto bg-slate-900 border-2 border-amber-500/70 rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all duration-200 w-full max-w-5xl h-[95vh] sm:h-[92vh] max-h-[860px] ${
           modalDrag.isDragging ? 'ring-2 ring-amber-400 shadow-amber-500/30' : ''
         }`}
       >
-        {/* Modal Top Header - Drag handle to lift and position anywhere */}
+        {/* Modal Top Header - Drag handle active on desktop */}
         <div
-          {...modalDrag.dragHandleProps}
-          className="px-4 py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between select-none cursor-grab active:cursor-grabbing"
-          title="Click and drag to lift and position User Guide anywhere on screen"
+          {...(!isMobileScreen ? modalDrag.dragHandleProps : {})}
+          className={`px-3 sm:px-4 py-2.5 sm:py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between select-none shrink-0 ${
+            !isMobileScreen ? 'cursor-grab active:cursor-grabbing' : ''
+          }`}
+          title={!isMobileScreen ? "Click and drag to lift and position User Guide anywhere on screen" : undefined}
         >
-          <div className="flex items-center gap-2.5">
-            <div className="p-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center gap-1.5">
-              <GripHorizontal className="w-4 h-4 text-amber-400" />
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+            <div className="p-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center gap-1 shrink-0">
+              <GripHorizontal className="w-3.5 h-3.5 text-amber-400 hidden sm:inline" />
               <BookOpen className="w-4 h-4" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-extrabold text-sm text-white tracking-tight">Interactive User Guide</h2>
-                <span className="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  v3.3.5
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <h2 className="font-extrabold text-xs sm:text-sm text-white tracking-tight truncate">
+                  Interactive User Guide
+                </h2>
+                <span className="px-1.5 py-0.5 rounded text-[9px] sm:text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">
+                  v3.3.6
                 </span>
                 <span className="px-1.5 py-0.2 rounded text-[10px] font-mono text-cyan-300 bg-cyan-500/20 border border-cyan-500/30 hidden sm:inline-block">
-                  25 Complete Feature Guides
-                </span>
-                <span className="px-1.5 py-0.2 rounded text-[9px] font-mono text-amber-300 bg-amber-950/60 border border-amber-500/30 hidden md:inline-flex items-center gap-1">
-                  <Move className="w-2.5 h-2.5" /> Movable Anywhere
+                  25 Guides
                 </span>
               </div>
-              <p className="text-[10px] text-slate-400 hidden sm:block">
-                Master the full suite of Ghana Grid (EPSG:2136) surveying, Cadastral Plan CSV workflows, and CAD drafting. Drag header to reposition!
+              <p className="text-[10px] text-slate-400 hidden md:block truncate">
+                Ghana Grid (EPSG:2136) surveying, Cadastral Plan CSV workflows, and CAD drafting.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5" data-no-drag>
-            {modalDrag.position && (
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0" data-no-drag>
+            {modalDrag.position && !isMobileScreen && (
               <button
                 type="button"
                 onClick={(e) => {
@@ -1690,18 +1705,18 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               </button>
             )}
 
-            {/* Pop-out to floating pop-up screen */}
+            {/* Pop-out to floating pop-up screen (desktop only) */}
             <button
               onClick={() => setDisplayMode('popup')}
-              className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
+              className="hidden sm:flex px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-bold items-center gap-1 transition-colors cursor-pointer"
               title="Pop-out to Floating Window (Workspace Visible)"
             >
               <Layout className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Float Window</span>
+              <span>Float</span>
             </button>
             <button
               onClick={() => setDisplayMode('minimized')}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+              className="hidden sm:flex p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
               title="Minimize to Corner Pill"
             >
               <Minimize2 className="w-4 h-4" />
@@ -1716,10 +1731,42 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
           </div>
         </div>
 
+        {/* Mobile View Switcher Tab Bar */}
+        <div className="md:hidden px-3 py-1.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex bg-slate-900 p-0.5 rounded-xl border border-slate-800 text-xs w-full">
+            <button
+              type="button"
+              onClick={() => setMobileTab('topics')}
+              className={`flex-1 py-1.5 px-2 rounded-lg font-bold text-center transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                mobileTab === 'topics'
+                  ? 'bg-amber-500 text-slate-950 shadow-sm'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>All Topics ({filteredSteps.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileTab('content')}
+              className={`flex-1 py-1.5 px-2 rounded-lg font-bold text-center transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                mobileTab === 'content'
+                  ? 'bg-amber-500 text-slate-950 shadow-sm'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              <span>Guide Content (#{currentStepIndex + 1})</span>
+            </button>
+          </div>
+        </div>
+
         {/* Category Pills & Search Filter Bar */}
-        <div className="px-4 py-2 bg-slate-950/80 border-b border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2">
+        <div className={`px-3 sm:px-4 py-2 bg-slate-950/80 border-b border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2 shrink-0 ${
+          isMobileScreen && mobileTab === 'content' ? 'hidden' : 'flex'
+        }`}>
           {/* Category Pills */}
-          <div className="flex items-center gap-1 overflow-x-auto scrollbar-none w-full sm:w-auto py-0.5">
+          <div className="flex items-center gap-1 overflow-x-auto scrollbar-none w-full sm:w-auto py-0.5 custom-scrollbar">
             {categories.map((cat) => (
               <button
                 key={cat.id}
@@ -1727,7 +1774,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
                   setSelectedCategory(cat.id);
                   setCurrentStepIndex(0);
                 }}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
                   selectedCategory === cat.id
                     ? 'bg-amber-500 text-slate-950 shadow-sm'
                     : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800'
@@ -1755,9 +1802,11 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         </div>
 
         {/* Modal Main Content: Left Sidebar List + Right Detail View */}
-        <div className="flex-1 flex overflow-hidden min-h-0">
+        <div className="flex-1 flex flex-col md:flex-row overflow-hidden min-h-0">
           {/* Left Sidebar Topics List */}
-          <div className="w-64 sm:w-72 border-r border-slate-800 bg-slate-950/50 overflow-y-auto flex flex-col shrink-0">
+          <div className={`${
+            mobileTab === 'topics' ? 'flex' : 'hidden'
+          } md:flex w-full md:w-72 border-r border-slate-800 bg-slate-950/50 overflow-y-auto flex-col shrink-0 custom-scrollbar`}>
             <div className="p-2 space-y-1">
               {filteredSteps.length === 0 ? (
                 <div className="p-4 text-center text-xs text-slate-500 italic">
@@ -1767,8 +1816,11 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
                 filteredSteps.map((step, idx) => (
                   <button
                     key={step.id}
-                    onClick={() => setCurrentStepIndex(idx)}
-                    className={`w-full text-left p-2 rounded-xl transition-all flex items-start gap-2.5 cursor-pointer ${
+                    onClick={() => {
+                      setCurrentStepIndex(idx);
+                      if (isMobileScreen) setMobileTab('content');
+                    }}
+                    className={`w-full text-left p-2.5 sm:p-2 rounded-xl transition-all flex items-start gap-2.5 cursor-pointer ${
                       activeStep.id === step.id
                         ? 'bg-amber-500/20 text-white border border-amber-500/50 shadow-sm'
                         : 'text-slate-300 hover:bg-slate-800/80 border border-transparent'
@@ -1798,42 +1850,57 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
           </div>
 
           {/* Right Topic Detail View */}
-          <div className="flex-1 flex flex-col overflow-hidden bg-slate-900/40">
+          <div className={`${
+            mobileTab === 'content' ? 'flex' : 'hidden'
+          } md:flex flex-1 flex-col overflow-hidden bg-slate-900/40 min-w-0`}>
             {/* Step Header */}
-            <div className="p-4 border-b border-slate-800/80 bg-slate-950/30 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-slate-800 border border-slate-700/80 shadow-inner">
+            <div className="p-3 sm:p-4 border-b border-slate-800/80 bg-slate-950/30 flex items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                <div className="p-1.5 sm:p-2 rounded-xl bg-slate-800 border border-slate-700/80 shadow-inner shrink-0">
                   {activeStep.icon}
                 </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="px-1.5 py-0.2 rounded text-[9px] sm:text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">
                       Step {currentStepIndex + 1} of {filteredSteps.length}
                     </span>
-                    <span className="text-xs text-slate-400 font-medium">
+                    <span className="text-[11px] text-slate-400 font-medium truncate">
                       {activeStep.categoryLabel}
                     </span>
                   </div>
-                  <h3 className="text-sm font-extrabold text-white mt-0.5">
+                  <h3 className="text-xs sm:text-sm font-extrabold text-white mt-0.5 truncate">
                     {activeStep.title}
                   </h3>
                 </div>
               </div>
 
-              {/* Action Button */}
-              {activeStep.actionButton && (
+              <div className="flex items-center gap-1 shrink-0">
+                {/* Mobile Back to Topics Button */}
                 <button
-                  onClick={activeStep.actionButton.onClick}
-                  className="hidden md:flex px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-bold text-xs items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+                  type="button"
+                  onClick={() => setMobileTab('topics')}
+                  className="md:hidden px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-400 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer border border-slate-700"
+                  title="View all topics list"
                 >
-                  {activeStep.actionButton.icon}
-                  <span>{activeStep.actionButton.label}</span>
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span className="text-[11px]">All Topics</span>
                 </button>
-              )}
+
+                {/* Action Button */}
+                {activeStep.actionButton && (
+                  <button
+                    onClick={activeStep.actionButton.onClick}
+                    className="hidden md:flex px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-bold text-xs items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+                  >
+                    {activeStep.actionButton.icon}
+                    <span>{activeStep.actionButton.label}</span>
+                  </button>
+                )}
+              </div>
             </div>
 
-            {/* Step Content Body */}
-            <div className="flex-1 p-4 sm:p-6 overflow-y-auto max-h-[60vh]">
+            {/* Step Content Body with Custom Scrollbar */}
+            <div className="flex-1 p-3.5 sm:p-6 overflow-y-auto space-y-4 max-w-none text-slate-200 custom-scrollbar">
               {activeStep.content}
 
               {activeStep.actionButton && (
@@ -1852,17 +1919,20 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         </div>
 
         {/* Modal Bottom Footer Controls */}
-        <div className="px-4 py-3 bg-slate-950 border-t border-slate-800 flex items-center justify-between select-none gap-2">
-          <div className="flex items-center gap-3">
+        <div className="px-3 sm:px-4 py-2.5 sm:py-3 bg-slate-950 border-t border-slate-800 flex items-center justify-between select-none gap-2 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3">
             <button
-              onClick={() => setCurrentStepIndex((prev) => Math.max(0, prev - 1))}
+              onClick={() => {
+                setCurrentStepIndex((prev) => Math.max(0, prev - 1));
+                if (isMobileScreen) setMobileTab('content');
+              }}
               disabled={currentStepIndex === 0}
-              className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:hover:bg-slate-800 text-slate-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+              className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:hover:bg-slate-800 text-slate-200 text-xs font-bold flex items-center gap-1 sm:gap-1.5 transition-colors cursor-pointer shadow-sm"
             >
-              <ChevronLeft className="w-4 h-4" /> Previous
+              <ChevronLeft className="w-3.5 sm:w-4 h-3.5 sm:h-4" /> Prev
             </button>
 
-            <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-400 hover:text-amber-300 transition-colors select-none">
+            <label className="flex items-center gap-1.5 cursor-pointer text-[10px] sm:text-xs text-slate-400 hover:text-amber-300 transition-colors select-none">
               <input
                 type="checkbox"
                 checked={doNotShowAgain}
@@ -1875,11 +1945,14 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
           </div>
 
           {/* Step indicator pills */}
-          <div className="hidden sm:flex items-center gap-1.5 overflow-x-auto max-w-md py-1">
+          <div className="hidden lg:flex items-center gap-1.5 overflow-x-auto max-w-md py-1">
             {filteredSteps.map((_, idx) => (
               <button
                 key={idx}
-                onClick={() => setCurrentStepIndex(idx)}
+                onClick={() => {
+                  setCurrentStepIndex(idx);
+                  if (isMobileScreen) setMobileTab('content');
+                }}
                 className={`h-2 rounded-full transition-all cursor-pointer ${
                   currentStepIndex === idx
                     ? 'bg-amber-400 w-6'
@@ -1893,17 +1966,18 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
           <div className="flex items-center gap-2">
             {currentStepIndex < filteredSteps.length - 1 ? (
               <button
-                onClick={() =>
-                  setCurrentStepIndex((prev) => Math.min(filteredSteps.length - 1, prev + 1))
-                }
-                className="px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+                onClick={() => {
+                  setCurrentStepIndex((prev) => Math.min(filteredSteps.length - 1, prev + 1));
+                  if (isMobileScreen) setMobileTab('content');
+                }}
+                className="px-3 sm:px-4 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold flex items-center gap-1 sm:gap-1.5 transition-colors cursor-pointer shadow-sm"
               >
-                Next <ChevronRight className="w-4 h-4" />
+                Next <ChevronRight className="w-3.5 sm:w-4 h-3.5 sm:h-4" />
               </button>
             ) : (
               <button
                 onClick={onClose}
-                className="px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+                className="px-3 sm:px-4 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
               >
                 Finished! Ready to Map
               </button>

@@ -19,6 +19,8 @@ import {
   Compass,
   Terminal,
   FileCode,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import { BeaconEntry, calculateParcelArea } from '../../utils/cadastralPlan';
 import { ghanaGridToWGS84 } from '../../utils/ghanaGrid';
@@ -84,6 +86,27 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
   const [csvText, setCsvText] = useState(initialCsvText || SAMPLE_6PT_CSV);
   const [copiedSample, setCopiedSample] = useState(false);
   const [parseError, setParseError] = useState<string | null>(null);
+
+  // Fullscreen support
+  const [internalFullscreen, setInternalFullscreen] = useState(
+    typeof document !== 'undefined' ? Boolean(document.fullscreenElement) : false
+  );
+
+  useEffect(() => {
+    const handleFsChange = () => {
+      setInternalFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', handleFsChange);
+    return () => document.removeEventListener('fullscreenchange', handleFsChange);
+  }, []);
+
+  const handleToggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  };
 
   // Sync initial state when modal is opened
   useEffect(() => {
@@ -420,10 +443,10 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
   const areaPreview = activeCornersPreview.length >= 3 ? calculateParcelArea(activeCornersPreview) : null;
 
   return (
-    <div className="fixed inset-0 z-[1000000] flex items-center justify-center p-3 sm:p-5 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="w-full max-w-4xl bg-slate-900 border border-amber-500/50 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-[1000000] w-full h-full min-h-screen bg-slate-950 flex flex-col overflow-hidden text-slate-100 select-none animate-in fade-in duration-150">
+      <div className="w-full h-full flex-1 min-h-0 bg-slate-900 border-0 rounded-none shadow-none overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="px-5 py-4 bg-slate-950 border-b border-slate-800 flex items-center justify-between select-none">
+        <div className="px-5 py-3.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between select-none">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 via-amber-500 to-amber-700 text-slate-950 flex items-center justify-center font-bold shadow-md shadow-amber-500/20">
               <FileSpreadsheet className="w-5 h-5 stroke-[2.5]" />
@@ -434,7 +457,7 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
                   Statutory Lands Commission Site Plan Generator
                 </h2>
                 <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                  v3.3.5
+                  v3.3.6
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
@@ -444,6 +467,17 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleToggleFullscreen}
+              className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-white border border-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+              title={internalFullscreen ? "Exit Fullscreen (F11 / Esc)" : "Full Screen Mode (F11)"}
+              aria-label={internalFullscreen ? "Exit Fullscreen" : "Full Screen"}
+            >
+              {internalFullscreen ? <Minimize2 className="w-4 h-4 text-cyan-400" /> : <Maximize2 className="w-4 h-4 text-cyan-400" />}
+              <span className="hidden sm:inline">{internalFullscreen ? 'Exit Full' : 'Full Screen'}</span>
+            </button>
+
             <button
               onClick={onClose}
               className="p-1.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"

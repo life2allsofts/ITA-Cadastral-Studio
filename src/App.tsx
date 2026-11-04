@@ -519,6 +519,8 @@ export default function App() {
         appMode={appMode}
         onToggleAppMode={setAppMode}
         onOpenSitePlanEntry={handleOpenSitePlanEntry}
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={toggleFullscreen}
       />
 
       {/* Conditionally Render Cadastral Studio CAD Environment, Statutory Site Plan Generator Workspace, or GIS Map Workspace */}
@@ -997,6 +999,8 @@ export default function App() {
         onDatasetParsed={(newDs) => updateDatasetWithHistory(() => newDs)}
         onOpenUserGuide={() => setIsUserGuideOpen(true)}
         onBackToCsvImport={handleBackToCsvImportFromCadastral}
+        isFullscreen={isFullscreen}
+        onToggleFullscreen={toggleFullscreen}
       />
 
       {/* GIS Map Spatial Inquiry & Measurement Suite Drawer */}

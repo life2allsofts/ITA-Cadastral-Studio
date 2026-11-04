@@ -486,7 +486,7 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="text-[8px] font-bold uppercase text-cyan-400 border-b border-slate-800 pb-1 flex items-center justify-between">
-                  <span>Table Formatting Options (v3.3.5)</span>
+                  <span>Table Formatting Options (v3.3.6)</span>
                   <span className="text-[7.5px] font-mono text-emerald-400">H: {tableTextHeight}</span>
                 </div>
 

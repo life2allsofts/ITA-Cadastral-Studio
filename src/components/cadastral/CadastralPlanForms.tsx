@@ -751,7 +751,7 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
           <div>
             <label className="block text-slate-400 text-xs font-medium mb-1 flex items-center justify-between">
               <span>Footnote (Right Above Footer)</span>
-              <span className="text-[10px] text-amber-400 font-mono">v3.3.5</span>
+              <span className="text-[10px] text-amber-400 font-mono">v3.3.6</span>
             </label>
             <input
               type="text"
@@ -1947,7 +1947,7 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-sm font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-2">
-                <SlidersHorizontal className="w-4 h-4" /> Plan Data Table Formatting (v3.3.5)
+                <SlidersHorizontal className="w-4 h-4" /> Plan Data Table Formatting (v3.3.6)
               </h3>
               <p className="text-xs text-slate-400 mt-1">
                 Customize precision &amp; text height: Default text height of 10 with auto text wrap when exceeding column/row size, bearing without decimals (056°01'), and 1 decimal place distance (543.5').

@@ -8,6 +8,8 @@ import {
   Settings as SettingsIcon,
   BookOpen,
   FileSpreadsheet,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import { MapDataset, AppSettings } from '../types';
 
@@ -27,6 +29,8 @@ interface HeaderProps {
   onOpenSitePlanEntry?: () => void;
   onOpenInquirySuite?: (mode?: string) => void;
   isInquiryOpen?: boolean;
+  isFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -43,6 +47,8 @@ export const Header: React.FC<HeaderProps> = ({
   appMode = 'siteplan',
   onToggleAppMode,
   onOpenSitePlanEntry,
+  isFullscreen = false,
+  onToggleFullscreen,
 }) => {
   return (
     <header className="sticky top-0 z-50 h-12 bg-slate-900/98 backdrop-blur border-b border-slate-800 px-2 sm:px-4 flex items-center justify-between text-slate-100 shadow-md select-none">
@@ -72,14 +78,14 @@ export const Header: React.FC<HeaderProps> = ({
               MapForge
             </h1>
             <span className="px-2 py-0.5 text-[10px] font-extrabold rounded-md bg-amber-500/25 text-amber-300 border border-amber-500/40 font-mono shadow-sm">
-              v3.3.5
+              v3.3.6
             </span>
             <span className="px-1.5 py-0.5 text-[9px] font-bold rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 font-mono hidden xl:inline-block">
               EPSG:2136
             </span>
             <span
               className="hidden lg:inline-flex items-center gap-1 px-1.5 py-0.5 text-[9px] font-bold rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono"
-              title="Auto-Save Active (v3.3.5): All changes are automatically preserved against accidental browser refresh"
+              title="Auto-Save Active (v3.3.6): All changes are automatically preserved against accidental browser refresh"
             >
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
               Auto-Save Active
@@ -152,8 +158,27 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       )}
 
-      {/* Right section: User Guide + Settings Hamburger Menu Button */}
+      {/* Right section: Fullscreen + User Guide + Settings Hamburger Menu Button */}
       <div className="flex items-center gap-1.5 shrink-0">
+        {onToggleFullscreen && (
+          <button
+            onClick={onToggleFullscreen}
+            id="btn-header-fullscreen"
+            aria-label="Toggle Fullscreen"
+            title={isFullscreen ? 'Exit Full Screen Workspace (Esc / F11)' : 'Toggle Full Screen Workspace (F11)'}
+            className={`px-2 sm:px-2.5 py-1.5 rounded-lg border transition-all flex items-center gap-1.5 cursor-pointer shadow-sm text-xs font-bold focus:outline-none focus:ring-1 focus:ring-amber-500/50 ${
+              isFullscreen
+                ? 'bg-amber-500 text-slate-950 font-extrabold border-amber-400'
+                : 'bg-slate-800/90 hover:bg-slate-700 text-slate-200 hover:text-white border-slate-700/80'
+            }`}
+          >
+            {isFullscreen ? <Minimize2 className="w-4 h-4 text-slate-950" /> : <Maximize2 className="w-4 h-4 text-amber-400" />}
+            <span className="hidden sm:inline text-xs font-bold">
+              {isFullscreen ? 'Exit Full Screen' : 'Full Screen'}
+            </span>
+          </button>
+        )}
+
         {onOpenUserGuide && (
           <button
             onClick={onOpenUserGuide}

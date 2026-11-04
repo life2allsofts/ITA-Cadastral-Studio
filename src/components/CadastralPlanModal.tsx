@@ -2890,61 +2890,45 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                 </div>
               </div>
             </div>
-
-            {/* INQUIRY & INSPECTION TERMINAL AT BOTTOM */}
-            <CadastralInquiryTerminal
-              inquiryMode={inquiryMode}
-              onSetInquiryMode={setInquiryMode}
-              clickedPoints={clickedInquiryPoints}
-              onClearPoints={() => setClickedInquiryPoints([])}
-              logs={inquiryLogs}
-              onClearLogs={() => setInquiryLogs([])}
-              isMinimized={isTerminalMinimized}
-              onToggleMinimize={() => setIsTerminalMinimized(!isTerminalMinimized)}
-              defaultDatumElevation={datumElevation}
-              onUpdateDatumElevation={setDatumElevation}
-            />
           </div>
 
-        {/* Modal Bottom Footer Actions */}
-        <div className="no-print px-6 py-3.5 bg-slate-950 border-t border-slate-800 flex items-center justify-between flex-shrink-0">
-          <div className="flex items-center gap-2 text-xs text-slate-400 font-mono">
-            {exportNotice && (
+        {/* INQUIRY & INSPECTION TERMINAL (Docked above footer, 1-line by default with popup tools menu) */}
+        {activeTab === 'preview' && (
+          <CadastralInquiryTerminal
+            inquiryMode={inquiryMode}
+            onSetInquiryMode={setInquiryMode}
+            clickedPoints={clickedInquiryPoints}
+            onClearPoints={() => setClickedInquiryPoints([])}
+            logs={inquiryLogs}
+            onClearLogs={() => setInquiryLogs([])}
+            isMinimized={isTerminalMinimized}
+            onToggleMinimize={() => setIsTerminalMinimized(!isTerminalMinimized)}
+            defaultDatumElevation={datumElevation}
+            onUpdateDatumElevation={setDatumElevation}
+          />
+        )}
+
+        {/* Modal Bottom Footer (Clean, compact Ghana Grid coordinate info bar without redundant export buttons) */}
+        <div className="no-print px-4 py-2 bg-slate-950 border-t border-slate-900 flex items-center justify-between flex-shrink-0 text-[11px] sm:text-xs text-slate-400 font-mono">
+          <div className="flex items-center gap-2 truncate">
+            {exportNotice ? (
               <span className="text-amber-400 font-semibold animate-pulse">{exportNotice}</span>
-            )}
-            {!exportNotice && (
-              <span>Standard 4-line Grid: Easting {config.eastingMin}–{config.eastingMax} | Northing {config.northingMin}–{config.northingMax}</span>
+            ) : (
+              <span className="truncate">
+                <span className="text-slate-500 hidden sm:inline">Grid: </span>
+                <span>Easting {config.eastingMin}–{config.eastingMax} | Northing {config.northingMin}–{config.northingMax}</span>
+              </span>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              onClick={handlePrint}
-              className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs flex items-center gap-2 border border-slate-700 transition-colors cursor-pointer"
-            >
-              <Printer className="w-4 h-4 text-amber-400" /> Print / Save as PDF
-            </button>
-            <button
-              onClick={handleExportDXF}
-              className="px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-black text-xs flex items-center gap-2 shadow-lg shadow-cyan-500/25 transition-all cursor-pointer"
-              title="Save standard AutoCAD DXF with boundary, beacons, bearings, grid ticks, title block and table"
-            >
-              <FileCode className="w-4 h-4 text-slate-950" /> Save as DXF
-            </button>
-            <button
-              onClick={handleExportDWG}
-              className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-bold text-xs flex items-center gap-2 border border-cyan-500/40 transition-all cursor-pointer"
-              title="AutoCAD Drawing (DWG Interoperability) Export"
-            >
-              <Layers className="w-4 h-4 text-cyan-400" /> Save as DWG
-            </button>
-            <button
-              onClick={handleDownloadPng}
-              disabled={isExporting}
-              className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-2 shadow-lg shadow-amber-500/20 transition-all cursor-pointer disabled:opacity-50"
-            >
-              <Download className="w-4 h-4" /> Export PNG
-            </button>
+          <div className="flex items-center gap-2.5 text-slate-500 text-[10px] sm:text-[11px] flex-shrink-0">
+            <span className="hidden md:inline">Scale 1:{config.scaleRatio}</span>
+            <span className="hidden md:inline">|</span>
+            <span className="hidden sm:inline">Interval: {config.gridInterval} ft</span>
+            <span className="hidden sm:inline">|</span>
+            <span className="text-slate-400 bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800">
+              EPSG:2136
+            </span>
           </div>
         </div>
       </div>

@@ -239,3 +239,46 @@
   background: rgba(245, 158, 11, 0.5);
 }
 
+/* ==========================================================================
+   Visible High-Contrast Vertical & Horizontal Scrollbars
+   Ensures users can easily see and scroll up/down and left/right
+   ========================================================================== */
+.cadastral-viewport,
+.custom-scrollbar {
+  scrollbar-width: thin !important;
+  scrollbar-color: #f59e0b #090d16 !important;
+  overflow-x: auto !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+
+.cadastral-viewport::-webkit-scrollbar,
+.custom-scrollbar::-webkit-scrollbar {
+  width: 12px !important;
+  height: 12px !important;
+  display: block !important;
+}
+
+.cadastral-viewport::-webkit-scrollbar-track,
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: #090d16 !important;
+  border: 1px solid #1e293b !important;
+}
+
+.cadastral-viewport::-webkit-scrollbar-thumb,
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: #f59e0b !important;
+  border-radius: 6px !important;
+  border: 2px solid #090d16 !important;
+}
+
+.cadastral-viewport::-webkit-scrollbar-thumb:hover,
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #fbbf24 !important;
+}
+
+.cadastral-viewport::-webkit-scrollbar-corner,
+.custom-scrollbar::-webkit-scrollbar-corner {
+  background: #090d16 !important;
+}
+
