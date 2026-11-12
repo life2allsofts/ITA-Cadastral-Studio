@@ -823,9 +823,10 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   };
 
   // Printing & exporting
-  const handlePrint = () => {
+  const applyPrintStyles = useCallback(() => {
     const currentPaper = config.paperSize || 'A4';
     const paperInfo = getPaperDimensions(currentPaper);
+    const isSideBySide = config.diagramViewMode === 'side-by-side';
 
     const printStyleId = 'cadastral-dynamic-print-style';
     let styleEl = document.getElementById(printStyleId) as HTMLStyleElement | null;
@@ -836,8 +837,8 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     }
     styleEl.innerHTML = `
       @page {
-        size: ${currentPaper} portrait;
-        margin: 0;
+        size: ${paperInfo.widthMm}mm ${paperInfo.heightMm}mm;
+        margin: 0 !important;
       }
       @media print {
         *, *::before, *::after {
@@ -853,11 +854,68 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         }
         html, body {
           width: ${paperInfo.widthMm}mm !important;
-          height: ${paperInfo.heightMm}mm !important;
-          overflow: hidden !important;
+          height: ${isSideBySide ? 'auto' : `${paperInfo.heightMm}mm`} !important;
+          max-height: ${isSideBySide ? 'none' : `${paperInfo.heightMm}mm`} !important;
+          overflow: ${isSideBySide ? 'visible' : 'hidden'} !important;
+          margin: 0 !important;
+          padding: 0 !important;
+          background: #ffffff !important;
           scrollbar-width: none !important;
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
         }
-        #cadastral-print-sheet,
+        #root,
+        #root > div,
+        .cadastral-modal-backdrop,
+        .cadastral-modal-container,
+        .cadastral-modal-body,
+        .cadastral-modal-body > div,
+        #cadastral-preview-viewport,
+        #cadastral-scalable-canvas-container,
+        .cadastral-scalable-container {
+          position: static !important;
+          top: auto !important;
+          left: auto !important;
+          margin: 0 !important;
+          margin-top: 0 !important;
+          margin-bottom: 0 !important;
+          margin-left: 0 !important;
+          margin-right: 0 !important;
+          padding: 0 !important;
+          padding-top: 0 !important;
+          padding-bottom: 0 !important;
+          padding-left: 0 !important;
+          padding-right: 0 !important;
+          border: none !important;
+          box-shadow: none !important;
+          transform: none !important;
+          width: ${paperInfo.widthMm}mm !important;
+          max-width: ${paperInfo.widthMm}mm !important;
+          height: auto !important;
+          min-height: 0 !important;
+          max-height: none !important;
+          overflow: visible !important;
+          display: block !important;
+        }
+        #cadastral-print-sheet {
+          width: ${paperInfo.widthMm}mm !important;
+          height: ${paperInfo.heightMm}mm !important;
+          min-width: ${paperInfo.widthMm}mm !important;
+          min-height: ${paperInfo.heightMm}mm !important;
+          max-width: ${paperInfo.widthMm}mm !important;
+          max-height: ${paperInfo.heightMm}mm !important;
+          margin: 0 auto !important;
+          padding: 8mm !important;
+          box-sizing: border-box !important;
+          overflow: hidden !important;
+          background: #ffffff !important;
+          border: none !important;
+          box-shadow: none !important;
+          page-break-inside: avoid !important;
+          break-inside: avoid !important;
+          page-break-after: ${isSideBySide ? 'always' : 'avoid'} !important;
+          break-after: ${isSideBySide ? 'page' : 'avoid'} !important;
+        }
         #cadastral-diagram-print-sheet {
           width: ${paperInfo.widthMm}mm !important;
           height: ${paperInfo.heightMm}mm !important;
@@ -865,18 +923,19 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
           min-height: ${paperInfo.heightMm}mm !important;
           max-width: ${paperInfo.widthMm}mm !important;
           max-height: ${paperInfo.heightMm}mm !important;
-          overflow: hidden !important;
-          box-sizing: border-box !important;
+          margin: 0 auto !important;
           padding: 8mm !important;
+          box-sizing: border-box !important;
+          overflow: hidden !important;
           background: #ffffff !important;
-          page-break-inside: avoid !important;
-          break-inside: avoid !important;
           border: none !important;
           box-shadow: none !important;
-        }
-        #cadastral-diagram-print-sheet {
           page-break-before: always !important;
           break-before: page !important;
+          page-break-inside: avoid !important;
+          break-inside: avoid !important;
+          page-break-after: avoid !important;
+          break-after: avoid !important;
         }
         #cadastral-print-sheet .cadastral-diagram-sheet,
         #cadastral-diagram-print-sheet .cadastral-diagram-sheet,
@@ -892,7 +951,16 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         }
       }
     `;
+  }, [config.paperSize, config.diagramViewMode]);
 
+  useEffect(() => {
+    if (isOpen) {
+      applyPrintStyles();
+    }
+  }, [isOpen, applyPrintStyles]);
+
+  const handlePrint = () => {
+    applyPrintStyles();
     window.print();
   };
 
@@ -968,6 +1036,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   return (
     <div
       data-paper={config.paperSize || 'A4'}
+      data-side-by-side={config.diagramViewMode === 'side-by-side' ? 'true' : 'false'}
       className="cadastral-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-200"
     >
       <div className="cadastral-modal-container bg-slate-900 border border-slate-800 rounded-3xl w-full max-w-6xl max-h-[96vh] flex flex-col shadow-2xl overflow-hidden">
@@ -1025,6 +1094,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
               {/* Scrollable / Zoomable / Pannable Viewport */}
               <div
                 ref={previewViewportRef}
+                id="cadastral-preview-viewport"
                 onWheel={handlePreviewWheel}
                 onMouseDown={toolMode === 'pan' ? handleStartPan : undefined}
                 className={`w-full flex flex-col items-center justify-start overflow-auto relative touch-pan-x touch-pan-y py-2 print:overflow-visible print:p-0 print:m-0 print:h-auto print:w-auto ${
@@ -1033,6 +1103,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
               >
                 {/* Scalable Container with Pan Translation */}
                 <div
+                  id="cadastral-scalable-canvas-container"
                   style={{
                     transform: `translate(${panOffset.x}px, ${panOffset.y}px) scale(${previewZoom})`,
                     transformOrigin: 'top center',
@@ -1041,7 +1112,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                     marginBottom:
                       previewZoom < 1 ? `${-(paperDim.previewHeightPx * (1 - previewZoom))}px` : '16px',
                   }}
-                  className="transition-transform duration-75 print:transform-none print:m-0 print:p-0 print:w-auto print:h-auto print:overflow-visible flex-shrink-0"
+                  className="cadastral-scalable-container transition-transform duration-75 print:transform-none print:m-0 print:p-0 print:w-auto print:h-auto print:overflow-visible flex-shrink-0"
                 >
                   {config.diagramViewMode === 'diagram' ? (
                     <div
@@ -1067,8 +1138,8 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                     <div
                       className={
                         config.diagramViewMode === 'side-by-side'
-                          ? 'flex flex-col xl:flex-row items-center gap-6 print:block'
-                          : ''
+                          ? 'flex flex-col xl:flex-row items-center gap-6 print:block print:m-0 print:p-0'
+                          : 'print:m-0 print:p-0'
                       }
                     >
                       {/* Printable Standard Cadastral Plan Sheet Container */}

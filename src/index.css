@@ -87,10 +87,14 @@
   header,
   nav,
   aside,
+  main,
+  footer,
+  #interactive-map-container,
   .no-print,
   .no-print *,
   [role="banner"],
-  [role="navigation"] {
+  [role="navigation"],
+  [role="main"] {
     display: none !important;
     visibility: hidden !important;
     opacity: 0 !important;
@@ -101,62 +105,57 @@
     left: -9999px !important;
   }
 
-  /* Expose the Cadastral Modal container and sheet only */
-  .cadastral-modal-backdrop {
-    position: absolute !important;
-    top: 0 !important;
-    left: 0 !important;
-    background: #ffffff !important;
-    backdrop-filter: none !important;
-    padding: 0 !important;
+  #root,
+  #root > div {
     margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    background: #ffffff !important;
     width: 100% !important;
-    height: auto !important;
-    min-height: 100% !important;
-    display: block !important;
-    visibility: visible !important;
-    z-index: 999999 !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
     overflow: visible !important;
-    scrollbar-width: none !important;
-    -ms-overflow-style: none !important;
   }
 
-  .cadastral-modal-container {
-    position: absolute !important;
-    top: 0 !important;
-    left: 0 !important;
+  /* Reset modal wrappers to avoid outer bounding box and margin overflows */
+  .cadastral-modal-backdrop,
+  .cadastral-modal-container,
+  .cadastral-modal-body,
+  .cadastral-modal-body > div,
+  #cadastral-preview-viewport,
+  #cadastral-scalable-canvas-container,
+  .cadastral-scalable-container {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    right: auto !important;
+    bottom: auto !important;
     background: #ffffff !important;
-    border: none !important;
+    backdrop-filter: none !important;
     box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    padding: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    transform: none !important;
     width: 100% !important;
     height: auto !important;
-    min-height: 100% !important;
-    max-width: 100% !important;
+    min-height: 0 !important;
     max-height: none !important;
     overflow: visible !important;
     display: block !important;
-    visibility: visible !important;
-    border-radius: 0 !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    scrollbar-width: none !important;
-    -ms-overflow-style: none !important;
   }
 
-  .cadastral-modal-body {
-    background: #ffffff !important;
-    padding: 0 !important;
-    margin: 0 !important;
-    overflow: visible !important;
-    display: block !important;
-    width: 100% !important;
-    height: auto !important;
-    visibility: visible !important;
-    scrollbar-width: none !important;
-    -ms-overflow-style: none !important;
-  }
-
-  /* Force print sheet to be visible even if user is on details/table/grid tab */
+  /* Force print sheet to be visible with crisp borders and zero overflow */
   .cadastral-sheet-print-wrapper,
   #cadastral-print-sheet,
   #cadastral-diagram-print-sheet {
@@ -167,10 +166,6 @@
     position: relative !important;
     margin: 0 auto !important;
     padding: 8mm !important;
-    width: 100% !important;
-    height: 100% !important;
-    max-width: 100% !important;
-    max-height: 100% !important;
     box-shadow: none !important;
     border: none !important;
     background: #ffffff !important;
@@ -182,9 +177,26 @@
     -ms-overflow-style: none !important;
   }
 
-  #cadastral-diagram-print-sheet {
+  /* Standard single-page site plan: never break to a second page */
+  #cadastral-print-sheet {
+    page-break-after: avoid !important;
+    break-after: avoid !important;
+  }
+
+  /* Side-by-side mode: exactly 2 pages */
+  .cadastral-modal-backdrop[data-side-by-side="true"] {
+    height: auto !important;
+    max-height: none !important;
+  }
+  .cadastral-modal-backdrop[data-side-by-side="true"] #cadastral-print-sheet {
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+  .cadastral-modal-backdrop[data-side-by-side="true"] #cadastral-diagram-print-sheet {
     page-break-before: always !important;
     break-before: page !important;
+    page-break-after: avoid !important;
+    break-after: avoid !important;
   }
 
   /* Ensure Diagram of Survey cleanly fills print sheet without triggering overflow scrollbars */
@@ -207,40 +219,45 @@
     -ms-overflow-style: none !important;
   }
 
-  /* Specific ISO Paper Formats */
-  .cadastral-modal-backdrop[data-paper="A4"],
+  /* Specific ISO Paper Formats for Print Sheet Dimensions */
   .cadastral-modal-backdrop[data-paper="A4"] #cadastral-print-sheet,
   .cadastral-modal-backdrop[data-paper="A4"] #cadastral-diagram-print-sheet {
     width: 210mm !important;
+    max-width: 210mm !important;
     height: 297mm !important;
+    max-height: 297mm !important;
   }
 
-  .cadastral-modal-backdrop[data-paper="A3"],
   .cadastral-modal-backdrop[data-paper="A3"] #cadastral-print-sheet,
   .cadastral-modal-backdrop[data-paper="A3"] #cadastral-diagram-print-sheet {
     width: 297mm !important;
+    max-width: 297mm !important;
     height: 420mm !important;
+    max-height: 420mm !important;
   }
 
-  .cadastral-modal-backdrop[data-paper="A2"],
   .cadastral-modal-backdrop[data-paper="A2"] #cadastral-print-sheet,
   .cadastral-modal-backdrop[data-paper="A2"] #cadastral-diagram-print-sheet {
     width: 420mm !important;
+    max-width: 420mm !important;
     height: 594mm !important;
+    max-height: 594mm !important;
   }
 
-  .cadastral-modal-backdrop[data-paper="A1"],
   .cadastral-modal-backdrop[data-paper="A1"] #cadastral-print-sheet,
   .cadastral-modal-backdrop[data-paper="A1"] #cadastral-diagram-print-sheet {
     width: 594mm !important;
+    max-width: 594mm !important;
     height: 841mm !important;
+    max-height: 841mm !important;
   }
 
-  .cadastral-modal-backdrop[data-paper="A0"],
   .cadastral-modal-backdrop[data-paper="A0"] #cadastral-print-sheet,
   .cadastral-modal-backdrop[data-paper="A0"] #cadastral-diagram-print-sheet {
     width: 841mm !important;
+    max-width: 841mm !important;
     height: 1189mm !important;
+    max-height: 1189mm !important;
   }
 
   #cadastral-print-sheet *,
