@@ -6,6 +6,14 @@ import {defineConfig} from 'vite';
 export default defineConfig(() => {
   return {
     plugins: [react(), tailwindcss()],
+    esbuild: {
+      keepNames: true,
+    },
+    optimizeDeps: {
+      esbuildOptions: {
+        keepNames: true,
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),

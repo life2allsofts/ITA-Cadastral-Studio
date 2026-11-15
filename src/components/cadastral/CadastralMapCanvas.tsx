@@ -17,7 +17,7 @@ import {
   DEFAULT_CORNER_TEXT_HEIGHT,
 } from '../../utils/cadastralPlan';
 import { InquiryMode, InquiryPoint } from './inquiryTypes';
-import { InlineText } from './InlineText';
+import { InlineText, SITE_PLAN_FONT_TYPES } from './InlineText';
 import {
   Move,
   Sliders,
@@ -106,7 +106,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
   const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
   const touchInitialOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
 
-  // Double-Click Text Height Adjustment State (v3.3.3)
+  // Double-Click Text Height & Font Adjustment State (v3.3.3)
   const [textHeightModal, setTextHeightModal] = useState<{
     type: 'grid' | 'corner';
     title: string;
@@ -116,18 +116,20 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
   } | null>(null);
   const [tempTextHeight, setTempTextHeight] = useState<number>(20);
   const [tempBeaconName, setTempBeaconName] = useState<string>('');
+  const [tempFontFamily, setTempFontFamily] = useState<string>(SITE_PLAN_FONT_TYPES[2].value);
 
   const handleOpenGridTextModal = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
     e.preventDefault();
     const curVal = config.gridTextHeight ?? DEFAULT_GRID_TEXT_HEIGHT;
     setTempTextHeight(curVal);
+    setTempFontFamily(config.gridFontFamily || SITE_PLAN_FONT_TYPES[2].value);
     setTextHeightModal({
       type: 'grid',
-      title: 'Grid Coordinate Text Height',
+      title: 'Grid Coordinate Text Settings',
       currentValue: curVal,
     });
-  }, [config.gridTextHeight]);
+  }, [config.gridTextHeight, config.gridFontFamily]);
 
   const handleOpenCornerTextModal = useCallback((beacon: BeaconEntry, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -135,27 +137,28 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
     const curVal = config.cornerTextHeight ?? DEFAULT_CORNER_TEXT_HEIGHT;
     setTempTextHeight(curVal);
     setTempBeaconName(beacon.name);
+    setTempFontFamily(config.cornerFontFamily || SITE_PLAN_FONT_TYPES[2].value);
     setTextHeightModal({
       type: 'corner',
-      title: 'Plot Corner Label Text Height',
+      title: 'Plot Corner Label Settings',
       currentValue: curVal,
       beaconId: beacon.id,
       beaconName: beacon.name,
     });
-  }, [config.cornerTextHeight]);
+  }, [config.cornerTextHeight, config.cornerFontFamily]);
 
   const handleSaveTextHeight = useCallback(() => {
     if (!textHeightModal) return;
     if (textHeightModal.type === 'grid') {
-      onUpdateConfig({ gridTextHeight: tempTextHeight });
+      onUpdateConfig({ gridTextHeight: tempTextHeight, gridFontFamily: tempFontFamily });
     } else if (textHeightModal.type === 'corner') {
-      onUpdateConfig({ cornerTextHeight: tempTextHeight });
+      onUpdateConfig({ cornerTextHeight: tempTextHeight, cornerFontFamily: tempFontFamily });
       if (textHeightModal.beaconId && tempBeaconName && tempBeaconName !== textHeightModal.beaconName) {
         onRenameBeacon(textHeightModal.beaconId, tempBeaconName);
       }
     }
     setTextHeightModal(null);
-  }, [textHeightModal, tempTextHeight, tempBeaconName, onUpdateConfig, onRenameBeacon]);
+  }, [textHeightModal, tempTextHeight, tempBeaconName, tempFontFamily, onUpdateConfig, onRenameBeacon]);
 
   // Dynamic canvas bounds based on paper format (A4 to A0)
   const { mapBoxWidth, mapBoxHeight, scaleFactor } = useMemo(
@@ -507,7 +510,10 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                       x={topLabelX}
                       y={topLabelY}
                       textAnchor="middle"
-                      style={{ fontSize: `${gridFontSize}px` }}
+                      style={{
+                        fontSize: `${gridFontSize}px`,
+                        ...(config.gridFontFamily ? { fontFamily: config.gridFontFamily } : {}),
+                      }}
                       className="font-mono font-bold select-none pointer-events-none"
                       fill="#000"
                     >
@@ -539,7 +545,10 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                       x={botLabelX}
                       y={botLabelY}
                       textAnchor="middle"
-                      style={{ fontSize: `${gridFontSize}px` }}
+                      style={{
+                        fontSize: `${gridFontSize}px`,
+                        ...(config.gridFontFamily ? { fontFamily: config.gridFontFamily } : {}),
+                      }}
                       className="font-mono font-bold select-none pointer-events-none"
                       fill="#000"
                     >
@@ -645,7 +654,10 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                       x={leftLabelX}
                       y={leftLabelY}
                       textAnchor="end"
-                      style={{ fontSize: `${gridFontSize}px` }}
+                      style={{
+                        fontSize: `${gridFontSize}px`,
+                        ...(config.gridFontFamily ? { fontFamily: config.gridFontFamily } : {}),
+                      }}
                       className="font-mono font-bold select-none pointer-events-none"
                       fill="#000"
                     >
@@ -677,7 +689,10 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                       x={rightLabelX}
                       y={rightLabelY}
                       textAnchor="start"
-                      style={{ fontSize: `${gridFontSize}px` }}
+                      style={{
+                        fontSize: `${gridFontSize}px`,
+                        ...(config.gridFontFamily ? { fontFamily: config.gridFontFamily } : {}),
+                      }}
                       className="font-mono font-bold select-none pointer-events-none"
                       fill="#000"
                     >
@@ -969,7 +984,10 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                     y={textY}
                     textAnchor={textAnchor}
                     dominantBaseline={dominantBaseline}
-                    style={{ fontSize: `${cornerFontSize}px` }}
+                    style={{
+                      fontSize: `${cornerFontSize}px`,
+                      ...(config.cornerFontFamily ? { fontFamily: config.cornerFontFamily } : {}),
+                    }}
                     className={`font-mono font-bold tracking-tight select-none pointer-events-none ${
                       activeMobileMoveBeaconId === b.id ? 'fill-amber-900 font-extrabold' : 'fill-black'
                     }`}
@@ -1317,8 +1335,29 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
               </div>
             </div>
 
+            {/* Font Type Selection */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-semibold text-slate-300">Font Type</label>
+                <span className="text-[10px] text-amber-300 font-medium">
+                  {SITE_PLAN_FONT_TYPES.find((f) => f.value === tempFontFamily)?.label || 'Default'}
+                </span>
+              </div>
+              <select
+                value={tempFontFamily}
+                onChange={(e) => setTempFontFamily(e.target.value)}
+                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-500 cursor-pointer"
+              >
+                {SITE_PLAN_FONT_TYPES.map((font) => (
+                  <option key={font.label} value={font.value}>
+                    {font.label} ({font.category})
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <p className="text-[11px] text-slate-400 leading-tight">
-              Adjusts text size on live plan canvas and exports to DXF and DWG with exact matching dimensions.
+              Adjusts text font and size on live plan canvas and exports to DXF and DWG with exact matching dimensions.
             </p>
 
             {/* Buttons */}
@@ -1335,7 +1374,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                 onClick={handleSaveTextHeight}
                 className="flex-1 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-colors cursor-pointer shadow-md shadow-amber-500/20"
               >
-                Apply Text Height
+                Apply Changes
               </button>
             </div>
           </div>

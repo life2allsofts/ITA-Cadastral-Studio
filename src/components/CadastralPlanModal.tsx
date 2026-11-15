@@ -14,9 +14,12 @@ import {
   CadastralBoundaryScheduleRow,
   calculateBearingAndDistance,
   getGridLinesForPaperSize,
+  getLayoutDimensionsForGrid,
   computeCadastralCanvasLayout,
   getPaperDimensions,
   getMapBoxDimensionsForPaper,
+  DEFAULT_LAYOUT_LENGTH_FT,
+  DEFAULT_LAYOUT_WIDTH_FT,
   DEFAULT_SNAP_SETTINGS,
   SnapSettings,
   SurveyControlPoint,
@@ -192,9 +195,30 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     const targetInitPaper = initialPaperSize || 'A4';
     const targetInitScale = initialScaleRatio || 2500;
     const targetInitInterval = initialGridInterval || saved?.gridInterval || 1000;
+    const targetInitOrientation = saved?.orientation || 'portrait';
     const gridBox =
       drawnBox ||
       computeGridBoundsForPaperAndScale(initialBeacons, targetInitPaper, targetInitScale, targetInitInterval);
+    const initCellsX = Math.max(1, Math.round((gridBox.eastingMax - gridBox.eastingMin) / targetInitInterval));
+    const initCellsY = Math.max(1, Math.round((gridBox.northingMax - gridBox.northingMin) / targetInitInterval));
+    const initLayoutDims = getLayoutDimensionsForGrid(
+      targetInitPaper,
+      initCellsX,
+      initCellsY,
+      targetInitOrientation
+    );
+    const useSavedLayoutDims =
+      saved &&
+      saved.paperSize === targetInitPaper &&
+      saved.layoutLengthFt &&
+      saved.layoutLengthFt > 0 &&
+      saved.layoutWidthFt &&
+      saved.layoutWidthFt > 0 &&
+      !(
+        targetInitPaper !== 'A4' &&
+        saved.layoutLengthFt === DEFAULT_LAYOUT_LENGTH_FT &&
+        saved.layoutWidthFt === DEFAULT_LAYOUT_WIDTH_FT
+      );
 
     let initialTieLines: CadastralPlanConfig['tieLines'] = [];
     if (initialControl && initialBeacons.length > 0) {
@@ -226,7 +250,9 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       scaleText: `Scale 1 : ${targetInitScale.toLocaleString()}`,
       scaleRatio: targetInitScale,
       paperSize: targetInitPaper,
-      orientation: saved?.orientation || 'portrait',
+      orientation: targetInitOrientation,
+      layoutLengthFt: useSavedLayoutDims ? saved!.layoutLengthFt : initLayoutDims.layoutLengthFt,
+      layoutWidthFt: useSavedLayoutDims ? saved!.layoutWidthFt : initLayoutDims.layoutWidthFt,
       locality: saved?.locality || 'BORTIANOR',
       district: saved?.district || 'GA SOUTH MUNICIPAL',
       region: saved?.region || 'GREATER ACCRA REGION',
@@ -313,27 +339,47 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
           };
         }
 
-        setConfig((prev) => ({
-          ...prev,
-          paperSize: targetPaper,
-          scaleRatio: targetScale,
-          scaleText: `Scale 1 : ${targetScale.toLocaleString()}`,
-          gridInterval: targetInterval,
-          beacons: propInitialBeacons,
-          tieLines: tieLines.length > 0 ? tieLines : prev.tieLines,
-          eastingMin: autoGrid.eastingMin,
-          eastingMax: autoGrid.eastingMax,
-          northingMin: autoGrid.northingMin,
-          northingMax: autoGrid.northingMax,
-        }));
+        setConfig((prev) => {
+          const cellsX = Math.max(1, Math.round((autoGrid.eastingMax - autoGrid.eastingMin) / targetInterval));
+          const cellsY = Math.max(1, Math.round((autoGrid.northingMax - autoGrid.northingMin) / targetInterval));
+          const autoLayout = getLayoutDimensionsForGrid(targetPaper, cellsX, cellsY, prev.orientation || 'portrait');
+          return {
+            ...prev,
+            paperSize: targetPaper,
+            scaleRatio: targetScale,
+            scaleText: `Scale 1 : ${targetScale.toLocaleString()}`,
+            gridInterval: targetInterval,
+            beacons: propInitialBeacons,
+            tieLines: tieLines.length > 0 ? tieLines : prev.tieLines,
+            eastingMin: autoGrid.eastingMin,
+            eastingMax: autoGrid.eastingMax,
+            northingMin: autoGrid.northingMin,
+            northingMax: autoGrid.northingMax,
+            layoutLengthFt: autoLayout.layoutLengthFt,
+            layoutWidthFt: autoLayout.layoutWidthFt,
+          };
+        });
       } else if (drawnBox) {
-        setConfig((prev) => ({
-          ...prev,
-          eastingMin: drawnBox.eastingMin,
-          eastingMax: drawnBox.eastingMax,
-          northingMin: drawnBox.northingMin,
-          northingMax: drawnBox.northingMax,
-        }));
+        setConfig((prev) => {
+          const interval = prev.gridInterval || 1000;
+          const cellsX = Math.max(1, Math.round((drawnBox.eastingMax - drawnBox.eastingMin) / interval));
+          const cellsY = Math.max(1, Math.round((drawnBox.northingMax - drawnBox.northingMin) / interval));
+          const autoLayout = getLayoutDimensionsForGrid(
+            prev.paperSize || 'A4',
+            cellsX,
+            cellsY,
+            prev.orientation || 'portrait'
+          );
+          return {
+            ...prev,
+            eastingMin: drawnBox.eastingMin,
+            eastingMax: drawnBox.eastingMax,
+            northingMin: drawnBox.northingMin,
+            northingMax: drawnBox.northingMax,
+            layoutLengthFt: autoLayout.layoutLengthFt,
+            layoutWidthFt: autoLayout.layoutWidthFt,
+          };
+        });
       }
     }
   }, [isOpen, drawnBox, datasetPoints, propInitialBeacons, initialPaperSize, initialScaleRatio, initialGridInterval, config.paperSize, config.scaleRatio, config.gridInterval, config.tieLines, initialControlPoint, initialClosurePoint, initialDiagramViewMode]);
@@ -469,6 +515,12 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
             targetScale,
             targetInterval
           );
+          const autoLayout = getLayoutDimensionsForGrid(
+            targetPaper,
+            autoGrid.cellsX,
+            autoGrid.cellsY,
+            nextConfig.orientation || 'portrait'
+          );
           nextConfig = {
             ...nextConfig,
             paperSize: targetPaper,
@@ -479,10 +531,35 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
             eastingMax: autoGrid.eastingMax,
             northingMin: autoGrid.northingMin,
             northingMax: autoGrid.northingMax,
+            layoutLengthFt: updated.layoutLengthFt ?? autoLayout.layoutLengthFt,
+            layoutWidthFt: updated.layoutWidthFt ?? autoLayout.layoutWidthFt,
             layoutShiftX: 0,
             layoutShiftY: 0,
           };
         }
+      } else if (
+        !prev.isGridLocked &&
+        updated.layoutLengthFt === undefined &&
+        updated.layoutWidthFt === undefined &&
+        (updated.eastingMin !== undefined ||
+          updated.eastingMax !== undefined ||
+          updated.northingMin !== undefined ||
+          updated.northingMax !== undefined ||
+          updated.gridInterval !== undefined ||
+          updated.orientation !== undefined)
+      ) {
+        const nextGridInfo = getGridLinesForPaperSize(nextConfig);
+        const autoLayout = getLayoutDimensionsForGrid(
+          nextConfig.paperSize || 'A4',
+          nextGridInfo.totalCellsX,
+          nextGridInfo.totalCellsY,
+          nextConfig.orientation || 'portrait'
+        );
+        nextConfig = {
+          ...nextConfig,
+          layoutLengthFt: autoLayout.layoutLengthFt,
+          layoutWidthFt: autoLayout.layoutWidthFt,
+        };
       }
 
       return nextConfig;
@@ -570,6 +647,12 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       targetScale,
       targetInterval
     );
+    const autoLayout = getLayoutDimensionsForGrid(
+      targetPaper,
+      newBounds.cellsX,
+      newBounds.cellsY,
+      config.orientation || 'portrait'
+    );
 
     handleUpdateConfig({
       gridInterval: targetInterval,
@@ -580,6 +663,8 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       eastingMax: newBounds.eastingMax,
       northingMin: newBounds.northingMin,
       northingMax: newBounds.northingMax,
+      layoutLengthFt: autoLayout.layoutLengthFt,
+      layoutWidthFt: autoLayout.layoutWidthFt,
       layoutShiftX: 0,
       layoutShiftY: 0,
     });
@@ -803,6 +888,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         eastingMax: autoGrid.eastingMax,
         northingMin: autoGrid.northingMin,
         northingMax: autoGrid.northingMax,
+        ...getLayoutDimensionsForGrid(importPaperSize, autoGrid.cellsX, autoGrid.cellsY, config.orientation || 'portrait'),
         layoutShiftX: 0,
         layoutShiftY: 0,
         tablePosition: undefined,

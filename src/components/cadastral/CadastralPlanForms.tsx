@@ -41,6 +41,7 @@ import {
   CADASTRAL_SCALES,
   getGridIntervalForScale,
   getGridLinesForPaperSize,
+  getLayoutDimensionsForGrid,
   extractRegionalNumber,
   formatBeaconWithRegionalNumber,
   DEFAULT_LAYOUT_LENGTH_FT,
@@ -108,6 +109,39 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
     onUpdateConfig({ beacons: updated });
   };
   if (activeTab === 'details' || activeTab === 'settings') {
+    const activePaper = config.paperSize || 'A4';
+    const settingsGridInfo = getGridLinesForPaperSize(config);
+    const autoLayout = getLayoutDimensionsForGrid(
+      activePaper,
+      settingsGridInfo.totalCellsX,
+      settingsGridInfo.totalCellsY,
+      config.orientation || 'portrait'
+    );
+    const activeLayoutLength =
+      config.layoutLengthFt !== undefined && config.layoutLengthFt > 0
+        ? config.layoutLengthFt
+        : autoLayout.layoutLengthFt;
+    const activeLayoutWidth =
+      config.layoutWidthFt !== undefined && config.layoutWidthFt > 0
+        ? config.layoutWidthFt
+        : autoLayout.layoutWidthFt;
+    const lengthPresets = Array.from(
+      new Set([
+        autoLayout.layoutLengthFt,
+        Math.round(autoLayout.layoutLengthFt * 1.15),
+        Math.round(autoLayout.layoutLengthFt * 1.3),
+        Math.round(autoLayout.layoutLengthFt * 0.8),
+      ])
+    );
+    const widthPresets = Array.from(
+      new Set([
+        autoLayout.layoutWidthFt,
+        Math.round(autoLayout.layoutWidthFt * 1.15),
+        Math.round(autoLayout.layoutWidthFt * 1.3),
+        Math.round(autoLayout.layoutWidthFt * 0.8),
+      ])
+    );
+
     return (
       <div className="no-print grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto animate-in fade-in duration-150">
         {/* Site Plan Layout Dimensions & Statutory Drafting Text Heights Card (v3.3.3) */}
@@ -117,12 +151,12 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
               <Maximize2 className="w-4 h-4 text-amber-400" /> Site Plan Layout Dimensions &amp; Text Heights
             </h3>
             <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/30">
-              v3.3.4
+              {activePaper} • {settingsGridInfo.totalCellsX}×{settingsGridInfo.totalCellsY} Grid ({autoLayout.multiplier}× A4)
             </span>
           </div>
 
           <p className="text-xs text-slate-400 leading-relaxed">
-            Configure the ground dimensions of the site plan / diagram of survey layout (statutory default: 1,534 ft width horizontal by 2,253 ft length/height vertical) and drafting text heights for grid coordinate values (default: 20) and plot corner labels (default: 10). Both canvas and exported DXF/DWG maintain these exact dimensions.
+            A4 base layout is {DEFAULT_LAYOUT_WIDTH_FT.toLocaleString()} ft (width) × {DEFAULT_LAYOUT_LENGTH_FT.toLocaleString()} ft (length) for a 1×1 grid. When you select A3 (2×), A2 (3×), A1 (5×), A0 (7×) or change the number of Easting/Northing grid lines, layout dimensions and grid-to-border distances automatically scale proportionally — and you can customize them below anytime.
           </p>
 
           {/* Layout Length and Width (Feet) */}
@@ -131,16 +165,16 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
               <div className="flex items-center justify-between">
                 <label className="text-xs font-semibold text-slate-300">Layout Length / Height (ft)</label>
                 <span className="text-[10px] font-mono text-amber-300 font-bold">
-                  {config.layoutLengthFt ?? DEFAULT_LAYOUT_LENGTH_FT} ft (Vertical)
+                  {activeLayoutLength.toLocaleString()} ft (Vertical)
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 <input
                   type="number"
                   min="100"
-                  max="50000"
+                  max="100000"
                   step="1"
-                  value={config.layoutLengthFt ?? DEFAULT_LAYOUT_LENGTH_FT}
+                  value={activeLayoutLength}
                   onChange={(e) => {
                     const val = Number(e.target.value);
                     if (!isNaN(val) && val > 0) onUpdateConfig({ layoutLengthFt: val });
@@ -150,18 +184,18 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
                 <span className="text-xs text-slate-500 font-mono">ft</span>
               </div>
               <div className="flex items-center gap-1.5 flex-wrap pt-1">
-                {[2253, 2500, 3000, 1500].map((preset) => (
+                {lengthPresets.map((preset) => (
                   <button
                     key={preset}
                     type="button"
                     onClick={() => onUpdateConfig({ layoutLengthFt: preset })}
                     className={`px-2 py-0.5 text-[10px] font-mono rounded border transition-colors cursor-pointer ${
-                      (config.layoutLengthFt ?? DEFAULT_LAYOUT_LENGTH_FT) === preset
+                      activeLayoutLength === preset
                         ? 'bg-amber-500 text-slate-950 font-bold border-amber-400'
                         : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
                     }`}
                   >
-                    {preset} ft {preset === 2253 ? '(Default)' : ''}
+                    {preset.toLocaleString()} ft {preset === autoLayout.layoutLengthFt ? `(${activePaper} Def)` : ''}
                   </button>
                 ))}
               </div>
@@ -171,16 +205,16 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
               <div className="flex items-center justify-between">
                 <label className="text-xs font-semibold text-slate-300">Layout Width (ft)</label>
                 <span className="text-[10px] font-mono text-cyan-300 font-bold">
-                  {config.layoutWidthFt ?? DEFAULT_LAYOUT_WIDTH_FT} ft (Horizontal)
+                  {activeLayoutWidth.toLocaleString()} ft (Horizontal)
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 <input
                   type="number"
                   min="100"
-                  max="50000"
+                  max="100000"
                   step="1"
-                  value={config.layoutWidthFt ?? DEFAULT_LAYOUT_WIDTH_FT}
+                  value={activeLayoutWidth}
                   onChange={(e) => {
                     const val = Number(e.target.value);
                     if (!isNaN(val) && val > 0) onUpdateConfig({ layoutWidthFt: val });
@@ -190,18 +224,18 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
                 <span className="text-xs text-slate-500 font-mono">ft</span>
               </div>
               <div className="flex items-center gap-1.5 flex-wrap pt-1">
-                {[1534, 1800, 2000, 1200].map((preset) => (
+                {widthPresets.map((preset) => (
                   <button
                     key={preset}
                     type="button"
                     onClick={() => onUpdateConfig({ layoutWidthFt: preset })}
                     className={`px-2 py-0.5 text-[10px] font-mono rounded border transition-colors cursor-pointer ${
-                      (config.layoutWidthFt ?? DEFAULT_LAYOUT_WIDTH_FT) === preset
+                      activeLayoutWidth === preset
                         ? 'bg-cyan-500 text-slate-950 font-bold border-cyan-400'
                         : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
                     }`}
                   >
-                    {preset} ft {preset === 1534 ? '(Default)' : ''}
+                    {preset.toLocaleString()} ft {preset === autoLayout.layoutWidthFt ? `(${activePaper} Def)` : ''}
                   </button>
                 ))}
               </div>
@@ -319,23 +353,23 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
             </div>
           </div>
 
-          {/* Reset to v3.3.3 Defaults button */}
-          <div className="pt-2 flex items-center justify-between border-t border-slate-800">
+          {/* Reset to active Paper & Grid Defaults button */}
+          <div className="pt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800">
             <div className="text-[11px] text-slate-400 font-mono">
-              Site Plan Standard: 2,253 ft × 1,534 ft • Grid text: 20 • Corner: 10
+              {activePaper} ({settingsGridInfo.totalCellsX}×{settingsGridInfo.totalCellsY} Grid): {autoLayout.layoutLengthFt.toLocaleString()} ft × {autoLayout.layoutWidthFt.toLocaleString()} ft • Grid text: 20 • Corner: 10
             </div>
             <button
               type="button"
               onClick={() => onUpdateConfig({
-                layoutLengthFt: DEFAULT_LAYOUT_LENGTH_FT,
-                layoutWidthFt: DEFAULT_LAYOUT_WIDTH_FT,
+                layoutLengthFt: autoLayout.layoutLengthFt,
+                layoutWidthFt: autoLayout.layoutWidthFt,
                 gridTextHeight: DEFAULT_GRID_TEXT_HEIGHT,
                 cornerTextHeight: DEFAULT_CORNER_TEXT_HEIGHT,
               })}
               className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-semibold flex items-center gap-1.5 border border-slate-700 transition-colors cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Layout &amp; Text Defaults</span>
+              <span>Reset {activePaper} Layout &amp; Text Defaults</span>
             </button>
           </div>
         </div>

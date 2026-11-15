@@ -1,17 +1,40 @@
 import { CadProject, CadBeacon, CadLine, CadLineType, CadParcel, CadAnnotation } from '../types/cadSurveyTypes';
 import { calculateBearingAndDistance, calculateParcelArea } from './cadastralPlan';
-import { DwgReader } from '@node-projects/acad-ts';
+import {
+  DwgReader,
+  CadDocument,
+  ACadVersion,
+  Point as AcadPoint,
+  Line as AcadLine,
+  MText as AcadMText,
+  Layer as AcadLayer,
+  Color as AcadColor,
+  TextStyle as AcadTextStyle,
+  XYZ,
+  XY,
+  AttachmentPointType,
+  DrawingDirectionType,
+  UnitsType,
+  MeasurementUnits,
+} from '@node-projects/acad-ts';
+import { serializeCadDocumentToAutoCadDxf } from './autocadDxfSerializer';
+
+function formatDxfMTextString(text: string): string {
+  return text
+    .replace(/Â°/g, '%%d')
+    .replace(/°/g, '%%d')
+    .replace(/\r?\n/g, '\\P');
+}
 
 /**
- * Generate standard AutoCAD ASCII DXF string from a CadProject in Ghana Grid EPSG:2136 coordinates.
- * In v3.2.4, control stations and tie lines are excluded by default to keep drawing extents tight.
+ * Generate standard AutoCAD ASCII DXF (AC1015 / AutoCAD 2000+) string from a CadProject in Ghana Grid EPSG:2136 coordinates.
+ * Control stations and tie lines are excluded by default to keep drawing extents tight.
  */
 export function exportProjectToDXF(
   project: CadProject,
   options?: { includeControlPoints?: boolean }
 ): string {
   const includeControl = options?.includeControlPoints ?? false;
-  const lines: string[] = [];
 
   const exportedBeacons = includeControl
     ? project.beacons
@@ -39,90 +62,37 @@ export function exportProjectToDXF(
   const viewHeight = spanY * 1.15;
   const aspectRatio = spanX / (spanY || 1);
 
-  // DXF Header
-  lines.push('0', 'SECTION', '2', 'HEADER');
-  lines.push('9', '$ACADVER', '1', 'AC1009'); // AutoCAD R12 / R2000 compatibility
-  lines.push('9', '$INSUNITS', '70', '2'); // 2 = Feet (Survey Feet)
-  lines.push('9', '$MEASUREMENT', '70', '0'); // English (Imperial / Survey Feet)
-  lines.push(
-    '9', '$EXTMIN',
-    '10', extMinX.toFixed(3),
-    '20', extMinY.toFixed(3),
-    '30', '0.000'
-  );
-  lines.push(
-    '9', '$EXTMAX',
-    '10', extMaxX.toFixed(3),
-    '20', extMaxY.toFixed(3),
-    '30', '0.000'
-  );
-  lines.push(
-    '9', '$LIMMIN',
-    '10', extMinX.toFixed(3),
-    '20', extMinY.toFixed(3)
-  );
-  lines.push(
-    '9', '$LIMMAX',
-    '10', extMaxX.toFixed(3),
-    '20', extMaxY.toFixed(3)
-  );
-  lines.push(
-    '9', '$VIEWCTR',
-    '10', centerX.toFixed(3),
-    '20', centerY.toFixed(3)
-  );
-  lines.push(
-    '9', '$VIEWSIZE',
-    '40', viewHeight.toFixed(3)
-  );
-  lines.push('0', 'ENDSEC');
+  const doc = new CadDocument();
+  doc.header.version = ACadVersion.AC1015;
+  doc.header.showModelSpace = true;
+  doc.header.tileModeEnabled = true;
+  doc.header.insUnits = UnitsType.Feet;
+  doc.header.measurementUnits = MeasurementUnits.English;
 
-  // DXF Tables & Layers definition
-  lines.push('0', 'SECTION', '2', 'TABLES');
+  const activeVp = Array.from(doc.vPorts).find((v) => v.name.toLowerCase() === '*active');
+  if (activeVp) {
+    activeVp.center = new XY(centerX, centerY);
+    activeVp.viewHeight = viewHeight;
+    activeVp.aspectRatio = aspectRatio;
+  }
 
-  // Viewports Table (Active Viewport - opens directly framed on the layout)
-  lines.push('0', 'TABLE', '2', 'VPORT', '70', '1');
-  lines.push(
-    '0', 'VPORT',
-    '2', '*ACTIVE',
-    '70', '0',
-    '10', '0.0',
-    '20', '0.0',
-    '11', '1.0',
-    '21', '1.0',
-    '12', centerX.toFixed(3),
-    '22', centerY.toFixed(3),
-    '13', '0.0',
-    '23', '0.0',
-    '14', '10.0',
-    '24', '10.0',
-    '15', '10.0',
-    '25', '10.0',
-    '16', '0.0',
-    '26', '0.0',
-    '36', '1.0',
-    '17', '0.0',
-    '27', '0.0',
-    '37', '0.0',
-    '40', viewHeight.toFixed(3),
-    '41', aspectRatio.toFixed(4),
-    '42', '50.0',
-    '43', '0.0',
-    '44', '0.0',
-    '50', '0.0',
-    '51', '0.0',
-    '71', '0',
-    '72', '1000',
-    '73', '1',
-    '74', '3',
-    '75', '0',
-    '76', '0',
-    '77', '0',
-    '78', '0'
-  );
-  lines.push('0', 'ENDTAB');
+  if (doc.modelSpace && doc.modelSpace.layout) {
+    doc.modelSpace.layout.minExtents = new XYZ(extMinX, extMinY, 0);
+    doc.modelSpace.layout.maxExtents = new XYZ(extMaxX, extMaxY, 0);
+    doc.modelSpace.layout.minLimits = new XY(extMinX, extMinY);
+    doc.modelSpace.layout.maxLimits = new XY(extMaxX, extMaxY);
+  }
 
-  lines.push('0', 'TABLE', '2', 'LAYER', '70', '7');
+  const stdStyle = doc.textStyles.tryGetValue('Standard') || Array.from(doc.textStyles)[0];
+  if (stdStyle) {
+    stdStyle.filename = 'arial.ttf';
+  }
+  let labelsStyle = doc.textStyles.tryGetValue('LABELS');
+  if (!labelsStyle) {
+    labelsStyle = new AcadTextStyle('LABELS');
+    labelsStyle.filename = 'arial.ttf';
+    doc.textStyles.add(labelsStyle);
+  }
 
   const layerDefs = [
     { name: '0', color: 7 },
@@ -133,38 +103,70 @@ export function exportProjectToDXF(
     { name: 'GRID_NET', color: 8 }, // Dark Grey
     { name: 'SETBACKS_BUFFERS', color: 5 }, // Blue
     { name: 'TITLE_BLOCK', color: 2 }, // Yellow
+    { name: 'PLAN_DATA_TABLE', color: 7 }, // White
+    { name: 'GRID_LABELS', color: 7 }, // White
   ];
 
+  const layerMap = new Map<string, AcadLayer>();
   for (const l of layerDefs) {
-    lines.push('0', 'LAYER', '2', l.name, '70', '0', '62', l.color.toString(), '6', 'CONTINUOUS');
+    if (l.name === '0') {
+      const lyr0 = doc.layers.tryGetValue('0');
+      if (lyr0) {
+        lyr0.color = new AcadColor(l.color);
+        layerMap.set('0', lyr0);
+      }
+      continue;
+    }
+    const lyr = new AcadLayer();
+    lyr.name = l.name;
+    lyr.color = new AcadColor(l.color);
+    doc.layers.add(lyr);
+    layerMap.set(l.name, lyr);
   }
 
-  lines.push('0', 'ENDTAB');
-  lines.push('0', 'ENDSEC');
+  const addMText = (
+    text: string,
+    x: number,
+    y: number,
+    z: number,
+    height: number,
+    layerName: string,
+    rotationDeg: number = 0,
+    attachment: AttachmentPointType = AttachmentPointType.TopLeft
+  ) => {
+    if (!text || text.trim() === '') return;
+    const mtext = new AcadMText(formatDxfMTextString(text));
+    mtext.insertPoint = new XYZ(x, y, z);
+    mtext.height = Math.max(0.2, height);
+    mtext.attachmentPoint = attachment;
+    mtext.drawingDirection = DrawingDirectionType.LeftToRight;
+    mtext.rotation = ((rotationDeg % 360) * Math.PI) / 180;
+    if (stdStyle) mtext.style = stdStyle;
+    const lyr = layerMap.get(layerName);
+    if (lyr) mtext.layer = lyr;
+    doc.modelSpace.entities.add(mtext);
+  };
 
-  // DXF Entities
-  lines.push('0', 'SECTION', '2', 'ENTITIES');
-
-  // 1. Export Beacons as POINT & TEXT
+  // 1. Export Beacons as POINT & MTEXT
   exportedBeacons.forEach((b) => {
-    // Point entity
-    lines.push('0', 'POINT');
-    lines.push('8', 'BEACONS');
-    lines.push('10', b.eastingFt.toFixed(3)); // X
-    lines.push('20', b.northingFt.toFixed(3)); // Y
-    lines.push('30', (b.elevationM || 0).toFixed(3)); // Z
+    const pt = new AcadPoint(new XYZ(b.eastingFt, b.northingFt, b.elevationM || 0));
+    const beaconsLyr = layerMap.get('BEACONS');
+    if (beaconsLyr) pt.layer = beaconsLyr;
+    doc.modelSpace.entities.add(pt);
 
-    // Text Label entity
-    lines.push('0', 'TEXT');
-    lines.push('8', 'BEACON_LABELS');
-    lines.push('10', (b.eastingFt + 5).toFixed(3)); // X with slight offset
-    lines.push('20', (b.northingFt + 5).toFixed(3)); // Y with slight offset
-    lines.push('30', (b.elevationM || 0).toFixed(3));
-    lines.push('40', '8.0'); // Text Height (feet)
-    lines.push('1', b.name);
+    addMText(
+      b.name,
+      b.eastingFt + 5,
+      b.northingFt + 5,
+      b.elevationM || 0,
+      8.0,
+      'BEACON_LABELS',
+      0,
+      AttachmentPointType.TopLeft
+    );
   });
 
-  // 2. Export Parcels as Polyline / Boundary Lines
+  // 2. Export Parcels as Boundary Lines & Bearing/Distance MTEXT
   project.parcels.forEach((parcel) => {
     const parcelBeacons = parcel.beaconIds
       .map((id) => project.beacons.find((b) => b.id === id))
@@ -176,17 +178,14 @@ export function exportProjectToDXF(
         const cur = parcelBeacons[i];
         const next = parcelBeacons[(i + 1) % n];
 
-        // LINE Entity
-        lines.push('0', 'LINE');
-        lines.push('8', 'SURVEY_BOUNDARY');
-        lines.push('10', cur.eastingFt.toFixed(3));
-        lines.push('20', cur.northingFt.toFixed(3));
-        lines.push('30', '0.0');
-        lines.push('11', next.eastingFt.toFixed(3));
-        lines.push('21', next.northingFt.toFixed(3));
-        lines.push('31', '0.0');
+        const line = new AcadLine(
+          new XYZ(cur.eastingFt, cur.northingFt, 0),
+          new XYZ(next.eastingFt, next.northingFt, 0)
+        );
+        const boundaryLyr = layerMap.get('SURVEY_BOUNDARY');
+        if (boundaryLyr) line.layer = boundaryLyr;
+        doc.modelSpace.entities.add(line);
 
-        // Bearing and Distance annotation along the midpoint
         const midE = (cur.eastingFt + next.eastingFt) / 2;
         const midN = (cur.northingFt + next.northingFt) / 2;
         const { bearingFormatted, distanceFt } = calculateBearingAndDistance(
@@ -196,13 +195,16 @@ export function exportProjectToDXF(
           next.northingFt
         );
 
-        lines.push('0', 'TEXT');
-        lines.push('8', 'BEARINGS_DISTANCES');
-        lines.push('10', midE.toFixed(3));
-        lines.push('20', midN.toFixed(3));
-        lines.push('30', '0.0');
-        lines.push('40', '5.5'); // text size
-        lines.push('1', `${bearingFormatted} | ${distanceFt.toFixed(1)}'`);
+        addMText(
+          `${bearingFormatted} | ${distanceFt.toFixed(1)}'`,
+          midE,
+          midN,
+          0,
+          5.5,
+          'BEARINGS_DISTANCES',
+          0,
+          AttachmentPointType.MiddleCenter
+        );
       }
     }
   });
@@ -213,35 +215,36 @@ export function exportProjectToDXF(
     : project.lines.filter((l) => l.lineType !== 'tie_line');
 
   exportedLines.forEach((line) => {
-    lines.push('0', 'LINE');
-    lines.push('8', line.lineType === 'offset_setback' ? 'SETBACKS_BUFFERS' : 'SURVEY_BOUNDARY');
-    lines.push('10', line.startEasting.toFixed(3));
-    lines.push('20', line.startNorthing.toFixed(3));
-    lines.push('30', '0.0');
-    lines.push('11', line.endEasting.toFixed(3));
-    lines.push('21', line.endNorthing.toFixed(3));
-    lines.push('31', '0.0');
+    const acadLine = new AcadLine(
+      new XYZ(line.startEasting, line.startNorthing, 0),
+      new XYZ(line.endEasting, line.endNorthing, 0)
+    );
+    const lyrName = line.lineType === 'offset_setback' ? 'SETBACKS_BUFFERS' : 'SURVEY_BOUNDARY';
+    const lyr = layerMap.get(lyrName);
+    if (lyr) acadLine.layer = lyr;
+    doc.modelSpace.entities.add(acadLine);
   });
 
-  // 4. Export Custom Annotations
+  // 4. Export Custom Annotations as MTEXT
   project.annotations.forEach((ann) => {
-    lines.push('0', 'TEXT');
-    lines.push('8', 'TITLE_BLOCK');
-    lines.push('10', ann.eastingFt.toFixed(3));
-    lines.push('20', ann.northingFt.toFixed(3));
-    lines.push('30', '0.0');
-    lines.push('40', (ann.fontSizePx || 12).toFixed(1));
-    lines.push('1', ann.text);
-    if (ann.rotationDeg) {
-      lines.push('50', ann.rotationDeg.toFixed(1));
-    }
+    addMText(
+      ann.text,
+      ann.eastingFt,
+      ann.northingFt,
+      0,
+      ann.fontSizePx || 12,
+      'TITLE_BLOCK',
+      ann.rotationDeg || 0,
+      AttachmentPointType.TopLeft
+    );
   });
 
-  lines.push('0', 'ENDSEC');
-  lines.push('0', 'EOF');
-
-  const rawDxf = lines.join('\n');
-  return rawDxf.replace(/Â°/g, '%%d').replace(/°/g, '%%d');
+  return serializeCadDocumentToAutoCadDxf(doc, {
+    minX: extMinX,
+    minY: extMinY,
+    maxX: extMaxX,
+    maxY: extMaxY,
+  });
 }
 
 /**

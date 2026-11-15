@@ -19,6 +19,7 @@ import {
   CadastralBoundaryScheduleRow,
   calculateBearingAndDistance,
   getGridLinesForPaperSize,
+  getLayoutDimensionsForGrid,
   getMapBoxDimensionsForPaper,
   getPaperDimensions,
   computeCadastralCanvasLayout,
@@ -39,13 +40,22 @@ import {
   Line as AcadLine,
   Circle as AcadCircle,
   TextEntity as AcadText,
+  MText as AcadMText,
   Layer as AcadLayer,
   Color as AcadColor,
+  LineType as AcadLineType,
+  LineTypeSegment as AcadLineTypeSegment,
+  TextStyle as AcadTextStyle,
   XYZ,
   XY,
   TextHorizontalAlignment,
   TextVerticalAlignmentType,
+  AttachmentPointType,
+  DrawingDirectionType,
+  UnitsType,
+  MeasurementUnits,
 } from '@node-projects/acad-ts';
+import { serializeCadDocumentToAutoCadDxf } from './autocadDxfSerializer';
 
 export interface CadastralAreaStats {
   acres: number;
@@ -73,13 +83,8 @@ export interface CadastralDxfExportOptions {
   includeDiagramOfSurvey?: boolean;   // Diagram of Survey radiation rays & closure lines (DIAGRAM_OF_SURVEY)
   format?: 'dxf' | 'dwg';
   tablePlacement?: CadTablePlacement;           // Placement of coordinate table (default: 'top')
-  northArrowPlacement?: CadNorthArrowPlacement; // Placement of vector north arrow (default: 'top_right')
-}
-
-interface DxfEntity {
-  type: string;
-  layer: string;
-  lines: string[];
+  northArrowPlacement?: CadNorthArrowPlacement; // Placement of vector north arrow (default: 'left')
+  tableTextHeight?: number;                     // Plan Data Table text height in DXF units/ft (default: 10)
 }
 
 export type StructuredEntity =
@@ -95,6 +100,8 @@ export type StructuredEntity =
       halign: 'left' | 'center' | 'right';
       valign: 'baseline' | 'bottom' | 'middle' | 'top';
       rotationDeg: number;
+      styleName?: string;
+      rectangleWidth?: number;
     };
 
 export const CAD_EXPORT_LAYERS = [
@@ -109,6 +116,7 @@ export const CAD_EXPORT_LAYERS = [
   { name: 'TIE_LINES', color: 6, linetype: 'DASHED' }, // Magenta dashed tie line
   { name: 'NORTH_ARROW', color: 5, linetype: 'CONTINUOUS' }, // Blue orientation
   { name: 'SCHEDULE_TABLE', color: 7, linetype: 'CONTINUOUS' }, // White schedule table
+  { name: 'PLAN_DATA_TABLE', color: 7, linetype: 'CONTINUOUS' }, // White plan data table
   { name: 'CERTIFICATE_FOOTER', color: 7, linetype: 'CONTINUOUS' }, // White surveyor footer (v3.2.5: updated from yellow to white)
   { name: 'GRID_NEATLINE', color: 8, linetype: 'CONTINUOUS' }, // Grey inner neatline
   { name: 'GRID_LINES', color: 8, linetype: 'CONTINUOUS' }, // Grey grid lines
@@ -118,7 +126,6 @@ export const CAD_EXPORT_LAYERS = [
 ];
 
 export class DxfBuilder {
-  private entities: DxfEntity[] = [];
   public structured: StructuredEntity[] = [];
   private minX: number = Infinity;
   private minY: number = Infinity;
@@ -143,20 +150,6 @@ export class DxfBuilder {
   ) {
     this.recordCoord(x1, y1);
     this.recordCoord(x2, y2);
-    const lines = [
-      '0', 'LINE',
-      '8', layer,
-      '10', x1.toFixed(3),
-      '20', y1.toFixed(3),
-      '30', '0.000',
-      '11', x2.toFixed(3),
-      '21', y2.toFixed(3),
-      '31', '0.000',
-    ];
-    if (linetype !== 'CONTINUOUS') {
-      lines.push('6', linetype);
-    }
-    this.entities.push({ type: 'LINE', layer, lines });
     this.structured.push({ kind: 'line', layer, x1, y1, x2, y2, linetype });
   }
 
@@ -185,16 +178,6 @@ export class DxfBuilder {
   addCircle(layer: string, cx: number, cy: number, radius: number) {
     this.recordCoord(cx - radius, cy - radius);
     this.recordCoord(cx + radius, cy + radius);
-
-    const lines = [
-      '0', 'CIRCLE',
-      '8', layer,
-      '10', cx.toFixed(3),
-      '20', cy.toFixed(3),
-      '30', '0.000',
-      '40', radius.toFixed(3),
-    ];
-    this.entities.push({ type: 'CIRCLE', layer, lines });
     this.structured.push({ kind: 'circle', layer, cx, cy, radius });
   }
 
@@ -206,53 +189,27 @@ export class DxfBuilder {
     height: number,
     halign: 'left' | 'center' | 'right' = 'left',
     valign: 'baseline' | 'bottom' | 'middle' | 'top' = 'baseline',
-    rotationDeg: number = 0
+    rotationDeg: number = 0,
+    styleName: string = 'Standard',
+    rectangleWidth?: number
   ) {
     if (!text || text.trim() === '') return;
 
     this.recordCoord(x, y);
-
-    let hCode = 0;
-    if (halign === 'center') hCode = 1;
-    if (halign === 'right') hCode = 2;
-
-    let vCode = 0;
-    if (valign === 'bottom') vCode = 1;
-    if (valign === 'middle') vCode = 2;
-    if (valign === 'top') vCode = 3;
-
-    // In DXF format, convert degree symbol ° to AutoCAD's standard %%d control code.
-    // In ASCII DXF, UTF-8 '°' (bytes 0xC2 0xB0) is interpreted by AutoCAD as 'Â°'.
-    // %%d is AutoCAD's universal degree character code and renders cleanly as ° in all CAD viewers.
-    const dxfText = text
-      .replace(/Â°/g, '%%d')
-      .replace(/°/g, '%%d');
-
-    const lines = [
-      '0', 'TEXT',
-      '8', layer,
-      '10', x.toFixed(3),
-      '20', y.toFixed(3),
-      '30', '0.000',
-      '40', Math.max(0.2, height).toFixed(3),
-      '1', dxfText,
-    ];
-
-    if (rotationDeg !== 0) {
-      let r = rotationDeg % 360;
-      if (r < 0) r += 360;
-      lines.push('50', r.toFixed(2));
-    }
-
-    if (hCode !== 0 || vCode !== 0) {
-      lines.push('72', hCode.toString());
-      lines.push('11', x.toFixed(3), '21', y.toFixed(3), '31', '0.000');
-      lines.push('73', vCode.toString());
-    }
-
-    this.entities.push({ type: 'TEXT', layer, lines });
-    const dwgText = text.replace(/Â°/g, '°');
-    this.structured.push({ kind: 'text', layer, x, y, text: dwgText, height, halign, valign, rotationDeg });
+    const cleanText = text.replace(/Â°/g, '°');
+    this.structured.push({
+      kind: 'text',
+      layer,
+      x,
+      y,
+      text: cleanText,
+      height,
+      halign,
+      valign,
+      rotationDeg,
+      styleName,
+      rectangleWidth,
+    });
   }
 
   addPolyline(layer: string, points: [number, number][], closed: boolean = true) {
@@ -271,14 +228,23 @@ export class DxfBuilder {
     }
   }
 
-  toDxfString(fallbackExtMin?: [number, number], fallbackExtMax?: [number, number]): string {
-    const lines: string[] = [];
+  private buildCadDocument(
+    version: ACadVersion,
+    useMText: boolean,
+    fallbackExtMin?: [number, number],
+    fallbackExtMax?: [number, number]
+  ): CadDocument {
+    const doc = new CadDocument();
+    doc.header.version = version;
+    doc.header.showModelSpace = true; // Open directly in Model Space with drawing visible
+    doc.header.tileModeEnabled = true; // TILEMODE = 1 (Model Space active)
+    doc.header.insUnits = UnitsType.Feet; // 2 = Feet (Survey Feet)
+    doc.header.measurementUnits = MeasurementUnits.English; // Imperial / Survey Feet
 
     const extMinX = Number.isFinite(this.minX) ? this.minX - 20 : (fallbackExtMin ? fallbackExtMin[0] : 0);
     const extMinY = Number.isFinite(this.minY) ? this.minY - 20 : (fallbackExtMin ? fallbackExtMin[1] : 0);
     const extMaxX = Number.isFinite(this.maxX) ? this.maxX + 20 : (fallbackExtMax ? fallbackExtMax[0] : 1000);
     const extMaxY = Number.isFinite(this.maxY) ? this.maxY + 20 : (fallbackExtMax ? fallbackExtMax[1] : 1000);
-
     const centerX = (extMinX + extMaxX) / 2;
     const centerY = (extMinY + extMaxY) / 2;
     const spanX = Math.max(10, extMaxX - extMinX);
@@ -286,159 +252,7 @@ export class DxfBuilder {
     const viewHeight = spanY * 1.15;
     const aspectRatio = spanX / (spanY || 1);
 
-    // 1. HEADER SECTION
-    lines.push('0', 'SECTION', '2', 'HEADER');
-    lines.push('9', '$ACADVER', '1', 'AC1009'); // AutoCAD R12 / 2000 AC1009 universal
-    lines.push('9', '$DWGCODEPAGE', '3', 'ANSI_1252'); // Standard Windows ANSI codepage
-    lines.push('9', '$INSUNITS', '70', '2'); // 2 = US Survey Feet
-    lines.push('9', '$MEASUREMENT', '70', '0'); // English (Imperial / Survey Feet)
-    lines.push(
-      '9', '$EXTMIN',
-      '10', extMinX.toFixed(3),
-      '20', extMinY.toFixed(3),
-      '30', '0.000'
-    );
-    lines.push(
-      '9', '$EXTMAX',
-      '10', extMaxX.toFixed(3),
-      '20', extMaxY.toFixed(3),
-      '30', '0.000'
-    );
-    lines.push(
-      '9', '$LIMMIN',
-      '10', extMinX.toFixed(3),
-      '20', extMinY.toFixed(3)
-    );
-    lines.push(
-      '9', '$LIMMAX',
-      '10', extMaxX.toFixed(3),
-      '20', extMaxY.toFixed(3)
-    );
-    lines.push(
-      '9', '$VIEWCTR',
-      '10', centerX.toFixed(3),
-      '20', centerY.toFixed(3)
-    );
-    lines.push(
-      '9', '$VIEWSIZE',
-      '40', viewHeight.toFixed(3)
-    );
-    lines.push('0', 'ENDSEC');
-
-    // 2. TABLES SECTION
-    lines.push('0', 'SECTION', '2', 'TABLES');
-
-    // Viewports Table (Active Viewport - opens directly framed & zoomed to fit on the layout)
-    lines.push('0', 'TABLE', '2', 'VPORT', '70', '1');
-    lines.push(
-      '0', 'VPORT',
-      '2', '*ACTIVE',
-      '70', '0',
-      '10', '0.0',
-      '20', '0.0',
-      '11', '1.0',
-      '21', '1.0',
-      '12', centerX.toFixed(3),
-      '22', centerY.toFixed(3),
-      '13', '0.0',
-      '23', '0.0',
-      '14', '10.0',
-      '24', '10.0',
-      '15', '10.0',
-      '25', '10.0',
-      '16', '0.0',
-      '26', '0.0',
-      '36', '1.0',
-      '17', '0.0',
-      '27', '0.0',
-      '37', '0.0',
-      '40', viewHeight.toFixed(3),
-      '41', aspectRatio.toFixed(4),
-      '42', '50.0',
-      '43', '0.0',
-      '44', '0.0',
-      '50', '0.0',
-      '51', '0.0',
-      '71', '0',
-      '72', '1000',
-      '73', '1',
-      '74', '3',
-      '75', '0',
-      '76', '0',
-      '77', '0',
-      '78', '0'
-    );
-    lines.push('0', 'ENDTAB');
-
-    // Linetypes
-    lines.push('0', 'TABLE', '2', 'LTYPE', '70', '2');
-    lines.push(
-      '0', 'LTYPE',
-      '2', 'CONTINUOUS',
-      '70', '0',
-      '3', 'Solid line',
-      '72', '65',
-      '73', '0',
-      '40', '0.0'
-    );
-    lines.push(
-      '0', 'LTYPE',
-      '2', 'DASHED',
-      '70', '0',
-      '3', 'Dashed __ __ __',
-      '72', '65',
-      '73', '2',
-      '40', '20.0',
-      '49', '15.0',
-      '49', '-5.0'
-    );
-    lines.push('0', 'ENDTAB');
-
-    // Layers Table
-    lines.push('0', 'TABLE', '2', 'LAYER', '70', CAD_EXPORT_LAYERS.length.toString());
-    for (const lyr of CAD_EXPORT_LAYERS) {
-      lines.push(
-        '0', 'LAYER',
-        '2', lyr.name,
-        '70', '0',
-        '62', lyr.color.toString(),
-        '6', lyr.linetype
-      );
-    }
-    lines.push('0', 'ENDTAB');
-    lines.push('0', 'ENDSEC');
-
-    // 3. ENTITIES SECTION
-    lines.push('0', 'SECTION', '2', 'ENTITIES');
-    for (const ent of this.entities) {
-      lines.push(...ent.lines);
-    }
-    lines.push('0', 'ENDSEC');
-    lines.push('0', 'EOF');
-
-    const output = lines.join('\n');
-    // Ensure all degree signs in the entire DXF use standard AutoCAD %%d control sequence (never Â°)
-    return output.replace(/Â°/g, '%%d').replace(/°/g, '%%d');
-  }
-
-  toDwgBuffer(): Uint8Array {
-    const doc = new CadDocument();
-    doc.header.version = ACadVersion.AC1032; // AutoCAD 2018-2026 binary standard
-    doc.header.showModelSpace = true; // Open directly in Model Space with dark background & drawing visible (prevents empty white paper space)
-    doc.header.tileModeEnabled = true; // TILEMODE = 1 (Model Space active)
-
-    const extMinX = Number.isFinite(this.minX) ? this.minX - 20 : 0;
-    const extMinY = Number.isFinite(this.minY) ? this.minY - 20 : 0;
-    const extMaxX = Number.isFinite(this.maxX) ? this.maxX + 20 : 1000;
-    const extMaxY = Number.isFinite(this.maxY) ? this.maxY + 20 : 1000;
-    const centerX = (extMinX + extMaxX) / 2;
-    const centerY = (extMinY + extMaxY) / 2;
-    const spanX = Math.max(10, extMaxX - extMinX);
-    const spanY = Math.max(10, extMaxY - extMinY);
-    const viewHeight = spanY * 1.15;
-    const aspectRatio = spanX / (spanY || 1);
-
-    // Frame the active viewport so DWG opens directly centered and zoomed to fit
+    // Frame the active viewport so drawing opens directly centered and zoomed to fit
     const activeVp = Array.from(doc.vPorts).find((v) => v.name.toLowerCase() === '*active');
     if (activeVp) {
       activeVp.center = new XY(centerX, centerY);
@@ -453,10 +267,36 @@ export class DxfBuilder {
       doc.modelSpace.layout.maxLimits = new XY(extMaxX, extMaxY);
     }
 
+    // Configure Text Styles (Standard & LABELS mapped to Arial TrueType)
+    const stdStyle = doc.textStyles.tryGetValue('Standard') || Array.from(doc.textStyles)[0];
+    if (stdStyle) {
+      stdStyle.filename = 'arial.ttf';
+    }
+    let labelsStyle = doc.textStyles.tryGetValue('LABELS');
+    if (!labelsStyle) {
+      labelsStyle = new AcadTextStyle('LABELS');
+      labelsStyle.filename = 'arial.ttf';
+      doc.textStyles.add(labelsStyle);
+    }
+
+    // Register DASHED linetype
+    let dashedLinetype = doc.lineTypes.tryGetValue('DASHED');
+    if (!dashedLinetype) {
+      dashedLinetype = new AcadLineType('DASHED');
+      dashedLinetype.description = 'Dashed __ __ __';
+      const segDash = new AcadLineTypeSegment();
+      segDash.length = 15.0;
+      const segGap = new AcadLineTypeSegment();
+      segGap.length = -5.0;
+      dashedLinetype.addSegment(segDash);
+      dashedLinetype.addSegment(segGap);
+      doc.lineTypes.add(dashedLinetype);
+    }
+
     const layerMap = new Map<string, AcadLayer>();
     for (const lyrDef of CAD_EXPORT_LAYERS) {
       if (lyrDef.name === '0') {
-        const lyr0 = doc.layers.get('0');
+        const lyr0 = doc.layers.tryGetValue('0');
         if (lyr0) {
           lyr0.color = new AcadColor(lyrDef.color);
           layerMap.set('0', lyr0);
@@ -466,6 +306,9 @@ export class DxfBuilder {
       const lyr = new AcadLayer();
       lyr.name = lyrDef.name;
       lyr.color = new AcadColor(lyrDef.color);
+      if (lyrDef.linetype === 'DASHED' && dashedLinetype) {
+        lyr.lineType = dashedLinetype;
+      }
       doc.layers.add(lyr);
       layerMap.set(lyrDef.name, lyr);
     }
@@ -484,6 +327,9 @@ export class DxfBuilder {
         const line = new AcadLine();
         line.startPoint = new XYZ(item.x1, item.y1, 0);
         line.endPoint = new XYZ(item.x2, item.y2, 0);
+        if (item.linetype === 'DASHED' && dashedLinetype) {
+          line.lineType = dashedLinetype;
+        }
         if (lyr) line.layer = lyr;
         doc.modelSpace.entities.add(line);
       } else if (item.kind === 'circle') {
@@ -493,27 +339,103 @@ export class DxfBuilder {
         if (lyr) circ.layer = lyr;
         doc.modelSpace.entities.add(circ);
       } else if (item.kind === 'text') {
-        const txt = new AcadText();
-        txt.insertPoint = new XYZ(item.x, item.y, 0);
-        txt.alignmentPoint = new XYZ(item.x, item.y, 0);
-        txt.value = item.text;
-        txt.height = Math.max(0.5, item.height);
-        txt.rotation = ((item.rotationDeg % 360) * Math.PI) / 180;
+        if (useMText) {
+          const dxfText = item.text
+            .replace(/Â°/g, '%%d')
+            .replace(/°/g, '%%d')
+            .replace(/\r?\n/g, '\\P');
+          const mtext = new AcadMText(dxfText);
+          mtext.insertPoint = new XYZ(item.x, item.y, 0);
+          mtext.height = Math.max(0.2, item.height);
+          mtext.drawingDirection = DrawingDirectionType.LeftToRight;
+          // Always set rotation so alignmentPoint (direction vector 11/21/31) is valid non-zero unit vector
+          mtext.rotation = ((item.rotationDeg % 360) * Math.PI) / 180;
 
-        if (item.halign === 'center') txt.horizontalAlignment = TextHorizontalAlignment.Center;
-        else if (item.halign === 'right') txt.horizontalAlignment = TextHorizontalAlignment.Right;
-        else txt.horizontalAlignment = TextHorizontalAlignment.Left;
+          if (item.valign === 'top') {
+            mtext.attachmentPoint =
+              item.halign === 'center'
+                ? AttachmentPointType.TopCenter
+                : item.halign === 'right'
+                ? AttachmentPointType.TopRight
+                : AttachmentPointType.TopLeft;
+          } else if (item.valign === 'middle') {
+            mtext.attachmentPoint =
+              item.halign === 'center'
+                ? AttachmentPointType.MiddleCenter
+                : item.halign === 'right'
+                ? AttachmentPointType.MiddleRight
+                : AttachmentPointType.MiddleLeft;
+          } else {
+            mtext.attachmentPoint =
+              item.halign === 'center'
+                ? AttachmentPointType.BottomCenter
+                : item.halign === 'right'
+                ? AttachmentPointType.BottomRight
+                : AttachmentPointType.BottomLeft;
+          }
 
-        if (item.valign === 'bottom') txt.verticalAlignment = TextVerticalAlignmentType.Bottom;
-        else if (item.valign === 'middle') txt.verticalAlignment = TextVerticalAlignmentType.Middle;
-        else if (item.valign === 'top') txt.verticalAlignment = TextVerticalAlignmentType.Top;
-        else txt.verticalAlignment = TextVerticalAlignmentType.Baseline;
+          if (item.rectangleWidth && item.rectangleWidth > 0) {
+            mtext.rectangleWidth = item.rectangleWidth;
+          }
 
-        if (lyr) txt.layer = lyr;
-        doc.modelSpace.entities.add(txt);
+          if (item.styleName?.toUpperCase() === 'LABELS' && labelsStyle) {
+            mtext.style = labelsStyle;
+          } else if (stdStyle) {
+            mtext.style = stdStyle;
+          }
+          if (lyr) mtext.layer = lyr;
+          doc.modelSpace.entities.add(mtext);
+        } else {
+          const textLines = item.text.split(/\r?\n/);
+          const lineStep = Math.max(0.5, item.height) * 1.38;
+          const totalH = (textLines.length - 1) * lineStep;
+          textLines.forEach((lineVal, lIdx) => {
+            if (!lineVal) return;
+            const yOffset =
+              item.valign === 'top'
+                ? -lIdx * lineStep
+                : item.valign === 'bottom' || item.valign === 'baseline'
+                ? (textLines.length - 1 - lIdx) * lineStep
+                : totalH / 2 - lIdx * lineStep;
+
+            const txt = new AcadText();
+            txt.insertPoint = new XYZ(item.x, item.y + yOffset, 0);
+            txt.alignmentPoint = new XYZ(item.x, item.y + yOffset, 0);
+            txt.value = lineVal;
+            txt.height = Math.max(0.5, item.height);
+            txt.rotation = ((item.rotationDeg % 360) * Math.PI) / 180;
+
+            if (item.halign === 'center') txt.horizontalAlignment = TextHorizontalAlignment.Center;
+            else if (item.halign === 'right') txt.horizontalAlignment = TextHorizontalAlignment.Right;
+            else txt.horizontalAlignment = TextHorizontalAlignment.Left;
+
+            if (item.valign === 'bottom') txt.verticalAlignment = TextVerticalAlignmentType.Bottom;
+            else if (item.valign === 'middle') txt.verticalAlignment = TextVerticalAlignmentType.Middle;
+            else if (item.valign === 'top') txt.verticalAlignment = TextVerticalAlignmentType.Top;
+            else txt.verticalAlignment = TextVerticalAlignmentType.Baseline;
+
+            if (lyr) txt.layer = lyr;
+            doc.modelSpace.entities.add(txt);
+          });
+        }
       }
     }
 
+    return doc;
+  }
+
+  toDxfString(fallbackExtMin?: [number, number], fallbackExtMax?: [number, number]): string {
+    // Use AC1015 (AutoCAD 2000) with strict AutoCAD header/table/object normalization
+    const doc = this.buildCadDocument(ACadVersion.AC1015, true, fallbackExtMin, fallbackExtMax);
+    const minX = Number.isFinite(this.minX) ? this.minX - 20 : (fallbackExtMin ? fallbackExtMin[0] : 0);
+    const minY = Number.isFinite(this.minY) ? this.minY - 20 : (fallbackExtMin ? fallbackExtMin[1] : 0);
+    const maxX = Number.isFinite(this.maxX) ? this.maxX + 20 : (fallbackExtMax ? fallbackExtMax[0] : 1000);
+    const maxY = Number.isFinite(this.maxY) ? this.maxY + 20 : (fallbackExtMax ? fallbackExtMax[1] : 1000);
+    return serializeCadDocumentToAutoCadDxf(doc, { minX, minY, maxX, maxY });
+  }
+
+  toDwgBuffer(): Uint8Array {
+    const doc = this.buildCadDocument(ACadVersion.AC1032, false);
     return DwgWriter.writeToBuffer(doc);
   }
 }
@@ -547,6 +469,12 @@ export function buildCadastralPlanDxfBuilder(
     format: options?.format ?? 'dxf',
     tablePlacement: options?.tablePlacement ?? 'top',
     northArrowPlacement: options?.northArrowPlacement ?? 'left',
+    tableTextHeight:
+      options?.tableTextHeight !== undefined && options.tableTextHeight > 0
+        ? options.tableTextHeight
+        : config.tableTextHeight !== undefined && config.tableTextHeight > 0
+        ? config.tableTextHeight
+        : 10,
   };
 
   const builder = new DxfBuilder();
@@ -585,20 +513,36 @@ export function buildCadastralPlanDxfBuilder(
   const spanE = eMax - eMin || 1000;
   const feetPerPx = spanE / Math.max(50, gridInnerWidth);
 
-  // Master sheet extents based on Site Plan layout length (2,253 ft) & width (1,534 ft) (v3.3.3)
-  // Per statutory cadastral layout standard (and user diagram):
-  // Portrait: Horizontal width is 1,534 ft (layoutWidthFt) & vertical length/height is 2,253 ft (layoutLengthFt).
-  // Landscape: Horizontal length is 2,253 ft & vertical width is 1,534 ft.
+  // Master sheet extents scale automatically from the A4 base (2,253 ft × 1,534 ft)
+  // according to paper type and Easting/Northing grid cell counts:
+  //   A4 (1×1) = 1× (2,253 × 1,534 ft), A3 (2×2) = 2×, A2 (3×3) = 3×, A1 (5×5) = 5×, A0 (7×7) = 7×
+  // Users can still override layoutLengthFt / layoutWidthFt in Settings.
+  const autoLayout = getLayoutDimensionsForGrid(
+    config.paperSize,
+    gridInfo.totalCellsX,
+    gridInfo.totalCellsY,
+    config.orientation || 'portrait'
+  );
   const layoutLengthFt = config.layoutLengthFt !== undefined && config.layoutLengthFt > 0
     ? config.layoutLengthFt
-    : DEFAULT_LAYOUT_LENGTH_FT;
+    : autoLayout.layoutLengthFt;
   const layoutWidthFt = config.layoutWidthFt !== undefined && config.layoutWidthFt > 0
     ? config.layoutWidthFt
-    : DEFAULT_LAYOUT_WIDTH_FT;
+    : autoLayout.layoutWidthFt;
 
   const isLandscape = config.orientation === 'landscape';
-  const sheetWidthFt = isLandscape ? layoutLengthFt : layoutWidthFt;  // 1,534 ft in portrait
-  const sheetHeightFt = isLandscape ? layoutWidthFt : layoutLengthFt; // 2,253 ft in portrait
+  const sheetWidthFt = isLandscape ? layoutLengthFt : layoutWidthFt;
+  const sheetHeightFt = isLandscape ? layoutWidthFt : layoutLengthFt;
+
+  // Base A4 unit scale (1000 / 515 ≈ 1.9417 ft/px on A4).
+  // Sheet-level elements (margins, header, footer, north arrow, grid-to-border distances)
+  // scale linearly with layout dimensions relative to A4 (1×, 2×, 3×, 5×, 7×).
+  const a4BaseUnitFt = 1000 / 515;
+  const baseWidthA4 = isLandscape ? DEFAULT_LAYOUT_LENGTH_FT : DEFAULT_LAYOUT_WIDTH_FT;
+  const baseHeightA4 = isLandscape ? DEFAULT_LAYOUT_WIDTH_FT : DEFAULT_LAYOUT_LENGTH_FT;
+  const layoutScale = Math.max(0.5, Math.min(sheetWidthFt / baseWidthA4, sheetHeightFt / baseHeightA4));
+  const sheetUnitFt = a4BaseUnitFt * layoutScale;
+  const mapUnitFt = a4BaseUnitFt * Math.max(0.5, (config.gridInterval || 1000) / 1000);
 
   // Center sheet around the map neatline
   const neatlineCenterE = (eMin + eMax) / 2;
@@ -609,10 +553,10 @@ export function buildCadastralPlanDxfBuilder(
   const sheetBottom = neatlineCenterN - sheetHeightFt / 2;
   const sheetTop = neatlineCenterN + sheetHeightFt / 2;
 
-  const marginFt = 16 * scaleFactor * feetPerPx;
+  const marginFt = 16 * sheetUnitFt;
 
   const headerTop = sheetTop - marginFt;
-  const headerHeight = 150 * scaleFactor * feetPerPx;
+  const headerHeight = 150 * sheetUnitFt;
   const headerBottom = headerTop - headerHeight;
   const headerWidth = sheetRight - sheetLeft - 2 * marginFt;
   const headerLeft = sheetLeft + marginFt;
@@ -620,7 +564,7 @@ export function buildCadastralPlanDxfBuilder(
   const headerCenterX = (headerLeft + headerRight) / 2;
 
   const footerBottom = sheetBottom + marginFt;
-  const footerHeight = 140 * scaleFactor * feetPerPx;
+  const footerHeight = 140 * sheetUnitFt;
   const footerTop = footerBottom + footerHeight;
   const footerWidth = sheetRight - sheetLeft - 2 * marginFt;
   const footerLeft = sheetLeft + marginFt;
@@ -649,16 +593,16 @@ export function buildCadastralPlanDxfBuilder(
     // Header outer box & horizontal dividers
     builder.addRect('HEADER_TITLE', headerLeft, headerBottom, headerRight, headerTop);
 
-    const titleDividerY = headerTop - 95 * scaleFactor * feetPerPx;
+    const titleDividerY = headerTop - 95 * sheetUnitFt;
     builder.addLine('HEADER_TITLE', headerLeft, titleDividerY, headerRight, titleDividerY);
 
     // Main Title: "PLAN OF LAND"
     builder.addText(
       'HEADER_TITLE',
       headerCenterX,
-      headerTop - 25 * scaleFactor * feetPerPx,
+      headerTop - 25 * sheetUnitFt,
       config.title || 'PLAN OF LAND',
-      18 * scaleFactor * feetPerPx,
+      18 * sheetUnitFt,
       'center',
       'middle'
     );
@@ -667,9 +611,9 @@ export function buildCadastralPlanDxfBuilder(
     builder.addText(
       'HEADER_TITLE',
       headerCenterX,
-      headerTop - 48 * scaleFactor * feetPerPx,
+      headerTop - 48 * sheetUnitFt,
       `FOR: ${(config.clientNames || '').toUpperCase()}`,
-      11 * scaleFactor * feetPerPx,
+      11 * sheetUnitFt,
       'center',
       'middle'
     );
@@ -678,35 +622,35 @@ export function buildCadastralPlanDxfBuilder(
     builder.addText(
       'HEADER_TITLE',
       headerCenterX,
-      headerTop - 66 * scaleFactor * feetPerPx,
+      headerTop - 66 * sheetUnitFt,
       `- ${config.legendDescription || 'Shewn Edged Pink'} -`,
-      9 * scaleFactor * feetPerPx,
+      9 * sheetUnitFt,
       'center',
       'middle'
     );
 
     // Scale & Computed Area Bar
-    const scaleBarY = headerTop - 83 * scaleFactor * feetPerPx;
+    const scaleBarY = headerTop - 83 * sheetUnitFt;
     const computedAreaText = areaStats
       ? `Area = ${areaStats.acres.toFixed(2)} Acres Or ${areaStats.hectares.toFixed(2)} Hectares`
       : `Scale 1 : ${(config.scaleRatio || 2500).toLocaleString()}`;
 
     builder.addText(
       'HEADER_TITLE',
-      headerLeft + 20 * feetPerPx,
+      headerLeft + 20 * sheetUnitFt,
       scaleBarY,
       config.scaleText || `Scale 1 : ${(config.scaleRatio || 2500).toLocaleString()}`,
-      8.5 * scaleFactor * feetPerPx,
+      8.5 * sheetUnitFt,
       'left',
       'middle'
     );
 
     builder.addText(
       'HEADER_TITLE',
-      headerRight - 20 * feetPerPx,
+      headerRight - 20 * sheetUnitFt,
       scaleBarY,
       computedAreaText,
-      8.5 * scaleFactor * feetPerPx,
+      8.5 * sheetUnitFt,
       'right',
       'middle'
     );
@@ -717,8 +661,8 @@ export function buildCadastralPlanDxfBuilder(
     builder.addLine('HEADER_TITLE', col1X, headerBottom, col1X, titleDividerY);
     builder.addLine('HEADER_TITLE', col2X, headerBottom, col2X, titleDividerY);
 
-    const locLabelY = titleDividerY - 16 * scaleFactor * feetPerPx;
-    const locValY = titleDividerY - 36 * scaleFactor * feetPerPx;
+    const locLabelY = titleDividerY - 16 * sheetUnitFt;
+    const locValY = titleDividerY - 36 * sheetUnitFt;
 
     // Column 1: Locality
     builder.addText(
@@ -726,7 +670,7 @@ export function buildCadastralPlanDxfBuilder(
       headerLeft + headerWidth / 6,
       locLabelY,
       'LOCALITY',
-      7.5 * scaleFactor * feetPerPx,
+      7.5 * sheetUnitFt,
       'center',
       'middle'
     );
@@ -735,7 +679,7 @@ export function buildCadastralPlanDxfBuilder(
       headerLeft + headerWidth / 6,
       locValY,
       (config.locality || '').toUpperCase(),
-      10 * scaleFactor * feetPerPx,
+      10 * sheetUnitFt,
       'center',
       'middle'
     );
@@ -746,7 +690,7 @@ export function buildCadastralPlanDxfBuilder(
       headerCenterX,
       locLabelY,
       'DISTRICT',
-      7.5 * scaleFactor * feetPerPx,
+      7.5 * sheetUnitFt,
       'center',
       'middle'
     );
@@ -755,7 +699,7 @@ export function buildCadastralPlanDxfBuilder(
       headerCenterX,
       locValY,
       (config.district || '').toUpperCase(),
-      10 * scaleFactor * feetPerPx,
+      10 * sheetUnitFt,
       'center',
       'middle'
     );
@@ -766,7 +710,7 @@ export function buildCadastralPlanDxfBuilder(
       headerRight - headerWidth / 6,
       locLabelY,
       'REGION',
-      7.5 * scaleFactor * feetPerPx,
+      7.5 * sheetUnitFt,
       'center',
       'middle'
     );
@@ -775,7 +719,7 @@ export function buildCadastralPlanDxfBuilder(
       headerRight - headerWidth / 6,
       locValY,
       (config.region || '').toUpperCase(),
-      10 * scaleFactor * feetPerPx,
+      10 * sheetUnitFt,
       'center',
       'middle'
     );
@@ -790,10 +734,10 @@ export function buildCadastralPlanDxfBuilder(
     // Statutory Footnote right above the footer: "NB: COORDINATES ARE BASED ON NEW CORS" (v3.3.5)
     builder.addText(
       'CERTIFICATE_FOOTER',
-      footerLeft + 12 * feetPerPx,
-      footerTop + 8 * scaleFactor * feetPerPx,
+      footerLeft + 12 * sheetUnitFt,
+      footerTop + 8 * sheetUnitFt,
       config.footnoteText || 'NB: COORDINATES ARE BASED ON NEW CORS',
-      6.0 * scaleFactor * feetPerPx,
+      6.0 * sheetUnitFt,
       'left',
       'bottom'
     );
@@ -825,12 +769,12 @@ export function buildCadastralPlanDxfBuilder(
     ];
 
     const col1Width = fCol1Right - footerLeft;
-    const col1Margin = 14 * scaleFactor * feetPerPx;
+    const col1Margin = 14 * sheetUnitFt;
 
     // Use crisp font size scaled to sheet dimensions
-    const decFontSize = 5.2 * scaleFactor * feetPerPx;
-    const lineSpacing = 11.0 * scaleFactor * feetPerPx;
-    const textStartY = footerTop - 18 * scaleFactor * feetPerPx;
+    const decFontSize = 5.2 * sheetUnitFt;
+    const lineSpacing = 11.0 * sheetUnitFt;
+    const textStartY = footerTop - 18 * sheetUnitFt;
 
     decLines.forEach((dLine, idx) => {
       builder.addText(
@@ -847,7 +791,7 @@ export function buildCadastralPlanDxfBuilder(
     // Bottom section of Column 1:
     // Bottom Left: Date.19/07/2022
     // Bottom Right: ................................... above LICENSED SURVEYOR NO; 275
-    const bottomBaselineY = footerBottom + 16 * scaleFactor * feetPerPx;
+    const bottomBaselineY = footerBottom + 16 * sheetUnitFt;
     const dateLabel = (config.surveyorDateLabel || 'Date.').trim();
     const dateValue = (config.surveyDate || '19/07/2022').trim();
     const fullDateText = dateLabel.endsWith('.') || dateLabel.endsWith(':') || dateLabel.endsWith(' ')
@@ -859,7 +803,7 @@ export function buildCadastralPlanDxfBuilder(
       footerLeft + col1Margin,
       bottomBaselineY,
       fullDateText,
-      6.2 * scaleFactor * feetPerPx,
+      6.2 * sheetUnitFt,
       'left',
       'middle'
     );
@@ -875,9 +819,9 @@ export function buildCadastralPlanDxfBuilder(
     builder.addText(
       'CERTIFICATE_FOOTER',
       sigBlockCenterX,
-      bottomBaselineY + 16 * scaleFactor * feetPerPx,
+      bottomBaselineY + 16 * sheetUnitFt,
       signDottedLine,
-      6.2 * scaleFactor * feetPerPx,
+      6.2 * sheetUnitFt,
       'center',
       'middle'
     );
@@ -887,7 +831,7 @@ export function buildCadastralPlanDxfBuilder(
       sigBlockCenterX,
       bottomBaselineY,
       fullLicText,
-      6.2 * scaleFactor * feetPerPx,
+      6.2 * sheetUnitFt,
       'center',
       'middle'
     );
@@ -897,18 +841,18 @@ export function buildCadastralPlanDxfBuilder(
     builder.addText(
       'CERTIFICATE_FOOTER',
       f2CenterX,
-      footerTop - 18 * scaleFactor * feetPerPx,
+      footerTop - 18 * sheetUnitFt,
       config.approvedSealTitle || 'APPROVED SEAL',
-      8.5 * scaleFactor * feetPerPx,
+      8.5 * sheetUnitFt,
       'center',
       'middle'
     );
     builder.addLine(
       'CERTIFICATE_FOOTER',
       fCol1Right,
-      footerTop - 28 * scaleFactor * feetPerPx,
+      footerTop - 28 * sheetUnitFt,
       fCol2Right,
-      footerTop - 28 * scaleFactor * feetPerPx
+      footerTop - 28 * sheetUnitFt
     );
 
     // Footer Column 3: APPROVED BY
@@ -919,18 +863,18 @@ export function buildCadastralPlanDxfBuilder(
     builder.addText(
       'CERTIFICATE_FOOTER',
       f3CenterX,
-      footerTop - 18 * scaleFactor * feetPerPx,
+      footerTop - 18 * sheetUnitFt,
       config.approvedHeaderText || 'APPROVED BY',
-      8.5 * scaleFactor * feetPerPx,
+      8.5 * sheetUnitFt,
       'center',
       'middle'
     );
     builder.addLine(
       'CERTIFICATE_FOOTER',
       fCol2Right,
-      footerTop - 28 * scaleFactor * feetPerPx,
+      footerTop - 28 * sheetUnitFt,
       footerRight,
-      footerTop - 28 * scaleFactor * feetPerPx
+      footerTop - 28 * sheetUnitFt
     );
 
     // Signature dotted line: .......................................
@@ -938,9 +882,9 @@ export function buildCadastralPlanDxfBuilder(
     builder.addText(
       'CERTIFICATE_FOOTER',
       f3CenterX,
-      footerTop - 56 * scaleFactor * feetPerPx,
+      footerTop - 56 * sheetUnitFt,
       regSignLine,
-      6.0 * scaleFactor * feetPerPx,
+      6.0 * sheetUnitFt,
       'center',
       'middle'
     );
@@ -955,9 +899,9 @@ export function buildCadastralPlanDxfBuilder(
     builder.addText(
       'CERTIFICATE_FOOTER',
       f3CenterX,
-      footerTop - 76 * scaleFactor * feetPerPx,
+      footerTop - 76 * sheetUnitFt,
       regionalSurveyorLine,
-      6.2 * scaleFactor * feetPerPx,
+      6.2 * sheetUnitFt,
       'center',
       'middle'
     );
@@ -971,9 +915,9 @@ export function buildCadastralPlanDxfBuilder(
     builder.addText(
       'CERTIFICATE_FOOTER',
       f3CenterX,
-      footerTop - 96 * scaleFactor * feetPerPx,
+      footerTop - 96 * sheetUnitFt,
       forDirectorTitle,
-      6.0 * scaleFactor * feetPerPx,
+      6.0 * sheetUnitFt,
       'center',
       'middle'
     );
@@ -993,7 +937,7 @@ export function buildCadastralPlanDxfBuilder(
   }
 
   // Survey Beacons (Markers, Circles, Text Labels)
-  const beaconRadius = Math.max(2.5, 3.5 * scaleFactor * feetPerPx);
+  const beaconRadius = Math.max(2.5, 3.5 * mapUnitFt);
   if (opts.includeBeacons) {
     beacons.forEach((b) => {
       // Circle marker
@@ -1019,8 +963,8 @@ export function buildCadastralPlanDxfBuilder(
       const cornerTextH = config.cornerTextHeight !== undefined && config.cornerTextHeight > 0
         ? config.cornerTextHeight
         : DEFAULT_CORNER_TEXT_HEIGHT;
-      const offsetX = (b.offsetX || 8) * feetPerPx;
-      const offsetY = (b.offsetY || 8) * feetPerPx;
+      const offsetX = (b.offsetX || 8) * mapUnitFt;
+      const offsetY = (b.offsetY || 8) * mapUnitFt;
       builder.addText(
         'BEACON_LABELS',
         b.eastingFt + offsetX,
@@ -1040,7 +984,7 @@ export function buildCadastralPlanDxfBuilder(
       const cur = beacons[i];
       const next = beacons[(i + 1) % n];
 
-      const { bearingFormatted, distanceFt, bearingDeg } = calculateBearingAndDistance(
+      const { bearingFormatted, distanceFt } = calculateBearingAndDistance(
         cur.eastingFt,
         cur.northingFt,
         next.eastingFt,
@@ -1056,7 +1000,7 @@ export function buildCadastralPlanDxfBuilder(
       const len = Math.sqrt(dE * dE + dN * dN) || 1;
       const normE = -dN / len;
       const normN = dE / len;
-      const offsetDist = 8 * scaleFactor * feetPerPx;
+      const offsetDist = 8 * mapUnitFt;
 
       // Text rotation parallel to line
       let rot = (Math.atan2(dN, dE) * 180) / Math.PI;
@@ -1070,7 +1014,7 @@ export function buildCadastralPlanDxfBuilder(
         midE + normE * offsetDist,
         midN + normN * offsetDist,
         `${bearingFormatted}   ${distanceFt.toFixed(1)}'`,
-        5.5 * scaleFactor * feetPerPx,
+        5.5 * mapUnitFt,
         'center',
         'middle',
         rot
@@ -1123,7 +1067,7 @@ export function buildCadastralPlanDxfBuilder(
           midE,
           midN,
           geom.effectiveLabel.toUpperCase(),
-          5.5 * scaleFactor * feetPerPx,
+          5.5 * mapUnitFt,
           'center',
           'middle',
           rot
@@ -1155,10 +1099,10 @@ export function buildCadastralPlanDxfBuilder(
           builder.addCircle('TIE_LINES', tie.eastingY, tie.northingX, beaconRadius * 1.5);
           builder.addText(
             'TIE_LINES',
-            tie.eastingY + 8 * feetPerPx,
-            tie.northingX + 8 * feetPerPx,
+            tie.eastingY + 8 * mapUnitFt,
+            tie.northingX + 8 * mapUnitFt,
             tie.beaconFrom,
-            7.0 * scaleFactor * feetPerPx,
+            7.0 * mapUnitFt,
             'left',
             'baseline'
           );
@@ -1173,7 +1117,7 @@ export function buildCadastralPlanDxfBuilder(
             tieMidE,
             tieMidN,
             `TIE: ${tieBearing}  ${tieDist}`,
-            5.5 * scaleFactor * feetPerPx,
+            5.5 * mapUnitFt,
             'center',
             'middle'
           );
@@ -1187,10 +1131,10 @@ export function buildCadastralPlanDxfBuilder(
       builder.addCircle('TIE_LINES', cp.eastingFt, cp.northingFt, beaconRadius * 1.5);
       builder.addText(
         'TIE_LINES',
-        cp.eastingFt + 8 * feetPerPx,
-        cp.northingFt + 8 * feetPerPx,
+        cp.eastingFt + 8 * mapUnitFt,
+        cp.northingFt + 8 * mapUnitFt,
         cp.name,
-        7.0 * scaleFactor * feetPerPx,
+        7.0 * mapUnitFt,
         'left',
         'baseline'
       );
@@ -1201,7 +1145,7 @@ export function buildCadastralPlanDxfBuilder(
         (cp.eastingFt + targetB.eastingFt) / 2,
         (cp.northingFt + targetB.northingFt) / 2,
         `TIE: ${legBearing}  ${legDist}`,
-        5.5 * scaleFactor * feetPerPx,
+        5.5 * mapUnitFt,
         'center',
         'middle'
       );
@@ -1215,8 +1159,14 @@ export function buildCadastralPlanDxfBuilder(
   // -------------------------------------------------------------
   if (opts.includeNorthArrow) {
     const naPlacement = opts.northArrowPlacement || 'left';
-    // Default 'left': In the middle of the 236 ft distance between layout neatline and grid = 118 ft from eastings grid line on the left (v3.3.5)
-    let naX = eMin - 118;
+    // Center horizontally in the gap between inner sheet margin neatline and grid neatline
+    // (e.g. ~118 ft on A4, ~236 ft on A3, ~354 ft on A2, scaling proportionally with paper & custom layout)
+    const leftGap = eMin - headerLeft;
+    const rightGap = headerRight - eMax;
+    const naLeftX = leftGap > 20 * sheetUnitFt ? eMin - leftGap / 2 : eMin - 55 * sheetUnitFt;
+    const naRightX = rightGap > 20 * sheetUnitFt ? eMax + rightGap / 2 : eMax + 55 * sheetUnitFt;
+
+    let naX = naLeftX;
     let naY = (nMin + nMax) / 2;
 
     if (config.northArrowPosition && (config.northArrowPosition.x !== 0 || config.northArrowPosition.y !== 0)) {
@@ -1224,20 +1174,20 @@ export function buildCadastralPlanDxfBuilder(
       naX = fromSvgX(config.northArrowPosition.x);
       naY = fromSvgY(config.northArrowPosition.y + 25 * scaleFactor);
     } else if (naPlacement === 'top_left') {
-      naX = eMin - 118;
-      naY = nMax - 60 * scaleFactor * feetPerPx;
+      naX = naLeftX;
+      naY = nMax - 60 * sheetUnitFt;
     } else if (naPlacement === 'top_right') {
-      naX = eMax + 60 * scaleFactor * feetPerPx;
-      naY = nMax - 60 * scaleFactor * feetPerPx;
+      naX = naRightX;
+      naY = nMax - 60 * sheetUnitFt;
     } else if (naPlacement === 'bottom_right') {
-      naX = eMax + 60 * scaleFactor * feetPerPx;
-      naY = nMin + 70 * scaleFactor * feetPerPx;
+      naX = naRightX;
+      naY = nMin + 70 * sheetUnitFt;
     } else if (naPlacement === 'bottom_left') {
-      naX = eMin - 118;
-      naY = nMin + 70 * scaleFactor * feetPerPx;
+      naX = naLeftX;
+      naY = nMin + 70 * sheetUnitFt;
     }
 
-    const naSize = 40 * scaleFactor * feetPerPx;
+    const naSize = 40 * sheetUnitFt;
 
     // Arrow shaft
     builder.addLine('NORTH_ARROW', naX, naY - naSize / 2, naX, naY + naSize / 2);
@@ -1250,9 +1200,9 @@ export function buildCadastralPlanDxfBuilder(
     builder.addText(
       'NORTH_ARROW',
       naX,
-      naY + naSize / 2 + 8 * feetPerPx,
+      naY + naSize / 2 + 8 * sheetUnitFt,
       'N',
-      10 * scaleFactor * feetPerPx,
+      10 * sheetUnitFt,
       'center',
       'bottom'
     );
@@ -1264,9 +1214,9 @@ export function buildCadastralPlanDxfBuilder(
         builder.addText(
           'NORTH_ARROW',
           naX,
-          naY - naSize / 2 - (10 + mIdx * 10) * scaleFactor * feetPerPx,
+          naY - naSize / 2 - (10 + mIdx * 10) * sheetUnitFt,
           mLine.replace('°', '%%d'),
-          4.5 * scaleFactor * feetPerPx,
+          4.5 * sheetUnitFt,
           'center',
           'middle'
         );
@@ -1394,24 +1344,204 @@ export function buildCadastralPlanDxfBuilder(
     }
 
     const tableOffset = config.tablePosition || { x: 0, y: 0 };
-    const tableScale = config.tableCustomScale || 1.0;
-    const tableTextH = config.tableTextHeight !== undefined && config.tableTextHeight > 0 ? config.tableTextHeight : 10;
-    const textHeightRatio = tableTextH / 10;
-    const isTextHeightExceeded = tableTextH > 10;
-
-    const effectiveScale = tableScale * (isTextHeightExceeded ? textHeightRatio : 1.0);
-    const titleRowH = 16 * scaleFactor * feetPerPx * effectiveScale;
-    const headerRowH = 22 * scaleFactor * feetPerPx * effectiveScale;
-    const rowHeight = 14 * scaleFactor * feetPerPx * effectiveScale;
-    const totalTableH = titleRowH + headerRowH + tableDataRows.length * rowHeight;
-
-    // Table width is strictly 900 ft to fit perfectly within two 1,000 ft grid lines with 50 ft margin on each side (or auto-expanded when text height exceeds standard size)
-    const baseTableWidth = config.tableCustomWidth
-      ? Math.max(260 * scaleFactor * feetPerPx, config.tableCustomWidth * feetPerPx)
-      : 900;
-    const tableWidth = isTextHeightExceeded ? Math.max(baseTableWidth, 900 * (1 + (textHeightRatio - 1) * 0.72)) : baseTableWidth;
+    // Plan Data Table text height: 10 by default in DXF export, configurable via Export Dialog
+    const tableTextH = opts.tableTextHeight > 0 ? opts.tableTextHeight : 10;
+    const cellTextH = tableTextH;
+    const titleTextH = Math.max(cellTextH * 1.25, 11);
+    const headerTextH = cellTextH;
+    const subHeaderTextH = Math.max(4, cellTextH * 0.85);
 
     const interval = config.gridInterval || 1000;
+    const gridOffsetFt = 20; // 20 ft offset from left & right grid lines
+    // Strict 960 ft width within a 1,000 ft grid (20 ft inset on left and right)
+    const tableWidth = Math.max(240, Math.min(960, interval - gridOffsetFt * 2));
+
+    // Estimate rendered Arial TrueType width in DXF ground units
+    const estimateCadTextW = (text: string, height: number): number => {
+      if (!text || height <= 0) return 0;
+      const normalized = text.replace(/%%[dpcDPC]/g, '°');
+      let units = 0;
+      for (const ch of normalized) {
+        if (" .,:;'iIl|".includes(ch)) units += 0.36;
+        else if ('-()°/1'.includes(ch)) units += 0.46;
+        else if ('023456789'.includes(ch)) units += 0.58;
+        else if ('MWmw@%#&'.includes(ch)) units += 0.90;
+        else if (ch >= 'A' && ch <= 'Z') units += 0.72;
+        else units += 0.58;
+      }
+      return units * height * 1.08;
+    };
+
+    const wrapCadText = (text: string, maxW: number, height: number): string[] => {
+      if (!text || !text.trim()) return [''];
+      const safeMaxW = Math.max(height * 1.2, maxW);
+      const out: string[] = [];
+
+      const pushToken = (tok: string) => {
+        if (estimateCadTextW(tok, height) <= safeMaxW) {
+          out.push(tok);
+          return;
+        }
+        let cur = '';
+        for (const ch of tok) {
+          const next = cur + ch;
+          if (cur.length > 0 && estimateCadTextW(next, height) > safeMaxW) {
+            out.push(cur);
+            cur = ch;
+          } else {
+            cur = next;
+          }
+        }
+        if (cur) out.push(cur);
+      };
+
+      for (const para of text.split(/\r?\n/)) {
+        const trimmed = para.trim();
+        if (!trimmed) continue;
+        let line = '';
+        for (const word of trimmed.split(/\s+/)) {
+          const candidate = line ? `${line} ${word}` : word;
+          if (line && estimateCadTextW(candidate, height) > safeMaxW) {
+            out.push(line);
+            if (estimateCadTextW(word, height) > safeMaxW) {
+              pushToken(word);
+              line = '';
+            } else {
+              line = word;
+            }
+          } else if (!line && estimateCadTextW(word, height) > safeMaxW) {
+            pushToken(word);
+            line = '';
+          } else {
+            line = candidate;
+          }
+        }
+        if (line) out.push(line);
+      }
+      return out.length > 0 ? out : [''];
+    };
+
+    const bearingHeaderSub = bearingFormat.startsWith('dm')
+      ? 'DEG. MIN.'
+      : bearingFormat.startsWith('dms')
+      ? 'MIN. SEC.'
+      : 'DEC. DEG.';
+
+    const colSpecs: Array<{ main: string; sub: string; minBias: number }> = [
+      { main: 'BEACON FROM', sub: '', minBias: 1.05 },
+      { main: 'NORTHINGS (X)', sub: '(FEET)', minBias: 1.0 },
+      { main: 'EASTINGS (Y)', sub: '(FEET)', minBias: 1.0 },
+      { main: 'BEARING', sub: bearingHeaderSub, minBias: 1.0 },
+      { main: 'DISTANCE', sub: '(FEET)', minBias: 0.9 },
+      { main: 'BEACON TO', sub: '', minBias: 1.05 },
+    ];
+
+    const cellPadX = Math.max(6, cellTextH * 0.65);
+    const padX2 = cellPadX * 2;
+
+    // Measure natural and minimum widths per column based on header + cell values + text height
+    const idealW = [0, 0, 0, 0, 0, 0];
+    const minWordW = [0, 0, 0, 0, 0, 0];
+
+    colSpecs.forEach((spec, j) => {
+      const mainSingle = estimateCadTextW(spec.main, headerTextH);
+      const subSingle = spec.sub ? estimateCadTextW(spec.sub, subHeaderTextH) : 0;
+      const mainWords = spec.main.split(/\s+/).map((w) => estimateCadTextW(w, headerTextH));
+      const subWords = spec.sub ? spec.sub.split(/\s+/).map((w) => estimateCadTextW(w, subHeaderTextH)) : [0];
+      idealW[j] = Math.max(mainSingle, subSingle);
+      minWordW[j] = Math.max(...mainWords, ...subWords);
+    });
+
+    tableDataRows.forEach((row) => {
+      const vals = [
+        row.beaconFrom,
+        row.northingX,
+        row.eastingY,
+        row.bearingFormatted,
+        row.distanceFormatted,
+        row.beaconTo,
+      ];
+      vals.forEach((val, j) => {
+        const w = estimateCadTextW(val, cellTextH);
+        if (w > idealW[j]) idealW[j] = w;
+        // For numeric columns (1..4), prefer not wrapping numbers mid-value unless needed
+        const words = j >= 1 && j <= 4 ? [val] : val.split(/\s+/);
+        words.forEach((word) => {
+          const ww = estimateCadTextW(word, cellTextH);
+          if (ww > minWordW[j]) minWordW[j] = ww;
+        });
+      });
+    });
+
+    const desiredColW = idealW.map((w, j) => Math.max(58, (w + padX2) * colSpecs[j].minBias));
+    const floorColW = minWordW.map((w) => Math.max(52, w + padX2));
+    const totalDesiredW = desiredColW.reduce((s, w) => s + w, 0);
+
+    let colW: number[];
+    if (totalDesiredW <= tableWidth) {
+      // Everything fits on single lines: distribute extra space evenly/proportionally to reach 960 ft
+      const surplus = tableWidth - totalDesiredW;
+      colW = desiredColW.map((w) => w + surplus * (w / totalDesiredW));
+    } else {
+      // Scale to exact 960 ft while protecting word minimums and capping single-column outliers so wrapping happens cleanly
+      const floorSum = floorColW.reduce((s, w) => s + w, 0);
+      if (floorSum >= tableWidth) {
+        colW = floorColW.map((w) => (w / floorSum) * tableWidth);
+      } else {
+        const remaining = tableWidth - floorSum;
+        const maxExtraCap = tableWidth * 0.24;
+        const extras = desiredColW.map((w, j) => Math.min(maxExtraCap, Math.max(0, w - floorColW[j])));
+        const extraSum = extras.reduce((s, w) => s + w, 0);
+        colW = floorColW.map((fw, j) =>
+          extraSum > 0 ? fw + remaining * (extras[j] / extraSum) : fw + remaining / 6
+        );
+      }
+    }
+
+    // Ensure exact sum === tableWidth
+    const colSumExceptLast = colW.slice(0, 5).reduce((s, w) => s + w, 0);
+    colW[5] = tableWidth - colSumExceptLast;
+
+    // Auto-wrap headers and data cells inside each column's inner width
+    const innerColW = colW.map((w) => Math.max(cellTextH * 1.4, w - padX2));
+    const headerLineAdvance = headerTextH * 1.32;
+    const subHeaderLineAdvance = subHeaderTextH * 1.3;
+    const headerSubGap = Math.max(2, cellTextH * 0.25);
+
+    const wrappedHeaders = colSpecs.map((spec, j) => {
+      const mainLines = wrapCadText(spec.main, innerColW[j], headerTextH);
+      const subLines = spec.sub ? wrapCadText(spec.sub, innerColW[j], subHeaderTextH) : [];
+      const mainH = mainLines.length * headerLineAdvance;
+      const subH = subLines.length > 0 ? headerSubGap + subLines.length * subHeaderLineAdvance : 0;
+      return { mainLines, subLines, mainH, subH, totalH: mainH + subH };
+    });
+
+    const maxHeaderBlockH = Math.max(...wrappedHeaders.map((h) => h.totalH));
+    const headerPadY = Math.max(6, cellTextH * 0.8);
+    const headerRowH = Math.max(headerTextH * 2.5, maxHeaderBlockH + headerPadY);
+    const titlePadY = Math.max(6, cellTextH * 0.7);
+    const titleRowH = Math.max(titleTextH * 1.8 + titlePadY, cellTextH * 2.4);
+
+    const dataLineAdvance = cellTextH * 1.38;
+    const dataPadY = Math.max(5, cellTextH * 0.75);
+
+    const wrappedRows = tableDataRows.map((row) => {
+      const cells = [
+        wrapCadText(row.beaconFrom, innerColW[0], cellTextH),
+        wrapCadText(row.northingX, innerColW[1], cellTextH),
+        wrapCadText(row.eastingY, innerColW[2], cellTextH),
+        wrapCadText(row.bearingFormatted, innerColW[3], cellTextH),
+        wrapCadText(row.distanceFormatted, innerColW[4], cellTextH),
+        wrapCadText(row.beaconTo, innerColW[5], cellTextH),
+      ];
+      const maxLines = Math.max(1, ...cells.map((c) => c.length));
+      const height = Math.max(cellTextH * 1.9, maxLines * dataLineAdvance + dataPadY);
+      return { cells, height };
+    });
+
+    const dataTotalH = wrappedRows.reduce((s, r) => s + r.height, 0);
+    const totalTableH = titleRowH + headerRowH + dataTotalH;
+
     const plotEastings = beacons.map((b) => b.eastingFt);
     const plotCenterE = plotEastings.length > 0
       ? (Math.min(...plotEastings) + Math.max(...plotEastings)) / 2
@@ -1430,11 +1560,10 @@ export function buildCadastralPlanDxfBuilder(
       }
     }
     const cellEEnd = cellEStart + interval;
-    const cellMidE = (cellEStart + cellEEnd) / 2;
 
     const tblPlacement = opts.tablePlacement || 'top';
-    let tblLeft = cellMidE - tableWidth / 2;
-    let tblTop = nMax - 15 * scaleFactor * feetPerPx;
+    let tblLeft = cellEStart + gridOffsetFt;
+    let tblTop = nMax - 15 * mapUnitFt;
 
     const plotNorthings = beacons.map((b) => b.northingFt);
     const plotMaxN = plotNorthings.length > 0 ? Math.max(...plotNorthings) : (nMin + nMax) / 2;
@@ -1443,38 +1572,31 @@ export function buildCadastralPlanDxfBuilder(
     const spaceAbove = nMax - plotMaxN;
     const spaceBelow = plotMinN - nMin;
 
-    if (config.tablePosition && (config.tablePosition.x !== 0 || config.tablePosition.y !== 0)) {
-      // Precise 1:1 mapping from canvas pixel coordinates to DXF/DWG ground survey coordinates
-      tblLeft = fromSvgX(config.tablePosition.x);
-      tblTop = fromSvgY(config.tablePosition.y);
+    if (tblPlacement === 'custom' && config.tablePosition && (tableOffset.x !== 0 || tableOffset.y !== 0)) {
+      tblLeft = fromSvgX(tableOffset.x);
+      tblTop = fromSvgY(tableOffset.y);
     } else if (tblPlacement === 'top') {
-      tblLeft = cellMidE - tableWidth / 2;
-      // If space above can accommodate table with margin, place at top; otherwise below parcel within two grid lines
-      if (spaceAbove >= totalTableH + 30 * scaleFactor * feetPerPx || spaceAbove >= spaceBelow) {
-        tblTop = nMax - 15 * scaleFactor * feetPerPx;
+      tblLeft = cellEStart + gridOffsetFt;
+      if (spaceAbove >= totalTableH + 30 * mapUnitFt || spaceAbove >= spaceBelow) {
+        tblTop = nMax - 15 * mapUnitFt;
       } else {
-        tblTop = plotMinN - 30 * scaleFactor * feetPerPx;
+        tblTop = plotMinN - 30 * mapUnitFt;
       }
     } else if (tblPlacement === 'bottom') {
-      tblLeft = cellMidE - tableWidth / 2;
-      tblTop = plotMinN - 30 * scaleFactor * feetPerPx;
+      tblLeft = cellEStart + gridOffsetFt;
+      tblTop = plotMinN - 30 * mapUnitFt;
     } else if (tblPlacement === 'top_right') {
-      const tblRight = Math.min(sheetRight - marginFt - 10 * feetPerPx, eMax - 12 * feetPerPx);
-      tblLeft = tblRight - tableWidth;
-      tblTop = nMax - 12 * scaleFactor * feetPerPx;
+      tblLeft = Math.max(eMin + gridOffsetFt, cellEEnd - gridOffsetFt - tableWidth);
+      tblTop = nMax - 15 * mapUnitFt;
     } else if (tblPlacement === 'top_left') {
-      tblLeft = Math.max(sheetLeft + marginFt + 10 * feetPerPx, eMin + 12 * feetPerPx);
-      tblTop = nMax - 12 * scaleFactor * feetPerPx;
+      tblLeft = eMin + gridOffsetFt;
+      tblTop = nMax - 15 * mapUnitFt;
     } else if (tblPlacement === 'bottom_right') {
-      const tblRight = Math.min(sheetRight - marginFt - 10 * feetPerPx, eMax - 12 * feetPerPx);
-      tblLeft = tblRight - tableWidth;
-      tblTop = nMin + totalTableH + 12 * scaleFactor * feetPerPx;
+      tblLeft = Math.max(eMin + gridOffsetFt, cellEEnd - gridOffsetFt - tableWidth);
+      tblTop = nMin + totalTableH + 15 * mapUnitFt;
     } else if (tblPlacement === 'bottom_left') {
-      tblLeft = Math.max(sheetLeft + marginFt + 10 * feetPerPx, eMin + 12 * feetPerPx);
-      tblTop = nMin + totalTableH + 12 * scaleFactor * feetPerPx;
-    } else if (tblPlacement === 'custom') {
-      tblLeft = tableOffset.x !== 0 ? fromSvgX(tableOffset.x) : cellMidE - tableWidth / 2;
-      tblTop = tableOffset.y !== 0 ? fromSvgY(tableOffset.y) : nMax - 12 * scaleFactor * feetPerPx;
+      tblLeft = eMin + gridOffsetFt;
+      tblTop = nMin + totalTableH + 15 * mapUnitFt;
     }
 
     const tblBottom = tblTop - totalTableH;
@@ -1490,24 +1612,14 @@ export function buildCadastralPlanDxfBuilder(
     builder.addLine(
       'SCHEDULE_TABLE',
       tblLeft,
-      titleBottomY - 1.2 * scaleFactor * feetPerPx,
+      titleBottomY - 1.2 * mapUnitFt,
       tblRight,
-      titleBottomY - 1.2 * scaleFactor * feetPerPx
+      titleBottomY - 1.2 * mapUnitFt
     );
 
     // Column header bottom divider line
     const headerBottomY = titleBottomY - headerRowH;
     builder.addLine('SCHEDULE_TABLE', tblLeft, headerBottomY, tblRight, headerBottomY);
-
-    // Column widths: Proportional 6 columns: 20%, 16%, 16%, 18%, 12%, 18%
-    const colW = [
-      tableWidth * 0.20, // BEACON FROM
-      tableWidth * 0.16, // NORTHINGS (X)
-      tableWidth * 0.16, // EASTINGS (Y)
-      tableWidth * 0.18, // BEARING DEG. MIN. SEC.
-      tableWidth * 0.12, // DISTANCE (FEET)
-      tableWidth * 0.18, // BEACON TO
-    ];
 
     const c0 = tblLeft;
     const c1 = c0 + colW[0];
@@ -1516,6 +1628,7 @@ export function buildCadastralPlanDxfBuilder(
     const c4 = c3 + colW[3];
     const c5 = c4 + colW[4];
     const c6 = tblRight;
+    const colEdges = [c0, c1, c2, c3, c4, c5, c6];
 
     // Vertical column divider lines (drawn from titleBottomY down to tblBottom)
     builder.addLine('SCHEDULE_TABLE', c1, tblBottom, c1, titleBottomY);
@@ -1526,77 +1639,91 @@ export function buildCadastralPlanDxfBuilder(
 
     // Title text: "PLAN DATA" centered
     builder.addText(
-      'SCHEDULE_TABLE',
+      'PLAN_DATA_TABLE',
       (tblLeft + tblRight) / 2,
       tblTop - titleRowH / 2,
       'PLAN DATA',
-      6.2 * scaleFactor * feetPerPx,
+      titleTextH,
       'center',
-      'middle'
+      'middle',
+      0,
+      'Standard',
+      tableWidth - padX2
     );
 
-    // Column Headers (2 lines centered for crystal-clear readability)
-    const line1Y = titleBottomY - headerRowH * 0.35;
-    const line2Y = titleBottomY - headerRowH * 0.72;
-    const hTextSize = 4.3 * scaleFactor * feetPerPx * effectiveScale;
-    const subTextSize = 3.6 * scaleFactor * feetPerPx * effectiveScale;
+    // Wrapped Column Headers centered horizontally & vertically in each column
+    wrappedHeaders.forEach((hdr, j) => {
+      const colMidX = (colEdges[j] + colEdges[j + 1]) / 2;
+      if (hdr.subLines.length === 0) {
+        builder.addText(
+          'PLAN_DATA_TABLE',
+          colMidX,
+          titleBottomY - headerRowH / 2,
+          hdr.mainLines.join('\n'),
+          headerTextH,
+          'center',
+          'middle',
+          0,
+          'Standard',
+          innerColW[j]
+        );
+      } else {
+        const blockTop = titleBottomY - (headerRowH - hdr.totalH) / 2;
+        const mainMidY = blockTop - hdr.mainH / 2;
+        const subMidY = blockTop - hdr.mainH - headerSubGap - (hdr.subH - headerSubGap) / 2;
+        builder.addText(
+          'PLAN_DATA_TABLE',
+          colMidX,
+          mainMidY,
+          hdr.mainLines.join('\n'),
+          headerTextH,
+          'center',
+          'middle',
+          0,
+          'Standard',
+          innerColW[j]
+        );
+        builder.addText(
+          'PLAN_DATA_TABLE',
+          colMidX,
+          subMidY,
+          hdr.subLines.join('\n'),
+          subHeaderTextH,
+          'center',
+          'middle',
+          0,
+          'Standard',
+          innerColW[j]
+        );
+      }
+    });
 
-    // Column 0: BEACON FROM
-    builder.addText(
-      'SCHEDULE_TABLE',
-      (c0 + c1) / 2,
-      titleBottomY - headerRowH / 2,
-      'BEACON FROM',
-      hTextSize,
-      'center',
-      'middle'
-    );
-
-    // Column 1: NORTHINGS (X) / (FEET)
-    builder.addText('SCHEDULE_TABLE', (c1 + c2) / 2, line1Y, 'NORTHINGS (X)', hTextSize, 'center', 'middle');
-    builder.addText('SCHEDULE_TABLE', (c1 + c2) / 2, line2Y, '(FEET)', subTextSize, 'center', 'middle');
-
-    // Column 2: EASTINGS (Y) / (FEET)
-    builder.addText('SCHEDULE_TABLE', (c2 + c3) / 2, line1Y, 'EASTINGS (Y)', hTextSize, 'center', 'middle');
-    builder.addText('SCHEDULE_TABLE', (c2 + c3) / 2, line2Y, '(FEET)', subTextSize, 'center', 'middle');
-
-    // Column 3: BEARING / DEG. MIN. (or MIN. SEC.)
-    const bearingHeaderSub = bearingFormat.startsWith('dm') ? 'DEG. MIN.' : bearingFormat.startsWith('dms') ? 'MIN. SEC.' : 'DEC. DEG.';
-    builder.addText('SCHEDULE_TABLE', (c3 + c4) / 2, line1Y, 'BEARING', hTextSize, 'center', 'middle');
-    builder.addText('SCHEDULE_TABLE', (c3 + c4) / 2, line2Y, bearingHeaderSub, subTextSize, 'center', 'middle');
-
-    // Column 4: DISTANCE / (FEET)
-    builder.addText('SCHEDULE_TABLE', (c4 + c5) / 2, line1Y, 'DISTANCE', hTextSize, 'center', 'middle');
-    builder.addText('SCHEDULE_TABLE', (c4 + c5) / 2, line2Y, '(FEET)', subTextSize, 'center', 'middle');
-
-    // Column 5: BEACON TO
-    builder.addText(
-      'SCHEDULE_TABLE',
-      (c5 + c6) / 2,
-      titleBottomY - headerRowH / 2,
-      'BEACON TO',
-      hTextSize,
-      'center',
-      'middle'
-    );
-
-    // Data Rows
-    tableDataRows.forEach((row, rIdx) => {
-      const rowTop = headerBottomY - rIdx * rowHeight;
-      const rowBottom = rowTop - rowHeight;
-      const rowMidY = (rowTop + rowBottom) / 2;
-      const cellTextH = 4.0 * scaleFactor * feetPerPx * effectiveScale;
+    // Wrapped Data Rows (Text Height = 10 by default, or user-chosen height from Export Dialog)
+    let curRowTop = headerBottomY;
+    wrappedRows.forEach((row) => {
+      const rowBottom = curRowTop - row.height;
+      const rowMidY = (curRowTop + rowBottom) / 2;
 
       // Horizontal row divider line
-      builder.addLine('SCHEDULE_TABLE', tblLeft, rowBottom, tblRight, rowBottom);
+      builder.addLine('PLAN_DATA_TABLE', tblLeft, rowBottom, tblRight, rowBottom);
 
-      // Centered cell values
-      builder.addText('SCHEDULE_TABLE', (c0 + c1) / 2, rowMidY, row.beaconFrom, cellTextH, 'center', 'middle');
-      builder.addText('SCHEDULE_TABLE', (c1 + c2) / 2, rowMidY, row.northingX, cellTextH, 'center', 'middle');
-      builder.addText('SCHEDULE_TABLE', (c2 + c3) / 2, rowMidY, row.eastingY, cellTextH, 'center', 'middle');
-      builder.addText('SCHEDULE_TABLE', (c3 + c4) / 2, rowMidY, row.bearingFormatted, cellTextH, 'center', 'middle');
-      builder.addText('SCHEDULE_TABLE', (c4 + c5) / 2, rowMidY, row.distanceFormatted, cellTextH, 'center', 'middle');
-      builder.addText('SCHEDULE_TABLE', (c5 + c6) / 2, rowMidY, row.beaconTo, cellTextH, 'center', 'middle');
+      row.cells.forEach((cellLines, j) => {
+        const colMidX = (colEdges[j] + colEdges[j + 1]) / 2;
+        builder.addText(
+          'PLAN_DATA_TABLE',
+          colMidX,
+          rowMidY,
+          cellLines.join('\n'),
+          cellTextH,
+          'center',
+          'middle',
+          0,
+          'Standard',
+          innerColW[j]
+        );
+      });
+
+      curRowTop = rowBottom;
     });
   }
 
@@ -1613,7 +1740,7 @@ export function buildCadastralPlanDxfBuilder(
       builder.addLine('GRID_LINES', eMin, n, eMax, n);
     });
     // Crosshair intersection ticks
-    const crossLen = 6 * scaleFactor * feetPerPx;
+    const crossLen = 6 * mapUnitFt;
     gridInfo.crosshairs.forEach((ch) => {
       builder.addLine('GRID_LINES', ch.easting - crossLen, ch.northing, ch.easting + crossLen, ch.northing);
       builder.addLine('GRID_LINES', ch.easting, ch.northing - crossLen, ch.easting, ch.northing + crossLen);
@@ -1625,15 +1752,17 @@ export function buildCadastralPlanDxfBuilder(
     const valTextH = config.gridTextHeight !== undefined && config.gridTextHeight > 0
       ? config.gridTextHeight
       : DEFAULT_GRID_TEXT_HEIGHT;
+    const labelOffsetV = 6 * mapUnitFt;
+    const labelOffsetH = 8 * mapUnitFt;
     // Easting labels (Top & Bottom neatline) - Suffix 'E' at the end (e.g. 1,323,000 E)
     gridInfo.eastings.forEach((e) => {
-      builder.addText('GRID_LABELS', e, nMax + 6 * feetPerPx, `${e.toLocaleString()} E`, valTextH, 'center', 'bottom');
-      builder.addText('GRID_LABELS', e, nMin - 6 * feetPerPx, `${e.toLocaleString()} E`, valTextH, 'center', 'top');
+      builder.addText('GRID_LABELS', e, nMax + labelOffsetV, `${e.toLocaleString()} E`, valTextH, 'center', 'bottom');
+      builder.addText('GRID_LABELS', e, nMin - labelOffsetV, `${e.toLocaleString()} E`, valTextH, 'center', 'top');
     });
     // Northing labels (Left & Right neatline) - Suffix 'N' at the end (e.g. 400,000 N)
     gridInfo.northings.forEach((n) => {
-      builder.addText('GRID_LABELS', eMin - 8 * feetPerPx, n, `${n.toLocaleString()} N`, valTextH, 'right', 'middle');
-      builder.addText('GRID_LABELS', eMax + 8 * feetPerPx, n, `${n.toLocaleString()} N`, valTextH, 'left', 'middle');
+      builder.addText('GRID_LABELS', eMin - labelOffsetH, n, `${n.toLocaleString()} N`, valTextH, 'right', 'middle');
+      builder.addText('GRID_LABELS', eMax + labelOffsetH, n, `${n.toLocaleString()} N`, valTextH, 'left', 'middle');
     });
   }
 
@@ -1651,7 +1780,7 @@ export function buildCadastralPlanDxfBuilder(
       const midE = (cp.eastingFt + b.eastingFt) / 2;
       const midN = (cp.northingFt + b.northingFt) / 2;
       const theta = Math.atan2(b.northingFt - cp.northingFt, b.eastingFt - cp.eastingFt);
-      const arrowLen = 14 * scaleFactor * feetPerPx;
+      const arrowLen = 14 * mapUnitFt;
       const arrowWing = Math.PI / 6; // 30 deg
       builder.addLine(
         'DIAGRAM_OF_SURVEY',
@@ -1670,13 +1799,13 @@ export function buildCadastralPlanDxfBuilder(
     });
 
     // Control point station circle & label
-    builder.addCircle('DIAGRAM_OF_SURVEY', cp.eastingFt, cp.northingFt, 6 * scaleFactor * feetPerPx);
+    builder.addCircle('DIAGRAM_OF_SURVEY', cp.eastingFt, cp.northingFt, 6 * mapUnitFt);
     builder.addText(
       'DIAGRAM_OF_SURVEY',
       cp.eastingFt,
-      cp.northingFt + 10 * scaleFactor * feetPerPx,
+      cp.northingFt + 10 * mapUnitFt,
       cp.name,
-      5.5 * scaleFactor * feetPerPx,
+      5.5 * mapUnitFt,
       'center',
       'bottom'
     );
@@ -1685,13 +1814,13 @@ export function buildCadastralPlanDxfBuilder(
     if (opts.includeControlPoints && config.closurePoint) {
       const cl = config.closurePoint;
       builder.addLine('DIAGRAM_OF_SURVEY', cp.eastingFt, cp.northingFt, cl.eastingFt, cl.northingFt, 'CONTINUOUS');
-      builder.addCircle('DIAGRAM_OF_SURVEY', cl.eastingFt, cl.northingFt, 6 * scaleFactor * feetPerPx);
+      builder.addCircle('DIAGRAM_OF_SURVEY', cl.eastingFt, cl.northingFt, 6 * mapUnitFt);
       builder.addText(
         'DIAGRAM_OF_SURVEY',
         cl.eastingFt,
-        cl.northingFt + 10 * scaleFactor * feetPerPx,
+        cl.northingFt + 10 * mapUnitFt,
         cl.name,
-        5.5 * scaleFactor * feetPerPx,
+        5.5 * mapUnitFt,
         'center',
         'bottom'
       );
@@ -1699,13 +1828,13 @@ export function buildCadastralPlanDxfBuilder(
 
     // Statutory requirement: The Diagram of Survey should always have "NOT DRAWN TO SCALE" at the bottom (v3.3.4)
     const diagMidE = (eMin + eMax) / 2;
-    const diagBottomN = nMin - 24 * scaleFactor * feetPerPx;
+    const diagBottomN = nMin - 24 * mapUnitFt;
     builder.addText(
       'DIAGRAM_OF_SURVEY',
       diagMidE,
       diagBottomN,
       'NOT DRAWN TO SCALE',
-      7.0 * scaleFactor * feetPerPx,
+      7.0 * mapUnitFt,
       'center',
       'middle'
     );

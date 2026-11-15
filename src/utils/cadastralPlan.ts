@@ -191,9 +191,12 @@ export interface CadastralPlanConfig {
   layoutLengthFt?: number; // Length (horizontal) of layout: default 2253 ft
   layoutWidthFt?: number;  // Width (vertical) of layout: default 1534 ft
 
-  // Statutory Cadastral Drafting Text Heights (v3.3.3: Grid text = 20 by default, Corner labels = 10 by default)
+  // Statutory Cadastral Drafting Text Heights & Font Types (v3.3.3)
   gridTextHeight?: number; // Text height of coordinate grid numbers: default 20 (ft / CAD units)
   cornerTextHeight?: number; // Text height of plot corner beacon labels: default 10 (ft / CAD units)
+  fontFamily?: string; // Global or default plan sheet font family
+  gridFontFamily?: string; // Font family for coordinate grid numbers
+  cornerFontFamily?: string; // Font family for plot corner beacon labels
 
   // Movable Grid Coordinate Text & Extension Controls (v3.1.6)
   gridTextOffsets?: Record<string, { x: number; y: number }>; // Custom px offsets for specific grid labels (e.g. top_1311000, left_390000)
@@ -611,6 +614,41 @@ export function getGridCellCountForPaperSize(paperSize: CadastralPaperSize = 'A4
     default:
       return { cellsX: 1, cellsY: 1 };
   }
+}
+
+/**
+ * Compute default layout dimensions (ft) from A4 base (2,253 ft × 1,534 ft)
+ * scaled automatically by the number of Easting (horizontal) and Northing (vertical) grid intervals:
+ * - A4 (1×1 grid): 2,253 × 1,534 ft (1×)
+ * - A3 (2×2 grid): 4,506 × 3,068 ft (2×)
+ * - A2 (3×3 grid): 6,759 × 4,602 ft (3×)
+ * - A1 (5×5 grid): 11,265 × 7,670 ft (5×)
+ * - A0 (7×7 grid): 15,771 × 10,738 ft (7×)
+ */
+export function getLayoutDimensionsForGrid(
+  paperSize: CadastralPaperSize = 'A4',
+  totalCellsX?: number,
+  totalCellsY?: number,
+  orientation: 'portrait' | 'landscape' = 'portrait'
+): {
+  layoutLengthFt: number;
+  layoutWidthFt: number;
+  cellsX: number;
+  cellsY: number;
+  multiplier: number;
+} {
+  const paperCells = getGridCellCountForPaperSize(paperSize);
+  const cellsX = Math.max(1, totalCellsX ?? paperCells.cellsX);
+  const cellsY = Math.max(1, totalCellsY ?? paperCells.cellsY);
+  const multLength = orientation === 'landscape' ? cellsX : cellsY;
+  const multWidth = orientation === 'landscape' ? cellsY : cellsX;
+  return {
+    layoutLengthFt: Math.round(DEFAULT_LAYOUT_LENGTH_FT * multLength),
+    layoutWidthFt: Math.round(DEFAULT_LAYOUT_WIDTH_FT * multWidth),
+    cellsX,
+    cellsY,
+    multiplier: Math.max(cellsX, cellsY),
+  };
 }
 
 /**
@@ -1320,8 +1358,21 @@ export function computeCadastralCanvasLayout(
   const totalCellsX = Math.max(1, gridInfo.totalCellsX);
   const totalCellsY = Math.max(1, gridInfo.totalCellsY);
 
+  // Adjust grid-to-border framing when user customizes layoutLengthFt / layoutWidthFt in Settings
+  const isLandscape = config.orientation === 'landscape';
+  const autoLayout = getLayoutDimensionsForGrid(paper, totalCellsX, totalCellsY, config.orientation || 'portrait');
+  const effLength = config.layoutLengthFt && config.layoutLengthFt > 0 ? config.layoutLengthFt : autoLayout.layoutLengthFt;
+  const effWidth = config.layoutWidthFt && config.layoutWidthFt > 0 ? config.layoutWidthFt : autoLayout.layoutWidthFt;
+  const effSheetW = isLandscape ? effLength : effWidth;
+  const effSheetH = isLandscape ? effWidth : effLength;
+  const autoSheetW = isLandscape ? autoLayout.layoutLengthFt : autoLayout.layoutWidthFt;
+  const autoSheetH = isLandscape ? autoLayout.layoutWidthFt : autoLayout.layoutLengthFt;
+  const ratioW = effSheetW / Math.max(1, autoSheetW);
+  const ratioH = effSheetH / Math.max(1, autoSheetH);
+  const layoutFitFactor = Math.min(1.15, Math.max(0.4, 1 / Math.max(ratioW, ratioH)));
+
   // Strictly isotropic square grid sizing: each cell is identical in width and height
-  const gridCellSize = Math.min(availW / totalCellsX, availH / totalCellsY);
+  const gridCellSize = Math.min(availW / totalCellsX, availH / totalCellsY) * layoutFitFactor;
   const gridInnerWidth = totalCellsX * gridCellSize;
   const gridInnerHeight = totalCellsY * gridCellSize;
 

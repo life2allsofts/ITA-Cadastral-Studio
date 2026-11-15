@@ -69,6 +69,10 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
   // Table & North Arrow placement customization (v3.3.4)
   const [tablePlacement, setTablePlacement] = useState<CadTablePlacement>('top');
   const [northArrowPlacement, setNorthArrowPlacement] = useState<CadNorthArrowPlacement>('left');
+  const [tableTextHeight, setTableTextHeight] = useState<number>(
+    config.tableTextHeight !== undefined && config.tableTextHeight > 0 ? config.tableTextHeight : 10
+  );
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const defaultBaseName = `Cadastral_Plan_${(config.locality || 'Site').replace(/[^a-zA-Z0-9_-]/g, '_')}_EPSG2136`;
   const [customFilename, setCustomFilename] = useState('');
@@ -79,8 +83,12 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
       setIncludeControlPoints(false);
       setFormat(initialFormat);
       setIncludeBearingsDistances(false);
+      setTableTextHeight(
+        config.tableTextHeight !== undefined && config.tableTextHeight > 0 ? config.tableTextHeight : 10
+      );
+      setExportError(null);
     }
-  }, [isOpen, initialFormat]);
+  }, [isOpen, initialFormat, config.tableTextHeight]);
 
   // Calculate distance between parcel center and control point if present
   const controlInfo = useMemo(() => {
@@ -172,9 +180,11 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
       format,
       tablePlacement,
       northArrowPlacement,
+      tableTextHeight: tableTextHeight > 0 ? tableTextHeight : 10,
     };
 
     try {
+      setExportError(null);
       let savedName = '';
       if (format === 'dwg') {
         savedName = downloadCadastralDWG(
@@ -202,7 +212,11 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
       onClose();
     } catch (err) {
       console.error('CAD export failed:', err);
-      alert('Failed to generate CAD export file. Please check console for details.');
+      setExportError(
+        err instanceof Error
+          ? `Failed to generate CAD export file: ${err.message}`
+          : 'Failed to generate CAD export file.'
+      );
     }
   };
 
@@ -480,40 +494,99 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
                 {(includeDataTable || includeNorthArrow) && (
                   <div className="col-span-1 sm:col-span-2 pt-2 border-t border-slate-800/80 space-y-2.5">
                     {includeDataTable && (
-                      <div className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs">
-                        <div className="flex items-center justify-between mb-1.5">
-                          <span className="font-bold text-slate-200 flex items-center gap-1.5">
-                            <Table className="w-3.5 h-3.5 text-cyan-400" />
-                            Plan Data Table Placement
-                          </span>
-                          <span className="text-[10px] text-cyan-400 font-medium">Spacious & No Text Overlap</span>
+                      <div className="p-2.5 rounded-xl bg-slate-900/90 border border-slate-800 text-xs space-y-2.5">
+                        <div>
+                          <div className="flex items-center justify-between mb-1.5">
+                            <span className="font-bold text-slate-200 flex items-center gap-1.5">
+                              <Table className="w-3.5 h-3.5 text-cyan-400" />
+                              Plan Data Table Placement
+                            </span>
+                            <span className="text-[10px] text-cyan-400 font-medium">960 ft (20 ft grid inset)</span>
+                          </div>
+                          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                            {[
+                              { id: 'top', label: 'Top (Default)' },
+                              { id: 'bottom', label: 'Bottom' },
+                              { id: 'top_right', label: 'Top-Right' },
+                              { id: 'top_left', label: 'Top-Left' },
+                              { id: 'bottom_right', label: 'Btm-Right' },
+                              { id: 'bottom_left', label: 'Btm-Left' },
+                            ].map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => setTablePlacement(opt.id as CadTablePlacement)}
+                                className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all text-center ${
+                                  tablePlacement === opt.id
+                                    ? 'bg-cyan-500 text-slate-950 font-bold shadow-sm'
+                                    : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700/80 hover:text-white border border-slate-700/60'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
                         </div>
-                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-                          {[
-                            { id: 'top', label: 'Top (Default)' },
-                            { id: 'bottom', label: 'Bottom' },
-                            { id: 'top_right', label: 'Top-Right' },
-                            { id: 'top_left', label: 'Top-Left' },
-                            { id: 'bottom_right', label: 'Btm-Right' },
-                            { id: 'bottom_left', label: 'Btm-Left' },
-                          ].map((opt) => (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => setTablePlacement(opt.id as CadTablePlacement)}
-                              className={`px-2 py-1.5 rounded-lg text-[11px] font-semibold transition-all text-center ${
-                                tablePlacement === opt.id
-                                  ? 'bg-cyan-500 text-slate-950 font-bold shadow-sm'
-                                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700/80 hover:text-white border border-slate-700/60'
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          ))}
+
+                        {/* Plan Data Table Text Height Selector */}
+                        <div className="pt-2 border-t border-slate-800/80">
+                          <div className="flex items-center justify-between gap-2 mb-1.5">
+                            <span className="font-bold text-slate-200">
+                              Plan Data Table Text Height
+                            </span>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => setTableTextHeight((h) => Math.max(4, Number((h - 1).toFixed(1))))}
+                                className="w-6 h-6 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold flex items-center justify-center cursor-pointer"
+                                aria-label="Decrease table text height"
+                              >
+                                -
+                              </button>
+                              <input
+                                type="number"
+                                min={4}
+                                max={30}
+                                step={1}
+                                value={tableTextHeight}
+                                onChange={(e) => {
+                                  const v = parseFloat(e.target.value);
+                                  if (!Number.isNaN(v)) {
+                                    setTableTextHeight(Math.max(4, Math.min(30, v)));
+                                  }
+                                }}
+                                className="w-14 h-6 px-1.5 rounded-md bg-slate-950 border border-slate-700 text-center text-[11px] font-mono font-bold text-cyan-300 focus:outline-none focus:border-cyan-500"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => setTableTextHeight((h) => Math.min(30, Number((h + 1).toFixed(1))))}
+                                className="w-6 h-6 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold flex items-center justify-center cursor-pointer"
+                                aria-label="Increase table text height"
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                            {[6, 8, 10, 12, 14, 16].map((h) => (
+                              <button
+                                key={h}
+                                type="button"
+                                onClick={() => setTableTextHeight(h)}
+                                className={`px-2 py-1 rounded-lg text-[11px] font-mono font-semibold transition-all text-center cursor-pointer ${
+                                  tableTextHeight === h
+                                    ? 'bg-cyan-500 text-slate-950 font-bold shadow-sm'
+                                    : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700/80 hover:text-white border border-slate-700/60'
+                                }`}
+                              >
+                                {h === 10 ? '10 (Def)' : h}
+                              </button>
+                            ))}
+                          </div>
+                          <p className="text-[10px] text-slate-400 mt-1.5 leading-tight">
+                            Fits 960 ft wide with 20 ft offset from left & right grid lines; columns auto-wrap based on text length and height.
+                          </p>
                         </div>
-                        <p className="text-[10px] text-slate-400 mt-1.5 leading-tight">
-                          Positioned cleanly relative to the 4 corner grid lines with proportional columns to prevent merging.
-                        </p>
                       </div>
                     )}
 
@@ -639,6 +712,13 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
               </span>
             </div>
           </div>
+          {/* Export Error Banner (if any) */}
+          {exportError && (
+            <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/40 text-red-200 text-xs flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-red-400 flex-shrink-0" />
+              <span>{exportError}</span>
+            </div>
+          )}
         </div>
 
         {/* Footer */}
