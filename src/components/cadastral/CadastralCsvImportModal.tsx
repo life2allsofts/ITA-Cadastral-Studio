@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   FileSpreadsheet,
   X,
@@ -9,6 +9,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { CadastralPaperSize } from '../../utils/cadastralPlan';
+import { inspectRawCsvRows, RawParsedCsvRow } from '../../utils/parsers';
 import { SAMPLE_GHANA_GRID_CSV } from '../../data/sampleDatasets';
 
 export const PAPER_SIZES: { id: CadastralPaperSize; label: string; gridDesc: string; ticksDesc: string }[] = [
@@ -22,7 +23,13 @@ export const PAPER_SIZES: { id: CadastralPaperSize; label: string; gridDesc: str
 interface CadastralCsvImportModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onApplyImport: (csvText: string, paperSize: CadastralPaperSize, scaleRatio: number, gridInterval: number) => void;
+  onApplyImport: (
+    csvText: string,
+    paperSize: CadastralPaperSize,
+    scaleRatio: number,
+    gridInterval: number,
+    controlPointIndex?: number | null
+  ) => void;
   initialPaperSize?: CadastralPaperSize;
   initialScaleRatio?: number;
   initialGridInterval?: number;
@@ -44,7 +51,24 @@ export const CadastralCsvImportModal: React.FC<CadastralCsvImportModalProps> = (
   const [importPaperSize, setImportPaperSize] = useState<CadastralPaperSize>(initialPaperSize);
   const [importScaleRatio, setImportScaleRatio] = useState<number>(initialScaleRatio);
   const [importGridInterval, setImportGridInterval] = useState<number>(initialGridInterval);
+  const [selectedControlIdx, setSelectedControlIdx] = useState<number | null | undefined>(undefined);
   const [localError, setLocalError] = useState<string | null>(null);
+
+  const previewRows = useMemo<RawParsedCsvRow[]>(() => {
+    try {
+      return inspectRawCsvRows(importCsvText);
+    } catch {
+      return [];
+    }
+  }, [importCsvText]);
+
+  useEffect(() => {
+    if (previewRows.length === 0) {
+      setSelectedControlIdx(undefined);
+    } else if (typeof selectedControlIdx === 'number' && selectedControlIdx >= previewRows.length) {
+      setSelectedControlIdx(undefined);
+    }
+  }, [previewRows.length, selectedControlIdx]);
 
   if (!isOpen) return null;
 
@@ -56,6 +80,7 @@ export const CadastralCsvImportModal: React.FC<CadastralCsvImportModalProps> = (
       const text = event.target?.result as string;
       if (text) {
         setImportCsvText(text);
+        setSelectedControlIdx(undefined);
         setLocalError(null);
       }
     };
@@ -68,7 +93,7 @@ export const CadastralCsvImportModal: React.FC<CadastralCsvImportModalProps> = (
       return;
     }
     setLocalError(null);
-    onApplyImport(importCsvText, importPaperSize, importScaleRatio, importGridInterval);
+    onApplyImport(importCsvText, importPaperSize, importScaleRatio, importGridInterval, selectedControlIdx);
   };
 
   const activeError = localError || errorMessage;
@@ -148,11 +173,50 @@ export const CadastralCsvImportModal: React.FC<CadastralCsvImportModalProps> = (
             <textarea
               rows={7}
               value={importCsvText}
-              onChange={(e) => setImportCsvText(e.target.value)}
+              onChange={(e) => {
+                setImportCsvText(e.target.value);
+                setSelectedControlIdx(undefined);
+              }}
               placeholder="name,easting,northing,description..."
               className="w-full bg-slate-950 border border-slate-800 rounded-2xl p-3 font-mono text-xs text-slate-200 focus:outline-none focus:border-emerald-500"
             />
           </div>
+
+          {/* Control Point Selection for Plan Data Table Row 1 */}
+          {previewRows.length > 0 && (
+            <div className="bg-slate-950 border border-amber-500/30 rounded-2xl p-3 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-bold text-amber-300 flex items-center gap-1.5">
+                  <Compass className="w-3.5 h-3.5 text-amber-400" />
+                  <span>Control Point (Row 1 in Plan Data Table):</span>
+                </label>
+                <span className="text-[10px] text-slate-400 font-mono">
+                  {previewRows.length} CSV point(s)
+                </span>
+              </div>
+              <select
+                value={selectedControlIdx === undefined ? 'auto' : selectedControlIdx === null ? 'none' : String(selectedControlIdx)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === 'auto') setSelectedControlIdx(undefined);
+                  else if (val === 'none') setSelectedControlIdx(null);
+                  else setSelectedControlIdx(Number(val));
+                }}
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-amber-400"
+              >
+                <option value="auto">Auto-detect Control Station from CSV</option>
+                <option value="none">None (Plot Corners Only)</option>
+                {previewRows.map((row) => (
+                  <option key={row.index} value={String(row.index)}>
+                    Point #{row.index + 1}: {row.beaconName} (N: {row.northing.toFixed(2)}, E: {row.easting.toFixed(2)})
+                  </option>
+                ))}
+              </select>
+              <p className="text-[10px] text-slate-400">
+                Selected point appears on Row 1 of the Plan Data Table (from Control Point to First Corner).
+              </p>
+            </div>
+          )}
 
           {/* Target Paper Size & Scale Options */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">

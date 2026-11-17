@@ -25,6 +25,7 @@ import {
   SurveyControlPoint,
   detectControlAndPlotPoints,
   isControlStationName,
+  buildControlTieLine,
 } from '../utils/cadastralPlan';
 import { wgs84ToGhanaGrid, ghanaGridToWGS84 } from '../utils/ghanaGrid';
 import { parseCSV } from '../utils/parsers';
@@ -222,25 +223,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
 
     let initialTieLines: CadastralPlanConfig['tieLines'] = [];
     if (initialControl && initialBeacons.length > 0) {
-      const firstB = initialBeacons[0];
-      const bearingDist = calculateBearingAndDistance(
-        initialControl.eastingFt,
-        initialControl.northingFt,
-        firstB.eastingFt,
-        firstB.northingFt
-      );
-      initialTieLines = [
-        {
-          id: 'tie_1',
-          beaconFrom: initialControl.name || 'CP-01',
-          northingX: initialControl.northingFt,
-          eastingY: initialControl.eastingFt,
-          bearingDeg: bearingDist.bearingDeg,
-          bearingMin: bearingDist.bearingMin,
-          distanceFt: bearingDist.distanceFt,
-          beaconTo: firstB.name,
-        },
-      ];
+      initialTieLines = [buildControlTieLine(initialControl, initialBeacons[0])];
     }
 
     return {
@@ -275,6 +258,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       beacons: initialBeacons,
       tieLines: initialTieLines,
       controlPoint: initialControl,
+      includeControlInPlanData: initialControl ? true : saved?.includeControlInPlanData,
       closurePoint: initialClosure,
       showDiagramOfSurvey: !!initialControl,
       diagramViewMode: initialDiagramViewMode || 'site-plan',
@@ -302,55 +286,99 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     if (!hasInitializedOpenRef.current) {
       hasInitializedOpenRef.current = true;
 
-      if (initialControlPoint !== undefined) {
-        setConfig((prev) => ({
-          ...prev,
-          controlPoint: initialControlPoint,
-          showDiagramOfSurvey: !!initialControlPoint,
-          diagramViewMode: initialDiagramViewMode || 'site-plan',
-        }));
-      }
-      if (initialClosurePoint !== undefined) {
-        setConfig((prev) => ({
-          ...prev,
-          closurePoint: initialClosurePoint,
-        }));
-      }
-      if (initialDiagramViewMode !== undefined) {
-        setConfig((prev) => ({
-          ...prev,
-          diagramViewMode: initialDiagramViewMode,
-        }));
-      }
+      setConfig((prev) => {
+        let nextBeacons = prev.beacons;
+        let detectedControl: SurveyControlPoint | null = null;
+        let detectedClosure: SurveyControlPoint | null = null;
 
-      if (propInitialBeacons && propInitialBeacons.length >= 3) {
-        const targetPaper = initialPaperSize || config.paperSize || 'A4';
-        const targetScale = initialScaleRatio || config.scaleRatio || 2500;
-        const targetInterval = initialGridInterval || config.gridInterval || 1000;
-        const autoGrid =
-          drawnBox ||
-          computeGridBoundsForPaperAndScale(propInitialBeacons, targetPaper, targetScale, targetInterval);
+        if (propInitialBeacons && propInitialBeacons.length >= 3) {
+          nextBeacons = propInitialBeacons;
+        } else if (datasetPoints && datasetPoints.length >= 3) {
+          const detected = detectControlAndPlotPoints(datasetPoints);
+          detectedControl = detected.controlPoint;
+          detectedClosure = detected.closurePoint;
+          const plotCorners =
+            detected.plotCorners.length >= 3
+              ? detected.plotCorners
+              : datasetPoints.filter((p) => !isControlStationName(p.name));
 
-        const tieLines = [...(config.tieLines || [])];
-        if (tieLines.length > 0) {
-          tieLines[0] = {
-            ...tieLines[0],
-            beaconTo: propInitialBeacons[0].name,
-          };
+          if (plotCorners.length >= 3) {
+            nextBeacons = plotCorners.map((p, idx) => {
+              const ghana =
+                p.eastingFt && p.northingFt
+                  ? { eastingFt: p.eastingFt, northingFt: p.northingFt }
+                  : wgs84ToGhanaGrid(p.lat, p.lon);
+              const beaconLabel = p.name && p.name.trim() !== '' ? p.name.trim() : `SGGA B1258/26/${idx + 1}`;
+              return {
+                id: p.id,
+                name: beaconLabel,
+                lat: p.lat,
+                lon: p.lon,
+                eastingFt: ghana.eastingFt,
+                northingFt: ghana.northingFt,
+              };
+            });
+          }
         }
 
-        setConfig((prev) => {
+        const hasNewPropBeacons = !!(propInitialBeacons && propInitialBeacons.length >= 3);
+
+        const nextControl =
+          initialControlPoint
+            ? initialControlPoint
+            : initialControlPoint === null && hasNewPropBeacons
+            ? null
+            : detectedControl !== null
+            ? detectedControl
+            : prev.controlPoint ?? null;
+
+        const nextClosure =
+          initialClosurePoint
+            ? initialClosurePoint
+            : initialClosurePoint === null && hasNewPropBeacons
+            ? null
+            : detectedClosure !== null
+            ? detectedClosure
+            : prev.closurePoint ?? null;
+
+        const nextTieLines =
+          nextControl && nextBeacons.length > 0
+            ? [
+                buildControlTieLine(nextControl, nextBeacons[0], prev.tieLines?.[0]?.customValues),
+                ...(prev.tieLines?.slice(1) || []),
+              ]
+            : nextControl === null
+            ? []
+            : prev.tieLines || [];
+
+        const hasNewGeometry =
+          (propInitialBeacons && propInitialBeacons.length >= 3) ||
+          (datasetPoints && datasetPoints.length >= 3);
+
+        if (hasNewGeometry) {
+          const targetPaper = initialPaperSize || prev.paperSize || 'A4';
+          const targetScale = initialScaleRatio || prev.scaleRatio || 2500;
+          const targetInterval = initialGridInterval || prev.gridInterval || 1000;
+          const autoGrid =
+            drawnBox ||
+            computeGridBoundsForPaperAndScale(nextBeacons, targetPaper, targetScale, targetInterval);
           const cellsX = Math.max(1, Math.round((autoGrid.eastingMax - autoGrid.eastingMin) / targetInterval));
           const cellsY = Math.max(1, Math.round((autoGrid.northingMax - autoGrid.northingMin) / targetInterval));
           const autoLayout = getLayoutDimensionsForGrid(targetPaper, cellsX, cellsY, prev.orientation || 'portrait');
+
           return {
             ...prev,
             paperSize: targetPaper,
             scaleRatio: targetScale,
             scaleText: `Scale 1 : ${targetScale.toLocaleString()}`,
             gridInterval: targetInterval,
-            beacons: propInitialBeacons,
-            tieLines: tieLines.length > 0 ? tieLines : prev.tieLines,
+            beacons: nextBeacons,
+            controlPoint: nextControl,
+            closurePoint: nextClosure,
+            tieLines: nextTieLines,
+            includeControlInPlanData: nextControl ? true : prev.includeControlInPlanData,
+            showDiagramOfSurvey: nextControl ? true : prev.showDiagramOfSurvey,
+            diagramViewMode: initialDiagramViewMode || prev.diagramViewMode || 'site-plan',
             eastingMin: autoGrid.eastingMin,
             eastingMax: autoGrid.eastingMax,
             northingMin: autoGrid.northingMin,
@@ -358,9 +386,9 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
             layoutLengthFt: autoLayout.layoutLengthFt,
             layoutWidthFt: autoLayout.layoutWidthFt,
           };
-        });
-      } else if (drawnBox) {
-        setConfig((prev) => {
+        }
+
+        if (drawnBox) {
           const interval = prev.gridInterval || 1000;
           const cellsX = Math.max(1, Math.round((drawnBox.eastingMax - drawnBox.eastingMin) / interval));
           const cellsY = Math.max(1, Math.round((drawnBox.northingMax - drawnBox.northingMin) / interval));
@@ -372,6 +400,12 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
           );
           return {
             ...prev,
+            controlPoint: nextControl,
+            closurePoint: nextClosure,
+            tieLines: nextTieLines,
+            includeControlInPlanData: nextControl ? true : prev.includeControlInPlanData,
+            showDiagramOfSurvey: nextControl ? true : prev.showDiagramOfSurvey,
+            diagramViewMode: initialDiagramViewMode || prev.diagramViewMode || 'site-plan',
             eastingMin: drawnBox.eastingMin,
             eastingMax: drawnBox.eastingMax,
             northingMin: drawnBox.northingMin,
@@ -379,10 +413,20 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
             layoutLengthFt: autoLayout.layoutLengthFt,
             layoutWidthFt: autoLayout.layoutWidthFt,
           };
-        });
-      }
+        }
+
+        return {
+          ...prev,
+          controlPoint: nextControl,
+          closurePoint: nextClosure,
+          tieLines: nextTieLines,
+          includeControlInPlanData: nextControl ? true : prev.includeControlInPlanData,
+          showDiagramOfSurvey: nextControl ? true : prev.showDiagramOfSurvey,
+          diagramViewMode: initialDiagramViewMode || prev.diagramViewMode || 'site-plan',
+        };
+      });
     }
-  }, [isOpen, drawnBox, datasetPoints, propInitialBeacons, initialPaperSize, initialScaleRatio, initialGridInterval, config.paperSize, config.scaleRatio, config.gridInterval, config.tieLines, initialControlPoint, initialClosurePoint, initialDiagramViewMode]);
+  }, [isOpen, drawnBox, datasetPoints, propInitialBeacons, initialPaperSize, initialScaleRatio, initialGridInterval, initialControlPoint, initialClosurePoint, initialDiagramViewMode]);
 
   const area = calculateParcelArea(config.beacons);
   const roadAreaBreakdown = useMemo(
@@ -561,6 +605,30 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
           layoutLengthFt: autoLayout.layoutLengthFt,
           layoutWidthFt: autoLayout.layoutWidthFt,
         };
+      }
+
+      // Automatically keep Row 1 of Plan Data Table synced to Control Point -> First Corner
+      if (
+        updated.tieLines === undefined &&
+        (updated.controlPoint !== undefined || updated.beacons !== undefined)
+      ) {
+        if (nextConfig.controlPoint === null) {
+          nextConfig = { ...nextConfig, tieLines: [] };
+        } else if (nextConfig.controlPoint && nextConfig.beacons && nextConfig.beacons.length > 0) {
+          nextConfig = {
+            ...nextConfig,
+            tieLines: [
+              buildControlTieLine(nextConfig.controlPoint, nextConfig.beacons[0], prev.tieLines?.[0]?.customValues),
+              ...(prev.tieLines?.slice(1) || []),
+            ],
+            includeControlInPlanData:
+              updated.includeControlInPlanData !== undefined
+                ? updated.includeControlInPlanData
+                : updated.controlPoint
+                ? true
+                : nextConfig.includeControlInPlanData,
+          };
+        }
       }
 
       return nextConfig;
@@ -776,12 +844,14 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     csvText: string,
     importPaperSize: CadastralPaperSize,
     importScaleRatio: number,
-    importGridInterval: number
+    importGridInterval: number,
+    selectedControlIndex?: number | null
   ) => {
     try {
       setCsvImportError(null);
       const parsedDataset = parseCSV(csvText, 'Imported Survey Plan Data', {
         connectionMode: 'polygon',
+        ...(selectedControlIndex !== undefined ? { controlPointIndex: selectedControlIndex } : {}),
       });
 
       if (parsedDataset.points.length < 3) {
@@ -791,12 +861,23 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
 
       const detected = detectControlAndPlotPoints(parsedDataset.points);
       const closurePt = detected.closurePoint || parsedDataset.points.find((p) => p.group === 'Closure Control Point');
-      const controlPt =
-        detected.controlPoint ||
-        parsedDataset.points.find((p) => p.group === 'Control Point (Base)' || isControlStationName(p.name));
+
+      let controlPt =
+        selectedControlIndex === null
+          ? null
+          : typeof selectedControlIndex === 'number' && parsedDataset.points[selectedControlIndex]
+          ? parsedDataset.points[selectedControlIndex]
+          : detected.controlPoint ||
+            parsedDataset.points.find((p) => p.group === 'Control Point (Base)' || isControlStationName(p.name));
 
       let cornerPoints =
-        detected.plotCorners.length >= 3
+        selectedControlIndex === null
+          ? parsedDataset.points.filter((p) => p.group !== 'Closure Control Point')
+          : typeof selectedControlIndex === 'number'
+          ? parsedDataset.points.filter(
+              (p, idx) => idx !== selectedControlIndex && p.group !== 'Closure Control Point'
+            )
+          : detected.plotCorners.length >= 3
           ? detected.plotCorners
           : parsedDataset.points.filter(
               (p) =>
@@ -805,7 +886,9 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                 !isControlStationName(p.name)
             );
       if (cornerPoints.length < 3) {
-        cornerPoints = parsedDataset.points.filter((p) => !isControlStationName(p.name));
+        cornerPoints = parsedDataset.points.filter((p, idx) =>
+          typeof selectedControlIndex === 'number' ? idx !== selectedControlIndex : !isControlStationName(p.name)
+        );
       }
 
       const beacons: BeaconEntry[] = cornerPoints.map((p, idx) => {
@@ -823,31 +906,32 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         };
       });
 
-      const tieLines = [...(config.tieLines || [])];
-      if (controlPt && beacons.length > 0) {
-        const ctrlGhana =
-          controlPt.eastingFt && controlPt.northingFt
-            ? { eastingFt: controlPt.eastingFt, northingFt: controlPt.northingFt }
-            : wgs84ToGhanaGrid(controlPt.lat, controlPt.lon);
-        const firstB = beacons[0];
-        const bearingDist = calculateBearingAndDistance(
-          ctrlGhana.eastingFt,
-          ctrlGhana.northingFt,
-          firstB.eastingFt,
-          firstB.northingFt
-        );
+      const resolvedControl: SurveyControlPoint | null = controlPt
+        ? (() => {
+            const ctrlGhana =
+              controlPt.eastingFt && controlPt.northingFt
+                ? { eastingFt: controlPt.eastingFt, northingFt: controlPt.northingFt }
+                : wgs84ToGhanaGrid(controlPt.lat ?? 0, controlPt.lon ?? 0);
+            return {
+              id: controlPt.id || `ctrl_${Date.now()}`,
+              name: controlPt.name,
+              northingFt: ctrlGhana.northingFt,
+              eastingFt: ctrlGhana.eastingFt,
+              lat: controlPt.lat ?? 0,
+              lon: controlPt.lon ?? 0,
+              role: 'control',
+            };
+          })()
+        : selectedControlIndex === null
+        ? null
+        : config.controlPoint ?? null;
 
-        tieLines[0] = {
-          id: 'tie_1',
-          beaconFrom: controlPt.name,
-          northingX: ctrlGhana.northingFt,
-          eastingY: ctrlGhana.eastingFt,
-          bearingDeg: bearingDist.bearingDeg,
-          bearingMin: bearingDist.bearingMin,
-          distanceFt: bearingDist.distanceFt,
-          beaconTo: firstB.name,
-        };
-      }
+      const tieLines =
+        resolvedControl && beacons.length > 0
+          ? [buildControlTieLine(resolvedControl, beacons[0])]
+          : selectedControlIndex === null
+          ? []
+          : config.tieLines || [];
 
       const autoGrid = computeGridBoundsForPaperAndScale(
         beacons,
@@ -862,18 +946,10 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         scaleText: `Scale 1 : ${importScaleRatio.toLocaleString()}`,
         gridInterval: importGridInterval,
         beacons,
-        tieLines: controlPt ? tieLines : config.tieLines,
-        controlPoint: controlPt
-          ? {
-              id: controlPt.id || `ctrl_${Date.now()}`,
-              name: controlPt.name,
-              northingFt: controlPt.northingFt ?? 0,
-              eastingFt: controlPt.eastingFt ?? 0,
-              lat: controlPt.lat ?? 0,
-              lon: controlPt.lon ?? 0,
-              role: 'control',
-            }
-          : config.controlPoint,
+        tieLines,
+        controlPoint: resolvedControl,
+        includeControlInPlanData: resolvedControl ? true : false,
+        showDiagramOfSurvey: resolvedControl ? true : config.showDiagramOfSurvey,
         closurePoint: closurePt
           ? {
               id: closurePt.id || `closure_${Date.now()}`,

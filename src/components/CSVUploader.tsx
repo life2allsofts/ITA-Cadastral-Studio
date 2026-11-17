@@ -370,8 +370,19 @@ export const CSVUploader: React.FC<CSVUploaderProps> = ({
               <select
                 value={controlPointIdx !== null ? controlPointIdx : ''}
                 onChange={(e) => {
-                  const val = e.target.value === '' ? null : Number(e.target.value);
-                  setControlPointIdx(val);
+                  const nextCtrl = e.target.value === '' ? null : Number(e.target.value);
+                  const prevCtrl = controlPointIdx;
+                  setControlPointIdx(nextCtrl);
+                  if (nextCtrl !== null && nextCtrl === closurePointIdx) {
+                    setClosurePointIdx(null);
+                  }
+                  setSelectedCorners((prev) => {
+                    const updated = prev.filter((idx) => idx !== nextCtrl);
+                    if (prevCtrl !== null && prevCtrl !== nextCtrl && prevCtrl !== closurePointIdx && !updated.includes(prevCtrl)) {
+                      updated.push(prevCtrl);
+                    }
+                    return updated.sort((a, b) => a - b);
+                  });
                 }}
                 className="w-full bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-amber-500"
               >
@@ -391,8 +402,19 @@ export const CSVUploader: React.FC<CSVUploaderProps> = ({
               <select
                 value={closurePointIdx !== null ? closurePointIdx : ''}
                 onChange={(e) => {
-                  const val = e.target.value === '' ? null : Number(e.target.value);
-                  setClosurePointIdx(val);
+                  const nextClosure = e.target.value === '' ? null : Number(e.target.value);
+                  const prevClosure = closurePointIdx;
+                  setClosurePointIdx(nextClosure);
+                  if (nextClosure !== null && nextClosure === controlPointIdx) {
+                    setControlPointIdx(null);
+                  }
+                  setSelectedCorners((prev) => {
+                    const updated = prev.filter((idx) => idx !== nextClosure);
+                    if (prevClosure !== null && prevClosure !== nextClosure && prevClosure !== controlPointIdx && !updated.includes(prevClosure)) {
+                      updated.push(prevClosure);
+                    }
+                    return updated.sort((a, b) => a - b);
+                  });
                 }}
                 className="w-full bg-slate-900 border border-slate-800 rounded-xl px-2.5 py-1.5 text-xs text-slate-200 font-mono focus:outline-none focus:border-amber-500"
               >

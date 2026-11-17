@@ -62,8 +62,8 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
   const [includeNorthArrow, setIncludeNorthArrow] = useState(true);
   const [includeFooter, setIncludeFooter] = useState(true);
   const [includeRoads, setIncludeRoads] = useState(true);
-  const [includeGridLines, setIncludeGridLines] = useState(false);
-  const [includeGridLabels, setIncludeGridLabels] = useState(false);
+  const [includeGridLines, setIncludeGridLines] = useState(true);
+  const [includeGridLabels, setIncludeGridLabels] = useState(true);
   const [includeControlPoints, setIncludeControlPoints] = useState(false); // Unchecked by default!
 
   // Table & North Arrow placement customization (v3.3.4)
@@ -81,6 +81,8 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setIncludeControlPoints(false);
+      setIncludeGridLines(true);
+      setIncludeGridLabels(true);
       setFormat(initialFormat);
       setIncludeBearingsDistances(false);
       setTableTextHeight(
@@ -134,8 +136,8 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
       setIncludeNorthArrow(true);
       setIncludeFooter(true);
       setIncludeRoads(true);
-      setIncludeGridLines(false);
-      setIncludeGridLabels(false);
+      setIncludeGridLines(true);
+      setIncludeGridLabels(true);
       setIncludeControlPoints(false); // Excluded by default
     } else if (preset === 'complete') {
       setIncludeLayoutBorder(true);
@@ -634,7 +636,7 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
                   <Grid className="w-3.5 h-3.5 text-indigo-400" />
                   National Grid & Geodetic Control Stations
                 </span>
-                <span className="text-[10px] text-amber-400 font-mono">Excluded by default</span>
+                <span className="text-[10px] text-cyan-400 font-mono">Grid On • Control Excluded</span>
               </div>
               <div className="space-y-2">
                 {/* Control Points checkbox with warning highlight */}

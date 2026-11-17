@@ -75,6 +75,7 @@ export interface TieLineEntry {
   eastingY: number;
   bearingDeg: number;
   bearingMin: number;
+  bearingSec?: number;
   distanceFt: number;
   beaconTo: string; // e.g. "SGGA.C3335/26/1"
   customValues?: Record<string, string>;
@@ -1249,6 +1250,34 @@ export function computeAutoGridIntersection(
     northingMin: res.northingMin,
     northingMax: res.northingMax,
     interval: res.interval,
+  };
+}
+
+/**
+ * Builds the Row 1 tie-line entry connecting a control station to the first plot corner beacon.
+ */
+export function buildControlTieLine(
+  controlPoint: SurveyControlPoint,
+  firstBeacon: BeaconEntry,
+  existingCustomValues?: Record<string, string>
+): TieLineEntry {
+  const { bearingDeg, bearingMin, bearingSec, distanceFt } = calculateBearingAndDistance(
+    controlPoint.eastingFt,
+    controlPoint.northingFt,
+    firstBeacon.eastingFt,
+    firstBeacon.northingFt
+  );
+  return {
+    id: 'tie_1',
+    beaconFrom: controlPoint.name || 'Control Station',
+    northingX: controlPoint.northingFt,
+    eastingY: controlPoint.eastingFt,
+    bearingDeg,
+    bearingMin,
+    bearingSec,
+    distanceFt,
+    beaconTo: firstBeacon.name,
+    ...(existingCustomValues ? { customValues: existingCustomValues } : {}),
   };
 }
 

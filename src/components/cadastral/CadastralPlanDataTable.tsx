@@ -10,6 +10,7 @@ import {
   formatDistanceFt,
   getPaperScaleRatio,
   isControlStationName,
+  buildControlTieLine,
   CadastralCanvasLayout,
 } from '../../utils/cadastralPlan';
 
@@ -77,9 +78,20 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
     return boundarySchedule;
   }, [boundarySchedule, config]);
 
+  // Always ensure Row 1 tie line exists whenever a Control Point and first corner are present
+  const effectiveTieLines = useMemo(() => {
+    if (config.tieLines && config.tieLines.length > 0) {
+      return config.tieLines;
+    }
+    if (config.controlPoint && config.beacons && config.beacons.length > 0) {
+      return [buildControlTieLine(config.controlPoint, config.beacons[0])];
+    }
+    return [];
+  }, [config.tieLines, config.controlPoint, config.beacons]);
+
   // Total row count
   const totalRows =
-    (config.includeControlInPlanData !== false ? (config.tieLines?.length || 0) : 0) +
+    (config.includeControlInPlanData !== false ? effectiveTieLines.length : 0) +
     displaySchedule.length +
     (config.customRows?.length || 0);
 
@@ -266,12 +278,12 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
   const colWidthsPct = useMemo(() => {
     const measureLen = (s: string) => (s ? s.length : 0);
     const maxChars = [
-      Math.max(10, ...displaySchedule.map((r) => measureLen(r.beaconFrom)), ...(config.tieLines || []).map((t) => measureLen(t.beaconFrom))),
+      Math.max(10, ...displaySchedule.map((r) => measureLen(r.beaconFrom)), ...effectiveTieLines.map((t) => measureLen(t.beaconFrom))),
       Math.max(10, ...displaySchedule.map((r) => measureLen((r.northingX ?? 0).toFixed(2)))),
       Math.max(10, ...displaySchedule.map((r) => measureLen((r.eastingY ?? 0).toFixed(2)))),
       Math.max(9, ...displaySchedule.map((r) => measureLen(formatBearingCustom(r.bearingDeg, r.bearingMin, r.bearingSec, bearingFormat, bearingDecimals)))),
       Math.max(8, ...displaySchedule.map((r) => measureLen(formatDistanceCustom(r.distanceFt, distanceDecimals, showDistanceUnit)))),
-      Math.max(9, ...displaySchedule.map((r) => measureLen(r.beaconTo)), ...(config.tieLines || []).map((t) => measureLen(t.beaconTo))),
+      Math.max(9, ...displaySchedule.map((r) => measureLen(r.beaconTo)), ...effectiveTieLines.map((t) => measureLen(t.beaconTo))),
     ];
     const weights = maxChars.map((c, idx) => Math.max(idx === 4 ? 7 : 9, Math.min(26, c)));
     const customWeightEach = customColsCount > 0 ? 10 : 0;
@@ -280,7 +292,7 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
       base: weights.map((w) => `${((w / totalWeight) * 100).toFixed(2)}%`),
       custom: customColsCount > 0 ? `${((customWeightEach / totalWeight) * 100).toFixed(2)}%` : '0%',
     };
-  }, [displaySchedule, config.tieLines, bearingFormat, bearingDecimals, distanceDecimals, showDistanceUnit, customColsCount]);
+  }, [displaySchedule, effectiveTieLines, bearingFormat, bearingDecimals, distanceDecimals, showDistanceUnit, customColsCount]);
 
   // Edge & corner resize mouse down / touch start handler
   const handleResizeMouseDown = (handle: ResizeHandle, e: React.MouseEvent | React.TouchEvent) => {
@@ -1097,8 +1109,8 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
           </tr>
         </thead>
         <tbody>
-          {/* 1. Official Tie Lines from Control Survey Pillars (included only when control data enabled) */}
-          {config.includeControlInPlanData !== false && config.tieLines?.map((tl, idx) => (
+          {/* 1. Official Tie Lines from Control Survey Pillars (always Row 1 when a Control Point exists) */}
+          {config.includeControlInPlanData !== false && effectiveTieLines.map((tl, idx) => (
             <tr key={tl.id || idx} className="border-b border-black italic text-neutral-800 bg-amber-50/50">
               <td
                 className="border-r border-black font-bold whitespace-normal break-words leading-tight align-middle"
@@ -1141,7 +1153,7 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                 style={{ padding: fontSizeStyle.padding }}
               >
                 <InlineText
-                  value={formatBearingCustom(tl.bearingDeg, tl.bearingMin, undefined, bearingFormat, bearingDecimals)}
+                  value={formatBearingCustom(tl.bearingDeg, tl.bearingMin, tl.bearingSec, bearingFormat, bearingDecimals)}
                   onChange={(val) => {
                     const parts = val.replace(/[^0-9\s]/g, ' ').trim().split(/\s+/);
                     if (parts.length >= 1) tl.bearingDeg = parseInt(parts[0], 10) || 0;
