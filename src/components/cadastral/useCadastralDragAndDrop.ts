@@ -7,6 +7,7 @@ interface UseCadastralDragAndDropProps {
   layout: any;
   gridInfo: any;
   scaleFactor: number;
+  previewZoom?: number;
   setPreviewZoom: React.Dispatch<React.SetStateAction<number>>;
 }
 
@@ -16,6 +17,7 @@ export function useCadastralDragAndDrop({
   layout,
   gridInfo,
   scaleFactor,
+  previewZoom = 1,
   setPreviewZoom,
 }: UseCadastralDragAndDropProps) {
   const previewViewportRef = useRef<HTMLDivElement>(null);
@@ -82,13 +84,15 @@ export function useCadastralDragAndDrop({
     e.stopPropagation();
     setDraggingElement('table');
     setElementDragStartPos({ x: e.clientX, y: e.clientY });
+
+    const tableEl = (e.currentTarget as HTMLElement)?.closest?.('[data-plan-data-table="true"]') as HTMLElement | null;
     const defaultTableW = Math.min(Math.round(layout.gridInnerWidth * 0.94), 950);
     const tableW = config.tableCustomWidth !== undefined ? config.tableCustomWidth : defaultTableW;
-    const defaultTablePos = {
-      x: Math.round(layout.gridLeft + (layout.gridInnerWidth - tableW) / 2),
-      y: Math.round(layout.gridTop + 8 * scaleFactor),
+    const fallbackPos = {
+      x: tableEl ? tableEl.offsetLeft : Math.round(layout.gridLeft + (layout.gridInnerWidth - tableW) / 2),
+      y: tableEl ? tableEl.offsetTop : Math.round(layout.gridTop + 8 * scaleFactor),
     };
-    const curPos = config.tablePosition || defaultTablePos;
+    const curPos = config.tablePosition || fallbackPos;
     setElementInitialPos(curPos);
   };
 
@@ -128,9 +132,11 @@ export function useCadastralDragAndDrop({
       return;
     }
 
+    const zoom = previewZoom && previewZoom > 0 ? previewZoom : 1;
+
     if (draggingBeaconId && dragStartPos) {
-      const dx = e.clientX - dragStartPos.x;
-      const dy = e.clientY - dragStartPos.y;
+      const dx = (e.clientX - dragStartPos.x) / zoom;
+      const dy = (e.clientY - dragStartPos.y) / zoom;
 
       if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
         setHasMovedDuringDrag(true);
@@ -151,8 +157,8 @@ export function useCadastralDragAndDrop({
     }
 
     if (draggingElement && elementDragStartPos) {
-      const dx = e.clientX - elementDragStartPos.x;
-      const dy = e.clientY - elementDragStartPos.y;
+      const dx = (e.clientX - elementDragStartPos.x) / zoom;
+      const dy = (e.clientY - elementDragStartPos.y) / zoom;
 
       const newX = elementInitialPos.x + dx;
       const newY = elementInitialPos.y + dy;
@@ -175,7 +181,7 @@ export function useCadastralDragAndDrop({
         }));
       }
     }
-  }, [isPanning, draggingBeaconId, dragStartPos, initialOffset, draggingElement, elementDragStartPos, elementInitialPos, setConfig]);
+  }, [isPanning, draggingBeaconId, dragStartPos, initialOffset, draggingElement, elementDragStartPos, elementInitialPos, previewZoom, setConfig]);
 
   const handleMouseUp = useCallback(() => {
     if (isPanning) {

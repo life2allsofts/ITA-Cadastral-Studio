@@ -435,6 +435,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     layout,
     gridInfo,
     scaleFactor,
+    previewZoom,
     setPreviewZoom,
   });
 
@@ -1055,7 +1056,14 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     try {
       setIsExporting(true);
       setExportNotice('Rendering high-resolution Cadastral Sheet PNG...');
-      const dataUrl = await toPng(printRef.current, { quality: 0.98, pixelRatio: 3 });
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+      const dataUrl = await toPng(printRef.current, {
+        quality: 0.98,
+        pixelRatio: 3,
+        filter: (node) => !(node instanceof Element && node.classList?.contains('no-print')),
+      });
       const link = document.createElement('a');
       link.download = `Cadastral_Site_Plan_${config.locality.replace(/\s+/g, '_')}_${Date.now()}.png`;
       link.href = dataUrl;
@@ -1302,6 +1310,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                                 onUpdateScheduleCustomValue={handleUpdateScheduleCustomValue}
                                 onTableMouseDown={handleTableMouseDown}
                                 onUpdateConfig={handleUpdateConfig}
+                                previewZoom={previewZoom}
                               />
                             </div>
                           </div>

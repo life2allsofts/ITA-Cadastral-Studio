@@ -171,8 +171,10 @@ export interface CadastralPlanConfig {
   northArrowPosition?: { x: number; y: number };
 
   // Plan Data Table Formatting & Corner-Adjustable Scaling Options (v3.3.5)
-  tableCustomWidth?: number; // Custom table width in px (adjustable by pulling corners/handles)
+  tableCustomWidth?: number; // Custom table width in px (adjustable left/right via handles)
   tableCustomScale?: number; // Custom scale factor for text height and row padding (auto-computed from width or user-scaled, default: 1.0)
+  tableVerticalScale?: number; // Custom vertical height/row-spacing scale factor (adjustable up/down via top/bottom/corner handles, default: 1.0)
+  tableCustomHeight?: number; // Custom minimum table height in px (adjustable up/down via top/bottom/corner handles)
   tableTextHeight?: number; // Text height of plan data table: default 10 (v3.3.5)
   tableDistanceDecimals?: number; // 0, 1, 2, 3, 4 (default: 1)
   tableDistanceShowUnit?: boolean; // Whether to append foot mark (') on distances (e.g. 543.5')

@@ -55,7 +55,10 @@ import {
   UnitsType,
   MeasurementUnits,
 } from '@node-projects/acad-ts';
-import { serializeCadDocumentToAutoCadDxf } from './autocadDxfSerializer';
+import {
+  serializeCadDocumentToAutoCadDxf,
+  ensureAcadClassNamesNormalized,
+} from './autocadDxfSerializer';
 
 export interface CadastralAreaStats {
   acres: number;
@@ -234,6 +237,7 @@ export class DxfBuilder {
     fallbackExtMin?: [number, number],
     fallbackExtMax?: [number, number]
   ): CadDocument {
+    ensureAcadClassNamesNormalized();
     const doc = new CadDocument();
     doc.header.version = version;
     doc.header.showModelSpace = true; // Open directly in Model Space with drawing visible
@@ -435,6 +439,7 @@ export class DxfBuilder {
   }
 
   toDwgBuffer(): Uint8Array {
+    ensureAcadClassNamesNormalized();
     const doc = this.buildCadDocument(ACadVersion.AC1032, false);
     return DwgWriter.writeToBuffer(doc);
   }

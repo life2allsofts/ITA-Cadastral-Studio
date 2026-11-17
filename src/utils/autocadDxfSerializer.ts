@@ -1,7 +1,10 @@
+import * as AcadTsModule from '@node-projects/acad-ts';
 import {
   CadDocument,
   DxfWriter,
   DxfWriterConfiguration,
+  DxfClassMap,
+  DxfMap,
   ACadVersion,
   CadDictionary,
   CadDictionaryWithDefault,
@@ -10,6 +13,68 @@ import {
   XYZ,
   XY,
 } from '@node-projects/acad-ts';
+
+let acadClassesNormalized = false;
+
+/**
+ * Restores canonical constructor `.name` values on `@node-projects/acad-ts` classes
+ * and wraps `DxfClassMap.createFromType` / `DxfMap.create` so bundler or cache
+ * prefixes (e.g. `_Layout`) never trigger "`_Layout` is not a DXF subclass".
+ */
+export function ensureAcadClassNamesNormalized(): void {
+  if (acadClassesNormalized) return;
+  acadClassesNormalized = true;
+
+  for (const [exportName, exportedVal] of Object.entries(AcadTsModule)) {
+    if (
+      typeof exportedVal === 'function' &&
+      exportedVal.prototype &&
+      /^[A-Z]/.test(exportName) &&
+      exportedVal.name !== exportName
+    ) {
+      try {
+        Object.defineProperty(exportedVal, 'name', {
+          value: exportName,
+          configurable: true,
+        });
+      } catch {
+        // Ignore non-configurable built-ins
+      }
+    }
+  }
+
+  const origClassMapCreateFromType = DxfClassMap.createFromType.bind(DxfClassMap);
+  DxfClassMap.createFromType = function (typeName: string, name?: string) {
+    try {
+      return origClassMapCreateFromType(typeName, name);
+    } catch (err) {
+      if (typeof typeName === 'string' && typeName.startsWith('_')) {
+        const stripped = typeName.replace(/^_+/, '');
+        if (stripped) {
+          return origClassMapCreateFromType(stripped, name);
+        }
+      }
+      throw err;
+    }
+  };
+
+  const origDxfMapCreate = DxfMap.create.bind(DxfMap);
+  DxfMap.create = function (type: any, name?: string) {
+    if (typeof type === 'string' && type.startsWith('_')) {
+      return origDxfMapCreate(type.replace(/^_+/, ''), name);
+    }
+    if (typeof type === 'function' && typeof type.name === 'string' && type.name.startsWith('_')) {
+      const stripped = type.name.replace(/^_+/, '');
+      try {
+        Object.defineProperty(type, 'name', { value: stripped, configurable: true });
+      } catch {
+        // Fallback to string lookup
+        return origDxfMapCreate(stripped, name);
+      }
+    }
+    return origDxfMapCreate(type, name);
+  };
+}
 
 export interface CadDrawingExtents {
   minX: number;
@@ -27,6 +92,7 @@ export function prepareCadDocumentForAutoCad(
   doc: CadDocument,
   extents?: CadDrawingExtents
 ): string {
+  ensureAcadClassNamesNormalized();
   doc.header.version = ACadVersion.AC1015;
   doc.updateCollections(true, false);
 

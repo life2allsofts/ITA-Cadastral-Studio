@@ -375,7 +375,7 @@ export const InlineText: React.FC<InlineTextProps> = ({
         onTouchCancel={handleTouchEnd}
         title={title}
         style={appliedStyle}
-        className={`relative group inline-block cursor-pointer transition-all duration-150 rounded px-0.5 select-none ${
+        className={`relative group inline-block max-w-full whitespace-normal break-words cursor-pointer transition-all duration-150 rounded px-0.5 select-none ${
           isLongPressing ? 'scale-105 bg-amber-200/90 ring-2 ring-amber-500' : ''
         } ${
           isEditingGlobal

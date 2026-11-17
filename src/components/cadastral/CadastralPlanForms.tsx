@@ -2213,7 +2213,7 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onUpdateConfig({ tableCustomWidth: undefined, tableCustomScale: undefined, tablePosition: undefined })}
+                  onClick={() => onUpdateConfig({ tableCustomWidth: undefined, tableCustomScale: undefined, tableVerticalScale: undefined, tableCustomHeight: undefined, tablePosition: undefined })}
                   className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition-colors cursor-pointer"
                   title="Reset table dimensions, position, and text scaling to standard 900 ft default"
                 >
