@@ -48,6 +48,9 @@ import {
   DEFAULT_LAYOUT_WIDTH_FT,
   DEFAULT_GRID_TEXT_HEIGHT,
   DEFAULT_CORNER_TEXT_HEIGHT,
+  DEFAULT_REFERENCE_MERIDIAN,
+  CadastralGridLineStyle,
+  Truncated500FtMode,
   formatBearingCustom,
   formatDistanceCustom,
 } from '../../utils/cadastralPlan';
@@ -773,12 +776,13 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
           </div>
 
           <div>
-            <label className="block text-slate-400 text-xs font-medium mb-1">Reference Meridian</label>
-            <input
-              type="text"
+            <label className="block text-slate-400 text-xs font-medium mb-1">Reference Meridian (True North Arrow Caption)</label>
+            <textarea
+              rows={3}
               value={config.referenceMeridian}
               onChange={(e) => onUpdateConfig({ referenceMeridian: e.target.value })}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 font-serif italic focus:outline-none focus:border-amber-500"
+              placeholder={DEFAULT_REFERENCE_MERIDIAN}
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-1.5 text-xs text-slate-100 font-serif italic focus:outline-none focus:border-amber-500 resize-y leading-snug"
             />
           </div>
 
@@ -1246,6 +1250,117 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
               >
                 {config.showGridValues ? 'TURN OFF' : 'TURN ON'}
               </button>
+            </div>
+          </div>
+
+          {/* Grid Line Style & 500ft Truncated Index Grid Controls */}
+          <div className="pt-3 border-t border-slate-800/80 grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Grid Line Presentation Style */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-200">Grid Line Style</span>
+                <span className="text-[10px] font-mono text-emerald-300">
+                  {(config.gridLineStyle || 'border_trimmed') === 'border_trimmed'
+                    ? 'Lands Commission Standard'
+                    : 'Classic Edge-Stop'}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="group" aria-label="Grid Line Style">
+                {(
+                  [
+                    {
+                      id: 'border_trimmed' as CadastralGridLineStyle,
+                      title: 'Full-to-Border Trimmed',
+                      badge: 'Recommended',
+                      desc: 'Lines hit sheet borders & trim cleanly around coordinate text',
+                    },
+                    {
+                      id: 'edge_ticks' as CadastralGridLineStyle,
+                      title: 'Edge Ticks (Stop at Text)',
+                      badge: 'Classic',
+                      desc: 'Lines stop at the neatline edge with coordinate text outside',
+                    },
+                  ]
+                ).map((opt) => {
+                  const active = (config.gridLineStyle || 'border_trimmed') === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-testid={`grid-style-${opt.id}`}
+                      aria-pressed={active}
+                      onClick={() => onUpdateConfig({ gridLineStyle: opt.id })}
+                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                        active
+                          ? 'bg-emerald-500/15 border-emerald-400 text-emerald-100 shadow-sm'
+                          : 'bg-slate-950 hover:bg-slate-800/80 border-slate-800 text-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-xs font-bold">{opt.title}</span>
+                        <span
+                          className={`text-[9px] font-mono px-1.5 py-0.5 rounded border ${
+                            active
+                              ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                              : 'bg-slate-900 border-slate-700 text-slate-400'
+                          }`}
+                        >
+                          {opt.badge}
+                        </span>
+                      </div>
+                      <p className="text-[10px] text-slate-400 mt-1 leading-snug">{opt.desc}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 500ft Truncated Index Grid Mode */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-200">500 ft Truncated Index Grid Line</span>
+                <span className="text-[10px] font-mono text-amber-300">Never crosses plot</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2" role="group" aria-label="500ft Truncated Index Grid Mode">
+                {(
+                  [
+                    {
+                      id: 'auto' as Truncated500FtMode,
+                      title: 'Auto (500ft Shift)',
+                      desc: 'Show truncated 1,000ft index line when centered on 500ft bounds',
+                    },
+                    {
+                      id: 'always' as Truncated500FtMode,
+                      title: 'Always Show',
+                      desc: 'Always draw truncated 500ft mid-cell index stubs',
+                    },
+                    {
+                      id: 'off' as Truncated500FtMode,
+                      title: 'Off',
+                      desc: 'Only draw primary 1,000ft boundary grid lines',
+                    },
+                  ]
+                ).map((opt) => {
+                  const active = (config.truncated500FtMode || 'auto') === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      data-testid={`truncated-mode-${opt.id}`}
+                      aria-pressed={active}
+                      onClick={() => onUpdateConfig({ truncated500FtMode: opt.id })}
+                      className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                        active
+                          ? 'bg-amber-500/15 border-amber-400 text-amber-100 shadow-sm'
+                          : 'bg-slate-950 hover:bg-slate-800/80 border-slate-800 text-slate-300'
+                      }`}
+                    >
+                      <div className="text-[11px] font-bold">{opt.title}</div>
+                      <p className="text-[10px] text-slate-400 mt-1 leading-snug">{opt.desc}</p>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>

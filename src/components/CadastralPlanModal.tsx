@@ -21,6 +21,7 @@ import {
   DEFAULT_LAYOUT_LENGTH_FT,
   DEFAULT_LAYOUT_WIDTH_FT,
   DEFAULT_SNAP_SETTINGS,
+  DEFAULT_REFERENCE_MERIDIAN,
   SnapSettings,
   SurveyControlPoint,
   detectControlAndPlotPoints,
@@ -89,6 +90,10 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   onBackToCsvImport,
 }) => {
   const printRef = useRef<HTMLDivElement>(null);
+  const mapAreaContainerRef = useRef<HTMLDivElement>(null);
+  const [sheetFrameBounds, setSheetFrameBounds] = useState<{ widthPx: number; heightPx: number } | undefined>(
+    undefined
+  );
   const [activeTab, setActiveTab] = useState<'preview' | 'details' | 'grid' | 'table' | 'roads' | 'diagram' | 'settings'>(
     initialTab || 'preview'
   );
@@ -248,7 +253,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       regionalSurveyorOffice: saved?.regionalSurveyorOffice || 'GREATER ACCRA',
       directorOfSurveysDate: saved?.directorOfSurveysDate || '08-05-2026',
       directorOfSurveysName: saved?.directorOfSurveysName || 'KWAME ASAMOAH OWUSU',
-      referenceMeridian: saved?.referenceMeridian || 'Meridian 1° West.\nNational Grid.',
+      referenceMeridian: saved?.referenceMeridian || DEFAULT_REFERENCE_MERIDIAN,
       colorEdge: saved?.colorEdge || '#ec4899',
       gridInterval: targetInitInterval,
       eastingMin: gridBox.eastingMin,
@@ -269,6 +274,8 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
       diagramRegion: saved?.region || 'GREATER ACCRA REGION',
       showGridLines: saved?.showGridLines !== undefined ? saved.showGridLines : true,
       showGridValues: saved?.showGridValues !== undefined ? saved.showGridValues : true,
+      gridLineStyle: saved?.gridLineStyle || 'border_trimmed',
+      truncated500FtMode: saved?.truncated500FtMode || 'auto',
       fillParcel: saved?.fillParcel !== undefined ? saved.fillParcel : false,
       isGridLocked: saved?.isGridLocked !== undefined ? saved.isGridLocked : false,
     };
@@ -516,6 +523,34 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     snapSettings,
     setExportNotice,
   });
+
+  // Measure actual inner map-area container so Border-to-Border grid lines terminate cleanly on Header bottom, Footer top, and inner sheet borders
+  useEffect(() => {
+    if (!isOpen || typeof window === 'undefined') return;
+    const measure = () => {
+      const el = mapAreaContainerRef.current;
+      if (!el) return;
+      const w = el.clientWidth;
+      const h = el.clientHeight;
+      if (w > 0 && h > 0) {
+        setSheetFrameBounds((prev) =>
+          prev && prev.widthPx === w && prev.heightPx === h ? prev : { widthPx: w, heightPx: h }
+        );
+      }
+    };
+    measure();
+    const el = mapAreaContainerRef.current;
+    let observer: ResizeObserver | null = null;
+    if (el && typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(measure);
+      observer.observe(el);
+    }
+    window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [isOpen, config.paperSize, config.orientation, activeTab, config.footnoteText, config.title]);
 
   // Auto-fit scale listener
   useEffect(() => {
@@ -1346,7 +1381,10 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                           />
 
                           {/* Main Cadastral Map Canvas & Grid */}
-                          <div className="relative flex-1 flex flex-col items-center justify-center overflow-visible">
+                          <div
+                            ref={mapAreaContainerRef}
+                            className="relative flex-1 flex flex-col items-center justify-center overflow-visible"
+                          >
                             <div
                               className="relative overflow-visible"
                               style={{ width: `${mapBoxWidth}px`, height: `${mapBoxHeight}px` }}
@@ -1369,6 +1407,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
                                 onBeaconClick={handleBeaconClick}
                                 snapSettings={snapSettings}
                                 onUpdateSnapSettings={(updated) => setSnapSettings((prev) => ({ ...prev, ...updated }))}
+                                sheetFrameBounds={sheetFrameBounds}
                               />
 
                               {/* Plan Data Table Overlay */}

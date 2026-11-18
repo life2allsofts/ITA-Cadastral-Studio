@@ -20,7 +20,8 @@ import {
 } from 'lucide-react';
 import {
   CadastralPlanConfig,
-  CadastralBoundaryScheduleRow
+  CadastralBoundaryScheduleRow,
+  CadastralGridLineStyle,
 } from '../../utils/cadastralPlan';
 import {
   CadastralAreaStats,
@@ -69,6 +70,9 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
   // Table & North Arrow placement customization (v3.3.4)
   const [tablePlacement, setTablePlacement] = useState<CadTablePlacement>('top');
   const [northArrowPlacement, setNorthArrowPlacement] = useState<CadNorthArrowPlacement>('left');
+  const [gridLineStyle, setGridLineStyle] = useState<CadastralGridLineStyle>(
+    config.gridLineStyle || 'border_trimmed'
+  );
   const [tableTextHeight, setTableTextHeight] = useState<number>(
     config.tableTextHeight !== undefined && config.tableTextHeight > 0 ? config.tableTextHeight : 10
   );
@@ -85,12 +89,13 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
       setIncludeGridLabels(true);
       setFormat(initialFormat);
       setIncludeBearingsDistances(false);
+      setGridLineStyle(config.gridLineStyle || 'border_trimmed');
       setTableTextHeight(
         config.tableTextHeight !== undefined && config.tableTextHeight > 0 ? config.tableTextHeight : 10
       );
       setExportError(null);
     }
-  }, [isOpen, initialFormat, config.tableTextHeight]);
+  }, [isOpen, initialFormat, config.tableTextHeight, config.gridLineStyle]);
 
   // Calculate distance between parcel center and control point if present
   const controlInfo = useMemo(() => {
@@ -182,6 +187,7 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
       format,
       tablePlacement,
       northArrowPlacement,
+      gridLineStyle,
       tableTextHeight: tableTextHeight > 0 ? tableTextHeight : 10,
     };
 
@@ -691,6 +697,44 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
                     />
                     <span>Neatline Grid Coordinate Numbers</span>
                   </label>
+                </div>
+
+                {/* CAD Grid Line Style Selector */}
+                <div className="pt-2 border-t border-slate-800/80 space-y-1.5">
+                  <div className="text-[11px] font-bold text-slate-300 flex items-center justify-between">
+                    <span>Grid Line Style in CAD Export</span>
+                    <span className="text-[10px] font-mono text-cyan-300">
+                      {gridLineStyle === 'border_trimmed' ? 'Lands Commission Recommended' : 'Classic Edge-Stop'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="group" aria-label="CAD Grid Line Style">
+                    <button
+                      type="button"
+                      data-testid="cad-grid-style-border_trimmed"
+                      aria-pressed={gridLineStyle === 'border_trimmed'}
+                      onClick={() => setGridLineStyle('border_trimmed')}
+                      className={`px-3 py-2 rounded-xl border text-left text-xs transition-all cursor-pointer ${
+                        gridLineStyle === 'border_trimmed'
+                          ? 'bg-cyan-500/20 border-cyan-400 text-cyan-100 font-bold'
+                          : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:bg-slate-800'
+                      }`}
+                    >
+                      Border-to-Border Trimmed (Lands Commission)
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="cad-grid-style-edge_ticks"
+                      aria-pressed={gridLineStyle === 'edge_ticks'}
+                      onClick={() => setGridLineStyle('edge_ticks')}
+                      className={`px-3 py-2 rounded-xl border text-left text-xs transition-all cursor-pointer ${
+                        gridLineStyle === 'edge_ticks'
+                          ? 'bg-cyan-500/20 border-cyan-400 text-cyan-100 font-bold'
+                          : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:bg-slate-800'
+                      }`}
+                    >
+                      Edge Ticks (Stop at Text)
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>

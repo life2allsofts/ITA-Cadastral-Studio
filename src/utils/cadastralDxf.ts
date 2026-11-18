@@ -17,6 +17,7 @@ import {
   CadastralPlanConfig,
   BeaconEntry,
   CadastralBoundaryScheduleRow,
+  CadastralGridLineStyle,
   calculateBearingAndDistance,
   getGridLinesForPaperSize,
   getLayoutDimensionsForGrid,
@@ -24,10 +25,12 @@ import {
   getPaperDimensions,
   computeCadastralCanvasLayout,
   computeAllRoadGeometries,
+  computeTrimmedSegments1D,
   DEFAULT_LAYOUT_LENGTH_FT,
   DEFAULT_LAYOUT_WIDTH_FT,
   DEFAULT_GRID_TEXT_HEIGHT,
   DEFAULT_CORNER_TEXT_HEIGHT,
+  DEFAULT_REFERENCE_MERIDIAN,
   isControlStationName,
   formatBearingCustom,
   formatDistanceCustom,
@@ -88,6 +91,7 @@ export interface CadastralDxfExportOptions {
   tablePlacement?: CadTablePlacement;           // Placement of coordinate table (default: 'top')
   northArrowPlacement?: CadNorthArrowPlacement; // Placement of vector north arrow (default: 'left')
   tableTextHeight?: number;                     // Plan Data Table text height in DXF units/ft (default: 10)
+  gridLineStyle?: CadastralGridLineStyle;       // 'border_trimmed' (Lands Commission recommended) | 'edge_ticks' (classic)
 }
 
 export type StructuredEntity =
@@ -480,7 +484,10 @@ export function buildCadastralPlanDxfBuilder(
         : config.tableTextHeight !== undefined && config.tableTextHeight > 0
         ? config.tableTextHeight
         : 10,
+    gridLineStyle: options?.gridLineStyle ?? config.gridLineStyle ?? 'border_trimmed',
   };
+
+  const gridStyle: CadastralGridLineStyle = opts.gridLineStyle;
 
   const builder = new DxfBuilder();
 
@@ -931,7 +938,7 @@ export function buildCadastralPlanDxfBuilder(
   // -------------------------------------------------------------
   // 4. MAP NEATLINE & PLOT BOUNDARY (in Ghana Grid EPSG:2136)
   // -------------------------------------------------------------
-  if (opts.includeParcelBoundary || opts.includeLayoutBorder) {
+  if ((opts.includeParcelBoundary || opts.includeLayoutBorder) && (gridStyle !== 'border_trimmed' || !opts.includeGridLines)) {
     builder.addRect('GRID_NEATLINE', eMin, nMin, eMax, nMax);
   }
 
@@ -1165,14 +1172,22 @@ export function buildCadastralPlanDxfBuilder(
   if (opts.includeNorthArrow) {
     const naPlacement = opts.northArrowPlacement || 'left';
     // Center horizontally in the gap between inner sheet margin neatline and grid neatline
-    // (e.g. ~118 ft on A4, ~236 ft on A3, ~354 ft on A2, scaling proportionally with paper & custom layout)
     const leftGap = eMin - headerLeft;
     const rightGap = headerRight - eMax;
-    const naLeftX = leftGap > 20 * sheetUnitFt ? eMin - leftGap / 2 : eMin - 55 * sheetUnitFt;
+    const hasMiddleTruncatedN = (gridInfo.truncatedNorthings?.length ?? 0) > 0;
+    const naLeftX =
+      gridStyle === 'border_trimmed' && leftGap > 40 * sheetUnitFt
+        ? Math.max(headerLeft + 46 * sheetUnitFt, eMin - leftGap * 0.68)
+        : leftGap > 20 * sheetUnitFt
+        ? eMin - leftGap / 2
+        : eMin - 55 * sheetUnitFt;
     const naRightX = rightGap > 20 * sheetUnitFt ? eMax + rightGap / 2 : eMax + 55 * sheetUnitFt;
 
     let naX = naLeftX;
-    let naY = (nMin + nMax) / 2;
+    let naY =
+      gridStyle === 'border_trimmed' && hasMiddleTruncatedN
+        ? nMin + (nMax - nMin) * 0.72
+        : (nMin + nMax) / 2;
 
     if (config.northArrowPosition && (config.northArrowPosition.x !== 0 || config.northArrowPosition.y !== 0)) {
       // 1:1 mapping from canvas pixel coordinates to DXF/DWG ground survey coordinates
@@ -1213,8 +1228,9 @@ export function buildCadastralPlanDxfBuilder(
     );
 
     // Reference Meridian text under North Arrow
-    if (config.referenceMeridian) {
-      const merLines = config.referenceMeridian.split('\n');
+    const meridianText = (config.referenceMeridian || DEFAULT_REFERENCE_MERIDIAN).trim();
+    if (meridianText) {
+      const merLines = meridianText.split('\n');
       merLines.forEach((mLine, mIdx) => {
         builder.addText(
           'NORTH_ARROW',
@@ -1733,42 +1749,176 @@ export function buildCadastralPlanDxfBuilder(
   }
 
   // -------------------------------------------------------------
-  // 7. CONDITIONAL GRID LINES & VALUES
+  // 7. CONDITIONAL GRID LINES & VALUES (Switchable: border_trimmed | edge_ticks + truncated 500 ft index lines)
   // -------------------------------------------------------------
-  if (opts.includeGridLines) {
-    // Vertical Grid Lines (Eastings)
-    gridInfo.eastings.forEach((e) => {
-      builder.addLine('GRID_LINES', e, nMin, e, nMax);
-    });
-    // Horizontal Grid Lines (Northings)
-    gridInfo.northings.forEach((n) => {
-      builder.addLine('GRID_LINES', eMin, n, eMax, n);
-    });
-    // Crosshair intersection ticks
-    const crossLen = 6 * mapUnitFt;
-    gridInfo.crosshairs.forEach((ch) => {
-      builder.addLine('GRID_LINES', ch.easting - crossLen, ch.northing, ch.easting + crossLen, ch.northing);
-      builder.addLine('GRID_LINES', ch.easting, ch.northing - crossLen, ch.easting, ch.northing + crossLen);
-    });
-  }
+  const valTextH = config.gridTextHeight !== undefined && config.gridTextHeight > 0
+    ? config.gridTextHeight
+    : DEFAULT_GRID_TEXT_HEIGHT;
 
-  if (opts.includeGridLabels) {
-    // Grid coordinate text height (Default: 20 by default in v3.3.3)
-    const valTextH = config.gridTextHeight !== undefined && config.gridTextHeight > 0
-      ? config.gridTextHeight
-      : DEFAULT_GRID_TEXT_HEIGHT;
-    const labelOffsetV = 6 * mapUnitFt;
-    const labelOffsetH = 8 * mapUnitFt;
-    // Easting labels (Top & Bottom neatline) - Suffix 'E' at the end (e.g. 1,323,000 E)
-    gridInfo.eastings.forEach((e) => {
-      builder.addText('GRID_LABELS', e, nMax + labelOffsetV, `${e.toLocaleString()} E`, valTextH, 'center', 'bottom');
-      builder.addText('GRID_LABELS', e, nMin - labelOffsetV, `${e.toLocaleString()} E`, valTextH, 'center', 'top');
-    });
-    // Northing labels (Left & Right neatline) - Suffix 'N' at the end (e.g. 400,000 N)
-    gridInfo.northings.forEach((n) => {
-      builder.addText('GRID_LABELS', eMin - labelOffsetH, n, `${n.toLocaleString()} N`, valTextH, 'right', 'middle');
-      builder.addText('GRID_LABELS', eMax + labelOffsetH, n, `${n.toLocaleString()} N`, valTextH, 'left', 'middle');
-    });
+  if (gridStyle === 'border_trimmed') {
+    const mapBorderLeft = headerLeft;
+    const mapBorderRight = headerRight;
+    const mapBorderTop = headerBottom;
+    const mapBorderBottom = footerTop;
+
+    const topLblY = nMax + Math.min(85 * sheetUnitFt, Math.max(25 * mapUnitFt, (mapBorderTop - nMax) * 0.45));
+    const botLblY = nMin - Math.min(85 * sheetUnitFt, Math.max(25 * mapUnitFt, (nMin - mapBorderBottom) * 0.45));
+    const leftLblX = eMin - Math.min(95 * sheetUnitFt, Math.max(30 * mapUnitFt, (eMin - mapBorderLeft) * 0.36));
+    const rightLblX = eMax + Math.min(95 * sheetUnitFt, Math.max(30 * mapUnitFt, (mapBorderRight - eMax) * 0.36));
+
+    const vHalfGap = valTextH * 0.85;
+    const eVertGaps: Array<[number, number]> = opts.includeGridLabels
+      ? [
+          [botLblY - vHalfGap, botLblY + vHalfGap],
+          [topLblY - vHalfGap, topLblY + vHalfGap],
+        ]
+      : [];
+
+    if (opts.includeGridLines) {
+      // Full Easting Grid Lines hitting top/bottom sheet borders cleanly trimmed around text
+      gridInfo.eastings.forEach((e) => {
+        const segs = computeTrimmedSegments1D(mapBorderBottom, mapBorderTop, eVertGaps);
+        segs.forEach(([y1, y2]) => {
+          builder.addLine('GRID_LINES', e, y1, e, y2);
+        });
+      });
+
+      // Truncated 500 ft / Index Easting Lines (stubs from border across bounding grid line; never cross plot)
+      (gridInfo.truncatedEastings || []).forEach((te) => {
+        const botSegs = computeTrimmedSegments1D(
+          mapBorderBottom,
+          nMin + te.minSideStubFt,
+          opts.includeGridLabels ? [[botLblY - vHalfGap, botLblY + vHalfGap]] : []
+        );
+        botSegs.forEach(([y1, y2]) => {
+          builder.addLine('GRID_LINES', te.value, y1, te.value, y2);
+        });
+
+        const topSegs = computeTrimmedSegments1D(
+          nMax - te.maxSideStubFt,
+          mapBorderTop,
+          opts.includeGridLabels ? [[topLblY - vHalfGap, topLblY + vHalfGap]] : []
+        );
+        topSegs.forEach(([y1, y2]) => {
+          builder.addLine('GRID_LINES', te.value, y1, te.value, y2);
+        });
+      });
+
+      // Full Northing Grid Lines hitting left/right sheet borders cleanly trimmed around text
+      gridInfo.northings.forEach((n) => {
+        const labelStr = `${n} N`;
+        const hHalfGap = (labelStr.length * valTextH * 0.72) / 2 + valTextH * 0.45;
+        const hGaps: Array<[number, number]> = opts.includeGridLabels
+          ? [
+              [leftLblX - hHalfGap, leftLblX + hHalfGap],
+              [rightLblX - hHalfGap, rightLblX + hHalfGap],
+            ]
+          : [];
+        const segs = computeTrimmedSegments1D(mapBorderLeft, mapBorderRight, hGaps);
+        segs.forEach(([x1, x2]) => {
+          builder.addLine('GRID_LINES', x1, n, x2, n);
+        });
+      });
+
+      // Truncated 500 ft / Index Northing Lines (stubs from left/right borders across bounding grid line; never cross plot)
+      (gridInfo.truncatedNorthings || []).forEach((tn) => {
+        const labelStr = `${tn.value} N`;
+        const hHalfGap = (labelStr.length * valTextH * 0.72) / 2 + valTextH * 0.45;
+
+        const leftSegs = computeTrimmedSegments1D(
+          mapBorderLeft,
+          eMin + tn.minSideStubFt,
+          opts.includeGridLabels ? [[leftLblX - hHalfGap, leftLblX + hHalfGap]] : []
+        );
+        leftSegs.forEach(([x1, x2]) => {
+          builder.addLine('GRID_LINES', x1, tn.value, x2, tn.value);
+        });
+
+        const rightSegs = computeTrimmedSegments1D(
+          eMax - tn.maxSideStubFt,
+          mapBorderRight,
+          opts.includeGridLabels ? [[rightLblX - hHalfGap, rightLblX + hHalfGap]] : []
+        );
+        rightSegs.forEach(([x1, x2]) => {
+          builder.addLine('GRID_LINES', x1, tn.value, x2, tn.value);
+        });
+      });
+
+      // Crosshair intersection ticks
+      const crossLen = 6 * mapUnitFt;
+      gridInfo.crosshairs.forEach((ch) => {
+        builder.addLine('GRID_LINES', ch.easting - crossLen, ch.northing, ch.easting + crossLen, ch.northing);
+        builder.addLine('GRID_LINES', ch.easting, ch.northing - crossLen, ch.easting, ch.northing + crossLen);
+      });
+    }
+
+    if (opts.includeGridLabels) {
+      const allEastings = [
+        ...gridInfo.eastings,
+        ...(gridInfo.truncatedEastings || []).map((t) => t.value),
+      ];
+      allEastings.forEach((e) => {
+        builder.addText('GRID_LABELS', e, topLblY, `${e} E`, valTextH, 'center', 'middle');
+        builder.addText('GRID_LABELS', e, botLblY, `${e} E`, valTextH, 'center', 'middle');
+      });
+
+      const allNorthings = [
+        ...gridInfo.northings,
+        ...(gridInfo.truncatedNorthings || []).map((t) => t.value),
+      ];
+      allNorthings.forEach((n) => {
+        builder.addText('GRID_LABELS', leftLblX, n, `${n} N`, valTextH, 'center', 'middle');
+        builder.addText('GRID_LABELS', rightLblX, n, `${n} N`, valTextH, 'center', 'middle');
+      });
+    }
+  } else {
+    // Classic edge_ticks mode: grid lines stop just at edge ticks beside coordinate text without hitting sheet borders
+    const outerTickFt = 14 * mapUnitFt;
+    if (opts.includeGridLines) {
+      gridInfo.eastings.forEach((e) => {
+        builder.addLine('GRID_LINES', e, nMin, e, nMax);
+      });
+      gridInfo.northings.forEach((n) => {
+        builder.addLine('GRID_LINES', eMin, n, eMax, n);
+      });
+      // Truncated 500 ft / Index Grid stubs (stopping well outside plot)
+      (gridInfo.truncatedEastings || []).forEach((te) => {
+        builder.addLine('GRID_LINES', te.value, nMin - outerTickFt, te.value, nMin + te.minSideStubFt);
+        builder.addLine('GRID_LINES', te.value, nMax - te.maxSideStubFt, te.value, nMax + outerTickFt);
+      });
+      (gridInfo.truncatedNorthings || []).forEach((tn) => {
+        builder.addLine('GRID_LINES', eMin - outerTickFt, tn.value, eMin + tn.minSideStubFt, tn.value);
+        builder.addLine('GRID_LINES', eMax - tn.maxSideStubFt, tn.value, eMax + outerTickFt, tn.value);
+      });
+
+      const crossLen = 6 * mapUnitFt;
+      gridInfo.crosshairs.forEach((ch) => {
+        builder.addLine('GRID_LINES', ch.easting - crossLen, ch.northing, ch.easting + crossLen, ch.northing);
+        builder.addLine('GRID_LINES', ch.easting, ch.northing - crossLen, ch.easting, ch.northing + crossLen);
+      });
+    }
+
+    if (opts.includeGridLabels) {
+      const labelOffsetV = 18 * mapUnitFt;
+      const labelOffsetH = 18 * mapUnitFt;
+      const allEastings = [
+        ...gridInfo.eastings,
+        ...(gridInfo.truncatedEastings || []).map((t) => t.value),
+      ];
+      allEastings.forEach((e) => {
+        builder.addText('GRID_LABELS', e, nMax + labelOffsetV, `${e.toLocaleString()} E`, valTextH, 'center', 'bottom');
+        builder.addText('GRID_LABELS', e, nMin - labelOffsetV, `${e.toLocaleString()} E`, valTextH, 'center', 'top');
+      });
+
+      const allNorthings = [
+        ...gridInfo.northings,
+        ...(gridInfo.truncatedNorthings || []).map((t) => t.value),
+      ];
+      allNorthings.forEach((n) => {
+        builder.addText('GRID_LABELS', eMin - labelOffsetH, n, `${n.toLocaleString()} N`, valTextH, 'right', 'middle');
+        builder.addText('GRID_LABELS', eMax + labelOffsetH, n, `${n.toLocaleString()} N`, valTextH, 'left', 'middle');
+      });
+    }
   }
 
   // -------------------------------------------------------------

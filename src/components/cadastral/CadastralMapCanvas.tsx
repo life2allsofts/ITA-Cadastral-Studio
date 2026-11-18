@@ -10,9 +10,11 @@ import {
   DEFAULT_SNAP_SETTINGS,
   getMapBoxDimensionsForPaper,
   getPaperScaleRatio,
+  getPaperDimensions,
   computeAllRoadGeometries,
   ROAD_PRESETS,
   computeInwardOffsetPolygon,
+  computeTrimmedSegments1D,
   DEFAULT_GRID_TEXT_HEIGHT,
   DEFAULT_CORNER_TEXT_HEIGHT,
 } from '../../utils/cadastralPlan';
@@ -53,12 +55,13 @@ interface CadastralMapCanvasProps {
   onLayoutMouseDown?: (e: React.MouseEvent) => void;
   isDraggingLayout?: boolean;
   // Inquiry tool props
-  inquiryMode: InquiryMode;
-  clickedInquiryPoints: InquiryPoint[];
-  onCanvasClick: (e: React.MouseEvent<SVGSVGElement>, snapTarget?: SnapTarget | null) => void;
-  onBeaconClick: (beacon: BeaconEntry, e: React.MouseEvent) => void;
+  inquiryMode?: InquiryMode;
+  clickedInquiryPoints?: InquiryPoint[];
+  onCanvasClick?: (e: React.MouseEvent<SVGSVGElement>, snapTarget?: SnapTarget | null) => void;
+  onBeaconClick?: (beacon: BeaconEntry, e: React.MouseEvent) => void;
   snapSettings?: SnapSettings;
   onUpdateSnapSettings?: (updated: Partial<SnapSettings>) => void;
+  sheetFrameBounds?: { widthPx: number; heightPx: number };
 }
 
 export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
@@ -73,12 +76,13 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
   onNorthArrowMouseDown,
   onLayoutMouseDown,
   isDraggingLayout,
-  inquiryMode,
-  clickedInquiryPoints,
+  inquiryMode = 'none',
+  clickedInquiryPoints = [],
   onCanvasClick,
   onBeaconClick,
   snapSettings: propSnapSettings,
   onUpdateSnapSettings,
+  sheetFrameBounds,
 }) => {
   const svgMapRef = useRef<SVGSVGElement>(null);
 
@@ -187,6 +191,11 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
     config.northingMin,
     config.northingMax,
     config.gridInterval,
+    config.beacons,
+    config.truncated500FtMode,
+    config.controlPoint,
+    config.closurePoint,
+    config.tieLines,
   ]);
 
   // Isotropic square grid layout computation: maintains 100% square aspect ratio and exact grid interval across A4-A0
@@ -264,7 +273,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
   };
 
   const handleSvgClick = (e: React.MouseEvent<SVGSVGElement>) => {
-    onCanvasClick(e, activeSnap);
+    onCanvasClick?.(e, activeSnap);
   };
 
   // Grid Text Drag Handler (Mouse & Touch) - Disabled if Grid is Locked
@@ -385,6 +394,24 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
   const extendLines = config.extendGridLinesToText ?? true;
   const lineExtensionExtra = config.gridLineExtension || 0;
   const selectedRef = config.selectedGridTextRef;
+  const gridStyle = config.gridLineStyle || 'border_trimmed';
+
+  // Inner sheet borders in SVG coordinates (Header bottom, Footer top, Left/Right sheet border)
+  const paperDim = useMemo(() => getPaperDimensions(config.paperSize), [config.paperSize]);
+  const sheetPadPx = Math.round(24 * scaleFactor);
+  const sheetBorderPx = Math.max(2, Math.round(2.5 * scaleFactor));
+  const fallbackFrameW = paperDim.previewWidthPx - 2 * sheetPadPx - 2 * sheetBorderPx;
+  const fallbackFrameH = Math.max(
+    mapBoxHeight + 60 * scaleFactor,
+    paperDim.previewHeightPx - 2 * sheetPadPx - Math.round(310 * scaleFactor)
+  );
+  const effFrameW = sheetFrameBounds?.widthPx && sheetFrameBounds.widthPx > 0 ? sheetFrameBounds.widthPx : fallbackFrameW;
+  const effFrameH = sheetFrameBounds?.heightPx && sheetFrameBounds.heightPx > 0 ? sheetFrameBounds.heightPx : fallbackFrameH;
+
+  const borderLeftX = Math.min(gridLeft - 14 * scaleFactor, -(effFrameW - mapBoxWidth) / 2);
+  const borderRightX = Math.max(gridRight + 14 * scaleFactor, mapBoxWidth + (effFrameW - mapBoxWidth) / 2);
+  const borderTopY = Math.min(gridTop - 14 * scaleFactor, -(effFrameH - mapBoxHeight) / 2);
+  const borderBottomY = Math.max(gridBottom + 14 * scaleFactor, mapBoxHeight + (effFrameH - mapBoxHeight) / 2);
 
   return (
     <div className="relative w-full h-full overflow-visible flex items-center justify-center">
@@ -402,20 +429,19 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           inquiryMode !== 'none' ? 'cursor-crosshair' : isDraggingLayout ? 'cursor-grabbing' : 'cursor-default'
         }`}
       >
-        {/* Grid Outer Neatlines (Interactive drag target) */}
+        {/* Grid Outer Neatlines (Interactive drag target; transparent stroke in border_trimmed mode when grid lines form the box) */}
         <rect
           x={gridLeft}
           y={gridTop}
           width={gridInnerWidth}
           height={gridInnerHeight}
           fill="none"
-          stroke="#000000"
+          stroke={gridStyle === 'border_trimmed' && config.showGridLines ? 'transparent' : '#000000'}
           strokeWidth={`${(1.5 * scaleFactor).toFixed(1)}`}
           className="cursor-grab active:cursor-grabbing hover:stroke-amber-600 transition-colors"
           onMouseDown={onLayoutMouseDown}
         />
 
-        {/* Multi-Grid Intersecting Lines with Full Neatline Crossing & Outer Ticks (v3.2.0: Hidden by default, shown only when toggled on) */}
         {/* Dynamic Vertical Grid Lines (Eastings) & Value Labels */}
         {gridInfo.eastings.map((e) => {
           const x = toSvgX(e);
@@ -423,18 +449,31 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           const botKey = `e_bot_${e}`;
           const topOffset = config.gridTextOffsets?.[topKey] || { x: 0, y: 0 };
           const botOffset = config.gridTextOffsets?.[botKey] || { x: 0, y: 0 };
+          const labelStr = gridStyle === 'border_trimmed' ? `${e} E` : `${e}`;
+          const labelBoxW = Math.max(56 * scaleFactor, labelStr.length * gridFontSize * 0.65 + 10 * scaleFactor);
+          const labelBoxH = Math.max(16 * scaleFactor, gridFontSize + 6 * scaleFactor);
+
+          const defaultTopY = gridStyle === 'border_trimmed'
+            ? Math.min(gridTop - 14 * scaleFactor, (borderTopY + gridTop) / 2 + gridFontSize * 0.35)
+            : gridTop - (18 * scaleFactor);
+          const defaultBotY = gridStyle === 'border_trimmed'
+            ? Math.max(gridBottom + 20 * scaleFactor, (gridBottom + borderBottomY) / 2 + gridFontSize * 0.35)
+            : gridBottom + (26 * scaleFactor);
 
           const topLabelX = x + topOffset.x * scaleFactor;
-          const topLabelY = gridTop - (18 * scaleFactor) + topOffset.y * scaleFactor;
+          const topLabelY = defaultTopY + topOffset.y * scaleFactor;
 
           const botLabelX = x + botOffset.x * scaleFactor;
-          const botLabelY = gridBottom + (26 * scaleFactor) + botOffset.y * scaleFactor;
+          const botLabelY = defaultBotY + botOffset.y * scaleFactor;
 
-          // Extend ends of grid lines to hit the grid text when requested
-          let lineY1 = gridTop - (14 * scaleFactor) - (lineExtensionExtra * scaleFactor);
-          let lineY2 = gridBottom + (14 * scaleFactor) + (lineExtensionExtra * scaleFactor);
+          let lineY1 = gridStyle === 'border_trimmed'
+            ? borderTopY
+            : gridTop - (14 * scaleFactor) - (lineExtensionExtra * scaleFactor);
+          let lineY2 = gridStyle === 'border_trimmed'
+            ? borderBottomY
+            : gridBottom + (14 * scaleFactor) + (lineExtensionExtra * scaleFactor);
 
-          if (extendLines) {
+          if (gridStyle === 'edge_ticks' && extendLines) {
             if (topOffset.y < 0) {
               lineY1 = Math.min(lineY1, topLabelY + (4 * scaleFactor));
             }
@@ -443,25 +482,40 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
             }
           }
 
+          const vertGaps: Array<[number, number]> = [];
+          if (gridStyle === 'border_trimmed' && config.showGridValues) {
+            const topCenterY = topLabelY - gridFontSize * 0.35;
+            const botCenterY = botLabelY - gridFontSize * 0.35;
+            if (Math.abs(topLabelX - x) < labelBoxW * 0.55) {
+              vertGaps.push([topCenterY - labelBoxH * 0.52, topCenterY + labelBoxH * 0.52]);
+            }
+            if (Math.abs(botLabelX - x) < labelBoxW * 0.55) {
+              vertGaps.push([botCenterY - labelBoxH * 0.52, botCenterY + labelBoxH * 0.52]);
+            }
+          }
+          const eSegments = gridStyle === 'border_trimmed'
+            ? computeTrimmedSegments1D(lineY1, lineY2, vertGaps)
+            : [[lineY1, lineY2] as [number, number]];
+
           const isTopSelected = selectedRef === topKey;
           const isBotSelected = selectedRef === botKey;
 
           return (
             <React.Fragment key={`e_line_${e}`}>
-              {config.showGridLines && (
+              {config.showGridLines && eSegments.map(([sy1, sy2], sIdx) => (
                 <line
+                  key={`e_seg_${e}_${sIdx}`}
                   x1={x}
-                  y1={lineY1}
+                  y1={sy1}
                   x2={x}
-                  y2={lineY2}
+                  y2={sy2}
                   stroke="#000000"
                   strokeWidth={`${(0.8 * scaleFactor).toFixed(1)}`}
                 />
-              )}
+              ))}
 
               {config.showGridValues && (
                 <>
-                  {/* Connecting leader lines if grid text is moved horizontally */}
                   {Math.abs(topOffset.x) > 6 && (
                     <line
                       x1={x}
@@ -485,7 +539,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                     />
                   )}
 
-                  {/* Top Grid Label (Movable, Selectable & Double-Click Editable) */}
+                  {/* Top Grid Label */}
                   <g
                     data-testid={`grid-label-top-${topKey}`}
                     onMouseDown={(ev) => handleGridTextMouseDown(topKey, ev)}
@@ -495,10 +549,10 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                   >
                     <title>Click and drag to move • Double-click to adjust text height (v3.3.3)</title>
                     <rect
-                      x={topLabelX - 28 * scaleFactor}
-                      y={topLabelY - 12 * scaleFactor}
-                      width={56 * scaleFactor}
-                      height={16 * scaleFactor}
+                      x={topLabelX - labelBoxW / 2}
+                      y={topLabelY - labelBoxH * 0.72}
+                      width={labelBoxW}
+                      height={labelBoxH}
                       fill={isTopSelected ? '#fef3c7' : 'transparent'}
                       stroke={isTopSelected ? '#f59e0b' : 'transparent'}
                       strokeWidth={`${1 * scaleFactor}`}
@@ -517,11 +571,11 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                       className="font-mono font-bold select-none pointer-events-none"
                       fill="#000"
                     >
-                      {e}
+                      {labelStr}
                     </text>
                   </g>
 
-                  {/* Bottom Grid Label (Movable, Selectable & Double-Click Editable) */}
+                  {/* Bottom Grid Label */}
                   <g
                     onMouseDown={(ev) => handleGridTextMouseDown(botKey, ev)}
                     onTouchStart={(ev) => handleGridTextTouchStart(botKey, ev)}
@@ -530,10 +584,10 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                   >
                     <title>Click and drag to move • Double-click to adjust text height (v3.3.3)</title>
                     <rect
-                      x={botLabelX - 28 * scaleFactor}
-                      y={botLabelY - 12 * scaleFactor}
-                      width={56 * scaleFactor}
-                      height={16 * scaleFactor}
+                      x={botLabelX - labelBoxW / 2}
+                      y={botLabelY - labelBoxH * 0.72}
+                      width={labelBoxW}
+                      height={labelBoxH}
                       fill={isBotSelected ? '#fef3c7' : 'transparent'}
                       stroke={isBotSelected ? '#f59e0b' : 'transparent'}
                       strokeWidth={`${1 * scaleFactor}`}
@@ -552,7 +606,163 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                       className="font-mono font-bold select-none pointer-events-none"
                       fill="#000"
                     >
-                      {e}
+                      {labelStr}
+                    </text>
+                  </g>
+                </>
+              )}
+            </React.Fragment>
+          );
+        })}
+
+        {/* Truncated 500 ft / Index Vertical Grid Lines (Eastings — NEVER cross the plot) */}
+        {(gridInfo.truncatedEastings || []).map((te) => {
+          const e = te.value;
+          const x = toSvgX(e);
+          const topKey = `e_top_${e}`;
+          const botKey = `e_bot_${e}`;
+          const topOffset = config.gridTextOffsets?.[topKey] || { x: 0, y: 0 };
+          const botOffset = config.gridTextOffsets?.[botKey] || { x: 0, y: 0 };
+          const labelStr = gridStyle === 'border_trimmed' ? `${e} E` : `${e}`;
+          const labelBoxW = Math.max(56 * scaleFactor, labelStr.length * gridFontSize * 0.65 + 10 * scaleFactor);
+          const labelBoxH = Math.max(16 * scaleFactor, gridFontSize + 6 * scaleFactor);
+
+          const defaultTopY = gridStyle === 'border_trimmed'
+            ? Math.min(gridTop - 14 * scaleFactor, (borderTopY + gridTop) / 2 + gridFontSize * 0.35)
+            : gridTop - (18 * scaleFactor);
+          const defaultBotY = gridStyle === 'border_trimmed'
+            ? Math.max(gridBottom + 20 * scaleFactor, (gridBottom + borderBottomY) / 2 + gridFontSize * 0.35)
+            : gridBottom + (26 * scaleFactor);
+
+          const topLabelX = x + topOffset.x * scaleFactor;
+          const topLabelY = defaultTopY + topOffset.y * scaleFactor;
+          const botLabelX = x + botOffset.x * scaleFactor;
+          const botLabelY = defaultBotY + botOffset.y * scaleFactor;
+
+          const topOuterY = gridStyle === 'border_trimmed'
+            ? borderTopY
+            : gridTop - (14 * scaleFactor) - (lineExtensionExtra * scaleFactor);
+          const topStubEndY = toSvgY(gridInfo.gridNorthingMax - te.maxSideStubFt);
+
+          const botStubStartY = toSvgY(gridInfo.gridNorthingMin + te.minSideStubFt);
+          const botOuterY = gridStyle === 'border_trimmed'
+            ? borderBottomY
+            : gridBottom + (14 * scaleFactor) + (lineExtensionExtra * scaleFactor);
+
+          const topGaps: Array<[number, number]> = [];
+          const botGaps: Array<[number, number]> = [];
+          if (gridStyle === 'border_trimmed' && config.showGridValues) {
+            const topCenterY = topLabelY - gridFontSize * 0.35;
+            const botCenterY = botLabelY - gridFontSize * 0.35;
+            if (Math.abs(topLabelX - x) < labelBoxW * 0.55) {
+              topGaps.push([topCenterY - labelBoxH * 0.52, topCenterY + labelBoxH * 0.52]);
+            }
+            if (Math.abs(botLabelX - x) < labelBoxW * 0.55) {
+              botGaps.push([botCenterY - labelBoxH * 0.52, botCenterY + labelBoxH * 0.52]);
+            }
+          }
+
+          const topSegs = gridStyle === 'border_trimmed'
+            ? computeTrimmedSegments1D(topOuterY, topStubEndY, topGaps)
+            : [[topOuterY, topStubEndY] as [number, number]];
+          const botSegs = gridStyle === 'border_trimmed'
+            ? computeTrimmedSegments1D(botStubStartY, botOuterY, botGaps)
+            : [[botStubStartY, botOuterY] as [number, number]];
+
+          const isTopSelected = selectedRef === topKey;
+          const isBotSelected = selectedRef === botKey;
+
+          return (
+            <React.Fragment key={`te_line_${e}`}>
+              {config.showGridLines && (
+                <g data-truncated-grid="true" data-testid={`truncated-grid-e-${e}`}>
+                  {topSegs.map(([sy1, sy2], sIdx) => (
+                    <line
+                      key={`te_top_${e}_${sIdx}`}
+                      x1={x}
+                      y1={sy1}
+                      x2={x}
+                      y2={sy2}
+                      stroke="#000000"
+                      strokeWidth={`${(0.8 * scaleFactor).toFixed(1)}`}
+                    />
+                  ))}
+                  {botSegs.map(([sy1, sy2], sIdx) => (
+                    <line
+                      key={`te_bot_${e}_${sIdx}`}
+                      x1={x}
+                      y1={sy1}
+                      x2={x}
+                      y2={sy2}
+                      stroke="#000000"
+                      strokeWidth={`${(0.8 * scaleFactor).toFixed(1)}`}
+                    />
+                  ))}
+                </g>
+              )}
+
+              {config.showGridValues && (
+                <>
+                  <g
+                    data-testid={`grid-label-top-${topKey}`}
+                    onMouseDown={(ev) => handleGridTextMouseDown(topKey, ev)}
+                    onTouchStart={(ev) => handleGridTextTouchStart(topKey, ev)}
+                    onDoubleClick={handleOpenGridTextModal}
+                    className="cursor-move group/gtext"
+                  >
+                    <rect
+                      x={topLabelX - labelBoxW / 2}
+                      y={topLabelY - labelBoxH * 0.72}
+                      width={labelBoxW}
+                      height={labelBoxH}
+                      fill={isTopSelected ? '#fef3c7' : 'transparent'}
+                      stroke={isTopSelected ? '#f59e0b' : 'transparent'}
+                      strokeWidth={`${1 * scaleFactor}`}
+                      rx={`${3 * scaleFactor}`}
+                    />
+                    <text
+                      x={topLabelX}
+                      y={topLabelY}
+                      textAnchor="middle"
+                      style={{
+                        fontSize: `${gridFontSize}px`,
+                        ...(config.gridFontFamily ? { fontFamily: config.gridFontFamily } : {}),
+                      }}
+                      className="font-mono font-bold select-none pointer-events-none"
+                      fill="#000"
+                    >
+                      {labelStr}
+                    </text>
+                  </g>
+
+                  <g
+                    onMouseDown={(ev) => handleGridTextMouseDown(botKey, ev)}
+                    onTouchStart={(ev) => handleGridTextTouchStart(botKey, ev)}
+                    onDoubleClick={handleOpenGridTextModal}
+                    className="cursor-move group/gtext"
+                  >
+                    <rect
+                      x={botLabelX - labelBoxW / 2}
+                      y={botLabelY - labelBoxH * 0.72}
+                      width={labelBoxW}
+                      height={labelBoxH}
+                      fill={isBotSelected ? '#fef3c7' : 'transparent'}
+                      stroke={isBotSelected ? '#f59e0b' : 'transparent'}
+                      strokeWidth={`${1 * scaleFactor}`}
+                      rx={`${3 * scaleFactor}`}
+                    />
+                    <text
+                      x={botLabelX}
+                      y={botLabelY}
+                      textAnchor="middle"
+                      style={{
+                        fontSize: `${gridFontSize}px`,
+                        ...(config.gridFontFamily ? { fontFamily: config.gridFontFamily } : {}),
+                      }}
+                      className="font-mono font-bold select-none pointer-events-none"
+                      fill="#000"
+                    >
+                      {labelStr}
                     </text>
                   </g>
                 </>
@@ -568,18 +778,31 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           const rightKey = `n_right_${n}`;
           const leftOffset = config.gridTextOffsets?.[leftKey] || { x: 0, y: 0 };
           const rightOffset = config.gridTextOffsets?.[rightKey] || { x: 0, y: 0 };
+          const labelStr = gridStyle === 'border_trimmed' ? `${n} N` : `${n}`;
+          const labelBoxW = Math.max(54 * scaleFactor, labelStr.length * gridFontSize * 0.65 + 10 * scaleFactor);
+          const labelBoxH = Math.max(16 * scaleFactor, gridFontSize + 6 * scaleFactor);
 
-          const leftLabelX = gridLeft - (18 * scaleFactor) + leftOffset.x * scaleFactor;
-          const leftLabelY = y + (4 * scaleFactor) + leftOffset.y * scaleFactor;
+          const defaultLeftX = gridStyle === 'border_trimmed'
+            ? gridLeft - Math.min(34 * scaleFactor, Math.max(18 * scaleFactor, (gridLeft - borderLeftX) * 0.42))
+            : gridLeft - (18 * scaleFactor);
+          const defaultRightX = gridStyle === 'border_trimmed'
+            ? gridRight + Math.min(34 * scaleFactor, Math.max(18 * scaleFactor, (borderRightX - gridRight) * 0.42))
+            : gridRight + (18 * scaleFactor);
 
-          const rightLabelX = gridRight + (18 * scaleFactor) + rightOffset.x * scaleFactor;
-          const rightLabelY = y + (4 * scaleFactor) + rightOffset.y * scaleFactor;
+          const leftLabelX = defaultLeftX + leftOffset.x * scaleFactor;
+          const leftLabelY = y + (gridStyle === 'border_trimmed' ? 3.5 * scaleFactor : 4 * scaleFactor) + leftOffset.y * scaleFactor;
 
-          // Extend ends of grid lines to hit the grid text when requested
-          let lineX1 = gridLeft - (14 * scaleFactor) - (lineExtensionExtra * scaleFactor);
-          let lineX2 = gridRight + (14 * scaleFactor) + (lineExtensionExtra * scaleFactor);
+          const rightLabelX = defaultRightX + rightOffset.x * scaleFactor;
+          const rightLabelY = y + (gridStyle === 'border_trimmed' ? 3.5 * scaleFactor : 4 * scaleFactor) + rightOffset.y * scaleFactor;
 
-          if (extendLines) {
+          let lineX1 = gridStyle === 'border_trimmed'
+            ? borderLeftX
+            : gridLeft - (14 * scaleFactor) - (lineExtensionExtra * scaleFactor);
+          let lineX2 = gridStyle === 'border_trimmed'
+            ? borderRightX
+            : gridRight + (14 * scaleFactor) + (lineExtensionExtra * scaleFactor);
+
+          if (gridStyle === 'edge_ticks' && extendLines) {
             if (leftOffset.x < 0) {
               lineX1 = Math.min(lineX1, leftLabelX + (6 * scaleFactor));
             }
@@ -588,25 +811,38 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
             }
           }
 
+          const horizGaps: Array<[number, number]> = [];
+          if (gridStyle === 'border_trimmed' && config.showGridValues) {
+            if (Math.abs((leftLabelY - 3.5 * scaleFactor) - y) < labelBoxH * 0.65) {
+              horizGaps.push([leftLabelX - labelBoxW * 0.52, leftLabelX + labelBoxW * 0.52]);
+            }
+            if (Math.abs((rightLabelY - 3.5 * scaleFactor) - y) < labelBoxH * 0.65) {
+              horizGaps.push([rightLabelX - labelBoxW * 0.52, rightLabelX + labelBoxW * 0.52]);
+            }
+          }
+          const nSegments = gridStyle === 'border_trimmed'
+            ? computeTrimmedSegments1D(lineX1, lineX2, horizGaps)
+            : [[lineX1, lineX2] as [number, number]];
+
           const isLeftSelected = selectedRef === leftKey;
           const isRightSelected = selectedRef === rightKey;
 
           return (
             <React.Fragment key={`n_line_${n}`}>
-              {config.showGridLines && (
+              {config.showGridLines && nSegments.map(([sx1, sx2], sIdx) => (
                 <line
-                  x1={lineX1}
+                  key={`n_seg_${n}_${sIdx}`}
+                  x1={sx1}
                   y1={y}
-                  x2={lineX2}
+                  x2={sx2}
                   y2={y}
                   stroke="#000000"
                   strokeWidth={`${(0.8 * scaleFactor).toFixed(1)}`}
                 />
-              )}
+              ))}
 
               {config.showGridValues && (
                 <>
-                  {/* Connecting leader lines if northing text moved vertically */}
                   {Math.abs(leftOffset.y) > 6 && (
                     <line
                       x1={lineX1}
@@ -630,7 +866,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                     />
                   )}
 
-                  {/* Left Grid Label (Movable, Selectable & Double-Click Editable) */}
+                  {/* Left Grid Label */}
                   <g
                     onMouseDown={(ev) => handleGridTextMouseDown(leftKey, ev)}
                     onTouchStart={(ev) => handleGridTextTouchStart(leftKey, ev)}
@@ -639,10 +875,10 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                   >
                     <title>Click and drag to move • Double-click to adjust text height (v3.3.3)</title>
                     <rect
-                      x={leftLabelX - (48 * scaleFactor)}
-                      y={leftLabelY - (12 * scaleFactor)}
-                      width={50 * scaleFactor}
-                      height={16 * scaleFactor}
+                      x={gridStyle === 'border_trimmed' ? leftLabelX - labelBoxW / 2 : leftLabelX - 48 * scaleFactor}
+                      y={leftLabelY - labelBoxH * 0.72}
+                      width={gridStyle === 'border_trimmed' ? labelBoxW : 50 * scaleFactor}
+                      height={labelBoxH}
                       fill={isLeftSelected ? '#fef3c7' : 'transparent'}
                       stroke={isLeftSelected ? '#f59e0b' : 'transparent'}
                       strokeWidth={`${1 * scaleFactor}`}
@@ -653,7 +889,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                     <text
                       x={leftLabelX}
                       y={leftLabelY}
-                      textAnchor="end"
+                      textAnchor={gridStyle === 'border_trimmed' ? 'middle' : 'end'}
                       style={{
                         fontSize: `${gridFontSize}px`,
                         ...(config.gridFontFamily ? { fontFamily: config.gridFontFamily } : {}),
@@ -661,11 +897,11 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                       className="font-mono font-bold select-none pointer-events-none"
                       fill="#000"
                     >
-                      {n}
+                      {labelStr}
                     </text>
                   </g>
 
-                  {/* Right Grid Label (Movable, Selectable & Double-Click Editable) */}
+                  {/* Right Grid Label */}
                   <g
                     onMouseDown={(ev) => handleGridTextMouseDown(rightKey, ev)}
                     onTouchStart={(ev) => handleGridTextTouchStart(rightKey, ev)}
@@ -674,10 +910,10 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                   >
                     <title>Click and drag to move • Double-click to adjust text height (v3.3.3)</title>
                     <rect
-                      x={rightLabelX - (2 * scaleFactor)}
-                      y={rightLabelY - (12 * scaleFactor)}
-                      width={50 * scaleFactor}
-                      height={16 * scaleFactor}
+                      x={gridStyle === 'border_trimmed' ? rightLabelX - labelBoxW / 2 : rightLabelX - 2 * scaleFactor}
+                      y={rightLabelY - labelBoxH * 0.72}
+                      width={gridStyle === 'border_trimmed' ? labelBoxW : 50 * scaleFactor}
+                      height={labelBoxH}
                       fill={isRightSelected ? '#fef3c7' : 'transparent'}
                       stroke={isRightSelected ? '#f59e0b' : 'transparent'}
                       strokeWidth={`${1 * scaleFactor}`}
@@ -688,7 +924,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                     <text
                       x={rightLabelX}
                       y={rightLabelY}
-                      textAnchor="start"
+                      textAnchor={gridStyle === 'border_trimmed' ? 'middle' : 'start'}
                       style={{
                         fontSize: `${gridFontSize}px`,
                         ...(config.gridFontFamily ? { fontFamily: config.gridFontFamily } : {}),
@@ -696,7 +932,160 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                       className="font-mono font-bold select-none pointer-events-none"
                       fill="#000"
                     >
-                      {n}
+                      {labelStr}
+                    </text>
+                  </g>
+                </>
+              )}
+            </React.Fragment>
+          );
+        })}
+
+        {/* Truncated 500 ft / Index Horizontal Grid Lines (Northings — NEVER cross the plot) */}
+        {(gridInfo.truncatedNorthings || []).map((tn) => {
+          const n = tn.value;
+          const y = toSvgY(n);
+          const leftKey = `n_left_${n}`;
+          const rightKey = `n_right_${n}`;
+          const leftOffset = config.gridTextOffsets?.[leftKey] || { x: 0, y: 0 };
+          const rightOffset = config.gridTextOffsets?.[rightKey] || { x: 0, y: 0 };
+          const labelStr = gridStyle === 'border_trimmed' ? `${n} N` : `${n}`;
+          const labelBoxW = Math.max(54 * scaleFactor, labelStr.length * gridFontSize * 0.65 + 10 * scaleFactor);
+          const labelBoxH = Math.max(16 * scaleFactor, gridFontSize + 6 * scaleFactor);
+
+          const defaultLeftX = gridStyle === 'border_trimmed'
+            ? gridLeft - Math.min(34 * scaleFactor, Math.max(18 * scaleFactor, (gridLeft - borderLeftX) * 0.42))
+            : gridLeft - (18 * scaleFactor);
+          const defaultRightX = gridStyle === 'border_trimmed'
+            ? gridRight + Math.min(34 * scaleFactor, Math.max(18 * scaleFactor, (borderRightX - gridRight) * 0.42))
+            : gridRight + (18 * scaleFactor);
+
+          const leftLabelX = defaultLeftX + leftOffset.x * scaleFactor;
+          const leftLabelY = y + (gridStyle === 'border_trimmed' ? 3.5 * scaleFactor : 4 * scaleFactor) + leftOffset.y * scaleFactor;
+          const rightLabelX = defaultRightX + rightOffset.x * scaleFactor;
+          const rightLabelY = y + (gridStyle === 'border_trimmed' ? 3.5 * scaleFactor : 4 * scaleFactor) + rightOffset.y * scaleFactor;
+
+          const leftOuterX = gridStyle === 'border_trimmed'
+            ? borderLeftX
+            : gridLeft - (14 * scaleFactor) - (lineExtensionExtra * scaleFactor);
+          const leftStubEndX = toSvgX(gridInfo.gridEastingMin + tn.minSideStubFt);
+
+          const rightStubStartX = toSvgX(gridInfo.gridEastingMax - tn.maxSideStubFt);
+          const rightOuterX = gridStyle === 'border_trimmed'
+            ? borderRightX
+            : gridRight + (14 * scaleFactor) + (lineExtensionExtra * scaleFactor);
+
+          const leftGaps: Array<[number, number]> = [];
+          const rightGaps: Array<[number, number]> = [];
+          if (gridStyle === 'border_trimmed' && config.showGridValues) {
+            if (Math.abs((leftLabelY - 3.5 * scaleFactor) - y) < labelBoxH * 0.65) {
+              leftGaps.push([leftLabelX - labelBoxW * 0.52, leftLabelX + labelBoxW * 0.52]);
+            }
+            if (Math.abs((rightLabelY - 3.5 * scaleFactor) - y) < labelBoxH * 0.65) {
+              rightGaps.push([rightLabelX - labelBoxW * 0.52, rightLabelX + labelBoxW * 0.52]);
+            }
+          }
+
+          const leftSegs = gridStyle === 'border_trimmed'
+            ? computeTrimmedSegments1D(leftOuterX, leftStubEndX, leftGaps)
+            : [[leftOuterX, leftStubEndX] as [number, number]];
+          const rightSegs = gridStyle === 'border_trimmed'
+            ? computeTrimmedSegments1D(rightStubStartX, rightOuterX, rightGaps)
+            : [[rightStubStartX, rightOuterX] as [number, number]];
+
+          const isLeftSelected = selectedRef === leftKey;
+          const isRightSelected = selectedRef === rightKey;
+
+          return (
+            <React.Fragment key={`tn_line_${n}`}>
+              {config.showGridLines && (
+                <g data-truncated-grid="true" data-testid={`truncated-grid-n-${n}`}>
+                  {leftSegs.map(([sx1, sx2], sIdx) => (
+                    <line
+                      key={`tn_left_${n}_${sIdx}`}
+                      x1={sx1}
+                      y1={y}
+                      x2={sx2}
+                      y2={y}
+                      stroke="#000000"
+                      strokeWidth={`${(0.8 * scaleFactor).toFixed(1)}`}
+                    />
+                  ))}
+                  {rightSegs.map(([sx1, sx2], sIdx) => (
+                    <line
+                      key={`tn_right_${n}_${sIdx}`}
+                      x1={sx1}
+                      y1={y}
+                      x2={sx2}
+                      y2={y}
+                      stroke="#000000"
+                      strokeWidth={`${(0.8 * scaleFactor).toFixed(1)}`}
+                    />
+                  ))}
+                </g>
+              )}
+
+              {config.showGridValues && (
+                <>
+                  <g
+                    onMouseDown={(ev) => handleGridTextMouseDown(leftKey, ev)}
+                    onTouchStart={(ev) => handleGridTextTouchStart(leftKey, ev)}
+                    onDoubleClick={handleOpenGridTextModal}
+                    className="cursor-move group/gtext"
+                  >
+                    <rect
+                      x={gridStyle === 'border_trimmed' ? leftLabelX - labelBoxW / 2 : leftLabelX - 48 * scaleFactor}
+                      y={leftLabelY - labelBoxH * 0.72}
+                      width={gridStyle === 'border_trimmed' ? labelBoxW : 50 * scaleFactor}
+                      height={labelBoxH}
+                      fill={isLeftSelected ? '#fef3c7' : 'transparent'}
+                      stroke={isLeftSelected ? '#f59e0b' : 'transparent'}
+                      strokeWidth={`${1 * scaleFactor}`}
+                      rx={`${3 * scaleFactor}`}
+                    />
+                    <text
+                      x={leftLabelX}
+                      y={leftLabelY}
+                      textAnchor={gridStyle === 'border_trimmed' ? 'middle' : 'end'}
+                      style={{
+                        fontSize: `${gridFontSize}px`,
+                        ...(config.gridFontFamily ? { fontFamily: config.gridFontFamily } : {}),
+                      }}
+                      className="font-mono font-bold select-none pointer-events-none"
+                      fill="#000"
+                    >
+                      {labelStr}
+                    </text>
+                  </g>
+
+                  <g
+                    onMouseDown={(ev) => handleGridTextMouseDown(rightKey, ev)}
+                    onTouchStart={(ev) => handleGridTextTouchStart(rightKey, ev)}
+                    onDoubleClick={handleOpenGridTextModal}
+                    className="cursor-move group/gtext"
+                  >
+                    <rect
+                      x={gridStyle === 'border_trimmed' ? rightLabelX - labelBoxW / 2 : rightLabelX - 2 * scaleFactor}
+                      y={rightLabelY - labelBoxH * 0.72}
+                      width={gridStyle === 'border_trimmed' ? labelBoxW : 50 * scaleFactor}
+                      height={labelBoxH}
+                      fill={isRightSelected ? '#fef3c7' : 'transparent'}
+                      stroke={isRightSelected ? '#f59e0b' : 'transparent'}
+                      strokeWidth={`${1 * scaleFactor}`}
+                      rx={`${3 * scaleFactor}`}
+                    />
+                    <text
+                      x={rightLabelX}
+                      y={rightLabelY}
+                      textAnchor={gridStyle === 'border_trimmed' ? 'middle' : 'start'}
+                      style={{
+                        fontSize: `${gridFontSize}px`,
+                        ...(config.gridFontFamily ? { fontFamily: config.gridFontFamily } : {}),
+                      }}
+                      className="font-mono font-bold select-none pointer-events-none"
+                      fill="#000"
+                    >
+                      {labelStr}
                     </text>
                   </g>
                 </>
@@ -919,7 +1308,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                 stroke="#fff"
                 strokeWidth={`${(1.5 * scaleFactor).toFixed(1)}`}
                 className="cursor-pointer hover:fill-amber-500 transition-colors"
-                onClick={(e) => onBeaconClick(b, e)}
+                onClick={(e) => onBeaconClick?.(b, e)}
               />
 
               {/* Connecting leader line when label is dragged away from beacon anchor */}
@@ -1165,7 +1554,6 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
       </svg>
 
       {/* Standard Cadastral True North Arrow & Reference Meridian Indicator (Movable) */}
-      {/* Standard Cadastral True North Arrow & Reference Meridian Indicator (Movable, v3.3.5: 118 ft from eastings grid line) */}
       <div
         style={
           config.northArrowPosition
@@ -1173,6 +1561,13 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                 position: 'absolute',
                 left: `${config.northArrowPosition.x}px`,
                 top: `${config.northArrowPosition.y}px`,
+                transform: 'translateX(-50%)',
+              }
+            : gridStyle === 'border_trimmed' && (gridInfo.truncatedNorthings?.length ?? 0) > 0
+            ? {
+                position: 'absolute',
+                left: `${Math.round(Math.max(borderLeftX + 46 * scaleFactor, toSvgX(gridInfo.gridEastingMin - 118)))}px`,
+                top: `${Math.round(gridTop + (gridBottom - gridTop) * 0.25 - 38 * scaleFactor)}px`,
                 transform: 'translateX(-50%)',
               }
             : {
@@ -1209,9 +1604,10 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           </span>
         </div>
         <div
+          data-testid="north-arrow-meridian-text"
           style={{
             fontSize: `${(7.5 * scaleFactor).toFixed(1)}px`,
-            maxWidth: `${Math.round(76 * scaleFactor)}px`,
+            maxWidth: `${Math.round(92 * scaleFactor)}px`,
           }}
           className="italic font-serif leading-tight mt-0.5 text-center whitespace-pre-line text-neutral-800"
         >

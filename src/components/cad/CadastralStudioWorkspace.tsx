@@ -68,7 +68,7 @@ const DEFAULT_SHEET: CadLayoutSheet = {
   surveyorLicenseNo: '',
   surveyDate: new Date().toLocaleDateString('en-GB'),
   legendDescription: 'Shewn Edged Pink',
-  referenceMeridian: 'Meridian 1° West.\nNational Grid.',
+  referenceMeridian: 'Bearings referred to\nMeridian 1° West\nNational Grid',
   colorEdge: '#ec4899',
   showSchedule: true,
   showNorthArrow: true,

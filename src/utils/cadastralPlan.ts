@@ -124,6 +124,10 @@ export const DEFAULT_GRID_TEXT_HEIGHT = 20;   // Default Grid text height: 20 (f
 export const DEFAULT_CORNER_TEXT_HEIGHT = 10; // Default Plot corner labels text height: 10 (ft / CAD units)
 export const DEFAULT_TABLE_TEXT_HEIGHT = 10;  // Default Plan Data Table text height: 10 (ft / CAD units, v3.3.5)
 export const DEFAULT_FOOTNOTE_TEXT = 'NB: COORDINATES ARE BASED ON NEW CORS'; // Statutory CORS coordinate footnote (v3.3.5)
+export const DEFAULT_REFERENCE_MERIDIAN = 'Bearings referred to\nMeridian 1° West\nNational Grid';
+
+export type CadastralGridLineStyle = 'border_trimmed' | 'edge_ticks';
+export type Truncated500FtMode = 'auto' | 'always' | 'off';
 
 export interface CadastralPlanConfig {
   title: string; // "PLAN OF LAND"
@@ -163,6 +167,10 @@ export interface CadastralPlanConfig {
   // Grid Lines and Grid Values Visibility (v3.2.0: Hidden by default, shown only when toggled on)
   showGridLines?: boolean; // false by default
   showGridValues?: boolean; // false by default
+
+  // Grid Line Style & Truncated 500 ft Index Grid Mode
+  gridLineStyle?: CadastralGridLineStyle; // 'border_trimmed' (Lands Commission recommended) | 'edge_ticks' (classic)
+  truncated500FtMode?: Truncated500FtMode; // 'auto' (default: captures 500 ft index line when shifted) | 'always' | 'off'
 
   // Grid Lock (Prevents accidental movement of layout and grid values)
   isGridLocked?: boolean;
@@ -563,9 +571,19 @@ export function calculateBearingAndDistance(
   };
 }
 
+export interface TruncatedGridLine {
+  value: number;
+  isIndexGrid: boolean;
+  /** Maximum inward stub length (ft) extending inside the bounding grid line without crossing the plot */
+  minSideStubFt: number;
+  maxSideStubFt: number;
+}
+
 export interface GridLinesResult {
   eastings: number[];
   northings: number[];
+  truncatedEastings: TruncatedGridLine[];
+  truncatedNorthings: TruncatedGridLine[];
   crosshairs: { easting: number; northing: number }[];
   gridEastingMin: number;
   gridEastingMax: number;
@@ -573,6 +591,45 @@ export interface GridLinesResult {
   gridNorthingMax: number;
   totalCellsX: number;
   totalCellsY: number;
+}
+
+/**
+ * Subtract 1D gap intervals [gStart, gEnd] from a base line segment [start, end].
+ * Used in both SVG Canvas and DXF/DWG export to cleanly trim grid lines around coordinate labels.
+ */
+export function computeTrimmedSegments1D(
+  start: number,
+  end: number,
+  gaps: Array<[number, number]>
+): Array<[number, number]> {
+  const segStart = Math.min(start, end);
+  const segEnd = Math.max(start, end);
+  if (segEnd - segStart <= 1e-6) return [];
+
+  let segments: Array<[number, number]> = [[segStart, segEnd]];
+  const sortedGaps = gaps
+    .map(([a, b]): [number, number] => [Math.min(a, b), Math.max(a, b)])
+    .filter(([a, b]) => b > a)
+    .sort((a, b) => a[0] - b[0]);
+
+  for (const [gStart, gEnd] of sortedGaps) {
+    const nextSegments: Array<[number, number]> = [];
+    for (const [s0, s1] of segments) {
+      if (gEnd <= s0 || gStart >= s1) {
+        nextSegments.push([s0, s1]);
+      } else {
+        if (gStart > s0 + 1e-6) {
+          nextSegments.push([s0, gStart]);
+        }
+        if (gEnd < s1 - 1e-6) {
+          nextSegments.push([gEnd, s1]);
+        }
+      }
+    }
+    segments = nextSegments;
+  }
+
+  return segments.filter(([a, b]) => b - a > 1e-3);
 }
 
 export interface CadastralScaleOption {
@@ -764,14 +821,85 @@ export function getGridLinesForPaperSize(config: CadastralPlanConfig): GridLines
   const totalCellsX = Math.max(1, eastings.length - 1);
   const totalCellsY = Math.max(1, northings.length - 1);
 
+  const gridEastingMin = eastings[0];
+  const gridEastingMax = eastings[eastings.length - 1];
+  const gridNorthingMin = northings[0];
+  const gridNorthingMax = northings[northings.length - 1];
+
+  // Intermediate 500 ft / index grid lines (truncated cleanly so they NEVER cross the plot)
+  const truncatedEastings: TruncatedGridLine[] = [];
+  const truncatedNorthings: TruncatedGridLine[] = [];
+  const mode500 = config.truncated500FtMode || 'auto';
+
+  if (mode500 !== 'off' && safeInterval >= 800) {
+    const rawPlotBeacons = (config.beacons || []).filter((b) => !isControlStationName(b.name, config));
+    const plotBeacons = rawPlotBeacons.length >= 2 ? rawPlotBeacons : (config.beacons || []);
+    const hasPlot = plotBeacons.length > 0;
+    const plotMinE = hasPlot ? Math.min(...plotBeacons.map((b) => b.eastingFt)) : gridEastingMin + safeInterval * 0.25;
+    const plotMaxE = hasPlot ? Math.max(...plotBeacons.map((b) => b.eastingFt)) : gridEastingMax - safeInterval * 0.25;
+    const plotMinN = hasPlot ? Math.min(...plotBeacons.map((b) => b.northingFt)) : gridNorthingMin + safeInterval * 0.25;
+    const plotMaxN = hasPlot ? Math.max(...plotBeacons.map((b) => b.northingFt)) : gridNorthingMax - safeInterval * 0.25;
+
+    const nominalStubFt = Math.min(55, safeInterval * 0.055);
+    const clearanceFt = 20;
+
+    for (let i = 0; i < eastings.length - 1; i++) {
+      const midE = Math.round((eastings[i] + eastings[i + 1]) / 2);
+      const isIndexGrid = midE % 1000 === 0;
+      const isShifted500 = eastings[i] % 1000 !== 0;
+
+      if (mode500 === 'always' || (isShifted500 && isIndexGrid)) {
+        let minSideStubFt = nominalStubFt; // bottom (gridNorthingMin upward)
+        let maxSideStubFt = nominalStubFt; // top (gridNorthingMax downward)
+
+        if (hasPlot && midE >= plotMinE - clearanceFt && midE <= plotMaxE + clearanceFt) {
+          minSideStubFt = Math.min(minSideStubFt, Math.max(0, plotMinN - gridNorthingMin - clearanceFt));
+          maxSideStubFt = Math.min(maxSideStubFt, Math.max(0, gridNorthingMax - plotMaxN - clearanceFt));
+        }
+
+        truncatedEastings.push({
+          value: midE,
+          isIndexGrid,
+          minSideStubFt,
+          maxSideStubFt,
+        });
+      }
+    }
+
+    for (let i = 0; i < northings.length - 1; i++) {
+      const midN = Math.round((northings[i] + northings[i + 1]) / 2);
+      const isIndexGrid = midN % 1000 === 0;
+      const isShifted500 = northings[i] % 1000 !== 0;
+
+      if (mode500 === 'always' || (isShifted500 && isIndexGrid)) {
+        let minSideStubFt = nominalStubFt; // left (gridEastingMin rightward)
+        let maxSideStubFt = nominalStubFt; // right (gridEastingMax leftward)
+
+        if (hasPlot && midN >= plotMinN - clearanceFt && midN <= plotMaxN + clearanceFt) {
+          minSideStubFt = Math.min(minSideStubFt, Math.max(0, plotMinE - gridEastingMin - clearanceFt));
+          maxSideStubFt = Math.min(maxSideStubFt, Math.max(0, gridEastingMax - plotMaxE - clearanceFt));
+        }
+
+        truncatedNorthings.push({
+          value: midN,
+          isIndexGrid,
+          minSideStubFt,
+          maxSideStubFt,
+        });
+      }
+    }
+  }
+
   return {
     eastings,
     northings,
+    truncatedEastings,
+    truncatedNorthings,
     crosshairs,
-    gridEastingMin: eastings[0],
-    gridEastingMax: eastings[eastings.length - 1],
-    gridNorthingMin: northings[0],
-    gridNorthingMax: northings[northings.length - 1],
+    gridEastingMin,
+    gridEastingMax,
+    gridNorthingMin,
+    gridNorthingMax,
     totalCellsX,
     totalCellsY,
   };
@@ -803,13 +931,13 @@ export interface AutoCentralizationResult {
 
 /**
  * Given beacons, paper size, and scale, compute optimal starting and ending
- * Eastings and Northings so the plot is accurately centralized inside the layout frame (v3.1.5).
- * 
- * Auto Centralization Logic:
- * 1. Find plot extents (min/max Easting and Northing)
- * 2. Calculate plot center
- * 3. Determine nearest grid intersection
- * 4. Symmetric multi-cell framing around nearest grid intersection
+ * Eastings and Northings so the plot is accurately centralized inside the layout frame.
+ *
+ * Lands Commission 500-ft Centralization Logic:
+ * - Standard 1,000 ft grid lines are evaluated first; when a plot is not reasonably centered
+ *   within 4 standard grid lines (or straddles/crowds a grid line), centralization snaps bounds
+ *   to fixed 500 ft multiples (e.g. 901600..902600 -> 901500..902500) so the plot sits near
+ *   the center while intermediate 1,000 ft index grid lines (like 902000) are captured as truncated stubs.
  */
 export function computeGridBoundsForPaperAndScale(
   beacons: { eastingFt: number; northingFt: number }[],
@@ -855,35 +983,72 @@ export function computeGridBoundsForPaperAndScale(
 
   // 3. Determine target cells based on paper size and parcel extent
   const paperCells = getGridCellCountForPaperSize(paperSize);
-  const targetCellsX = Math.max(paperCells.cellsX, Math.ceil(spanE / interval) || 1);
+  let targetCellsX = Math.max(paperCells.cellsX, Math.ceil(spanE / interval) || 1);
   // Ensure enough vertical cells are allocated so there is always sufficient room for the 900 ft table (~240 ft height + 100 ft buffer)
   let targetCellsY = Math.max(paperCells.cellsY, Math.ceil(spanN / interval) || 1);
   if (targetCellsY * interval - spanN < 360) {
     targetCellsY = Math.max(targetCellsY, Math.ceil((spanN + 380) / interval) || 1);
   }
 
-  // 4. Generate Easting grid bounds (symmetric multi-cell framing)
-  const totalSpanE = targetCellsX * interval;
-  const extraSpanE = totalSpanE - spanE;
-  const stepE = interval >= 1000 ? 100 : interval >= 500 ? 50 : 10;
-  let eastingMin = Math.floor((minE - extraSpanE / 2) / stepE) * stepE;
-  while (eastingMin > minE) eastingMin -= stepE;
-  while (eastingMin + totalSpanE < maxE) eastingMin += stepE;
-  const eastingMax = eastingMin + totalSpanE;
+  const pickSnappedOrigin = (
+    rawMin: number,
+    plotMin: number,
+    plotMax: number,
+    totalSpan: number,
+    step: number,
+    desiredCenter: number
+  ): { min: number; max: number } | null => {
+    const rounded = Math.round(rawMin / step) * step;
+    const candidates = [rounded, rounded - step, rounded + step, rounded - 2 * step, rounded + 2 * step];
+    const valid = candidates.filter((c) => c <= plotMin && c + totalSpan >= plotMax);
+    if (valid.length === 0) return null;
+    valid.sort((a, b) => {
+      const scoreA = Math.abs(a + totalSpan / 2 - desiredCenter);
+      const scoreB = Math.abs(b + totalSpan / 2 - desiredCenter);
+      return scoreA - scoreB;
+    });
+    return { min: valid[0], max: valid[0] + totalSpan };
+  };
 
-  // 5. Generate Northing grid bounds (framed with ample space at the top to contain Plan Data Table without being too close to parcel)
-  const totalSpanN = targetCellsY * interval;
+  // 4. Generate Easting grid bounds snapped to fixed 500 ft increments (e.g. 901600 -> 901500..902500)
+  const stepE = interval >= 1000 ? 500 : interval >= 500 ? 250 : 50;
+  let totalSpanE = targetCellsX * interval;
+  let rawMinE = minE - (totalSpanE - spanE) / 2;
+  let eastingPair = pickSnappedOrigin(rawMinE, minE, maxE, totalSpanE, stepE, centerE);
+  if (!eastingPair) {
+    targetCellsX += 1;
+    totalSpanE = targetCellsX * interval;
+    rawMinE = minE - (totalSpanE - spanE) / 2;
+    eastingPair = pickSnappedOrigin(rawMinE, minE, maxE, totalSpanE, stepE, centerE) || {
+      min: Math.floor(minE / stepE) * stepE,
+      max: Math.floor(minE / stepE) * stepE + totalSpanE,
+    };
+  }
+  const eastingMin = eastingPair.min;
+  const eastingMax = eastingPair.max;
+
+  // 5. Generate Northing grid bounds snapped to fixed 500 ft increments with top headroom for Plan Data Table
+  const stepN = interval >= 1000 ? 500 : interval >= 500 ? 250 : 50;
+  let totalSpanN = targetCellsY * interval;
   const extraSpanN = totalSpanN - spanN;
-  const stepN = interval >= 1000 ? 100 : interval >= 500 ? 50 : 10;
-  // Reserve comfortable vertical clearance for the 900 ft Plan Data Table at the top of the parcel (at least 320-380 ft above parcel)
   const spaceAboveTarget = extraSpanN >= 360
     ? Math.max(340, Math.min(extraSpanN - 90, extraSpanN * 0.62))
     : extraSpanN * 0.55;
   const spaceBelowTarget = extraSpanN - spaceAboveTarget;
-  let northingMin = Math.floor((minN - spaceBelowTarget) / stepN) * stepN;
-  while (northingMin > minN) northingMin -= stepN;
-  while (northingMin + totalSpanN < maxN) northingMin += stepN;
-  const northingMax = northingMin + totalSpanN;
+  const rawMinN = minN - spaceBelowTarget;
+  const desiredNorthingCenter = rawMinN + totalSpanN / 2;
+  let northingPair = pickSnappedOrigin(rawMinN, minN, maxN, totalSpanN, stepN, desiredNorthingCenter);
+  if (!northingPair) {
+    targetCellsY += 1;
+    totalSpanN = targetCellsY * interval;
+    const rawFallbackN = minN - (totalSpanN - spanN) * 0.38;
+    northingPair = pickSnappedOrigin(rawFallbackN, minN, maxN, totalSpanN, stepN, rawFallbackN + totalSpanN / 2) || {
+      min: Math.floor(minN / stepN) * stepN,
+      max: Math.floor(minN / stepN) * stepN + totalSpanN,
+    };
+  }
+  const northingMin = northingPair.min;
+  const northingMax = northingPair.max;
 
   const nearestIntersectionE = Math.round(centerE / interval) * interval;
   const nearestIntersectionN = Math.round(centerN / interval) * interval;
