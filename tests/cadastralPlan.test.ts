@@ -118,11 +118,12 @@ describe('Cadastral Plan Geometry & Surveyor Calculations', () => {
     expect(formatDistanceCustom(60113.4567, 2)).toBe('60113.46');
     expect(formatDistanceCustom(60113.4567, 4)).toBe('60113.4567');
 
-    // Bearing format: DMS vs DM
-    expect(formatBearingCustom(57, 36, 15, 'dms')).toBe("057° 36' 15\"");
-    expect(formatBearingCustom(57, 36, 0, 'dms')).toBe("057° 36'");
-    expect(formatBearingCustom(57, 36, 30, 'dm')).toBe("057° 36.5'");
-    expect(formatBearingCustom(57, 36, 0, 'dm')).toBe("057° 36'");
+    // Bearing format: DMS vs DM_DEC vs DM
+    expect(formatBearingCustom(57, 36, 15, 'dms')).toBe("057°36'15\"");
+    expect(formatBearingCustom(57, 36, 0, 'dms')).toBe("057°36'00\"");
+    expect(formatBearingCustom(57, 36, 30, 'dm_dec')).toBe("057°36.5'");
+    expect(formatBearingCustom(57, 36, 30, 'dm')).toBe("057°36'");
+    expect(formatBearingCustom(57, 36, 0, 'dm')).toBe("057°36'");
   });
 
   it('extracts and formats regional numbers (v3.2.9)', () => {

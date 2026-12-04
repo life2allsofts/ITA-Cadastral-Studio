@@ -128,9 +128,9 @@ describe('CadastralPlanDataTable v3.3.2 Adjustable 4-Corner Pull & Auto-Scaling'
     expect(handleUpdateConfig).toHaveBeenCalled();
     const lastCall = handleUpdateConfig.mock.calls[handleUpdateConfig.mock.calls.length - 1][0];
 
-    // Table width should have reduced from standard 480px
-    expect(lastCall.tableCustomWidth).toBeLessThan(480);
-    expect(lastCall.tableCustomScale).toBeLessThan(1.0);
+    // Table width should have reduced from standard 330px (auto-wrapping text instead of scaling font down)
+    expect(lastCall.tableCustomWidth).toBeLessThan(330);
+    expect(lastCall.tablePosition).toBeDefined();
 
     // End resize
     act(() => {
@@ -170,8 +170,9 @@ describe('CadastralPlanDataTable v3.3.2 Adjustable 4-Corner Pull & Auto-Scaling'
     expect(handleUpdateConfig).toHaveBeenCalled();
     const lastCall = handleUpdateConfig.mock.calls[handleUpdateConfig.mock.calls.length - 1][0];
 
-    expect(lastCall.tableCustomWidth).toBeGreaterThan(480);
-    expect(lastCall.tableCustomScale).toBeGreaterThan(1.0);
+    // Table width should have expanded beyond standard 330px
+    expect(lastCall.tableCustomWidth).toBeGreaterThan(330);
+    expect(lastCall.tablePosition).toBeDefined();
 
     act(() => {
       fireEvent.mouseUp(window);
@@ -206,9 +207,10 @@ describe('CadastralPlanDataTable v3.3.2 Adjustable 4-Corner Pull & Auto-Scaling'
     expect(handleUpdateConfig).toHaveBeenCalled();
     const callArg = handleUpdateConfig.mock.calls[0][0];
 
-    // Should set width to ~330px (two 1,000ft intervals) and scale to ~0.69
+    // Should set width to 330px (two 1,000ft intervals) and reset custom scale/height overrides
     expect(callArg.tableCustomWidth).toBe(330);
-    expect(callArg.tableCustomScale).toBeCloseTo(0.69, 1);
+    expect(callArg.tableCustomScale).toBeUndefined();
+    expect(callArg.tablePosition).toBeUndefined();
   });
 
   it('renders table headers and figures with auto-adjusted text height when table is reduced in size', () => {
@@ -239,9 +241,11 @@ describe('CadastralPlanDataTable v3.3.2 Adjustable 4-Corner Pull & Auto-Scaling'
     expect(screen.getAllByText(/PLAN DATA/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/NORTHINGS \(X\)/i)).toBeDefined();
     expect(screen.getByText(/EASTINGS \(Y\)/i)).toBeDefined();
-    expect(screen.getByText(/BEARING DEG\./i)).toBeDefined();
+    expect(screen.getByText(/BEARING/i)).toBeDefined();
+    expect(screen.getByText(/DEG\. MIN\./i)).toBeDefined();
     expect(screen.getByText(/DISTANCE/i)).toBeDefined();
-    expect(screen.getByText(/BEACON TO/i)).toBeDefined();
+    expect(screen.getAllByText(/^BEACON$/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText(/^TO$/i)).toBeDefined();
 
     // Verify coordinate figures and beacon names are rendered
     expect(screen.getByText('SGGA.EX.TD.19/2')).toBeDefined();

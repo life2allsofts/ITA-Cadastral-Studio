@@ -156,15 +156,15 @@ describe('Version 3.3.3 - Site Plan Layout Dimensions & Drafting Text Heights', 
     expect(screen.getByText(/Grid Text Height/i)).toBeDefined();
     expect(screen.getByText(/Plot Corner Labels Text Height/i)).toBeDefined();
 
-    // Click 2500 ft preset for length
-    const preset2500 = screen.getByRole('button', { name: /2500 ft/i });
-    fireEvent.click(preset2500);
-    expect(onUpdateConfig).toHaveBeenCalledWith(expect.objectContaining({ layoutLengthFt: 2500 }));
+    // Click 2,591 ft (1.15x A4) preset for length
+    const preset2591 = screen.getByRole('button', { name: /2,591 ft/i });
+    fireEvent.click(preset2591);
+    expect(onUpdateConfig).toHaveBeenCalledWith(expect.objectContaining({ layoutLengthFt: 2591 }));
 
-    // Click 1800 ft preset for width
-    const preset1800 = screen.getByRole('button', { name: /1800 ft/i });
-    fireEvent.click(preset1800);
-    expect(onUpdateConfig).toHaveBeenCalledWith(expect.objectContaining({ layoutWidthFt: 1800 }));
+    // Click 1,764 ft (1.15x A4) preset for width
+    const preset1764 = screen.getByRole('button', { name: /1,764 ft/i });
+    fireEvent.click(preset1764);
+    expect(onUpdateConfig).toHaveBeenCalledWith(expect.objectContaining({ layoutWidthFt: 1764 }));
   });
 
   it('6. Verifies double-clicking grid text on canvas opens text height editor and updates gridTextHeight', () => {
@@ -186,8 +186,8 @@ describe('Version 3.3.3 - Site Plan Layout Dimensions & Drafting Text Heights', 
       />
     );
 
-    // Find grid text (e.g. 1311000)
-    const gridElements = screen.getAllByText('1311000');
+    // Find grid text (e.g. 1311000 E / 1311000)
+    const gridElements = screen.getAllByText(/1311000/);
     expect(gridElements.length).toBeGreaterThan(0);
 
     // Double click the first grid label group
@@ -199,13 +199,13 @@ describe('Version 3.3.3 - Site Plan Layout Dimensions & Drafting Text Heights', 
 
     // Modal dialog should open
     expect(screen.getByTestId('text-height-modal-container')).toBeDefined();
-    expect(screen.getByText('Grid Coordinate Text Height')).toBeDefined();
+    expect(screen.getByText('Grid Coordinate Text Settings')).toBeDefined();
 
     // Select preset 24 and apply
     const preset24 = screen.getByRole('button', { name: /^24$/ });
     fireEvent.click(preset24);
 
-    const applyButton = screen.getByRole('button', { name: /Apply Text Height/i });
+    const applyButton = screen.getByRole('button', { name: /Apply Changes/i });
     fireEvent.click(applyButton);
 
     expect(onUpdateConfig).toHaveBeenCalledWith(expect.objectContaining({ gridTextHeight: 24 }));
@@ -238,13 +238,13 @@ describe('Version 3.3.3 - Site Plan Layout Dimensions & Drafting Text Heights', 
 
     // Modal dialog should open for corner label
     expect(screen.getByTestId('text-height-modal-container')).toBeDefined();
-    expect(screen.getByText('Plot Corner Label Text Height')).toBeDefined();
+    expect(screen.getByText('Plot Corner Label Settings')).toBeDefined();
 
     // Select preset 12 and apply
     const preset12 = screen.getByRole('button', { name: /^12$/ });
     fireEvent.click(preset12);
 
-    const applyButton = screen.getByRole('button', { name: /Apply Text Height/i });
+    const applyButton = screen.getByRole('button', { name: /Apply Changes/i });
     fireEvent.click(applyButton);
 
     expect(onUpdateConfig).toHaveBeenCalledWith(expect.objectContaining({ cornerTextHeight: 12 }));

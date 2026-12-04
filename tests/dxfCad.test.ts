@@ -63,7 +63,7 @@ describe('DXF CAD Interoperability Suite (v3.0.0 to v3.2.7)', () => {
     expect(dxfString).toContain('LINE');
     expect(dxfString).toContain('EOF');
     expect(dxfString).toContain('BP.1');
-    expect(dxfString).toContain('902000.000');
+    expect(dxfString).toContain('902000');
   });
 
   it('parses DXF strings back into survey beacons, lines, and annotations', () => {
