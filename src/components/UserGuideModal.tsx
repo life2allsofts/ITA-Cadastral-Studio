@@ -836,24 +836,21 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       {
         id: 'custom-grid-bounds',
         category: 'cadastral',
-        categoryLabel: 'Cadastral Plan',
-        title: '11. Custom Starting & Ending Eastings and Northings',
+        categoryLabel: 'Cadastral Plan (v3.3.6)',
+        title: '11. 500 ft Centralization, Truncated Index Lines & Border-Trimmed Grid Styles (v3.3.6)',
         icon: <Grid className="w-5 h-5 text-amber-400" />,
-        summary: 'Override automatic grid limits, set statutory 250/500/1,000 ft intervals, or auto-center.',
+        summary: '500 ft centralization rounding, truncated index lines never crossing the plot, border-trimmed vs edge-ticks styles, and A4–A0 scaling.',
         content: (
           <div className="space-y-3 text-xs leading-relaxed text-slate-300">
             <p>
-              Tailor coordinate boundaries to match regional cadastral map sheets:
+              Lands Commission compliant Ghana National Grid framing and presentation inside the <strong className="text-amber-300">Grid Setup</strong> tab:
             </p>
             <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-[11px]">
-              <div className="text-slate-300 font-sans">
-                Open the <strong className="text-amber-300">Grid Setup</strong> tab inside Cadastral Plan Studio:
-              </div>
-              <ul className="list-disc pl-4 space-y-1 text-slate-400 font-sans text-[11px]">
-                <li><strong className="text-white">Custom Easting Min & Max:</strong> Set starting and ending Eastings (Gold Coast Feet).</li>
-                <li><strong className="text-white">Custom Northing Min & Max:</strong> Set starting and ending Northings.</li>
-                <li><strong className="text-white">Grid Interval:</strong> Select 250, 500, 1,000, or 2,000 ft.</li>
-                <li><strong className="text-emerald-400">1-Click Auto-Center:</strong> Centers grid automatically around boundary beacons.</li>
+              <ul className="list-disc pl-4 space-y-1.5 text-slate-300 font-sans text-[11px]">
+                <li><strong className="text-amber-300">500 ft Centralization Rounding (v3.3.6):</strong> When a parcel is not centered within four <span className="text-white">1,000 ft</span> grid lines, auto-centering snaps grid bounds to fixed <span className="text-amber-300 font-semibold">500 ft multiples</span> (e.g. <code className="bg-slate-900 px-1 py-0.5 rounded text-amber-200">901500–902500 E</code>, <code className="bg-slate-900 px-1 py-0.5 rounded text-amber-200">218500–219500 N</code>).</li>
+                <li><strong className="text-emerald-400">Truncated 500 ft / Index Grid Lines (Never Cross Plot):</strong> Captures intermediate <span className="text-white">1,000 ft</span> index grid lines &amp; values (e.g. <code className="bg-slate-900 px-1 py-0.5 rounded text-emerald-300">902000 E</code>, <code className="bg-slate-900 px-1 py-0.5 rounded text-emerald-300">219000 N</code>) as perimeter stubs clamped outside plot extents with <span className="text-white">Auto</span>, <span className="text-white">Always Show</span>, or <span className="text-white">Off</span> modes.</li>
+                <li><strong className="text-cyan-300">Switchable Grid Line Styles (v3.3.6):</strong> Toggle between <span className="text-emerald-300 font-semibold">Full-to-Border Trimmed</span> (Lands Commission recommended: lines run to sheet borders and trim cleanly around <code className="bg-slate-900 px-1 py-0.5 rounded">E / N</code> text) and classic <span className="text-white font-semibold">Edge Ticks (Stop at Text)</span>.</li>
+                <li><strong className="text-purple-300">Auto A4–A0 Layout Scaling:</strong> A4 (<span className="text-white">2,253 × 1,534 ft</span>) scales automatically across A3 (<span className="text-white">2×</span>), A2 (<span className="text-white">3×</span>), A1 (<span className="text-white">5×</span>), and A0 (<span className="text-white">7×</span>) based on grid intervals and orientation, while customizable in Settings.</li>
               </ul>
             </div>
           </div>
@@ -862,21 +859,20 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       {
         id: 'movable-table-wcb',
         category: 'cadastral',
-        categoryLabel: 'Cadastral Plan',
-        title: '12. Plan Data Table Formatting & Text Height (v3.3.5)',
+        categoryLabel: 'Cadastral Plan (v3.3.6)',
+        title: '12. Plan Data Table Formatting, 8-Way Resizing & Control Row 1 (v3.3.6)',
         icon: <Table className="w-5 h-5 text-blue-400" />,
-        summary: 'Default text height 10 with auto text wrap when exceeding size, 056°01\' bearing without decimals, and 1-dp distance.',
+        summary: '8-way interactive resizing, 960 ft auto-wrapping columns (20 ft grid inset), Control Point on Row 1, clean PNGs, and text height 10.',
         content: (
           <div className="space-y-3 text-xs leading-relaxed text-slate-300">
             <p>
-              Flexible schedule of boundary coordinates, bearings, and parcel distances adhering to statutory precision standards (v3.3.5):
+              Flexible schedule of boundary coordinates, bearings, and parcel distances adhering to statutory precision standards (v3.3.6):
             </p>
             <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li><strong className="text-emerald-300">Table Text Height &amp; Auto Text Wrap (v3.3.5):</strong> Configurable text height defaulting to <span className="text-emerald-400 font-bold">10</span>. When increased, the columns and table automatically expand with auto text wrap when exceeding current column/row sizes.</li>
-              <li><strong className="text-cyan-300">Default Bearing Format:</strong> Whole Circle Bearing (WCB) formats as <code className="text-cyan-300 font-bold bg-slate-900 px-1 py-0.5 rounded">056°01'</code> (Degree, minutes without decimals) by default.</li>
-              <li><strong className="text-amber-300">Bearing Settings Options:</strong> Choose between <span className="text-white font-semibold">Deg, Min without decimals</span> (<code className="text-amber-200">056°01'</code>), <span className="text-white font-semibold">Deg, Min with decimals</span> (<code className="text-amber-200">056°01.3'</code>), or standard <span className="text-white font-semibold">DMS</span> (<code className="text-amber-200">056°01'15"</code>).</li>
-              <li><strong className="text-emerald-300">Default Distance Precision:</strong> Distances default to 1 decimal place (e.g. <code className="text-emerald-300 font-bold bg-slate-900 px-1 py-0.5 rounded">543.5'</code>, <code className="text-emerald-300 font-bold bg-slate-900 px-1 py-0.5 rounded">26.4'</code>, <code className="text-emerald-300 font-bold bg-slate-900 px-1 py-0.5 rounded">1.3'</code>), customizable from 0 to 4 decimal places.</li>
-              <li><strong className="text-blue-300">Drag &amp; Drop Positioning:</strong> Click and drag the table anywhere on the plan preview or click <span className="text-white font-semibold">2-Grid</span> to auto-fit within two 1,000 ft grid cells.</li>
+              <li><strong className="text-emerald-300">Control Point Always on Row 1 (v3.3.6):</strong> Selecting a CSV point as Control Point automatically places <span className="text-white font-semibold">Control Point → First Corner</span> on Row 1 of the Plan Data Table.</li>
+              <li><strong className="text-cyan-300">8-Way Resizing, Auto-Wrap &amp; Clean PNGs (v3.3.6):</strong> Drag to move up/down/left/right or pull any of 8 corner/edge handles; table text auto-wraps within fixed column widths. Selection chrome hides automatically (<code className="bg-slate-900 px-1 py-0.5 rounded">.no-print</code>) so PNG exports contain zero blue edge marks.</li>
+              <li><strong className="text-amber-300">960 ft DXF Width &amp; Text Height Selector:</strong> DXF exports constrain the table to <span className="text-white font-semibold">960 ft</span> (<span className="text-white">20 ft</span> inset from grid lines inside a <span className="text-white">1,000 ft</span> grid) with auto text wrapping and configurable DXF text height defaulting to <span className="text-emerald-400 font-bold">10</span>.</li>
+              <li><strong className="text-blue-300">Default Bearing &amp; Distance Formats:</strong> Whole Circle Bearing defaults to <code className="text-cyan-300 font-bold bg-slate-900 px-1 py-0.5 rounded">056°01&apos;</code> (with DM-decimals &amp; DMS options) and distances default to <span className="text-white">1</span> decimal place (0–4 dp configurable).</li>
             </ul>
           </div>
         ),
@@ -884,20 +880,20 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       {
         id: 'movable-north-inline-text',
         category: 'cadastral',
-        categoryLabel: 'Cadastral Plan',
-        title: '13. True North Arrow & Statutory CORS Footnote (v3.3.5)',
+        categoryLabel: 'Cadastral Plan (v3.3.6)',
+        title: '13. True North Arrow, Meridian Text & CORS Footnote (v3.3.6)',
         icon: <Move className="w-5 h-5 text-purple-400" />,
-        summary: 'North arrow centered 118 ft from eastings grid line in middle of 236 ft neatline space, and NB: COORDINATES ARE BASED ON NEW CORS footnote.',
+        summary: 'Standard 3-line "Bearings referred to / Meridian 1° West / National Grid" caption, non-overlapping placement, and CORS footnote.',
         content: (
           <div className="space-y-3 text-xs leading-relaxed text-slate-300">
             <p>
-              Standard cadastral orientation and statutory drafting notices (v3.3.5):
+              Standard cadastral orientation and statutory drafting notices (v3.3.6):
             </p>
             <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li><strong className="text-purple-300">North Arrow Placement (v3.3.5):</strong> The distance between the layout neatline and the grid is 236 feet; the North Arrow is precisely centered in the middle of this distance at <span className="text-purple-300 font-bold">118 feet from the eastings grid line on the left</span>, centered vertically between bottom and top northing lines. This eliminates any overlap with the grid lines in both the plan only view and when printing. Fully synchronized with AutoCAD DXF/DWG exports.</li>
-              <li><strong className="text-amber-300">Statutory CORS Footnote (v3.3.5):</strong> Displays the official footnote <code className="text-amber-300 font-bold bg-slate-900 px-1 py-0.5 rounded">NB: COORDINATES ARE BASED ON NEW CORS</code> positioned directly above the surveyor certification footer on the sheet and in CAD exports.</li>
-              <li><strong className="text-cyan-300">Diagram of Survey Statutory Notice:</strong> The Diagram of Survey sheet always prominently features the statutory <code className="text-cyan-300 font-bold bg-slate-900 px-1 py-0.5 rounded">NOT DRAWN TO SCALE</code> notice along the bottom neatline border.</li>
-              <li><strong className="text-emerald-300">Direct Inline Editing:</strong> Double-click on any text element on the sheet (plan title, applicant, locality, footnote, or beacon name) to edit directly.</li>
+              <li><strong className="text-emerald-300">Standard Meridian Caption (v3.3.6):</strong> Defaults to <code className="text-emerald-300 font-bold bg-slate-900 px-1 py-0.5 rounded">Bearings referred to / Meridian 1° West / National Grid</code> with a multi-line editor in Titles &amp; Info.</li>
+              <li><strong className="text-purple-300">North Arrow Placement:</strong> Centered horizontally in the left margin gap (<span className="text-purple-300 font-bold">118 ft</span> on A4) and positioned clear of intermediate <code className="bg-slate-900 px-1 py-0.5 rounded">N</code> grid labels in Border-Trimmed mode across canvas and CAD exports.</li>
+              <li><strong className="text-amber-300">Statutory CORS Footnote:</strong> Displays <code className="text-amber-300 font-bold bg-slate-900 px-1 py-0.5 rounded">NB: COORDINATES ARE BASED ON NEW CORS</code> directly above the surveyor certification footer on sheet and CAD exports.</li>
+              <li><strong className="text-cyan-300">Diagram of Survey Notice &amp; Inline Edit:</strong> Always includes <code className="text-cyan-300 font-bold bg-slate-900 px-1 py-0.5 rounded">NOT DRAWN TO SCALE</code> on the Diagram border; double-click any text on the sheet to edit inline.</li>
             </ul>
           </div>
         ),
@@ -1078,15 +1074,12 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               Direct interoperability with AutoCAD, Civil 3D, QGIS, and ArcGIS:
             </p>
             <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li><strong className="text-emerald-300">AutoCAD DXF & DWG Export (v3.2.8):</strong> Features standard binary DWG alignment points, DIAGRAM_OF_SURVEY layer support, and intelligent multi-line word-wrapping for Column 1 Licensed Surveyor certification, ensuring zero overlap between footer columns. Layer selection pop-up allows toggling Layout Border, Plan Data Table, North Arrow, Beacons, Diagram of Survey, and Control Points. Distant control stations (SGS pillars) are <em>excluded by default</em> so AutoCAD Zoom-to-Fit immediately frames the parcel.</li>
-              <li><strong className="text-amber-400">Diagram of Survey & Movable Stations (v3.2.9):</strong> The parcel polygon, corner labels, closure point, and control station are all independently movable. You can click on the control point and drag it anywhere; radiation rays follow the base of the control point without moving the plot, preventing ray obstruction of the closure check line.</li>
-              <li><strong className="text-pink-400">Boundary Line & Inset Statutory Edging (v3.2.9):</strong> Connect parcel corners with Normal solid, Peg & Dot, or Dashed line types. Choose line color (black by default) and edge color (red by default). The edge is created by drawing a parallel line with an inward offset into the plot, rendering the traditional pink/red edged ribbon boundary.</li>
-              <li><strong className="text-cyan-400">Regional Number Replacement & CSV/Polygon Label Editing (v3.2.9):</strong> In the Details tab, replace the regional number prefix (e.g. for corner "SGGA B1258/26/1", replace "SGGA B1258/26" with any new regional number across all corners with 1 click). Directly edit individual beacon labels from CSV imports or the Area Polygon tool.</li>
-              <li><strong className="text-emerald-400">Outward Site Plan Label Alignment (v3.2.9):</strong> Site plan corner beacon labels are automatically positioned with a default offset distance equal to the text height (10px), aligned outward away from the plot interior so corner labels never intrude into the parcel.</li>
-              <li><strong className="text-cyan-300">Custom Table & North Arrow Placement:</strong> Choose exact placement for the Plan Data Table (Top of Grid [recommended], Bottom, Top-Right, Top-Left, etc.) and Vector North Arrow. Table columns are widened with dedicated center-aligned cell bounds to completely prevent text or column merging.</li>
-              <li><strong className="text-amber-300">Statutory 3-Column Official Footer:</strong> Column 1 (Licensed Surveyor's Certificate), Column 2 (APPROVED SEAL dedicated official stamping area), and Column 3 (APPROVED BY, Regional Surveyor, GAR beside title, and For Director of Surveys in Title Case).</li>
-              <li><strong className="text-blue-300">DXF Import:</strong> Import existing survey CAD drawings directly into MapForge.</li>
-              <li><strong className="text-purple-300">Elevation Profiles:</strong> Generate cross-section elevation transects.</li>
+              <li><strong className="text-emerald-300">AutoCAD AC1015 DXF &amp; DWG Export (v3.3.6):</strong> Full <code className="bg-slate-900 px-1 py-0.5 rounded">MTEXT</code> support for headers, tables, footers, corner IDs, and grid coordinates, plus normalized <code className="bg-slate-900 px-1 py-0.5 rounded">_Layout</code> class handling and group <span className="text-white">330</span> table handles for clean AutoCAD import.</li>
+              <li><strong className="text-cyan-300">Default Grid Export &amp; Style Switcher (v3.3.6):</strong> Ghana Grid Net Lines &amp; Crosshairs and Neatline Grid Coordinate Numbers are selected by default, with a toggle between <span className="text-emerald-300 font-semibold">Border-to-Border Trimmed</span> and <span className="text-white font-semibold">Edge Ticks</span>, plus 960 ft wrapped table export and selectable text height (default 10).</li>
+              <li><strong className="text-amber-400">Diagram of Survey &amp; Movable Stations:</strong> Parcel polygon, corner labels, closure point, and control station are independently movable; radiation rays follow the control station base without moving the plot. Distant control stations are excluded from site plan DXF by default for clean Zoom-to-Fit.</li>
+              <li><strong className="text-pink-400">Boundary Line, Inset Edging &amp; Regional Numbers:</strong> Connect corners with Normal solid, Peg &amp; Dot, or Dashed lines with inward red offset ribbon edging and 1-click regional prefix batch replacement.</li>
+              <li><strong className="text-amber-300">Custom Placement &amp; Statutory 3-Column Official Footer:</strong> Configure Table and North Arrow placement alongside bounded Column 1 Certification, Column 2 APPROVED SEAL, and Column 3 Regional Surveyor / For Director of Surveys blocks.</li>
+              <li><strong className="text-blue-300">DXF Import &amp; Elevation Profiles:</strong> Import existing survey CAD drawings directly into MapForge and generate cross-section elevation transects.</li>
             </ul>
           </div>
         ),

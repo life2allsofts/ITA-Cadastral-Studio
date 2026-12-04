@@ -3,8 +3,8 @@
 **The Professional Web GIS & Cadastral Surveying CAD Studio — with Seamless Ghana Grid (EPSG:2136), Surveyor COGO Suite, Bowditch Traverse Adjustment, AutoCAD DXF Interoperability, Advanced CAD OSNAP Tools, and Statutory Lands Commission Site Plan Generator**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-3.3.3-emerald.svg)](https://github.com/life2allsofts/MapForge)
-[![Tests](https://img.shields.io/badge/Tests-73%20Passing-brightgreen.svg)](https://github.com/life2allsofts/MapForge)
+[![Version](https://img.shields.io/badge/Version-3.3.6-emerald.svg)](https://github.com/life2allsofts/MapForge)
+[![Tests](https://img.shields.io/badge/Tests-Vitest_Verified-brightgreen.svg)](https://github.com/life2allsofts/MapForge)
 [![React](https://img.shields.io/badge/React-19.0-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://reactjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Leaflet](https://img.shields.io/badge/Leaflet-GIS_Mapping-199900?style=for-the-badge&logo=leaflet&logoColor=white)](https://leafletjs.com/)
@@ -19,6 +19,9 @@
 ## 📋 Table of Contents
 
 - [Overview](#-overview)
+- [What's New in Version 3.3.6](#-whats-new-in-version-336)
+- [What's New in Version 3.3.5](#-whats-new-in-version-335)
+- [What's New in Version 3.3.4](#-whats-new-in-version-334)
 - [What's New in Version 3.3.3](#-whats-new-in-version-333)
 - [What's New in Version 3.3.2](#-whats-new-in-version-332)
 - [What's New in Version 3.3.0](#-whats-new-in-version-330)
@@ -38,41 +41,6 @@
 - [What's New in Version 3.1.6](#-whats-new-in-version-316)
 - [What's New in Version 3.1.5](#-whats-new-in-version-315)
 - [What's New in Version 3.1.4](#-whats-new-in-version-314)
-- [Workspace Modes: GIS vs CAD Studio](#-workspace-modes-gis-vs-cad-studio)
-
----
-
-## 🎯 Overview
-
-**MapForge** bridges the desktop-mobile and GIS-CAD divide for geomatics engineers, licensed surveyors, cartographers, and land administrators. It brings desktop-caliber CAD surveying workflows directly into a fast, modern browser interface while preserving statutory compliance with the **Survey and Mapping Division of the Lands Commission (Ghana)** and standard CAD tools (AutoCAD, Civil 3D, QGIS, Carlson Survey).
-
----
-
-## 📐 What's New in Version 3.3.3
-
-1. **Site Plan Layout Dimensions (2,253 ft by 1,534 ft)**:
-   - **Statutory Default Dimensions**: The Site Plan layout frame is configured by default with a ground length of **2,253 feet** and width of **1,534 feet**, providing standard framing for cadastral survey plans.
-   - **Configurable in Settings & Grid Setup**: Dedicated input controls in both the **Settings** view and **Grid Setup** tab allow surveyors to adjust layout length and width freely (with 1-click presets such as 2,253 ft, 2,500 ft, 3,000 ft, and 1,500 ft for length, and 1,534 ft, 1,800 ft, 2,000 ft, and 1,200 ft for width).
-
-2. **Default Plan Data Table Within Two 1,000 ft Grid Lines & Plot Position**:
-   - **Enclosed Within Two Grid Lines**: The Plan Data Table is kept by default within two grid lines that are **1,000 feet apart** (standard Ghanaian Lands Commission grid interval).
-   - **Plot Positioned Below Table Within Grid**: The parcel plot is positioned below the table within the statutory grid lines, ensuring the table never collides with boundary edges or parcel corner beacons.
-
-3. **100% Synchronized AutoCAD DXF & DWG Export Dimensions & Position**:
-   - **Identical Layout Extents**: Exported AutoCAD DXF and native binary DWG files reflect the exact same layout length (2,253 ft) and width (1,534 ft).
-   - **Matching Table & Plot Layout**: The schedule data table in exported DXF/DWG files has the exact same dimensions and position within the two 1,000 ft grid lines with the plot below it.
-
-4. **Default Text Heights (Grid: 20, Corner Labels: 10) & Double-Click Adjustment**:
-   - **Statutory Default Text Heights**: Grid coordinate value text height is **20** by default, and plot corner beacon labels text height is **10** by default (in survey feet / CAD drafting units).
-   - **Interactive Double-Click Text Height Editor**: Double-clicking any coordinate text (Easting/Northing) or plot corner label on the canvas opens a dedicated text height adjustment modal with steppers, sliders, and quick presets, updating both the live canvas and DXF/DWG exports simultaneously.
-
----
-
-## 📐 What's New in Version 3.3.2
-- [Cadastral Studio CAD Capabilities](#-cadastral-studio-cad-capabilities)
-- [Advanced CAD Modification & OSNAP Engine](#-advanced-cad-modification--osnap-engine)
-- [Surveyor COGO & Traverse Calculations](#-surveyor-cogo--traverse-calculations)
-- [AutoCAD DXF & Elevation Profiles](#-autocad-dxf--elevation-profiles)
 - [Statutory Cadastral Site Plan Studio (A4–A0 & Scale Grid Controls)](#-statutory-cadastral-site-plan-studio-a4a0--scale-grid-controls)
 - [Dual Grid Overlays (EPSG:2136 & WGS84)](#-dual-grid-overlays-epsg2136--wgs84)
 - [Research & Standards](#-research--standards)
@@ -85,6 +53,79 @@
 ## 🎯 Overview
 
 **MapForge** bridges the desktop-mobile and GIS-CAD divide for geomatics engineers, licensed surveyors, cartographers, and land administrators. It brings desktop-caliber CAD surveying workflows directly into a fast, modern browser interface while preserving statutory compliance with the **Survey and Mapping Division of the Lands Commission (Ghana)** and standard CAD tools (AutoCAD, Civil 3D, QGIS, Carlson Survey).
+
+---
+
+## 📐 What's New in Version 3.3.6
+
+1. **Lands Commission 500 ft Centralization Rounding & Truncated Index Grid Lines**:
+   - **Fixed 500 ft Snapping During Centralization**: When a parcel does not sit centered within four standard `1,000 ft` grid lines, auto-centralization rounds grid bounds to fixed **500 ft multiples** (e.g. `901500–902500 E` and `218500–219500 N`) rather than irregular `100 ft` increments.
+   - **Intermediate Index Grid Capture Without Cross-Plot Crossing**: Automatically captures intermediate `1,000 ft` index grid lines and values (such as `902000 E` and `219000 N`) inside `truncatedEastings` and `truncatedNorthings` while keeping base `1×1` (A4) cell counts intact. Truncated perimeter stubs are strictly clamped outside plot extents (`20 ft` clearance) so index grid lines **never cross through the parcel**.
+   - **Configurable Modes**: Choose between **Auto (500ft Shift)**, **Always Show**, or **Off** in the Grid Setup tab.
+
+2. **Switchable Grid Line Styles (`Full-to-Border Trimmed` vs. `Edge Ticks`)**:
+   - **Full-to-Border Trimmed (`border_trimmed` — Lands Commission Recommended)**: Grid lines extend all the way to the sheet inner borders (header bottom, footer top, and left/right inner sheet margins) via live `ResizeObserver` border measurement and are cleanly trimmed/gapped around centered `${e} E` and `${n} N` coordinate labels using `computeTrimmedSegments1D`.
+   - **Edge Ticks (`edge_ticks` — Classic)**: Preserves the classic edge-stop style where grid lines terminate at the neatline boundary with coordinate values placed outside the grid edge.
+   - Switchable in both the **Grid Setup** tab and the **AutoCAD Export Studio (DWG / DXF)** dialog.
+
+3. **Standardized True North Arrow Reference Meridian Caption**:
+   - Updated the default Reference Meridian text to the Lands Commission format:
+     ```text
+     Bearings referred to
+     Meridian 1° West
+     National Grid
+     ```
+   - Added a multi-line `<textarea>` Reference Meridian editor in **Titles & Info** and automatic upper-left margin clearance above intermediate truncated `N` grid labels in both SVG preview and CAD exports.
+
+4. **960 ft Auto-Wrapping Plan Data Table, 8-Way Resizing & Clean PNG Export**:
+   - **Strict 960 ft Grid-Inset Width**: Plan Data Table width in DXF/DWG exports is bounded to **960 ft** (leaving **20 ft** clearances on the left and right inside a `1,000 ft` grid interval), with automatic multi-line word wrapping across columns and a configurable text height selector (default **10**) in the DXF Export Dialog.
+   - **8-Way Interactive Resizing & Clean PNGs**: Plan Data Table can be dragged horizontally/vertically and resized from any of 8 handles (corners + edges) with auto-wrapping table cells. Interactive selection borders and resize handles are marked `.no-print` and hidden until selected so generated PNG exports have zero blue edge artifacts.
+   - **Control Point Always on Row 1**: Selecting a point as Control Point in CSV import or configuration automatically populates `Control Point → First Corner` on the first row of the Plan Data Table.
+
+5. **AutoCAD AC1015 Text Serialization, `_Layout` Fix & Default CAD Grid Export**:
+   - **Guaranteed All-Text Export & Valid AutoCAD AC1015 Structure**: Resolved missing `MTEXT` text entities (headers, plan data table, footer, corner IDs, grid coordinates), fixed group `330` table owner handles in `AC1015` DXF output, and normalized Vite/esbuild-prefixed `_Layout` subclass names (`ensureAcadClassNamesNormalized`) so AutoCAD imports files cleanly without `_Layout is not a DXF subclass` errors.
+   - **Grid Export Defaults**: **Ghana Grid Net Lines & Crosshairs** and **Neatline Grid Coordinate Numbers** are checked by default in the DXF/DWG Export Dialog.
+
+6. **Automatic Paper-Size Layout Scaling (`A4` – `A0`)**:
+   - A4 base dimensions (`2,253 ft × 1,534 ft`) remain tailored to single-cell A4 framing and scale automatically across `A3` (`2×`), `A2` (`3×`), `A1` (`5×`), and `A0` (`7×`) according to Easting/Northing grid cell counts and sheet orientation, while remaining customizable in Settings.
+
+---
+
+## 📐 What's New in Version 3.3.5
+
+1. **Plan Data Table Default Text Height (10) & Auto Text Wrap**:
+   - Standardized Plan Data Table text height to **10** with dynamic column expansion and automatic word wrapping whenever longer station names or coordinates exceed cell width.
+2. **True North Arrow Centration & Statutory CORS Footnote**:
+   - Centered the North Arrow inside the `236 ft` left neatline gap (`118 ft` from eastings grid line) and added the editable `NB: COORDINATES ARE BASED ON NEW CORS` statutory footnote directly above the certification footer on both sheet preview and CAD exports.
+
+---
+
+## 📐 What's New in Version 3.3.4
+
+1. **Whole Circle Bearing (`056°01'`) & Distance Precision Defaults**:
+   - Set statutory Whole Circle Bearing formatting to degrees and minutes without decimals (`056°01'`) by default alongside DM-with-decimals and DMS options, with distance formatting defaulting to `1` decimal place (`0–4 dp` configurable).
+2. **CAD Placement Controls & Diagram of Survey Statutory Notice**:
+   - Added custom Table and North Arrow placement selectors in the AutoCAD Export Dialog and enforced the statutory `NOT DRAWN TO SCALE` notice along the Diagram of Survey bottom neatline border.
+
+---
+
+## 📐 What's New in Version 3.3.3
+
+1. **Site Plan Layout Dimensions (2,253 ft by 1,534 ft)**:
+   - **Statutory Default Dimensions**: The Site Plan layout frame is configured by default with a ground length of **2,253 feet** and width of **1,534 feet** for A4 framing, scaling proportionally on larger sheets.
+   - **Configurable in Settings & Grid Setup**: Dedicated input controls in both the **Settings** view and **Grid Setup** tab allow surveyors to adjust layout length and width freely (with 1-click presets such as 2,253 ft, 2,500 ft, 3,000 ft, and 1,500 ft for length, and 1,534 ft, 1,800 ft, 2,000 ft, and 1,200 ft for width).
+
+2. **Default Plan Data Table Within Two 1,000 ft Grid Lines & Plot Position**:
+   - **Enclosed Within Two Grid Lines**: The Plan Data Table is kept by default within two grid lines that are **1,000 feet apart** (standard Ghanaian Lands Commission grid interval).
+   - **Plot Positioned Below Table Within Grid**: The parcel plot is positioned below the table within the statutory grid lines, ensuring the table never collides with boundary edges or parcel corner beacons.
+
+3. **100% Synchronized AutoCAD DXF & DWG Export Dimensions & Position**:
+   - **Identical Layout Extents**: Exported AutoCAD DXF and native binary DWG files match sheet layout dimensions and table framing.
+   - **Matching Table & Plot Layout**: The schedule data table in exported DXF/DWG files has the exact same dimensions and position within the two 1,000 ft grid lines with the plot below it.
+
+4. **Default Text Heights (Grid: 20, Corner Labels: 10) & Double-Click Adjustment**:
+   - **Statutory Default Text Heights**: Grid coordinate value text height is **20** by default, and plot corner beacon labels text height is **10** by default (in survey feet / CAD drafting units).
+   - **Interactive Double-Click Text Height Editor**: Double-clicking any coordinate text (Easting/Northing) or plot corner label on the canvas opens a dedicated text height adjustment modal with steppers, sliders, and quick presets, updating both the live canvas and DXF/DWG exports simultaneously.
 
 ---
 
@@ -734,13 +775,19 @@ MapForge/
 ├── .gitignore                  # Git ignore directives
 ├── index.html                  # HTML entry point with Leaflet CSS and Google Fonts
 ├── metadata.json               # Application name, description, and capabilities
-├── package.json                # Dependencies, scripts, and version (v3.1.8)
+├── package.json                # Dependencies, scripts, and version (v3.3.6)
 ├── README.md                   # Comprehensive platform documentation & guide
 ├── tsconfig.json               # TypeScript compiler configuration
 ├── vite.config.ts              # Vite bundler setup and aliases
-├── tests/                      # Automated Vitest Test Suite (55 passing tests)
+├── tests/                      # Automated Vitest Test Suite
 │   ├── ghanaGrid.test.ts       # EPSG:2136 War Office TM conversions & validation
 │   ├── cadastralPlan.test.ts   # Bearings, area, grid bounds, scale intervals, regions, custom precision
+│   ├── cadastralPlanDataTableControls.test.tsx # 8-way table resizing, wrapping, PNG filter & _Layout DXF tests
+│   ├── cadastralPlanDataTableV332.test.tsx    # 4-corner pull table scaling & 2-grid fit
+│   ├── gridDefaultsAndControlRow.test.tsx     # CAD grid export defaults & Control Point Row 1 schedule tests
+│   ├── landsCommissionGridAndNorthArrow.test.tsx # 500 ft rounding, truncated stubs, border_trimmed vs edge_ticks, Meridian 1° West
+│   ├── sitePlanGeneratorV330.test.tsx         # Site Plan Generator launcher & CSV Northings/Eastings/Label tests
+│   ├── sitePlanLayoutV333.test.tsx            # Layout dimensions & grid/corner text height tests
 │   ├── roadReservation.test.ts # Statutory road reservations, right-of-way offsets, area deductions
 │   ├── geoSearch.test.ts       # Ghana town geocoding search, boundary filters, coordinate HUD
 │   ├── topMenuBarDropdown.test.tsx # Top navigation dropdowns and movable toolbar state
@@ -761,7 +808,9 @@ MapForge/
     │   └── sampleDatasets.ts   # Preloaded Python code, CSV, KML, and GeoJSON samples
     ├── utils/
     │   ├── ghanaGrid.ts        # EPSG:2136 War Office Transverse Mercator proj4 engine
-    │   ├── cadastralPlan.ts    # 4-grid line geometry, scale intervals, paper bounds, WCB bearings
+    │   ├── cadastralPlan.ts    # 500 ft/1,000 ft grid geometry, truncated stubs, A4-A0 scaling, WCB bearings
+    │   ├── cadastralDxf.ts     # Statutory Site Plan AC1015 DXF & native DWG generator
+    │   ├── autocadDxfSerializer.ts # AutoCAD AC1015 handle integrity & _Layout class normalizer
     │   ├── cogoTraverse.ts     # Forward radiation, Bowditch adjustment, setbacks, parcel slicing
     │   ├── cadEditingTools.ts  # Geometry transformation & topology algorithms
     │   ├── cadSnapEngine.ts    # Precision Object Snap (OSNAP) and polar tracking math
@@ -770,7 +819,7 @@ MapForge/
     │   ├── parsers.ts          # Python, CSV, KML, and GeoJSON text parsers
     │   └── exportMap.ts        # GeoJSON, KML, CSV, TS Code, SVG, and BibTeX generators
     └── components/
-        ├── Header.tsx             # Top navigation header with Mode Switcher (GIS / CAD)
+        ├── Header.tsx             # Top navigation header with Mode Switcher (Site Plan / GIS / CAD)
         ├── LeftMenuDrawer.tsx     # Left hamburger drawer for workspace tools
         ├── RightMenuDrawer.tsx    # Right hamburger drawer with all-tools directory
         ├── InteractiveMap.tsx     # Leaflet map with Spatial Drawing Suite & Grid Overlay
@@ -784,10 +833,12 @@ MapForge/
         │   ├── CadRightSchedule.tsx# Live boundary schedule table & multi-unit area inspector
         │   └── CadTerminal.tsx    # Resizable Surveyor CLI terminal console
         └── cadastral/             # Statutory Lands Commission Site Plan Studio
-            ├── CadastralPlanModal.tsx # Full-screen site plan generator & print studio
-            ├── CadastralMapCanvas.tsx # High-resolution SVG site plan renderer
-            ├── CadastralPlanForms.tsx # Grid Setup, Locality, Scale, and Marginalia controls
-            └── CadastralPlanHeader.tsx# Site plan top action bar and paper selector
+            ├── CadastralPlanModal.tsx     # Full-screen site plan generator & print studio
+            ├── CadastralMapCanvas.tsx     # High-resolution SVG site plan & border-trimmed grid renderer
+            ├── CadastralPlanDataTable.tsx # 8-way resizable auto-wrapping Plan Data schedule
+            ├── CadastralPlanForms.tsx     # Grid Style, 500 ft Truncated Mode, Scale & Marginalia controls
+            ├── CadExportModal.tsx         # Selective DXF/DWG export dialog with text height & grid style
+            └── CadastralPlanHeader.tsx    # Site plan top action bar and paper selector
 ```
 
 ---

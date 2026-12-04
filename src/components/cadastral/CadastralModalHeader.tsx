@@ -279,7 +279,7 @@ export const CadastralModalHeader: React.FC<CadastralModalHeaderProps> = ({
               Cadastral Plan Generator
             </h2>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-amber-500/25 text-amber-300 border border-amber-500/40 shadow-sm">
-              v3.3.5
+              v3.3.6
             </span>
             <span className="hidden sm:inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
               EPSG:2136
