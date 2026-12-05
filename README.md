@@ -47,6 +47,7 @@ ITA-Cadastral-Studio automates data processing and plan generation. It does not 
 
 ---
 
+[![Live Demo](https://img.shields.io/badge/Live_Demo-ita--cadastral--studio.vercel.app-06b6d4?style=for-the-badge&logo=vercel&logoColor=white)](https://ita-cadastral-studio.vercel.app)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Version](https://img.shields.io/badge/Version-3.3.7-emerald.svg)](https://github.com/life2allsofts/ITA-Cadastral-Studio)
 [![Release Tag](https://img.shields.io/badge/Tag-from_MapForge_to_ITA--Cadastral--Studio-amber.svg)](https://github.com/life2allsofts/ITA-Cadastral-Studio)
@@ -57,8 +58,9 @@ ITA-Cadastral-Studio automates data processing and plan generation. It does not 
 [![Proj4js](https://img.shields.io/badge/Proj4js-Ghana_Grid-0055FF?style=for-the-badge)](https://github.com/proj4js/proj4js)
 [![Vite](https://img.shields.io/badge/Vite-6.2-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
 
+> **Live Demo**: **[https://ita-cadastral-studio.vercel.app](https://ita-cadastral-studio.vercel.app)**  
 > **Research-Backed**: Built on peer-reviewed research by **Isaac Tetteh-Apotey** (*Geomatics Engineer & Software Developer, GhIS Member*), DOI: **[10.5281/zenodo.18133088](https://zenodo.org/doi/10.5281/zenodo.18133088)**.  
-> **Technical Specification**: For full system architecture diagrams, file guides, and testing details, see **[`doc/Design-And-Testing.md`](./doc/Design-And-Testing.md)**.
+> **Technical Specification**: For full system architecture diagrams, file guides, and testing details, see **[`doc/Design-and-Testing.md`](./doc/Design-and-Testing.md)**.
 
 ---
 

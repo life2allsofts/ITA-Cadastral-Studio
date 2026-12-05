@@ -49,7 +49,8 @@ ITA-Cadastral-Studio automates data processing and plan generation. It does not 
 
 # Technical Design, Architecture & Testing Guide (v3.3.7)
 
-*Release Tag: `'from MapForge to ITA-Cadastral-Studio'`*
+*Release Tag: `'from MapForge to ITA-Cadastral-Studio'`*  
+**Live Demo:** **[https://ita-cadastral-studio.vercel.app](https://ita-cadastral-studio.vercel.app)**
 
 ---
 
