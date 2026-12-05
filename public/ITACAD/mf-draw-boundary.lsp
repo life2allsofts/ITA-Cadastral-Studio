@@ -1,6 +1,6 @@
 ;;; ==========================================================================
 ;;; ITA CAD — mf-draw-boundary.lsp
-;;; Parcel boundary polyline, statutory red edging ribbon, beacons, and bearings
+;;; Parcel boundary polyline, cadastral red edging ribbon, beacons, and bearings
 ;;; Conceived & Engineered by Isaac Tetteh-Apotey (GhIS Member, Geomatics Eng.)
 ;;; ==========================================================================
 

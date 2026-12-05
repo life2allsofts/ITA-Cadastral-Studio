@@ -1,10 +1,10 @@
 ;;; ==========================================================================
 ;;; ITA CAD — mf-draw-header.lsp
-;;; Statutory Title Block, Republic of Ghana banner, True North, and Bar Scale
+;;; Cadastral Title Block, Republic of Ghana banner, True North, and Bar Scale
 ;;; Conceived & Engineered by Isaac Tetteh-Apotey (GhIS Member, Geomatics Eng.)
 ;;; ==========================================================================
 
-;;; --- Draw Statutory Title Block and Locality Band ---
+;;; --- Draw Cadastral Title Block and Locality Band ---
 (defun mf:draw-header (gridExtents scale textHt / gEmin gEmax gNmin gNmax midX topY bH pTop1 pTop2)
   (setq gEmin (nth 0 gridExtents)
         gEmax (nth 1 gridExtents)

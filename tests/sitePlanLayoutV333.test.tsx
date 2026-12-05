@@ -58,7 +58,7 @@ describe('Version 3.3.3 - Site Plan Layout Dimensions & Drafting Text Heights', 
     ],
   };
 
-  it('1. Verifies statutory constants: layout length 2253 ft, width 1534 ft, grid text height 20, corner text height 10', () => {
+  it('1. Verifies A4 base layout constants: layout length 2253 ft, width 1534 ft, grid text height 20, corner text height 10', () => {
     expect(DEFAULT_LAYOUT_LENGTH_FT).toBe(2253);
     expect(DEFAULT_LAYOUT_WIDTH_FT).toBe(1534);
     expect(DEFAULT_GRID_TEXT_HEIGHT).toBe(20);

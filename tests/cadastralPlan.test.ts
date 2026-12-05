@@ -62,7 +62,7 @@ describe('Cadastral Plan Geometry & Surveyor Calculations', () => {
   });
 
   it('computes scale-based grid intervals and paper grid bounds (v3.2.7)', () => {
-    // 1,000 ft is the statutory Ghanaian default interval for cadastral plans across scales
+    // 1,000 ft is the standard Ghanaian default interval for cadastral plans across scales
     expect(getGridIntervalForScale(1250)).toBe(1000);
     expect(getGridIntervalForScale(2500)).toBe(1000);
     expect(getGridIntervalForScale(5000)).toBe(1000);
@@ -137,7 +137,7 @@ describe('Cadastral Plan Geometry & Surveyor Calculations', () => {
     expect(formatBeaconWithRegionalNumber('SGGA.C3335/26', 1)).toBe('SGGA.C3335/26/2');
   });
 
-  it('computes statutory inward offset polygon for pink/red edge ribbon (v3.2.9)', () => {
+  it('computes inward offset polygon for pink/red edge ribbon (v3.2.9)', () => {
     const square = [
       { x: 100, y: 100 },
       { x: 300, y: 100 },

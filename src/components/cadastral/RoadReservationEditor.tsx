@@ -166,7 +166,7 @@ export const RoadReservationEditor: React.FC<RoadReservationEditorProps> = ({
                 </span>
               </h2>
               <p className="text-xs text-slate-400 mt-0.5">
-                Lands Commission standard: Line and space without color fill. No forced labels. Continuous extension past plot corners or flush termination.
+                Ghana Technical Guidelines (2008): Line and space without color fill. No forced labels. Continuous extension past plot corners or flush termination.
               </p>
             </div>
           </div>
@@ -196,12 +196,12 @@ export const RoadReservationEditor: React.FC<RoadReservationEditorProps> = ({
         </div>
       </div>
 
-      {/* Lands Commission Standards Notice Banner */}
+      {/* Cartographic Guidelines Notice Banner */}
       <div className="bg-slate-900/60 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-3 text-xs">
         <div className="flex items-center gap-2 text-slate-300">
           <Shield className="w-4 h-4 text-emerald-400 shrink-0" />
           <span>
-            <strong>Lands Commission Cartographic Policy: </strong>
+            <strong>Ghana Technical Guidelines (2008): </strong>
             Roads are drafted as a clean parallel line and space with <em>no color fill</em>. Proposed roads have <em>no text label</em>. Urban roads display only their gazetted road name.
           </span>
         </div>
@@ -216,7 +216,7 @@ export const RoadReservationEditor: React.FC<RoadReservationEditorProps> = ({
           <div className="max-w-md mx-auto">
             <h3 className="text-sm font-bold text-slate-200">No Road Reservations Defined</h3>
             <p className="text-xs text-slate-400 mt-1">
-              Add road setbacks along any boundary side. The geometry engine computes the parallel road line, clear corridor space, and continuous extensions past corners according to Lands Commission specifications.
+              Add road setbacks along any boundary side. The geometry engine computes the parallel road line, clear corridor space, and continuous extensions past corners per Ghana Technical Guidelines (2008).
             </p>
           </div>
           <div className="flex flex-wrap justify-center gap-2 pt-2">
@@ -314,12 +314,12 @@ export const RoadReservationEditor: React.FC<RoadReservationEditorProps> = ({
                   </button>
                 </div>
 
-                {/* 1. ROAD CLASSIFICATION & LABELING SECTION (Lands Commission Standard) */}
+                {/* 1. ROAD CLASSIFICATION & LABELING SECTION */}
                 <div className="bg-slate-950/70 border border-slate-800/80 rounded-xl p-3.5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label className="text-slate-300 text-xs font-bold flex items-center gap-1.5">
                       <Tag className="w-3.5 h-3.5 text-amber-400" />
-                      <span>Road Classification & Labeling (Lands Commission)</span>
+                      <span>Road Classification &amp; Labeling</span>
                     </label>
                     <span className="text-[11px] text-slate-500">
                       No automated text like &quot;ACCESS ROAD - 50 feet road&quot;
@@ -738,7 +738,7 @@ export const RoadReservationEditor: React.FC<RoadReservationEditorProps> = ({
                 {/* Preset Width Quick-Buttons */}
                 <div>
                   <label className="block text-slate-400 text-[11px] font-semibold uppercase tracking-wider mb-1.5">
-                    Statutory Width Presets
+                    Standard Width Presets
                   </label>
                   <div className="flex flex-wrap gap-1.5">
                     {(Object.keys(ROAD_PRESETS) as RoadReservationType[]).map((pKey) => {
@@ -883,12 +883,12 @@ export const RoadReservationEditor: React.FC<RoadReservationEditorProps> = ({
           </div>
         </div>
 
-        {/* Survey & Mapping Division (SMD) Statutory Note */}
+        {/* Ghana Technical Guidelines Note */}
         <div className="flex items-start gap-2.5 bg-slate-950/60 p-3 rounded-xl border border-slate-800/80 text-xs text-slate-400">
           <Shield className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
           <div>
-            <strong className="text-slate-200 font-semibold">Lands Commission (SMD) Standards: </strong>
-            Roads reserved inside the parcel boundary are marked as statutory rights-of-way and deducted from the gross title area. Outer road reservations indicate adjacent frontage and road alignments without reducing the owner’s deeded acreage.
+            <strong className="text-slate-200 font-semibold">Ghana Technical Guidelines (2008): </strong>
+            Roads reserved inside the parcel boundary are marked as right-of-way setbacks and deducted from the gross parcel area. Outer road reservations indicate adjacent frontage and road alignments without reducing the owner’s net area.
           </div>
         </div>
       </div>

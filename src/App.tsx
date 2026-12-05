@@ -20,7 +20,7 @@ import { MapDataset, AppSettings, SourceFormat, MapPoint, MapLine, DrawToolType 
 import { BeaconEntry } from './utils/cadastralPlan';
 import { parsePythonCode } from './utils/parsers';
 import { SAMPLE_PYTHON_CODE } from './data/sampleDatasets';
-import { X, ChevronLeft, ChevronRight, Layers, Table, Compass, Code, FileSpreadsheet, MapPin, Globe } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Layers, Table, Compass, Code, FileSpreadsheet, MapPin, Globe, ShieldCheck, DraftingCompass, ArrowRight } from 'lucide-react';
 import { GisInquirySuite, InquiryToolMode } from './components/GisInquirySuite';
 import { autoSaveWork, loadSavedWork, clearAutoSavedWork } from './utils/autoSaveManager';
 
@@ -42,7 +42,7 @@ export default function App() {
   // Load saved session on initialization (v3.2.2: Auto-Save / Session Recovery)
   const initialSavedWork = useRef(loadSavedWork()).current;
 
-  // Application Workspace Mode: 'siteplan' (Primary Statutory Site Plan Generator), 'gis' (Web GIS Map), or 'cad' (Cadastral Studio CAD)
+  // Application Workspace Mode: 'siteplan' (Primary Cadastral Site Plan Generator), 'gis' (Web GIS Map), or 'cad' (Cadastral Studio CAD)
   const [appMode, setAppMode] = useState<'siteplan' | 'gis' | 'cad'>(() => {
     if (initialSavedWork?.appMode) return initialSavedWork.appMode;
     return 'siteplan';
@@ -196,7 +196,7 @@ export default function App() {
     setIsSitePlanEntryOpen(false);
   };
 
-  // Modal toggles (v3.3.0: Site Plan Generator & User Guide greet user by default)
+  // Site Plan entry initial points state
   const [sitePlanInitialPoints, setSitePlanInitialPoints] = useState<CsvPointEntry[] | null>(null);
 
   const handleGeneratePlanFromEntry = (
@@ -264,26 +264,9 @@ export default function App() {
   const [isLeftMenuOpen, setIsLeftMenuOpen] = useState(false);
   const [isRightMenuOpen, setIsRightMenuOpen] = useState(false);
 
-  // Modal toggles (v3.3.5: Tutorial Screen greets user when opened for the first time)
-  const [isSitePlanEntryOpen, setIsSitePlanEntryOpen] = useState<boolean>(() => {
-    try {
-      const hideGuide = localStorage.getItem('mapforge_hide_guide_on_startup') === 'true';
-      // When app is opened for the first time, tutorial greets user first without site plan modal obscuring it
-      if (!hideGuide) {
-        return false;
-      }
-      return localStorage.getItem('mapforge_hide_siteplan_on_startup') !== 'true';
-    } catch {
-      return false;
-    }
-  });
-  const [isUserGuideOpen, setIsUserGuideOpen] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('mapforge_hide_guide_on_startup') !== 'true';
-    } catch {
-      return true;
-    }
-  });
+  // Modal toggles (v3.3.7: Dashboard greets every user immediately; Guide & Entry modal open only on user click)
+  const [isSitePlanEntryOpen, setIsSitePlanEntryOpen] = useState<boolean>(false);
+  const [isUserGuideOpen, setIsUserGuideOpen] = useState<boolean>(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [isConfirmClearOpen, setIsConfirmClearOpen] = useState(false);
 
@@ -523,7 +506,7 @@ export default function App() {
         onToggleFullscreen={toggleFullscreen}
       />
 
-      {/* Conditionally Render Cadastral Studio CAD Environment, Statutory Site Plan Generator Workspace, or GIS Map Workspace */}
+      {/* Conditionally Render Cadastral Studio CAD Environment, Site Plan Generator Workspace, or GIS Map Workspace */}
       {appMode === 'cad' ? (
         <main className="flex-1 h-0 min-h-0 w-full flex relative overflow-hidden bg-slate-950">
           <CadastralStudioWorkspace
@@ -536,28 +519,28 @@ export default function App() {
         </main>
       ) : appMode === 'siteplan' ? (
         <main className="flex-1 h-0 min-h-0 w-full flex flex-col relative overflow-hidden bg-slate-950 text-slate-100 select-none">
-          {/* Top Sub-Header for Statutory Site Plan Studio */}
-          <div className="bg-slate-900/90 border-b border-slate-800 px-4 py-2 flex items-center justify-between gap-3 shrink-0">
-            <div className="flex items-center gap-2.5">
-              <div className="p-1.5 rounded-lg bg-amber-500/20 text-amber-400 border border-amber-500/40">
+          {/* Top Sub-Header for Cadastral Site Plan Studio */}
+          <div className="bg-slate-900/90 border-b border-slate-800 px-3 sm:px-4 py-2 flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="p-1.5 rounded-lg bg-amber-500/20 text-amber-400 border border-amber-500/40 shrink-0">
                 <FileSpreadsheet className="w-4 h-4" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <h2 className="font-extrabold text-sm text-white tracking-tight">
-                    Statutory Lands Commission Site Plan Generator
+                  <h2 className="font-extrabold text-xs sm:text-sm text-white tracking-tight truncate">
+                    Cadastral Site Plan Generator
                   </h2>
-                  <span className="px-1.5 py-0.2 rounded text-[9px] font-black bg-amber-500/25 text-amber-300 border border-amber-500/40 font-mono">
+                  <span className="text-[10px] font-semibold text-amber-300 font-mono shrink-0">
                     PRIMARY
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-400">
-                  Ghana National Grid (EPSG:2136) • Standard 4-Grid Interval Graticule &amp; Boundary Schedules
+                <p className="hidden sm:block text-[11px] text-slate-400 truncate">
+                  Ghana National Grid (EPSG:2136) · Standard 4-Grid Interval Graticule &amp; Boundary Schedules
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="hidden md:flex items-center gap-2 shrink-0">
               <button
                 onClick={handleOpenSitePlanEntry}
                 className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold text-xs flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
@@ -588,143 +571,231 @@ export default function App() {
           </div>
 
           {/* Site Plan Generator Dashboard & Overview */}
-          <div className="flex-1 overflow-y-auto p-4 md:p-8 flex flex-col items-center justify-start max-w-5xl mx-auto w-full space-y-6">
+          <div className="flex-1 overflow-y-auto p-3 sm:p-5 md:p-7 flex flex-col items-center justify-start max-w-5xl mx-auto w-full space-y-3.5 sm:space-y-5">
             {/* Hero Launch Card */}
-            <div className="w-full p-6 rounded-3xl bg-gradient-to-br from-amber-500/15 via-amber-950/25 to-slate-900 border border-amber-500/40 shadow-2xl relative overflow-hidden">
-              <div className="relative z-10 space-y-3">
-                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-bold">
+            <div className="w-full p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-gradient-to-br from-amber-500/15 via-amber-950/25 to-slate-900 border border-amber-500/40 shadow-2xl relative overflow-hidden">
+              <div className="relative z-10 space-y-2 sm:space-y-2.5">
+                <div className="inline-flex items-center gap-2 text-amber-300 text-[11px] sm:text-xs font-bold">
                   <Compass className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Primary Application Workspace (v3.3.0)</span>
+                  <span>ITA-Cadastral-Studio Workspace · v3.3.7</span>
                 </div>
-                <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-                  Official Statutory Site Plan Generation Studio
+                <h3 className="text-base sm:text-2xl font-black text-white tracking-tight leading-snug">
+                  From coordinate data or field capture to a cadastral plan.
                 </h3>
-                <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
-                  Engineered strictly for Licensed Surveyors and Geomatics Engineers in Ghana. Generate publication-ready statutory plans adhering to Survey and Mapping Division (SMD) standards with official 1,000 ft grid intervals, statutory boundary schedules, licensed surveyor certificates, approved seals, and diagram of survey with movable control points.
+                <p className="text-xs sm:text-sm text-slate-300 max-w-3xl leading-relaxed">
+                  Bring coordinates from Ghana Grid (EPSG:2136), WGS84, or CSV files or capture corners directly using a mobile phone or interactive GIS map to generate plans formatted with reference to the Ghana Technical Guidelines (2008).
                 </p>
 
-                <div className="pt-2 flex flex-wrap gap-3">
+                <div className="pt-1 flex flex-wrap gap-2">
                   <button
                     onClick={handleOpenSitePlanEntry}
-                    className="px-5 py-3 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black text-xs sm:text-sm flex items-center gap-2 shadow-xl shadow-amber-500/25 transition-all cursor-pointer"
+                    className="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 hover:from-amber-400 hover:to-amber-300 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-lg shadow-amber-500/20 transition-all cursor-pointer"
                   >
-                    <FileSpreadsheet className="w-4 h-4 stroke-[2.5]" />
-                    <span>Open Site Plan Generator Window</span>
+                    <FileSpreadsheet className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <span>Open Site Plan Generator</span>
                   </button>
 
                   <button
-                    onClick={handleOpenGisAreaPolygonTool}
-                    className="px-4 py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-slate-100 border border-slate-700 font-bold text-xs sm:text-sm flex items-center gap-2 transition-colors cursor-pointer"
+                    onClick={() => setAppMode('gis')}
+                    className="px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-emerald-300 border border-emerald-500/40 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
-                    <MapPin className="w-4 h-4 text-pink-400" />
-                    <span>Draw with Area Polygon Tool (GIS Map)</span>
+                    <Globe className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Open Interactive GIS Map</span>
                   </button>
 
-                  <button
-                    onClick={() => {
-                      handleGeneratePlanFromEntry([
-                        { id: 'b1', name: 'SGGA B1258/26/1', northingFt: 390532.20, eastingFt: 1311436.47, lat: 5.6037, lon: -0.1870 },
-                        { id: 'b2', name: 'SGGA B1258/26/2', northingFt: 390529.81, eastingFt: 1311622.44, lat: 5.6037, lon: -0.1865 },
-                        { id: 'b3', name: 'SGGA B1258/26/3', northingFt: 390291.10, eastingFt: 1311579.07, lat: 5.6030, lon: -0.1866 },
-                        { id: 'b4', name: 'SGGA B1258/26/4', northingFt: 390305.96, eastingFt: 1311474.76, lat: 5.6031, lon: -0.1869 },
-                      ], 'SGGA B1258/26', 'A4', 2500);
-                    }}
-                    className="px-4 py-3 rounded-2xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold text-xs sm:text-sm flex items-center gap-2 transition-colors cursor-pointer"
-                  >
-                    <Table className="w-4 h-4 text-amber-400" />
-                    <span>Load Standard Sample (SGGA B1258/26)</span>
-                  </button>
+                  {cadastralInitialBeacons && cadastralInitialBeacons.length >= 3 && (
+                    <button
+                      onClick={() => setIsCadastralPlanOpen(true)}
+                      className="md:hidden px-3.5 py-2 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border border-purple-500/40 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <Table className="w-3.5 h-3.5 text-purple-400" />
+                      <span>Active Sheet ({cadastralInitialBeacons.length} pts)</span>
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
 
-            {/* Quick Feature Cards Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 w-full">
-              <div
+            {/* Compact Workflow Action Buttons (shows all modes cleanly on mobile & desktop) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-2.5 w-full">
+              <button
+                type="button"
                 onClick={handleOpenSitePlanEntry}
-                className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-amber-500/50 transition-all cursor-pointer group space-y-2 shadow-lg"
+                className="w-full p-2.5 sm:p-3 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-amber-500/50 transition-all cursor-pointer group flex items-center justify-between gap-2.5 text-left shadow-md"
               >
-                <div className="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center font-bold">
-                  <FileSpreadsheet className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center shrink-0">
+                    <FileSpreadsheet className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="font-extrabold text-xs sm:text-sm text-white group-hover:text-amber-300 transition-colors truncate">
+                      1. Import CSV File
+                    </h4>
+                    <p className="text-[11px] text-slate-400 truncate">
+                      Northings, Eastings, Label · Upload or paste
+                    </p>
+                  </div>
                 </div>
-                <h4 className="font-extrabold text-sm text-white group-hover:text-amber-300 transition-colors">
-                  1. Import CSV File
-                </h4>
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  Support format strictly in <code className="text-amber-300 font-mono font-bold">Northings, Eastings, Label</code>. Supports comma, tab, space, or semicolon separated columns.
-                </p>
-                <span className="text-[11px] text-amber-400 font-bold inline-flex items-center gap-1 pt-1">
-                  Upload or Paste CSV &rarr;
-                </span>
-              </div>
+                <ArrowRight className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              </button>
 
-              <div
+              <button
+                type="button"
                 onClick={handleOpenSitePlanEntry}
-                className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-cyan-500/50 transition-all cursor-pointer group space-y-2 shadow-lg"
+                className="w-full p-2.5 sm:p-3 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-cyan-500/50 transition-all cursor-pointer group flex items-center justify-between gap-2.5 text-left shadow-md"
               >
-                <div className="w-8 h-8 rounded-xl bg-cyan-500/20 border border-cyan-500/40 text-cyan-400 flex items-center justify-center font-bold">
-                  <Table className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-cyan-500/20 border border-cyan-500/40 text-cyan-400 flex items-center justify-center shrink-0">
+                    <Table className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="font-extrabold text-xs sm:text-sm text-white group-hover:text-cyan-300 transition-colors truncate">
+                      2. Enter Coordinates Manually
+                    </h4>
+                    <p className="text-[11px] text-slate-400 truncate">
+                      Ghana Grid (ft) or WGS84 corner table
+                    </p>
+                  </div>
                 </div>
-                <h4 className="font-extrabold text-sm text-white group-hover:text-cyan-300 transition-colors">
-                  2. Enter Coordinates Manually
-                </h4>
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  Interactive table with columns <span className="text-amber-300 font-mono">Northings (ft)</span>, <span className="text-cyan-300 font-mono">Eastings (ft)</span>, and <span className="text-emerald-300 font-mono">Corner Label</span> with live area preview.
-                </p>
-                <span className="text-[11px] text-cyan-400 font-bold inline-flex items-center gap-1 pt-1">
-                  Open Manual Table &rarr;
-                </span>
-              </div>
+                <ArrowRight className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+              </button>
 
-              <div
+              <button
+                type="button"
+                onClick={() => setAppMode('gis')}
+                className="w-full p-2.5 sm:p-3 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-emerald-500/50 transition-all cursor-pointer group flex items-center justify-between gap-2.5 text-left shadow-md"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 flex items-center justify-center shrink-0">
+                    <Globe className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="font-extrabold text-xs sm:text-sm text-white group-hover:text-emerald-300 transition-colors truncate">
+                      3. Interactive GIS Map
+                    </h4>
+                    <p className="text-[11px] text-slate-400 truncate">
+                      OSM, satellite imagery &amp; phone GNSS capture
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              </button>
+
+              <button
+                type="button"
                 onClick={handleOpenGisAreaPolygonTool}
-                className="p-4 rounded-2xl bg-slate-900/90 border border-slate-800 hover:border-pink-500/50 transition-all cursor-pointer group space-y-2 shadow-lg"
+                className="w-full p-2.5 sm:p-3 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-pink-500/50 transition-all cursor-pointer group flex items-center justify-between gap-2.5 text-left shadow-md"
               >
-                <div className="w-8 h-8 rounded-xl bg-pink-500/20 border border-pink-500/40 text-pink-400 flex items-center justify-center font-bold">
-                  <MapPin className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-pink-500/20 border border-pink-500/40 text-pink-400 flex items-center justify-center shrink-0">
+                    <MapPin className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="font-extrabold text-xs sm:text-sm text-white group-hover:text-pink-300 transition-colors truncate">
+                      4. Area Polygon Tool (GIS)
+                    </h4>
+                    <p className="text-[11px] text-slate-400 truncate">
+                      Digitise plot corners on satellite &amp; draft plan
+                    </p>
+                  </div>
                 </div>
-                <h4 className="font-extrabold text-sm text-white group-hover:text-pink-300 transition-colors">
-                  3. Draw with Area Polygon Tool
-                </h4>
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  Connected to GIS Map: Delineate parcel boundaries directly over high-resolution satellite imagery, then convert vertices to a statutory site plan.
-                </p>
-                <span className="text-[11px] text-pink-400 font-bold inline-flex items-center gap-1 pt-1">
-                  Open GIS Satellite Map &rarr;
-                </span>
-              </div>
+                <ArrowRight className="w-3.5 h-3.5 text-pink-400 shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setAppMode('cad')}
+                className="w-full p-2.5 sm:p-3 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-purple-500/50 transition-all cursor-pointer group flex items-center justify-between gap-2.5 text-left shadow-md"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-purple-500/20 border border-purple-500/40 text-purple-300 flex items-center justify-center shrink-0">
+                    <DraftingCompass className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="font-extrabold text-xs sm:text-sm text-white group-hover:text-purple-300 transition-colors truncate">
+                      5. Cadastral Studio (CAD)
+                    </h4>
+                    <p className="text-[11px] text-slate-400 truncate">
+                      COGO traverse, OSNAP drafting &amp; DXF tools
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  handleGeneratePlanFromEntry([
+                    { id: 'b1', name: 'SGGA B1258/26/1', northingFt: 390532.20, eastingFt: 1311436.47, lat: 5.6037, lon: -0.1870 },
+                    { id: 'b2', name: 'SGGA B1258/26/2', northingFt: 390529.81, eastingFt: 1311622.44, lat: 5.6037, lon: -0.1865 },
+                    { id: 'b3', name: 'SGGA B1258/26/3', northingFt: 390291.10, eastingFt: 1311579.07, lat: 5.6030, lon: -0.1866 },
+                    { id: 'b4', name: 'SGGA B1258/26/4', northingFt: 390305.96, eastingFt: 1311474.76, lat: 5.6031, lon: -0.1869 },
+                  ], 'SGGA B1258/26', 'A4', 2500);
+                }}
+                className="w-full p-2.5 sm:p-3 rounded-xl bg-slate-900/90 border border-slate-800 hover:border-amber-500/50 transition-all cursor-pointer group flex items-center justify-between gap-2.5 text-left shadow-md"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 flex items-center justify-center shrink-0">
+                    <Compass className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="font-extrabold text-xs sm:text-sm text-white group-hover:text-amber-300 transition-colors truncate">
+                      6. Load Sample Plan
+                    </h4>
+                    <p className="text-[11px] text-slate-400 truncate">
+                      SGGA B1258/26 · Instant 4-corner sheet
+                    </p>
+                  </div>
+                </div>
+                <ArrowRight className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+              </button>
             </div>
 
-            {/* Standards & Statutory Layout Spec Information */}
-            <div className="w-full p-5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-3 text-xs text-slate-300">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-slate-200 text-xs uppercase tracking-wider flex items-center gap-2">
-                  <Compass className="w-4 h-4 text-amber-400" />
-                  Statutory Lands Commission Cartographic Standards
+            {/* Technical Guidelines & Cartographic Standards */}
+            <div className="w-full p-3.5 sm:p-4 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-2.5 text-xs text-slate-300">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-slate-200 text-[11px] sm:text-xs tracking-wider flex items-center gap-1.5">
+                  <Compass className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  Ghana Technical Guidelines (2008) Cartographic Specifications
                 </span>
-                <span className="text-[10px] font-mono text-cyan-400 font-bold bg-cyan-950/60 px-2 py-0.5 rounded border border-cyan-800/60">
+                <span className="text-[10px] sm:text-[11px] font-mono text-cyan-400 font-bold">
                   EPSG:2136 Golden West
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-[11px]">
-                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-[11px]">
+                <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
                   <strong className="text-amber-300 block mb-0.5">4-Grid Graticule</strong>
-                  1,000 ft grid interval with tick marks, values, and Golden West coordinates.
+                  1,000 ft interval, values &amp; Golden West coordinates.
                 </div>
-                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
+                <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
                   <strong className="text-cyan-300 block mb-0.5">Boundary Schedule</strong>
-                  Point-to-point true bearings (DMS), distances (ft &amp; m), and total area in Acres &amp; Hectares.
+                  WCB bearings, distances (ft/m), Acres &amp; Hectares.
                 </div>
-                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
+                <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
                   <strong className="text-emerald-300 block mb-0.5">Diagram of Survey</strong>
-                  Movable control station, radiation rays, and closure check ray (&lt;&lt; / &gt;&gt;).
+                  Movable control base, rays &amp; closure tie (&lt;&lt; / &gt;&gt;).
                 </div>
-                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
-                  <strong className="text-pink-300 block mb-0.5">Statutory 3-Column Footer</strong>
-                  Licensed Surveyor certificate, Approved Seal stamp area, and Regional Surveyor sign-off.
+                <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800">
+                  <strong className="text-pink-300 block mb-0.5">Cadastral 3-Column Footer</strong>
+                  Surveyor declaration, Seal &amp; Regional Surveyor block.
                 </div>
               </div>
+            </div>
+
+            {/* Professional Responsibility Notice */}
+            <div className="w-full p-3.5 sm:p-4 rounded-2xl bg-slate-900/90 border border-amber-500/35 space-y-1.5 text-xs text-slate-200">
+              <div className="flex items-center gap-2 font-bold text-amber-300 text-xs sm:text-sm">
+                <ShieldCheck className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>Professional Responsibility &amp; Licensed Surveyor Review</span>
+              </div>
+              <p className="text-xs sm:text-[13px] text-white font-semibold leading-relaxed">
+                The resulting plans and data can be reviewed by licensed surveyors, who determine whether the source data and generated output are suitable for their intended purpose.
+              </p>
+              <p className="text-[11px] sm:text-xs text-slate-400 leading-relaxed">
+                ITA-Cadastral-Studio automates data processing and plan generation. It does not independently certify boundary positions or guarantee that every output meets the accuracy requirements of every surveying purpose. The licensed surveyor remains responsible for assessing the source data and determining the suitability of the resulting plan.
+              </p>
             </div>
           </div>
         </main>
@@ -783,17 +854,6 @@ export default function App() {
             onUpdateSettings={handleUpdateSettings}
             onOpenInquirySuite={handleOpenInquirySuite}
             onSelectDrawTool={(tool) => setActiveDrawTool(tool)}
-            isTopMenuBarVisible={isTopMenuBarVisible}
-            onToggleTopMenuBar={() => setIsTopMenuBarVisible(!isTopMenuBarVisible)}
-          />
-
-          {/* Top-Right Hamburger Drawer (Version, Developed By, Settings & Support) */}
-          <RightMenuDrawer
-            isOpen={isRightMenuOpen}
-            onClose={() => setIsRightMenuOpen(false)}
-            settings={settings}
-            onUpdateSettings={handleUpdateSettings}
-            onOpenUserGuide={() => setIsUserGuideOpen(true)}
             isTopMenuBarVisible={isTopMenuBarVisible}
             onToggleTopMenuBar={() => setIsTopMenuBarVisible(!isTopMenuBarVisible)}
           />
@@ -916,14 +976,22 @@ export default function App() {
         </>
       )}
 
+      {/* Global Platform Settings Drawer (Accessible from Site Plan, GIS & CAD Header) */}
+      <RightMenuDrawer
+        isOpen={isRightMenuOpen}
+        onClose={() => setIsRightMenuOpen(false)}
+        settings={settings}
+        onUpdateSettings={handleUpdateSettings}
+        onOpenUserGuide={() => setIsUserGuideOpen(true)}
+        isTopMenuBarVisible={isTopMenuBarVisible}
+        onToggleTopMenuBar={() => setIsTopMenuBarVisible(!isTopMenuBarVisible)}
+      />
+
       {/* Interactive User Guide Modal / Floating Walkthrough Screen */}
       <UserGuideModal
         isOpen={isUserGuideOpen}
         onClose={() => {
           setIsUserGuideOpen(false);
-          if (appMode === 'siteplan' && localStorage.getItem('mapforge_hide_siteplan_on_startup') !== 'true') {
-            setIsSitePlanEntryOpen(true);
-          }
         }}
         onTrySampleCode={() => {
           setActiveTab('code');
@@ -957,7 +1025,7 @@ export default function App() {
         dataset={dataset}
       />
 
-      {/* Statutory Lands Commission Site Plan Entry Modal (Primary Window) */}
+      {/* Cadastral Site Plan Entry Modal (Primary Window) */}
       <SitePlanEntryModal
         isOpen={isSitePlanEntryOpen}
         onClose={() => setIsSitePlanEntryOpen(false)}

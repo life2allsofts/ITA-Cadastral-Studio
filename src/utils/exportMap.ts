@@ -42,7 +42,7 @@ export function exportToGeoJSON(dataset: MapDataset): string {
     metadata: {
       title: dataset.title,
       sourceFormat: dataset.sourceFormat,
-      generatedBy: 'MapForge (Tetteh-Apotey EPSG:2136 Engine)',
+      generatedBy: 'ITA-Cadastral-Studio (Tetteh-Apotey EPSG:2136 Engine)',
       createdAt: new Date().toISOString(),
       citation: `${RESEARCH_METADATA.author} (${RESEARCH_METADATA.year}). DOI: ${RESEARCH_METADATA.doi}`,
     },
@@ -91,7 +91,7 @@ export function exportToKML(dataset: MapDataset): string {
 <kml xmlns="http://www.opengis.net/kml/2.2">
   <Document>
     <name>${escapeXml(dataset.title)}</name>
-    <description>Exported from MapForge (Tetteh-Apotey EPSG:2136 Platform)</description>
+    <description>Exported from ITA-Cadastral-Studio (Tetteh-Apotey EPSG:2136 Platform)</description>
     ${placemarks}
     ${linePlacemarks}
   </Document>
@@ -124,7 +124,7 @@ export function exportToCodeToMap(dataset: MapDataset): string {
   const linesJson = JSON.stringify(dataset.lines || [], null, 2);
 
   return `/**
- * MapForge CodeToMap Data Script
+ * ITA-Cadastral-Studio CodeToMap Data Script
  * Dataset: "${dataset.title}"
  * Coordinate System: EPSG:2136 (Ghana Grid War Office) & WGS84
  * Generated at: ${new Date().toISOString()}
@@ -136,7 +136,7 @@ export const mapPoints = ${pointsJson};
 
 export const mapLines = ${linesJson};
 
-export function renderMapForgeData(mapInstance: L.Map) {
+export function renderItaCadastralData(mapInstance: L.Map) {
   const pointsGroup = L.layerGroup().addTo(mapInstance);
   const linesGroup = L.layerGroup().addTo(mapInstance);
 
@@ -268,7 +268,7 @@ export function exportToSVG(dataset: MapDataset): string {
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgWidth} ${svgHeight}" width="${svgWidth}" height="${svgHeight}">
   <rect width="100%" height="100%" fill="#0f172a"/>
   <text x="60" y="45" fill="#f59e0b" font-family="sans-serif" font-size="20" font-weight="900">${escapeXml(dataset.title)}</text>
-  <text x="60" y="65" fill="#94a3b8" font-family="sans-serif" font-size="12">MapForge Vector Export (EPSG:2136 / WGS84)</text>
+  <text x="60" y="65" fill="#94a3b8" font-family="sans-serif" font-size="12">ITA-Cadastral-Studio Vector Export (EPSG:2136 / WGS84)</text>
 
   <!-- Vector Layers -->
   <g class="lines-group">
@@ -283,16 +283,16 @@ export function exportToSVG(dataset: MapDataset): string {
 }
 
 /**
- * Generate BibTeX citation for research publication figures created with MapForge
+ * Generate BibTeX citation for research publication figures created with ITA-Cadastral-Studio
  */
 export function getBibTeXCitation(dataset: MapDataset): string {
-  return `@software{tetteh_apotey_mapforge_${dataset.id},
+  return `@software{tetteh_apotey_ita_cadastral_studio_${dataset.id},
   author = {Tetteh-Apotey, Isaac},
-  title = {MapForge: Geospatial Data Visualization Platform with Ghana Grid Support},
+  title = {ITA-Cadastral-Studio: Geospatial Data Visualization & Cadastral Platform with Ghana Grid Support},
   year = {2026},
   publisher = {GitHub / Zenodo},
   doi = {10.5281/zenodo.18133088},
-  url = {https://github.com/life2allsofts/MapForge},
+  url = {https://github.com/life2allsofts/ITA-Cadastral-Studio},
   note = {Map Figure generated for "${dataset.title}" using EPSG:2136 War Office Transverse Mercator Transformation}
 }`;
 }
@@ -428,7 +428,7 @@ export interface ExportPngOptions {
  */
 export async function captureMapNodeToPNG(
   node: HTMLElement,
-  filename: string = 'MapForge_Figure.png',
+  filename: string = 'ITA-Cadastral-Studio_Figure.png',
   options?: ExportPngOptions
 ): Promise<string> {
   const {

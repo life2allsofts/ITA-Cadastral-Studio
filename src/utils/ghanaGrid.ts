@@ -7,7 +7,7 @@ export const RESEARCH_METADATA: ResearchMetadata = {
   role: "Geomatics Engineer & Software Developer (GhIS Member)",
   doi: "10.5281/zenodo.18133088",
   zenodoUrl: "https://zenodo.org/doi/10.5281/zenodo.18133088",
-  githubUrl: "https://github.com/life2allsofts/MapForge",
+  githubUrl: "https://github.com/life2allsofts/ITA-Cadastral-Studio",
   publisher: "GitHub / Zenodo",
   year: 2026,
   epsgCode: "EPSG:2136",

@@ -193,13 +193,13 @@ describe('Road Reservation Tool & Vector Mathematics', () => {
     expect(breakdown.netHectares).toBeGreaterThan(0);
   });
 
-  it('provides standard road presets with verified statutory widths and colors', () => {
+  it('provides standard road presets with verified widths and transparent colors', () => {
     expect(ROAD_PRESETS.access.defaultWidthFt).toBe(50);
     expect(ROAD_PRESETS.main.defaultWidthFt).toBe(100);
     expect(ROAD_PRESETS.service.defaultWidthFt).toBe(30);
     expect(ROAD_PRESETS.drainage.defaultWidthFt).toBe(15);
     expect(ROAD_PRESETS.footpath.defaultWidthFt).toBe(10);
-    // Lands Commission requirement: Roads should not be filled with any color (transparent)
+    // Cartographic requirement: Roads should not be filled with any color (transparent)
     expect(ROAD_PRESETS.access.fillColor).toBe('transparent');
     expect(ROAD_PRESETS.main.fillColor).toBe('transparent');
   });
@@ -262,7 +262,7 @@ describe('Road Reservation Tool & Vector Mathematics', () => {
     expect(geom.offsetLine.extendedEnd.eastingFt).toBeCloseTo(geom.offsetLine.end.eastingFt, 1);
   });
 
-  it('implements Lands Commission labeling: no label for proposed road, custom label for urban road', () => {
+  it('implements standard road labeling: no label for proposed road, custom label for urban road', () => {
     // Proposed road should have NO label, even if a generic preset name was present
     const proposedRoad: RoadReservation = {
       id: 'p1',

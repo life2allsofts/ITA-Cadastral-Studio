@@ -39,6 +39,7 @@ import {
 } from '../../utils/cadastralPlan';
 import { CadastralToolMode } from './CadastralCommandBar';
 import { PAPER_SIZES } from './CadastralCsvImportModal';
+import { BrandLogo } from '../BrandLogo';
 
 export const STUDIO_VIEWS: {
   id: 'preview' | 'details' | 'table' | 'grid' | 'roads' | 'diagram' | 'settings';
@@ -47,7 +48,7 @@ export const STUDIO_VIEWS: {
   desc: string;
 }[] = [
   { id: 'preview', label: 'Plan Sheet', icon: FileText, desc: 'Interactive Cadastral Canvas & Print Preview' },
-  { id: 'details', label: 'Titles & Info', icon: Edit3, desc: 'Client Names, Title, Surveyor & Statutory Dates' },
+  { id: 'details', label: 'Titles & Info', icon: Edit3, desc: 'Client Names, Title, Surveyor & Survey Dates' },
   { id: 'table', label: 'Plan Table', icon: Layers, desc: 'Boundary Schedule, Beacons, Bearings & Distances' },
   { id: 'grid', label: 'Grid Setup', icon: Sliders, desc: 'Easting/Northing Grid Interval & Scale Ratios' },
   { id: 'roads', label: 'Roads', icon: Route, desc: 'Right-of-Way Road Corridors & Area Breakdown' },
@@ -271,17 +272,15 @@ export const CadastralModalHeader: React.FC<CadastralModalHeaderProps> = ({
       <div className="px-3 sm:px-4 py-2 border-b border-slate-800/80 flex items-center justify-between gap-2.5">
         {/* Left: Brand, Heading, Version Badge & Hints */}
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 flex items-center justify-center font-bold shadow-sm shadow-amber-500/20 flex-shrink-0">
-            <Compass className="w-4 h-4" />
-          </div>
-          <div className="flex items-center gap-2 flex-wrap min-w-0">
+          <BrandLogo size={28} />
+          <div className="flex items-center gap-2 flex-nowrap min-w-0">
             <h2 className="font-serif text-sm sm:text-base font-bold text-slate-100 tracking-tight whitespace-nowrap">
-              Cadastral Plan Generator
+              ITA-Cadastral-Studio
             </h2>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-amber-500/25 text-amber-300 border border-amber-500/40 shadow-sm">
-              v3.3.6
+            <span className="text-[11px] font-mono font-bold text-amber-300 shrink-0">
+              v3.3.7
             </span>
-            <span className="hidden sm:inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
+            <span className="hidden sm:inline text-[10px] font-mono font-bold text-cyan-300 shrink-0">
               EPSG:2136
             </span>
           </div>

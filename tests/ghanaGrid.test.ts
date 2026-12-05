@@ -8,7 +8,7 @@ import {
 } from '../src/utils/ghanaGrid';
 
 describe('Ghana National Grid EPSG:2136 Transformations', () => {
-  it('converts Ghana Survey Foot ratio accurately according to statutory standards', () => {
+  it('converts Ghana Survey Foot ratio accurately according to Ghana Grid standards', () => {
     expect(GOLD_COAST_FOOT_TO_METER).toBeCloseTo(0.3047997101815088, 10);
     expect(RESEARCH_METADATA.epsgCode).toBe('EPSG:2136');
     expect(RESEARCH_METADATA.doi).toBe('10.5281/zenodo.18133088');

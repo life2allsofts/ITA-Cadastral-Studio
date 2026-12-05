@@ -1,10 +1,10 @@
 ;;; ==========================================================================
 ;;; ITA CAD — mf-draw-footer.lsp
-;;; Statutory 3-Column Lands Commission Footer (Surveyor, Approved Seal, Director)
+;;; Cadastral 3-Column Footer (Surveyor, Approved Seal, Director)
 ;;; Conceived & Engineered by Isaac Tetteh-Apotey (GhIS Member, Geomatics Eng.)
 ;;; ==========================================================================
 
-;;; --- Draw Statutory 3-Column Lands Commission Footer ---
+;;; --- Draw Cadastral 3-Column Footer ---
 (defun mf:draw-footer (gridExtents textHt / gEmin gEmax gNmin gNmax fW fH fX fY colW c1X c2X c3X)
   (setq gEmin (nth 0 gridExtents)
         gEmax (nth 1 gridExtents)
@@ -43,7 +43,7 @@
   (command "._TEXT" "_J" "_MC" (list c2X (+ fY (* 0.5 textHt)) 0.0) (* 0.6 textHt) 0.0 "DATE: .................. / 2026")
 
   ;; --- Column 3: Regional Surveyor / Director of Surveys ---
-  (command "._TEXT" "_J" "_MC" (list c3X (+ fY (* 4.2 textHt)) 0.0) (* 0.7 textHt) 0.0 "LANDS COMMISSION")
+  (command "._TEXT" "_J" "_MC" (list c3X (+ fY (* 4.2 textHt)) 0.0) (* 0.7 textHt) 0.0 "SURVEY APPROVAL")
   (command "._TEXT" "_J" "_MC" (list c3X (+ fY (* 3.0 textHt)) 0.0) (* 0.6 textHt) 0.0 "SURVEY & MAPPING DIVISION")
   (command "._TEXT" "_J" "_MC" (list c3X (+ fY (* 1.7 textHt)) 0.0) (* 0.65 textHt) 0.0 "...............................................")
   (command "._TEXT" "_J" "_MC" (list c3X (+ fY (* 0.9 textHt)) 0.0) (* 0.7 textHt) 0.0 "REGIONAL SURVEYOR, GAR")

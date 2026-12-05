@@ -716,7 +716,7 @@ export const CadLeftPanel: React.FC<CadLeftPanelProps> = ({
               </span>
               <div className="space-y-2">
                 {[
-                  { type: 'concrete_pillar', label: 'Standard Concrete Pillar (⨂)', desc: 'Official Lands Commission boundary mark' },
+                  { type: 'concrete_pillar', label: 'Standard Concrete Pillar (⨂)', desc: 'Standard Ghana Survey boundary mark' },
                   { type: 'control_station', label: 'Trig / Control Station (▲)', desc: 'Primary geodetic control point' },
                   { type: 'iron_pin', label: 'Iron Pin / Rod (❖)', desc: 'Secondary or temporary marker' },
                   { type: 'boundary_tree', label: 'Boundary Tree Mark', desc: 'Customary / natural boundary beacon' },

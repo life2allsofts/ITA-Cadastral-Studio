@@ -45,7 +45,7 @@
   (setvar "OSMODE" 0)
 
   (prompt "\n======================================================================")
-  (prompt "\n  ITA CAD 🗺️📐 — Statutory Lands Commission Site Plan Generator")
+  (prompt "\n  ITA CAD 🗺️📐 — Cadastral Site Plan Generator")
   (prompt "\n  Ghana Grid (EPSG:2136) | Surveyor COGO | Diagram of Survey")
   (prompt "\n======================================================================")
 
@@ -110,7 +110,7 @@
   (setq textHt (* scaleChoice 0.0082))
   (if (< textHt 10.0) (setq textHt 10.0))
 
-  (prompt "\n[ITA CAD] Drawing statutory Lands Commission site plan...")
+  (prompt "\n[ITA CAD] Drawing cadastral site plan...")
 
   ;; 7. Draw All Sheet Elements
   (mf:draw-grid gridExtents gridInterval scaleChoice textHt)
@@ -130,7 +130,7 @@
   (setvar "CMDECHO" oldCmd)
 
   (prompt "\n======================================================================")
-  (prompt "\n  [ITA CAD] Statutory Site Plan generated successfully!")
+  (prompt "\n  [ITA CAD] Cadastral Site Plan generated successfully!")
   (prompt "\n  - Paper Format: ") (prompt paperChoice)
   (prompt "\n  - Scale: 1 : ") (prompt (itoa scaleChoice))
   (prompt "\n  - Grid: 1,000 ft Ghana National Grid (EPSG:2136)")
@@ -148,5 +148,5 @@
   (c:ITACAD)
 )
 
-(prompt "\n[ITA CAD] Ready! Type ITACAD or ITA to generate a statutory site plan.")
+(prompt "\n[ITA CAD] Ready! Type ITACAD or ITA to generate a cadastral site plan.")
 (princ)

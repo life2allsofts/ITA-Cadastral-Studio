@@ -1,5 +1,5 @@
 /**
- * MapForge Cadastral Plan DXF / DWG Export Generator (v3.2.9)
+ * ITA-Cadastral-Studio Plan DXF / DWG Export Generator (v3.3.7)
  * Generates standard AutoCAD ASCII DXF (AC1009 / R12-2000) and native AutoCAD
  * binary DWG (AC1032 / 2018-2026) representing the complete Cadastral Plan Sheet layout:
  *   - Master Sheet Border & Margin Neatlines (A4 to A0)
@@ -8,7 +8,7 @@
  *   - Dedicated ROADS Layer (Closed boundary polylines, parallel offset lines, centerlines, text labels)
  *   - Vector North Arrow
  *   - Coordinate Schedule Data Table (Vector grid lines, headers, rows)
- *   - 3-Column Statutory Surveyor Certification Footer (56% / 18% / 26% default division with non-overlapping text wrapping)
+ *   - 3-Column Cadastral Surveyor Certification Footer (56% / 18% / 26% default division with non-overlapping text wrapping)
  *   - Conditional Grid Lines & Coordinate Values (with E and N suffixes)
  *   - Remote Control Points & Tie Lines (OPTIONAL / EXCLUDED by default)
  */
@@ -78,10 +78,10 @@ export interface CadastralDxfExportOptions {
   includeHeader?: boolean;            // Title Block, Client, Scale, Locality/District/Region (HEADER_TITLE)
   includeParcelBoundary?: boolean;    // Boundary polygon & centroid area text (PARCEL_BOUNDARY, PARCEL_AREA)
   includeBeacons?: boolean;           // Corner Beacons & Beacon ID Labels (BEACONS, BEACON_LABELS)
-  includeBearingsDistances?: boolean; // Bearing & Distance annotations on boundary (BEARINGS_DISTANCES) - FALSE by default; all bearings & distances are documented in the PLAN DATA Table per Lands Commission standard
+  includeBearingsDistances?: boolean; // Bearing & Distance annotations on boundary (BEARINGS_DISTANCES) - FALSE by default; all bearings & distances are documented in the PLAN DATA Table per Ghana Technical Guidelines (2008)
   includeDataTable?: boolean;         // Coordinate schedule table (SCHEDULE_TABLE)
   includeNorthArrow?: boolean;        // Vector North Arrow (NORTH_ARROW)
-  includeFooter?: boolean;            // Statutory Surveyor Certification Footer (CERTIFICATE_FOOTER)
+  includeFooter?: boolean;            // Cadastral Surveyor Certification Footer (CERTIFICATE_FOOTER)
   includeRoads?: boolean;             // Road corridors, offset lines, centerlines, and text (ROADS)
   includeGridLines?: boolean;         // Ghana Grid net lines & crosshairs (GRID_LINES)
   includeGridLabels?: boolean;        // Grid coordinate values on margins (GRID_LABELS)
@@ -91,7 +91,7 @@ export interface CadastralDxfExportOptions {
   tablePlacement?: CadTablePlacement;           // Placement of coordinate table (default: 'top')
   northArrowPlacement?: CadNorthArrowPlacement; // Placement of vector north arrow (default: 'left')
   tableTextHeight?: number;                     // Plan Data Table text height in DXF units/ft (default: 10)
-  gridLineStyle?: CadastralGridLineStyle;       // 'border_trimmed' (Lands Commission recommended) | 'edge_ticks' (classic)
+  gridLineStyle?: CadastralGridLineStyle;       // 'border_trimmed' (Technical Guidelines recommended) | 'edge_ticks' (classic)
 }
 
 export type StructuredEntity =
@@ -738,12 +738,12 @@ export function buildCadastralPlanDxfBuilder(
   }
 
   // -------------------------------------------------------------
-  // 3. STATUTORY 3-COLUMN SURVEYOR CERTIFICATION FOOTER
+  // 3. CADASTRAL 3-COLUMN SURVEYOR CERTIFICATION FOOTER
   // -------------------------------------------------------------
   if (opts.includeFooter) {
     builder.addRect('CERTIFICATE_FOOTER', footerLeft, footerBottom, footerRight, footerTop);
 
-    // Statutory Footnote right above the footer: "NB: COORDINATES ARE BASED ON NEW CORS" (v3.3.5)
+    // CORS Footnote right above the footer: "NB: COORDINATES ARE BASED ON NEW CORS" (v3.3.5)
     builder.addText(
       'CERTIFICATE_FOOTER',
       footerLeft + 12 * sheetUnitFt,
@@ -754,7 +754,7 @@ export function buildCadastralPlanDxfBuilder(
       'bottom'
     );
 
-    // Default Statutory division: Surveyor 56%, APPROVED SEAL 18%, APPROVED BY 26%
+    // Default Cadastral division: Surveyor 56%, APPROVED SEAL 18%, APPROVED BY 26%
     const footerCols = config.footerColumnWidths || [56, 18, 26];
     const fCol1Right = footerLeft + (footerWidth * footerCols[0]) / 100;
     const fCol2Right = fCol1Right + (footerWidth * footerCols[1]) / 100;
@@ -763,7 +763,7 @@ export function buildCadastralPlanDxfBuilder(
     builder.addLine('CERTIFICATE_FOOTER', fCol2Right, footerBottom, fCol2Right, footerTop);
 
     // Footer Column 1: Licensed Surveyor's Declaration
-    // Strictly formatted into 5 bounded lines matching statutory standard and reference image:
+    // Strictly formatted into 5 bounded lines matching Ghana cadastral template:
     // Line 1: I,  [SURVEYOR NAME],  licensed surveyor,
     // Line 2: certify that this plan is faithfully and correctly
     // Line 3: executed and accurately shows the land
@@ -1246,7 +1246,7 @@ export function buildCadastralPlanDxfBuilder(
   }
 
   // -------------------------------------------------------------
-  // 6. OFFICIAL PLAN DATA TABLE (6-COLUMN STATUTORY SCHEDULE)
+  // 6. PLAN DATA TABLE (6-COLUMN CADASTRAL SCHEDULE)
   // -------------------------------------------------------------
   let scheduleRows = boundarySchedule || [];
   if (scheduleRows.length === 0 && config.beacons && config.beacons.length >= 2) {
@@ -1981,7 +1981,7 @@ export function buildCadastralPlanDxfBuilder(
       );
     }
 
-    // Statutory requirement: The Diagram of Survey should always have "NOT DRAWN TO SCALE" at the bottom (v3.3.4)
+    // Drafting requirement: The Diagram of Survey should always have "NOT DRAWN TO SCALE" at the bottom (v3.3.4)
     const diagMidE = (eMin + eMax) / 2;
     const diagBottomN = nMin - 24 * mapUnitFt;
     builder.addText(

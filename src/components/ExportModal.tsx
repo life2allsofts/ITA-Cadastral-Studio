@@ -11,7 +11,7 @@ import {
   downloadFile,
   captureMapNodeToPNG,
 } from '../utils/exportMap';
-import { downloadMapForgeZip } from '../utils/itacadBundle';
+import { downloadItaCadastralZip } from '../utils/itacadBundle';
 
 interface ExportModalProps {
   isOpen: boolean;
@@ -84,12 +84,12 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
   const [isExportingZip, setIsExportingZip] = useState(false);
 
-  const handleExportMapForgeZip = async () => {
+  const handleExportProjectZip = async () => {
     setIsExportingZip(true);
     try {
-      await downloadMapForgeZip(dataset);
+      await downloadItaCadastralZip(dataset);
     } catch (err) {
-      console.error('Failed to export MapForge ZIP package:', err);
+      console.error('Failed to export ITA-Cadastral-Studio ZIP package:', err);
     } finally {
       setIsExportingZip(false);
     }
@@ -250,7 +250,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               </button>
 
               <button
-                onClick={handleExportMapForgeZip}
+                onClick={handleExportProjectZip}
                 disabled={isExportingZip}
                 className="p-3.5 rounded-2xl bg-gradient-to-br from-emerald-500/20 via-teal-600/15 to-emerald-600/10 hover:from-emerald-500/30 hover:to-teal-600/20 border border-emerald-500/40 text-left transition-all flex flex-col gap-1.5 group cursor-pointer col-span-2"
               >
@@ -259,11 +259,11 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                   {isExportingZip && <Loader2 className="w-4 h-4 text-emerald-400 animate-spin" />}
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-extrabold text-xs text-emerald-300">MapForge Complete Archive (.zip)</span>
-                  <span className="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Includes ITACAD</span>
+                  <span className="font-extrabold text-xs text-emerald-300">ITA-Cadastral-Studio Complete Archive (.zip)</span>
+                  <span className="text-[10px] font-mono font-bold text-emerald-300">· Includes ITACAD</span>
                 </div>
                 <span className="text-[10px] text-slate-300 leading-tight">
-                  Complete MapForge bundle containing all datasets and the bundled ITACAD AutoCAD AutoLISP folder
+                  Complete ITA-Cadastral-Studio bundle containing all datasets and the bundled ITACAD AutoCAD AutoLISP folder
                 </span>
               </button>
             </div>

@@ -1,13 +1,13 @@
 # ITA CAD 🗺️📐
 
-**The Professional Web GIS & Cadastral Surveying CAD Studio — with Seamless Ghana Grid (EPSG:2136), Surveyor COGO Suite, Bowditch Traverse Adjustment, AutoCAD DXF Interoperability, Advanced CAD OSNAP Tools, and Statutory Lands Commission Site Plan Generator.**
+**The Professional Web GIS & Cadastral Surveying CAD Studio — with Seamless Ghana Grid (EPSG:2136), Surveyor COGO Suite, Bowditch Traverse Adjustment, AutoCAD DXF Interoperability, Advanced CAD OSNAP Tools, and Cadastral Site Plan Generator.**
 
-*Powered by the MapForge engine. Conceived and engineered by Isaac Tetteh-Apotey.*
+*Powered by the ITA-Cadastral-Studio engine. Conceived and engineered by Isaac Tetteh-Apotey.*
 
 **AutoCAD command:** `ITACAD` · **Short alias:** `ITA`
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/Version-3.3.1-emerald.svg)](https://github.com/life2allsofts/MapForge)
+[![Version](https://img.shields.io/badge/Version-3.3.7-emerald.svg)](https://github.com/life2allsofts/ITA-Cadastral-Studio)
 [![AutoLISP](https://img.shields.io/badge/AutoLISP-AutoCAD_Companion-amber?style=for-the-badge)](https://www.autodesk.com/)
 
 > 🎓 **Research-Backed**: Built on peer-reviewed research by **Isaac Tetteh-Apotey** (*Geomatics Engineer & Software Developer, GhIS Member*), DOI: **[10.5281/zenodo.18133088](https://zenodo.org/doi/10.5281/zenodo.18133088)**.
@@ -16,13 +16,13 @@
 
 ## 🎯 Overview
 
-**ITA CAD** bridges the desktop-mobile and GIS-CAD divide for geomatics engineers, licensed surveyors, cartographers, and land administrators. It brings desktop-caliber CAD surveying workflows directly into a fast, modern browser interface **and** into AutoCAD via a native AutoLISP companion — preserving statutory compliance with the **Survey and Mapping Division of the Lands Commission (Ghana)** and standard CAD tools (AutoCAD, Civil 3D, QGIS, Carlson Survey).
+**ITA CAD** bridges the desktop-mobile and GIS-CAD divide for geomatics engineers, licensed surveyors, cartographers, and land administrators. It brings desktop-caliber CAD surveying workflows directly into a fast, modern browser interface **and** into AutoCAD via a native AutoLISP companion — formatted with reference to the **Ghana Technical Guidelines (2008)** and standard CAD tools (AutoCAD, Civil 3D, QGIS, Carlson Survey).
 
 ---
 
 ## 🇬🇭 AutoLISP Companion — ITA CAD for AutoCAD
 
-**Ship the same statutory Lands Commission site plan directly inside AutoCAD, Civil 3D, BricsCAD, ZWCAD, or Carlson Survey — with one command.**
+**Ship the same cadastral site plan directly inside AutoCAD, Civil 3D, BricsCAD, ZWCAD, or Carlson Survey — with one command.**
 
 ### Command reference
 
@@ -68,11 +68,11 @@ Grid interval in feet <1000>: 1000
 Clear previous ITA CAD layer contents first? [Yes/No] <No>: Y
 ```
 
-The routine draws the complete A4 statutory sheet at 1:1 in Model Space:
-outer neatline, title block, 3-column locality band, statutory 1,000 ft grid
+The routine draws the complete A4 cadastral sheet at 1:1 in Model Space:
+outer neatline, title block, 3-column locality band, standard 1,000 ft grid
 with crosshair ticks, parcel polygon with red inset edging, beacon symbols
 with outward labels, bearing/distance annotations, Plan Data table, north
-arrow, scale bar, and 3-column Lands Commission footer. If your CSV contains
+arrow, scale bar, and 3-column cadastral footer. If your CSV contains
 a control station it also draws the Diagram of Survey as a second sheet.
 
 ### Printable output
@@ -103,7 +103,7 @@ Give it a compass-rose icon and name it **ITA CAD**.
 | Layer | Purpose |
 | :--- | :--- |
 | `SURVEY_BOUNDARY` | Main parcel polyline |
-| `SURVEY_EDGE` | Statutory pink/red inset edging |
+| `SURVEY_EDGE` | Cadastral pink/red inset edging |
 | `BEACONS` | Beacon symbols |
 | `BEACON_LABELS` | Beacon name text |
 | `BEARINGS_DISTANCES` | Bearing/distance annotations on edges |
@@ -111,7 +111,7 @@ Give it a compass-rose icon and name it **ITA CAD**.
 | `GRID_LABELS` | Coordinate numbers |
 | `TITLE_BLOCK` | Title band and locality band |
 | `TABLE` | Plan Data boundary schedule |
-| `FOOTER` | 3-column statutory footer |
+| `FOOTER` | 3-column cadastral footer |
 | `NORTH_ARROW` | Compass arrow and meridian caption |
 | `SCALE_BAR` | Bar scale |
 | `DIAGRAM` | Diagram of Survey |
@@ -136,8 +136,8 @@ Licensed under the **MIT License**.
   year         = {2026},
   publisher    = {GitHub / Zenodo},
   doi          = {10.5281/zenodo.18133088},
-  url          = {https://github.com/life2allsofts/MapForge},
-  note         = {AutoCAD command: ITACAD. Powered by the MapForge engine.}
+  url          = {https://github.com/life2allsofts/ITA-Cadastral-Studio},
+  note         = {AutoCAD command: ITACAD. Powered by the ITA-Cadastral-Studio engine.}
 }
 ```
 

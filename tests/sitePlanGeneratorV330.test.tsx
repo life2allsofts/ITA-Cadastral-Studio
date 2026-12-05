@@ -4,9 +4,10 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { SitePlanEntryModal } from '../src/components/cadastral/SitePlanEntryModal';
 import { Header } from '../src/components/Header';
+import App from '../src/App';
 import { inspectRawCsvRows } from '../src/utils/parsers';
 
-describe('v3.3.0 Site Plan Generator & Navigation Suite', () => {
+describe('Site Plan Generator, Branding & Startup Navigation Suite', () => {
   afterEach(() => {
     cleanup();
     localStorage.clear();
@@ -52,8 +53,8 @@ describe('v3.3.0 Site Plan Generator & Navigation Suite', () => {
       />
     );
 
-    // Title verifies primary Statutory Lands Commission status
-    expect(screen.getByText(/Statutory Lands Commission Site Plan Generator/i)).toBeDefined();
+    // Title verifies Cadastral Site Plan Generator branding
+    expect(screen.getByText(/Cadastral Site Plan Generator/i)).toBeDefined();
 
     // Verify all 3 connected workflow tabs exist
     expect(screen.getByText(/1\. Import CSV/i)).toBeDefined();
@@ -141,21 +142,21 @@ describe('v3.3.0 Site Plan Generator & Navigation Suite', () => {
     expect(onToggleAppMode).toHaveBeenCalledWith('cad');
   });
 
-  it('respects mapforge_hide_guide_on_startup preference in localStorage', () => {
+  it('respects ita_cadastral_studio_hide_guide_on_startup preference in localStorage', () => {
     // Initially not hidden
-    expect(localStorage.getItem('mapforge_hide_guide_on_startup')).toBeNull();
+    expect(localStorage.getItem('ita_cadastral_studio_hide_guide_on_startup')).toBeNull();
 
     // Set preference
-    localStorage.setItem('mapforge_hide_guide_on_startup', 'true');
-    expect(localStorage.getItem('mapforge_hide_guide_on_startup')).toBe('true');
+    localStorage.setItem('ita_cadastral_studio_hide_guide_on_startup', 'true');
+    expect(localStorage.getItem('ita_cadastral_studio_hide_guide_on_startup')).toBe('true');
 
     // Clear preference
-    localStorage.removeItem('mapforge_hide_guide_on_startup');
-    expect(localStorage.getItem('mapforge_hide_guide_on_startup')).toBeNull();
+    localStorage.removeItem('ita_cadastral_studio_hide_guide_on_startup');
+    expect(localStorage.getItem('ita_cadastral_studio_hide_guide_on_startup')).toBeNull();
   });
 
-  it('toggles mapforge_hide_siteplan_on_startup when checkbox in SitePlanEntryModal is clicked', () => {
-    expect(localStorage.getItem('mapforge_hide_siteplan_on_startup')).toBeNull();
+  it('toggles ita_cadastral_studio_hide_siteplan_on_startup when checkbox in SitePlanEntryModal is clicked', () => {
+    expect(localStorage.getItem('ita_cadastral_studio_hide_siteplan_on_startup')).toBeNull();
 
     render(
       <SitePlanEntryModal
@@ -173,12 +174,12 @@ describe('v3.3.0 Site Plan Generator & Navigation Suite', () => {
     // Toggle on
     fireEvent.click(startupCheckbox);
     expect((startupCheckbox as HTMLInputElement).checked).toBe(true);
-    expect(localStorage.getItem('mapforge_hide_siteplan_on_startup')).toBe('true');
+    expect(localStorage.getItem('ita_cadastral_studio_hide_siteplan_on_startup')).toBe('true');
 
     // Toggle off
     fireEvent.click(startupCheckbox);
     expect((startupCheckbox as HTMLInputElement).checked).toBe(false);
-    expect(localStorage.getItem('mapforge_hide_siteplan_on_startup')).toBeNull();
+    expect(localStorage.getItem('ita_cadastral_studio_hide_siteplan_on_startup')).toBeNull();
   });
 
   it('renders SitePlanEntryModal in Point Roles & Table view when initialPoints are provided', () => {
@@ -253,6 +254,47 @@ describe('v3.3.0 Site Plan Generator & Navigation Suite', () => {
 
     // Raw CSV button should appear before Point Roles button in the DOM
     expect(rawCsvBtn.compareDocumentPosition(rolesBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('v3.3.7: greets users immediately with ITA-Cadastral-Studio compact dashboard including GIS, keeps Guide inside Settings, and omits Guide on startup', () => {
+    localStorage.clear();
+    const { container } = render(<App />);
+
+    // Brand name and tagline appear cleanly on launch
+    expect(screen.getByText('ITA-Cadastral-Studio')).toBeDefined();
+    expect(screen.getByText(/From coordinate data or field capture to a cadastral plan\./i)).toBeDefined();
+
+    // Licensed surveyor review notice is clearly presented on the greeting dashboard
+    expect(
+      screen.getByText(
+        /The resulting plans and data can be reviewed by licensed surveyors, who determine whether the source data and generated output are suitable for their intended purpose\./i
+      )
+    ).toBeDefined();
+
+    // Greeting button list surfaces all primary workflows including GIS & CAD directly
+    expect(screen.getByRole('button', { name: /Open Interactive GIS Map/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /3\. Interactive GIS Map/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /4\. Area Polygon Tool \(GIS\)/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /5\. Cadastral Studio \(CAD\)/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /1\. Import CSV File/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /2\. Enter Coordinates Manually/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /6\. Load Sample Plan/i })).toBeDefined();
+
+    // User Guide modal is NOT open automatically on first load and is NOT in the Header
+    expect(screen.queryByText(/ITA-Cadastral-Studio User Guide/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Interactive User Guide/i })).toBeNull();
+
+    // Forbidden legacy / agency wording should not appear anywhere in initial rendered DOM
+    const bodyText = container.textContent || '';
+    expect(bodyText).not.toMatch(/mapforge/i);
+    expect(bodyText).not.toMatch(/marpforge/i);
+    expect(bodyText).not.toMatch(/statutory/i);
+    expect(bodyText).not.toMatch(/lands commission/i);
+
+    // Opening Settings reveals the Interactive User Guide button, which opens the Guide modal
+    fireEvent.click(screen.getByRole('button', { name: /Platform Settings & Preferences/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Interactive User Guide/i }));
+    expect(screen.getByText(/ITA-Cadastral-Studio User Guide/i)).toBeDefined();
   });
 });
 

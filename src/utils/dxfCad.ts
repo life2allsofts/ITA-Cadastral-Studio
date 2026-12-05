@@ -360,7 +360,7 @@ export function parseDXFFile(dxfContent: string): {
         continue;
       }
 
-      // 2. CIRCLE entity (Survey Beacons / Markers in MapForge & AutoCAD)
+      // 2. CIRCLE entity (Survey Beacons / Markers in ITA-Cadastral-Studio & AutoCAD)
       if (entityType === 'CIRCLE') {
         let cx = 0, cy = 0, cz = 0, radius = 0;
         let layer = '0';

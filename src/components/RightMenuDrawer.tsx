@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { AppSettings, AppTheme, BasemapStyle, CoordinateDisplayMode } from '../types';
 import { RESEARCH_METADATA } from '../utils/ghanaGrid';
+import { BrandLogo } from './BrandLogo';
 
 interface RightMenuDrawerProps {
   isOpen: boolean;
@@ -46,7 +47,7 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
 
   if (!isOpen) return null;
 
-  const bibtexText = `@software{tetteh_apotey_mapforge_2026,
+  const bibtexText = `@software{tetteh_apotey_ita_cadastral_studio_2026,
   author = {${RESEARCH_METADATA.author}},
   title = {${RESEARCH_METADATA.title}},
   year = {${RESEARCH_METADATA.year}},
@@ -71,10 +72,10 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
         {/* Drawer Header */}
         <div className="p-3.5 border-b border-slate-800 flex items-center justify-between bg-slate-950/70">
           <div className="flex items-center gap-2">
-            <Settings className="w-5 h-5 text-amber-400" />
+            <BrandLogo size={24} className="shrink-0" />
             <div>
               <h2 className="font-bold text-sm text-white tracking-tight">Platform Settings & Preferences</h2>
-              <p className="text-[10px] text-slate-400 font-mono">MapForge v3.3.6</p>
+              <p className="text-[10px] text-slate-400 font-mono">ITA-Cadastral-Studio v3.3.7</p>
             </div>
           </div>
           <button
@@ -85,8 +86,29 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
           </button>
         </div>
 
-        {/* Scrollable Body - Purely Settings */}
+        {/* Scrollable Body - Help & Settings */}
         <div className="flex-1 overflow-y-auto p-4 space-y-5">
+          {/* Interactive User Guide Quick Access */}
+          <button
+            onClick={() => {
+              onOpenUserGuide();
+              onClose();
+            }}
+            id="btn-settings-user-guide"
+            className="w-full p-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-left flex items-center justify-between gap-3 transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 flex items-center justify-center shrink-0">
+                <BookOpen className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <span className="block text-xs font-extrabold text-amber-200">Interactive User Guide</span>
+                <span className="block text-[10px] text-slate-300 truncate">Workflow tutorials, Ghana Grid &amp; CAD reference</span>
+              </div>
+            </div>
+            <HelpCircle className="w-4 h-4 text-amber-300 shrink-0" />
+          </button>
+
           {/* Section 1: Map Theme & UI Appearance */}
           <div className="space-y-3">
             <p className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5 border-b border-slate-800 pb-1.5">
@@ -365,8 +387,8 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
               <span className="text-xs font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
                 <Award className="w-4 h-4" /> Geodetic Specifications
               </span>
-              <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                v3.3.6 Cadastral
+              <span className="text-xs font-mono font-bold text-amber-300">
+                v3.3.7 Cadastral
               </span>
             </div>
 
@@ -416,23 +438,15 @@ export const RightMenuDrawer: React.FC<RightMenuDrawerProps> = ({
               </button>
             </div>
             <p className="text-xs text-slate-300 font-serif leading-relaxed">
-              Tetteh, Kwame Apotey. ({RESEARCH_METADATA.year}). <em>{RESEARCH_METADATA.title}</em> (Version 3.1.9). {RESEARCH_METADATA.publisher}. DOI: {RESEARCH_METADATA.doi}.
+              Tetteh, Kwame Apotey. ({RESEARCH_METADATA.year}). <em>{RESEARCH_METADATA.title}</em> (Version 3.3.7). {RESEARCH_METADATA.publisher}. DOI: {RESEARCH_METADATA.doi}.
             </p>
           </div>
-        </div>
 
-        {/* Bottom Drawer Actions */}
-        <div className="p-3.5 border-t border-slate-800 bg-slate-950/70 space-y-2">
-          <button
-            onClick={() => {
-              onOpenUserGuide();
-              onClose();
-            }}
-            className="w-full py-2 px-3 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
-          >
-            <HelpCircle className="w-4 h-4 text-cyan-400" />
-            <span>Open Interactive User Guide (v3.3.6)</span>
-          </button>
+          {/* Section 6: Professional Responsibility */}
+          <div className="p-3 rounded-2xl bg-slate-950/60 border border-amber-500/30 text-[11px] text-slate-300 leading-relaxed">
+            <strong className="text-amber-300 block mb-1">Professional Responsibility</strong>
+            The resulting plans and data can be reviewed by licensed surveyors, who determine whether the source data and generated output are suitable for their intended purpose.
+          </div>
         </div>
       </div>
     </div>

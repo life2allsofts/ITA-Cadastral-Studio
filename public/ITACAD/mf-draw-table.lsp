@@ -1,6 +1,6 @@
 ;;; ==========================================================================
 ;;; ITA CAD — mf-draw-table.lsp
-;;; Statutory Plan Data boundary schedule table with bearings and acreage
+;;; Cadastral Plan Data boundary schedule table with bearings and acreage
 ;;; Conceived & Engineered by Isaac Tetteh-Apotey (GhIS Member, Geomatics Eng.)
 ;;; ==========================================================================
 

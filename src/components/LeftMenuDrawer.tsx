@@ -25,6 +25,7 @@ import {
   Calculator,
 } from 'lucide-react';
 import { SourceFormat, AppSettings, DrawToolType } from '../types';
+import { BrandLogo } from './BrandLogo';
 
 interface LeftMenuDrawerProps {
   isOpen: boolean;
@@ -120,10 +121,10 @@ export const LeftMenuDrawer: React.FC<LeftMenuDrawerProps> = ({
         {/* Drawer Header */}
         <div className="p-3.5 border-b border-slate-800 flex items-center justify-between bg-slate-950/70">
           <div className="flex items-center gap-2">
-            <Layers className="w-5 h-5 text-amber-400" />
+            <BrandLogo size={24} className="shrink-0" />
             <div>
               <h2 className="font-bold text-sm text-white tracking-tight">Workspace & Spatial Tools</h2>
-              <p className="text-[10px] text-slate-400 font-mono">MapForge v3.3.6</p>
+              <p className="text-[10px] text-slate-400 font-mono">ITA-Cadastral-Studio v3.3.7</p>
             </div>
           </div>
           <button
@@ -159,7 +160,7 @@ export const LeftMenuDrawer: React.FC<LeftMenuDrawerProps> = ({
               <Calculator className="w-3.5 h-3.5" /> Spatial Tools & COGO Suite
             </p>
 
-            {/* Primary Statutory Tool: Site Plan Generator */}
+            {/* Primary Cadastral Tool: Site Plan Generator */}
             {onOpenSitePlanEntry && (
               <button
                 onClick={() => {
@@ -169,17 +170,17 @@ export const LeftMenuDrawer: React.FC<LeftMenuDrawerProps> = ({
                 className="w-full text-left p-2.5 rounded-xl border border-amber-500/50 bg-gradient-to-r from-amber-500/20 via-amber-950/30 to-slate-900 hover:from-amber-500/30 hover:to-slate-800 transition-all flex items-start gap-2.5 group cursor-pointer shadow-md shadow-amber-950/20"
               >
                 <div className="p-1.5 rounded-lg bg-slate-900 border border-amber-500/50 shrink-0">
-                  <FileSpreadsheet className="w-4 h-4 text-amber-400 animate-pulse" />
+                  <FileSpreadsheet className="w-4 h-4 text-amber-400" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between">
                     <span className="font-extrabold text-xs text-amber-300">Site Plan Generator</span>
-                    <span className="px-1.5 py-0.2 text-[9px] font-black rounded bg-amber-500/30 text-amber-200 border border-amber-500/50">
+                    <span className="text-[9px] font-black text-amber-200 font-mono">
                       PRIMARY
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-300 mt-0.5 leading-tight">
-                    Import CSV or enter Northings, Eastings, Label coordinates (Lands Commission)
+                    Import CSV or enter Northings, Eastings, Label coordinates (Ghana Grid EPSG:2136)
                   </p>
                 </div>
               </button>

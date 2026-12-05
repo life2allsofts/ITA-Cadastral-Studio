@@ -147,7 +147,7 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
 
     return (
       <div className="no-print grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto animate-in fade-in duration-150">
-        {/* Site Plan Layout Dimensions & Statutory Drafting Text Heights Card (v3.3.3) */}
+        {/* Site Plan Layout Dimensions & Cadastral Drafting Text Heights Card */}
         <div className="col-span-1 md:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-slate-800 pb-2">
             <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
@@ -491,12 +491,12 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
               </button>
             </div>
             <p className="text-[10px] text-slate-500">
-              Statutory Cadastral Plans default to No Fill (transparent sheet interior) with standard pink perimeter edging.
+              Cadastral plans default to No Fill (transparent sheet interior) with standard pink perimeter edging.
             </p>
           </div>
         </div>
 
-        {/* Boundary Line & Statutory Inset Edging Card (v3.2.9) */}
+        {/* Boundary Line & Cadastral Inset Edging Card (v3.2.9) */}
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-slate-800 pb-2">
             <h3 className="text-sm font-bold text-amber-400 uppercase tracking-wider flex items-center gap-2">
@@ -580,7 +580,7 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
                 <Palette className="w-3.5 h-3.5 text-red-400" />
-                Statutory Inset Edging (Offset into Plot)
+                Cadastral Inset Edging (Offset into Plot)
               </span>
               <label className="flex items-center gap-1.5 cursor-pointer">
                 <input
@@ -789,7 +789,7 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
           <div>
             <label className="block text-slate-400 text-xs font-medium mb-1 flex items-center justify-between">
               <span>Footnote (Right Above Footer)</span>
-              <span className="text-[10px] text-amber-400 font-mono">v3.3.6</span>
+              <span className="text-[10px] text-amber-400 font-mono">v3.3.7</span>
             </label>
             <input
               type="text"
@@ -799,7 +799,7 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
               placeholder="NB: COORDINATES ARE BASED ON NEW CORS"
             />
             <p className="text-[10px] text-slate-500 mt-1">
-              Statutory footnote displayed directly above the surveyor certification block and exported to CAD / DXF.
+              Cadastral footnote displayed directly above the surveyor certification block and exported to CAD / DXF.
             </p>
           </div>
 
@@ -817,13 +817,13 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
                       ? 'text-emerald-300 bg-emerald-500/10 border-emerald-500/30 font-bold'
                       : 'text-amber-400 bg-amber-400/10 border-amber-400/20'
                   }`}>
-                    {isDefault ? '✓ Statutory Default (56/18/26)' : `Custom: ${widths[0]}% / ${widths[1]}% / ${widths[2]}%`}
+                    {isDefault ? '✓ Standard Default (56/18/26)' : `Custom: ${widths[0]}% / ${widths[1]}% / ${widths[2]}%`}
                   </span>
                 );
               })()}
             </div>
             <p className="text-[11px] text-slate-400 leading-relaxed">
-              Standard statutory footer proportion: Licensed Surveyor Certification 56%, APPROVED SEAL 18%, Regional Approvals 26%.
+              Standard cadastral footer proportion: Licensed Surveyor Certification 56%, APPROVED SEAL 18%, Regional Approvals 26%.
             </p>
 
             {/* Visual Column Width Preview Bar */}
@@ -875,7 +875,7 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
                           : 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border-amber-500/30'
                       }`}
                     >
-                      ★ Statutory Standard (56/18/26)
+                      ★ Standard Default (56/18/26)
                     </button>
                     <button
                       type="button"
@@ -1173,7 +1173,7 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
                 <Grid className="w-4 h-4" /> Grid Lines & Values Visibility (v3.2.0)
               </h3>
               <p className="text-xs text-slate-400 mt-1">
-                By default, grid lines and coordinate values are hidden to maintain a pristine presentation. Toggle them on when needed for statutory review.
+                By default, grid lines and coordinate values are hidden to maintain a pristine presentation. Toggle them on when needed for cadastral review.
               </p>
             </div>
             <span className="text-[10px] font-mono px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
@@ -1261,7 +1261,7 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
                 <span className="text-xs font-bold text-slate-200">Grid Line Style</span>
                 <span className="text-[10px] font-mono text-emerald-300">
                   {(config.gridLineStyle || 'border_trimmed') === 'border_trimmed'
-                    ? 'Lands Commission Standard'
+                    ? 'Technical Guidelines (2008)'
                     : 'Classic Edge-Stop'}
                 </span>
               </div>
@@ -2096,7 +2096,7 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-sm font-bold text-cyan-400 uppercase tracking-wider flex items-center gap-2">
-                <SlidersHorizontal className="w-4 h-4" /> Plan Data Table Formatting (v3.3.6)
+                <SlidersHorizontal className="w-4 h-4" /> Plan Data Table Formatting (v3.3.7)
               </h3>
               <p className="text-xs text-slate-400 mt-1">
                 Customize precision &amp; text height: Default text height of 10 with auto text wrap when exceeding column/row size, bearing without decimals (056°01'), and 1 decimal place distance (543.5').
@@ -2617,7 +2617,7 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
                 Diagram of Survey (Not Drawn to Scale) & Control Stations
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">
-                Generate a statutory Ghanaian Diagram of Survey with radiation rays to each plot corner and double-arrow closure baseline.
+                Generate a Ghanaian Diagram of Survey with radiation rays to each plot corner and double-arrow closure baseline.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -2947,7 +2947,7 @@ export const CadastralPlanForms: React.FC<CadastralPlanFormsProps> = ({
                   Include Control Station Tie in Plan Data Table
                 </div>
                 <div className="text-[11px] text-slate-400">
-                  Prepends Row 1 from Control Station ({curControl?.name || 'Control'}) to Plot Corner 1 with statutory Whole Circle Bearing and Ground Distance (as shown in standard Ghanaian cadastral plans).
+                  Prepends Row 1 from Control Station ({curControl?.name || 'Control'}) to Plot Corner 1 with Whole Circle Bearing and Ground Distance (as shown in standard Ghanaian cadastral plans).
                 </div>
               </div>
             </label>

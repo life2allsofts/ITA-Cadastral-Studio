@@ -23,7 +23,7 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
   const borderThick = Math.max(2, Math.round(2.5 * sf));
 
   // Current column widths (percentages: Column 1 Surveyor, Column 2 Approved Seal, Column 3 Regional Approval)
-  // Default Statutory division: Surveyor 56%, APPROVED SEAL 18%, APPROVED BY 26%
+  // Default 3-column division: Surveyor 56%, APPROVED SEAL 18%, APPROVED BY 26%
   const columnWidths: [number, number, number] = config.footerColumnWidths || [56, 18, 26];
 
   const handleStartResize = (dividerIndex: 1 | 2, e: React.MouseEvent) => {
@@ -113,9 +113,9 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
           <button
             onClick={() => onUpdateConfig({ footerColumnWidths: [56, 18, 26] })}
             className="px-1.5 py-0.2 rounded bg-white hover:bg-slate-200 border border-slate-300 text-slate-700 text-[8px] flex items-center gap-0.5 transition-colors cursor-pointer"
-            title="Statutory Standard: Surveyor 56%, Approved Seal 18%, Approved By 26%"
+            title="Standard Default: Surveyor 56%, Approved Seal 18%, Approved By 26%"
           >
-            Statutory Default (56/18/26)
+            Standard Default (56/18/26)
           </button>
           <button
             onClick={() => onUpdateConfig({ footerColumnWidths: [48, 26, 26] })}
@@ -127,14 +127,14 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
           <button
             onClick={() => onUpdateConfig({ footerColumnWidths: [56, 18, 26] })}
             className="px-1.5 py-0.2 rounded bg-white hover:bg-slate-200 border border-slate-300 text-slate-500 hover:text-slate-800 text-[8px] flex items-center gap-0.5 transition-colors cursor-pointer"
-            title="Reset footer columns to standard statutory width (56% / 18% / 26%)"
+            title="Reset footer columns to standard default width (56% / 18% / 26%)"
           >
             <RotateCcw className="w-2.5 h-2.5" /> Reset (56/18/26)
           </button>
         </div>
       </div>
 
-      {/* Statutory Footnote Bar (v3.3.5: Placed right above the footer) */}
+      {/* CORS Coordinate Footnote Bar */}
       <div className="w-full px-2 py-0.5 flex items-center justify-start select-text bg-white">
         <span
           style={{ fontSize: `${Math.max(7, Math.round(8.5 * sf))}px` }}
@@ -166,7 +166,7 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
           }}
           className="border-black flex flex-col justify-between relative overflow-hidden"
         >
-          {/* Declaration Statement: Exactly 5 lines matching statutory format and user reference image */}
+          {/* Declaration Statement: 5 bounded lines matching standard cadastral format */}
           <div
             style={{
               fontSize: `${Math.round(9.5 * sf)}px`,
@@ -302,7 +302,7 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
             />
           </div>
 
-          {/* Stamp area: Empty per statutory standard for physical Lands Commission seal stamp */}
+          {/* Stamp area: Empty per standard cadastral layout for physical seal stamp */}
           <div className="flex-1 flex flex-col items-center justify-center py-1">
             {config.approvedSealText ? (
               <div

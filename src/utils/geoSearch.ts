@@ -94,7 +94,7 @@ export async function searchPlace(query: string): Promise<GeoSearchResult[]> {
         signal: controller.signal,
         headers: {
           'Accept': 'application/json',
-          'User-Agent': 'MapForge-Cadastral-Studio/3.1.9 (Ghana Survey GIS)',
+          'User-Agent': 'ITA-Cadastral-Studio/3.3.7 (Ghana Survey GIS)',
         },
       }
     );

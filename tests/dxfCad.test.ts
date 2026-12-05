@@ -76,7 +76,7 @@ describe('DXF CAD Interoperability Suite (v3.0.0 to v3.2.7)', () => {
     expect(parsed.annotations.some((a) => a.text === 'PROPOSED ACCESS ROAD')).toBe(true);
   });
 
-  it('exports Cadastral Plan to DXF with non-overlapping statutory footer columns (v3.2.7)', () => {
+  it('exports Cadastral Plan to DXF with non-overlapping 3-column footer (v3.2.7)', () => {
     const samplePlanConfig: CadastralPlanConfig = {
       title: 'PLAN OF LAND',
       clientNames: 'DR. KWAME ADDO-MENSAH',

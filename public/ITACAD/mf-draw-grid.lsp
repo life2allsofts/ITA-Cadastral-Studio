@@ -1,6 +1,6 @@
 ;;; ==========================================================================
 ;;; ITA CAD — mf-draw-grid.lsp
-;;; Statutory Ghana Grid (EPSG:2136) Net, ticks, and graticule annotation
+;;; Ghana Grid (EPSG:2136) Net, ticks, and graticule annotation
 ;;; Conceived & Engineered by Isaac Tetteh-Apotey (GhIS Member, Geomatics Eng.)
 ;;; ==========================================================================
 

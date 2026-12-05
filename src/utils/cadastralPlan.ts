@@ -117,13 +117,13 @@ export function getPaperDimensions(paperSize: CadastralPaperSize = 'A4'): PaperD
   return PAPER_DIMENSIONS[paperSize] || PAPER_DIMENSIONS.A4;
 }
 
-// Statutory Cadastral Layout and Drafting Constants (v3.3.5)
+// Cadastral Layout and Drafting Constants (v3.3.7)
 export const DEFAULT_LAYOUT_LENGTH_FT = 2253; // Length (horizontal) of Site Plan layout: 2,253 feet
 export const DEFAULT_LAYOUT_WIDTH_FT = 1534;  // Width (vertical) of Site Plan layout: 1,534 feet
 export const DEFAULT_GRID_TEXT_HEIGHT = 20;   // Default Grid text height: 20 (ft / CAD units)
 export const DEFAULT_CORNER_TEXT_HEIGHT = 10; // Default Plot corner labels text height: 10 (ft / CAD units)
 export const DEFAULT_TABLE_TEXT_HEIGHT = 10;  // Default Plan Data Table text height: 10 (ft / CAD units, v3.3.5)
-export const DEFAULT_FOOTNOTE_TEXT = 'NB: COORDINATES ARE BASED ON NEW CORS'; // Statutory CORS coordinate footnote (v3.3.5)
+export const DEFAULT_FOOTNOTE_TEXT = 'NB: COORDINATES ARE BASED ON NEW CORS'; // Default CORS coordinate footnote (v3.3.5)
 export const DEFAULT_REFERENCE_MERIDIAN = 'Bearings referred to\nMeridian 1° West\nNational Grid';
 
 export type CadastralGridLineStyle = 'border_trimmed' | 'edge_ticks';
@@ -169,7 +169,7 @@ export interface CadastralPlanConfig {
   showGridValues?: boolean; // false by default
 
   // Grid Line Style & Truncated 500 ft Index Grid Mode
-  gridLineStyle?: CadastralGridLineStyle; // 'border_trimmed' (Lands Commission recommended) | 'edge_ticks' (classic)
+  gridLineStyle?: CadastralGridLineStyle; // 'border_trimmed' (Technical Guidelines recommended) | 'edge_ticks' (classic)
   truncated500FtMode?: Truncated500FtMode; // 'auto' (default: captures 500 ft index line when shifted) | 'always' | 'off'
 
   // Grid Lock (Prevents accidental movement of layout and grid values)
@@ -202,7 +202,7 @@ export interface CadastralPlanConfig {
   layoutLengthFt?: number; // Length (horizontal) of layout: default 2253 ft
   layoutWidthFt?: number;  // Width (vertical) of layout: default 1534 ft
 
-  // Statutory Cadastral Drafting Text Heights & Font Types (v3.3.3)
+  // Cadastral Drafting Text Heights & Font Types (v3.3.3)
   gridTextHeight?: number; // Text height of coordinate grid numbers: default 20 (ft / CAD units)
   cornerTextHeight?: number; // Text height of plot corner beacon labels: default 10 (ft / CAD units)
   fontFamily?: string; // Global or default plan sheet font family
@@ -337,7 +337,7 @@ export interface RoadReservation {
   color?: string;
   fillColor?: string;
 
-  // Lands Commission Road Standards:
+  // Ghana Cadastral Road Standards:
   // - Proposed Road: No label shown (just a line and space)
   // - Urban Road: Surveyor-provided road name label only (no "ACCESS ROAD - 50 FT" text)
   roadCategory?: 'proposed' | 'urban';
@@ -350,7 +350,7 @@ export interface RoadReservation {
 
 /**
  * Determines the effective label to display along the road.
- * Lands Commission Standard:
+ * Ghana Cadastral Standard:
  * - Proposed roads: NO label (empty string).
  * - Urban roads: Custom road name only (e.g. "RING ROAD CENTRAL"). Never generic "ACCESS ROAD - 50 feet".
  */
@@ -653,7 +653,7 @@ export const CADASTRAL_SCALES: CadastralScaleOption[] = [
  * Cadastral grid interval helper. Defaults to 1,000 ft for all cadastral plans.
  */
 export function getGridIntervalForScale(scaleRatio: number): number {
-  // 1,000 ft is the statutory Ghanaian default interval for cadastral plans
+  // 1,000 ft is the Ghana Technical Guidelines (2008) default interval for cadastral plans
   return 1000;
 }
 
@@ -933,7 +933,7 @@ export interface AutoCentralizationResult {
  * Given beacons, paper size, and scale, compute optimal starting and ending
  * Eastings and Northings so the plot is accurately centralized inside the layout frame.
  *
- * Lands Commission 500-ft Centralization Logic:
+ * Ghana Technical Guidelines (2008) 500-ft Centralization Logic:
  * - Standard 1,000 ft grid lines are evaluated first; when a plot is not reasonably centered
  *   within 4 standard grid lines (or straddles/crowds a grid line), centralization snaps bounds
  *   to fixed 500 ft multiples (e.g. 901600..902600 -> 901500..902500) so the plot sits near
@@ -1254,7 +1254,7 @@ export function computeRoadGeometry(
   const centerA = { eastingFt: e1 + offE * 0.5, northingFt: n1 + offN * 0.5 };
   const centerB = { eastingFt: e2 + offE * 0.5, northingFt: n2 + offN * 0.5 };
 
-  // Extended Offset line & Centerline calculations (v3.2.3 Lands Commission Road Extensions)
+  // Extended Offset line & Centerline calculations (v3.2.3 Road Extensions)
   const extStart = road.extendStartFt !== undefined ? Math.max(0, road.extendStartFt) : Math.max(0, road.extensionFt || 0);
   const extEnd = road.extendEndFt !== undefined ? Math.max(0, road.extendEndFt) : Math.max(0, road.extensionFt || 0);
   const isExtended = extStart > 0 || extEnd > 0;
@@ -2215,7 +2215,7 @@ export function isControlStationName(name?: string, config?: CadastralPlanConfig
     }
   }
 
-  // Common Ghanaian statutory geodetic survey control pillar patterns:
+  // Common Ghanaian geodetic survey control pillar patterns:
   // e.g. SGGA J799/14/4, SGGA J799 14 4, SGS 2600, CP-01, PBN 12, GCS 400
   const rawUpper = name.trim().toUpperCase();
   if (/^SGGA\s*J/i.test(rawUpper)) return true;
@@ -2229,7 +2229,7 @@ export function isControlStationName(name?: string, config?: CadastralPlanConfig
 }
 
 /**
- * Computes exact cartographic layout for the statutory "Diagram of Survey (Not Drawn to Scale)".
+ * Computes exact cartographic layout for the cadastral "Diagram of Survey (Not Drawn to Scale)".
  * Orientates the control station, closure station, plot polygon, and radiation rays
  * matching the true ground bearings while ensuring optimal visual clarity on the sheet.
  */
@@ -2616,7 +2616,7 @@ export function computeDiagramOfSurveyLayout(params: {
 }
 
 /**
- * Computes an inward offset polygon (statutory cadastral edge line)
+ * Computes an inward offset polygon (cadastral edge line)
  * by moving each polygon segment into the interior of the plot by offsetDistance px.
  */
 export function computeInwardOffsetPolygon(

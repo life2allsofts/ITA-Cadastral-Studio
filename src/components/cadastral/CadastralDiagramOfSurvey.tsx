@@ -818,7 +818,7 @@ export const CadastralDiagramOfSurvey: React.FC<CadastralDiagramOfSurveyProps> =
           </svg>
         </div>
 
-        {/* Statutory Diagram of Survey Footer: NOT DRAWN TO SCALE (Always Present per Cadastral Standard v3.3.4) */}
+        {/* Diagram of Survey Footer: NOT DRAWN TO SCALE (Cadastral Standard) */}
         <div
           style={{
             paddingBottom: `${Math.round(10 * sf)}px`,

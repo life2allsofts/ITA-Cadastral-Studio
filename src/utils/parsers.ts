@@ -297,7 +297,7 @@ export function inspectRawCsvRows(csvText: string): RawParsedCsvRow[] {
           parsedLat = (v1 >= 4.0 && v1 <= 12.0) ? v1 : v2;
           parsedLon = (v1 >= 4.0 && v1 <= 12.0) ? v2 : v1;
         } else {
-          // Check standard Lands Commission order: [Northing, Easting] vs [Easting, Northing]
+          // Check standard Ghana Survey order: [Northing, Easting] vs [Easting, Northing]
           // If first number is Northing (~50,000 - 800,000) and second is Easting (~900,000 - 1,800,000)
           if (v1 < 800000 && v2 >= 800000) {
             northingFt = v1;
@@ -306,7 +306,7 @@ export function inspectRawCsvRows(csvText: string): RawParsedCsvRow[] {
             eastingFt = v1;
             northingFt = v2;
           } else {
-            // Default Lands Commission survey format [Northing, Easting]
+            // Default Ghana Survey format [Northing, Easting]
             northingFt = v1;
             eastingFt = v2;
           }

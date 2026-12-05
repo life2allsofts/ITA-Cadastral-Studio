@@ -1,5 +1,5 @@
 /**
- * MapForge v3.2.4 - Auto-Save & Session Recovery Service
+ * ITA-Cadastral-Studio v3.3.7 - Auto-Save & Session Recovery Service
  * Automatically persists user work to localStorage and provides safe recovery
  * so accidental browser refreshes never cause data loss.
  */
@@ -21,7 +21,7 @@ export interface ExtractedPlotCornerStorage {
   timestamp: string;
 }
 
-export interface MapForgeAutoSaveData {
+export interface ItaCadastralAutoSaveData {
   version: string;
   timestamp: string;
   appMode: 'siteplan' | 'gis' | 'cad';
@@ -42,26 +42,26 @@ export interface MapForgeAutoSaveData {
   settings?: Partial<AppSettings>;
 }
 
-const STORAGE_KEY = 'mapforge_autosave_v321';
-const PREV_STORAGE_KEY = 'mapforge_autosave_v320';
-const CADASTRAL_STORAGE_KEY = 'mapforge_cadastral_config_v321';
-const PREV_CADASTRAL_STORAGE_KEY = 'mapforge_cadastral_config_v320';
-const CAD_PROJECT_STORAGE_KEY = 'mapforge_cad_project_v321';
-const PREV_CAD_PROJECT_STORAGE_KEY = 'mapforge_cad_project_v320';
-const CORNERS_STORAGE_KEY = 'mapforge_extracted_corners_v321';
-const PREV_CORNERS_STORAGE_KEY = 'mapforge_extracted_corners_v320';
+const STORAGE_KEY = 'ita_cadastral_studio_autosave_v337';
+const PREV_STORAGE_KEY = 'ita_cadastral_studio_autosave_v336';
+const CADASTRAL_STORAGE_KEY = 'ita_cadastral_studio_cadastral_config_v337';
+const PREV_CADASTRAL_STORAGE_KEY = 'ita_cadastral_studio_cadastral_config_v336';
+const CAD_PROJECT_STORAGE_KEY = 'ita_cadastral_studio_cad_project_v337';
+const PREV_CAD_PROJECT_STORAGE_KEY = 'ita_cadastral_studio_cad_project_v336';
+const CORNERS_STORAGE_KEY = 'ita_cadastral_studio_extracted_corners_v337';
+const PREV_CORNERS_STORAGE_KEY = 'ita_cadastral_studio_extracted_corners_v336';
 
 let saveTimeout: ReturnType<typeof setTimeout> | null = null;
 
 /**
  * Saves current application workspace state to localStorage (debounced)
  */
-export function autoSaveWork(data: Partial<MapForgeAutoSaveData>, immediate: boolean = false) {
+export function autoSaveWork(data: Partial<ItaCadastralAutoSaveData>, immediate: boolean = false) {
   const performSave = () => {
     try {
-      const existing: Partial<MapForgeAutoSaveData> = loadSavedWork() || {};
-      const updated: MapForgeAutoSaveData = {
-        version: '3.3.0',
+      const existing: Partial<ItaCadastralAutoSaveData> = loadSavedWork() || {};
+      const updated: ItaCadastralAutoSaveData = {
+        version: '3.3.7',
         timestamp: new Date().toISOString(),
         appMode: data.appMode ?? existing.appMode ?? 'siteplan',
         dataset: data.dataset ?? existing.dataset ?? {
@@ -103,7 +103,7 @@ export function autoSaveWork(data: Partial<MapForgeAutoSaveData>, immediate: boo
 /**
  * Loads saved application workspace state from localStorage
  */
-export function loadSavedWork(): MapForgeAutoSaveData | null {
+export function loadSavedWork(): ItaCadastralAutoSaveData | null {
   try {
     let raw = localStorage.getItem(STORAGE_KEY);
     let isPrev = false;
@@ -112,7 +112,7 @@ export function loadSavedWork(): MapForgeAutoSaveData | null {
       isPrev = true;
     }
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as MapForgeAutoSaveData;
+    const parsed = JSON.parse(raw) as ItaCadastralAutoSaveData;
     if (isPrev && parsed) {
       // Migrate from pre-v3.2.2: Turn Ghana grid and Geo grid off by default
       parsed.version = '3.2.2';

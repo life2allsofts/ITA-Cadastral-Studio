@@ -57,7 +57,7 @@ export const CoordinateEntryTool: React.FC<CoordinateEntryToolProps> = ({
 
   // Movable Coordinate Entry Tool Hook (v3.1.9) - Lift & Position anywhere on screen
   const coordEntryDrag = useDraggable({
-    storageKey: 'mapforge_coord_entry_pos_v319',
+    storageKey: 'ita_cadastral_studio_coord_entry_pos',
   });
 
   const rawInputRef = useRef<HTMLInputElement>(null);

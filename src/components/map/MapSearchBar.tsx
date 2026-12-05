@@ -35,7 +35,7 @@ interface RecentSearch {
   timestamp: number;
 }
 
-const RECENT_SEARCHES_KEY = 'mapforge_recent_searches';
+const RECENT_SEARCHES_KEY = 'ita_cadastral_studio_recent_searches';
 const MAX_RECENT = 5;
 
 export const MapSearchBar: React.FC<MapSearchBarProps> = ({

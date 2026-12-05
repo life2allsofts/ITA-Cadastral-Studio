@@ -94,10 +94,10 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
   onOpenSitePlanEntry,
   initialTopicId,
 }) => {
-  // Display mode: 'modal' (full tutorial dialog - greets user on first launch), 'popup' (floating walkthrough window), 'minimized' (corner pill)
+  // Display mode: 'modal' (full tutorial dialog opened from menu bar), 'popup' (floating walkthrough window), 'minimized' (corner badge)
   const [displayMode, setDisplayModeState] = useState<GuideDisplayMode>(() => {
     try {
-      const saved = localStorage.getItem('mapforge_guide_display_mode');
+      const saved = localStorage.getItem('ita_cadastral_studio_guide_display_mode');
       if (saved === 'popup' || saved === 'modal' || saved === 'minimized') {
         return saved;
       }
@@ -110,7 +110,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
   const setDisplayMode = (mode: GuideDisplayMode) => {
     setDisplayModeState(mode);
     try {
-      localStorage.setItem('mapforge_guide_display_mode', mode);
+      localStorage.setItem('ita_cadastral_studio_guide_display_mode', mode);
     } catch {
       // ignore
     }
@@ -137,10 +137,10 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Startup Greeting & "Do not show again" preference (v3.3.0)
+  // Optional guide display preference
   const [doNotShowAgain, setDoNotShowAgain] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('mapforge_hide_guide_on_startup') === 'true';
+      return localStorage.getItem('ita_cadastral_studio_hide_guide_on_startup') === 'true';
     } catch {
       return false;
     }
@@ -150,22 +150,22 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
     setDoNotShowAgain(checked);
     try {
       if (checked) {
-        localStorage.setItem('mapforge_hide_guide_on_startup', 'true');
+        localStorage.setItem('ita_cadastral_studio_hide_guide_on_startup', 'true');
       } else {
-        localStorage.removeItem('mapforge_hide_guide_on_startup');
+        localStorage.removeItem('ita_cadastral_studio_hide_guide_on_startup');
       }
     } catch {
       // ignore
     }
   };
 
-  // Movable Position Hooks (v3.1.9) - Lift & Position anywhere on screen
+  // Movable Position Hooks - Lift & Position anywhere on screen
   const popupDrag = useDraggable({
-    storageKey: 'mapforge_guide_popup_pos_v319',
+    storageKey: 'ita_cadastral_studio_guide_popup_pos',
   });
 
   const modalDrag = useDraggable({
-    storageKey: 'mapforge_guide_modal_pos_v319',
+    storageKey: 'ita_cadastral_studio_guide_modal_pos',
   });
 
   const sampleCsvData = `398265.77\t1285606.78\tSGGA 101/03/34
@@ -189,22 +189,22 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       {
         id: 'welcome-overview',
         category: 'workflow',
-        categoryLabel: 'Welcome Overview (v3.3.6)',
-        title: 'Welcome to MapForge: Understanding the 2 Uses of the App',
+        categoryLabel: 'Welcome Overview (v3.3.7)',
+        title: 'Welcome to ITA-Cadastral-Studio: Workflow & Capabilities',
         icon: <Sparkles className="w-5 h-5 text-amber-400" />,
-        summary: 'Primary: Statutory Lands Commission Site Plan Generator. Secondary: Web GIS & Cadastral Surveying CAD Studio.',
+        summary: 'From coordinate data or field capture to a cadastral plan. Primary: Cadastral Site Plan Generator. Secondary: Interactive GIS Map & Cadastral Studio.',
         content: (
           <div className="space-y-3.5 text-xs leading-relaxed text-slate-300">
-            {/* README IDENTITY & HIERARCHY NOTICE */}
+            {/* PLATFORM IDENTITY & PROFESSIONAL RESPONSIBILITY */}
             <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-2">
               <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400">
-                Official Platform Identity (README Specification):
+                ITA-Cadastral-Studio (v3.3.7 — from MapForge to ITA-Cadastral-Studio)
               </div>
               <blockquote className="italic text-[11px] text-slate-200 border-l-2 border-amber-400 pl-2.5 py-0.5 leading-snug">
-                &ldquo;The Professional Web GIS &amp; Cadastral Surveying CAD Studio — with Seamless Ghana Grid (EPSG:2136), Surveyor COGO Suite, Bowditch Traverse Adjustment, AutoCAD DXF Interoperability, Advanced CAD OSNAP Tools, and Statutory Lands Commission Site Plan Generator.&rdquo;
+                &ldquo;From coordinate data or field capture to a cadastral plan. Bring coordinates from Ghana Grid, WGS84 and CSV files or capture corners directly using a mobile phone at the site to generate plans formatted with reference to the Ghana Technical Guidelines (2008).&rdquo;
               </blockquote>
-              <div className="text-[11px] text-amber-300 font-extrabold pt-1">
-                ⚠️ <span className="underline decoration-amber-400 font-black">Statutory Lands Commission Site Plan Generator is the PRIMARY use</span> of this application. The Web GIS, CAD Studio, and COGO tools are secondary.
+              <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/40 text-[11px] text-amber-200 leading-relaxed">
+                <strong className="text-amber-300 font-bold">Professional Responsibility:</strong> The resulting plans and data can be reviewed by licensed surveyors, who determine whether the source data and generated output are suitable for their intended purpose.
               </div>
             </div>
 
@@ -212,17 +212,17 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
             <div className="p-3.5 rounded-2xl bg-gradient-to-br from-amber-500/20 via-amber-950/40 to-slate-950 border border-amber-500/60 space-y-2.5 shadow-lg shadow-amber-950/20">
               <div className="flex items-center gap-2 text-amber-300 font-extrabold text-sm">
                 <FileSpreadsheet className="w-5 h-5 text-amber-400 shrink-0" />
-                <span>1. PRIMARY USE: Statutory Lands Commission Site Plan Generator</span>
+                <span>1. PRIMARY USE: Cadastral Site Plan Generator</span>
               </div>
               <p className="text-slate-200 text-[11.5px] leading-relaxed">
-                The <strong className="text-amber-300">Statutory Lands Commission Site Plan Generator</strong> shows first upon opening the app. It is specifically engineered for licensed surveyors and geomatics engineers to produce statutory Ghanaian site plans adhering to Survey and Mapping Division (SMD) cartographic standards:
+                The <strong className="text-amber-300">Cadastral Site Plan Generator</strong> greets you directly upon opening the app. Bring coordinates or digitize corners to produce site plans formatted with reference to the <strong className="text-white">Ghana Technical Guidelines (2008)</strong>:
               </p>
               <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-                <li><strong className="text-amber-200">Official Coordinate Format:</strong> Input survey points strictly in <span className="text-amber-300 font-mono font-bold">Northings, Eastings, Label</span> (Ghana National Grid EPSG:2136 survey feet).</li>
-                <li><strong className="text-amber-200">Standard Paper Formats:</strong> A4 (1×1 grid cell), A3 (2×2 cells), A2 (3×3 cells), A1 (5×5 cells), and A0 (7×7 cells) with official 1,000 ft grid intervals.</li>
-                <li><strong className="text-amber-200">Statutory 3-Column Footer:</strong> Column 1 (Licensed Surveyor Certificate), Column 2 (APPROVED SEAL stamping area), Column 3 (Regional Surveyor &amp; For Director of Surveys).</li>
+                <li><strong className="text-amber-200">Coordinate Format:</strong> Input survey points in <span className="text-amber-300 font-mono font-bold">Northings, Eastings, Label</span> (Ghana Grid EPSG:2136 survey feet), WGS84, or CSV.</li>
+                <li><strong className="text-amber-200">Standard Paper Formats:</strong> A4 (1×1 grid cell), A3 (2×2 cells), A2 (3×3 cells), A1 (5×5 cells), and A0 (7×7 cells) with 1,000 ft grid intervals and 500 ft centralization rounding.</li>
+                <li><strong className="text-amber-200">Cadastral 3-Column Footer:</strong> Column 1 (Licensed Surveyor Certificate), Column 2 (APPROVED SEAL box), Column 3 (Regional Surveyor &amp; For Director of Surveys).</li>
                 <li><strong className="text-amber-200">Diagram of Survey (Not to Scale):</strong> Radiating rays from Control Station to parcel corners with true Whole Circle Bearings and distances, plus closure check ray with double arrows (<code className="bg-slate-900 px-1 py-0.5 rounded text-amber-300">&lt;&lt;</code> / <code className="bg-slate-900 px-1 py-0.5 rounded text-amber-300">&gt;&gt;</code>).</li>
-                <li><strong className="text-amber-200">Boundary Lines &amp; Inset Edging Ribbon:</strong> Connect corners with Normal solid, statutory Peg &amp; Dot, or Dashed lines in black, with parallel inward red offset ribbon.</li>
+                <li><strong className="text-amber-200">Boundary Lines &amp; Inset Edging Ribbon:</strong> Connect corners with Normal solid, Peg &amp; Dot, or Dashed lines in black, with parallel inward red offset ribbon.</li>
               </ul>
               <div className="pt-2">
                 <button
@@ -244,16 +244,16 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
             <div className="p-3.5 rounded-2xl bg-slate-950/80 border border-slate-800 space-y-2.5">
               <div className="flex items-center gap-2 text-cyan-300 font-bold text-xs">
                 <Layers className="w-4 h-4 text-cyan-400 shrink-0" />
-                <span>2. SECONDARY USES: Professional Web GIS &amp; Cadastral Surveying CAD Studio</span>
+                <span>2. SECONDARY USES: Interactive GIS Map &amp; Cadastral Studio</span>
               </div>
               <p className="text-slate-300 text-[11px] leading-relaxed">
-                In addition to the primary site plan generator, MapForge includes comprehensive secondary tools:
+                In addition to the primary site plan generator, ITA-Cadastral-Studio includes interactive mapping and CAD drafting tools:
               </p>
               <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-                <li><strong className="text-cyan-200">Web GIS Map Mode:</strong> Satellite imagery basemaps, Ghana town search, building corner extraction, and Polygon Area live acreage HUD.</li>
+                <li><strong className="text-cyan-200">Interactive GIS Map:</strong> Satellite imagery &amp; OpenStreetMap basemaps, map-based corner digitisation, mobile Current Location field capture, and Polygon Area live acreage HUD.</li>
                 <li><strong className="text-cyan-200">Cadastral Studio CAD Mode:</strong> High-precision vector canvas with visual OSNAP snaps (Endpoints, Midpoints, Intersections), Polar Tracking, line trims, extends, and offsets.</li>
                 <li><strong className="text-cyan-200">Surveyor COGO &amp; Traverse:</strong> Bowditch (Compass) Rule traverse closure adjustment, forward radiation, inverse bearing/distance, and road reservations.</li>
-                <li><strong className="text-cyan-200">AutoCAD Interoperability:</strong> Bidirectional ASCII DXF and native binary DWG export with layer selection and clean Zoom-to-Fit.</li>
+                <li><strong className="text-cyan-200">CAD &amp; Print Interoperability:</strong> PDF, PNG, and AutoCAD DXF export with selectable layers and clean Zoom-to-Fit.</li>
               </ul>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
                 <button
@@ -321,7 +321,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
 
             <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
               <div className="text-amber-400 font-bold text-xs flex items-center justify-between">
-                <span>Statutory Survey Data Format:</span>
+                <span>Cadastral Survey Data Format:</span>
                 <span className="text-[10px] font-mono text-amber-300 bg-amber-500/20 px-1.5 py-0.5 rounded border border-amber-500/40">
                   WITHOUT Column Headings
                 </span>
@@ -401,7 +401,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
                 <div>
                   <strong className="text-slate-100">Control Point (Base Station):</strong>
                   <p className="text-slate-400 text-[10px] mt-0.5">
-                    Automatically assigned to <strong>Row 1</strong>. This establishes the statutory dashed tie line from the geodetic pillar to Corner #1.
+                    Automatically assigned to <strong>Row 1</strong>. This establishes the dashed tie line from the geodetic pillar to Corner #1.
                   </p>
                 </div>
               </div>
@@ -449,7 +449,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         categoryLabel: 'Workflow Stage 3/7',
         stageNumber: 3,
         totalStages: 7,
-        title: 'Stage 3: Select Paper Size & Statutory Scale',
+        title: 'Stage 3: Select Paper Size & Cadastral Scale',
         icon: <FileText className="w-5 h-5 text-pink-400" />,
         summary: 'Choose target sheet size (A4–A0) with proportional multi-grid scaling, then click Generate & Open Plan.',
         content: (
@@ -495,7 +495,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
             <div className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 space-y-1">
               <strong className="text-amber-300 text-[11px]">Generate & Open Plan:</strong>
               <p className="text-slate-400 text-[11px]">
-                Click <strong className="text-white">"Generate & Open Plan"</strong> at the bottom of the CSV panel. MapForge computes your polygon perimeter, calculates Whole Circle Bearings, and immediately launches the official Cadastral Plan Studio!
+                Click <strong className="text-white">"Generate & Open Plan"</strong> at the bottom of the CSV panel. ITA-Cadastral-Studio computes your polygon perimeter, calculates Whole Circle Bearings, and immediately launches the Cadastral Plan Studio.
               </p>
             </div>
           </div>
@@ -525,10 +525,10 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
             <div className="p-3 rounded-xl bg-yellow-950/40 border border-yellow-500/40 space-y-1.5">
               <div className="text-yellow-300 font-bold flex items-center gap-1.5 text-xs">
                 <Award className="w-4 h-4 text-yellow-400 shrink-0" />
-                <span>Step 4: Statutory Metadata & Institutional Attestation</span>
+                <span>Step 4: Cadastral Metadata &amp; Sign-Off Details</span>
               </div>
               <p className="text-slate-300 text-[11px]">
-                Inside Cadastral Plan Studio, click on the <strong className="text-yellow-300">Titles & Info</strong> tab on the top navigation bar to edit the official administrative block:
+                Inside Cadastral Plan Studio, click on the <strong className="text-yellow-300">Titles & Info</strong> tab on the top navigation bar to edit the administrative block:
               </p>
             </div>
 
@@ -543,10 +543,10 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
                 <strong className="text-slate-100">Locality, District & Region:</strong> Specific site locality, administrative municipal district, and Ghana region (e.g., Greater Accra, Ashanti, Western).
               </li>
               <li>
-                <strong className="text-slate-100">Licensed Surveyor Details:</strong> Official surveyor name, professional license number, and survey date.
+                <strong className="text-slate-100">Licensed Surveyor Details:</strong> Surveyor name, professional license number, and survey date.
               </li>
               <li>
-                <strong className="text-slate-100">Lands Commission Director:</strong> Regional Director of Survey approval details.
+                <strong className="text-slate-100">Regional Approval Signatory:</strong> Regional Surveyor / Director of Surveys block details.
               </li>
             </ul>
 
@@ -583,7 +583,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
                 <span>Step 5: Boundary Schedule Table & Formatting</span>
               </div>
               <p className="text-slate-300 text-[11px]">
-                Click on the <strong className="text-blue-300">Plan Table</strong> tab to adjust the statutory schedule of coordinates, bearings, and boundary distances:
+                Click on the <strong className="text-blue-300">Plan Table</strong> tab to adjust the schedule of coordinates, bearings, and boundary distances:
               </p>
             </div>
 
@@ -591,7 +591,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
                 <strong className="text-amber-300">Whole Circle Bearing (WCB):</strong>
                 <p className="text-slate-400 text-[10px]">
-                  Toggle between <code className="text-slate-200">DMS (DDD° MM' SS")</code> and <code className="text-slate-200">DM (DDD° MM')</code> statutory formats.
+                  Toggle between <code className="text-slate-200">DMS (DDD° MM' SS")</code> and <code className="text-slate-200">DM (DDD° MM')</code> cadastral formats.
                 </p>
               </div>
               <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
@@ -640,16 +640,16 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
                 <span>Step 6: Grid Interval, Custom Bounds & Leader Lines</span>
               </div>
               <p className="text-slate-300 text-[11px]">
-                Click on the <strong className="text-cyan-300">Grid Setup</strong> tab to configure the statutory coordinate grid and neatline annotations:
+                Click on the <strong className="text-cyan-300">Grid Setup</strong> tab to configure the Ghana Grid lines and neatline annotations:
               </p>
             </div>
 
             <ul className="list-disc pl-4 space-y-1.5 text-slate-300 text-[11px]">
               <li>
-                <strong className="text-slate-100">Grid Interval:</strong> Select statutory spacing (<strong>250 ft</strong>, <strong>500 ft</strong>, <strong>1,000 ft</strong>, or <strong>2,000 ft</strong>) to fit survey density.
+                <strong className="text-slate-100">Grid Interval:</strong> Select standard spacing (<strong>250 ft</strong>, <strong>500 ft</strong>, <strong>1,000 ft</strong>, or <strong>2,000 ft</strong>) to fit survey density.
               </li>
               <li>
-                <strong className="text-slate-100">Auto-Center vs Custom Bounds:</strong> Click "Auto-Center on Boundary" for 1-click statutory centering, or override starting/ending Eastings and Northings to align with cadastral map sheets.
+                <strong className="text-slate-100">Auto-Center vs Custom Bounds:</strong> Click "Auto-Center on Boundary" for 1-click grid centering, or override starting/ending Eastings and Northings to align with cadastral map sheets.
               </li>
               <li>
                 <strong className="text-slate-100">Movable Labels with Dynamic Leader Lines:</strong> Drag Easting and Northing coordinate annotations along the neatline; dynamic cyan dashed leader lines automatically anchor them to their grid ticks.
@@ -703,18 +703,18 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
               </div>
               <div className="p-2 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between">
                 <span className="text-slate-300">✍️ <strong>Surveyor Declaration:</strong></span>
-                <span className="text-slate-400">Statutory Lands Commission certificate</span>
+                <span className="text-slate-400">Licensed Surveyor certification column</span>
               </div>
             </div>
 
             <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between">
               <div>
-                <strong className="text-white text-xs">Ready for Submission:</strong>
-                <p className="text-slate-400 text-[10px]">100% scale print CSS, vector PDF & high-res PNG export.</p>
+                <strong className="text-white text-xs">Ready for Review &amp; Print:</strong>
+                <p className="text-slate-400 text-[10px]">100% scale print CSS, vector PDF &amp; high-res PNG export.</p>
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="px-2 py-1 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-xs">
-                  A4–A0 Approved
+                  A4–A0 Ready
                 </span>
               </div>
             </div>
@@ -733,7 +733,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       },
 
       // ==========================================
-      // SECTION 2: OTHER COMPLETE MAPFORGE FEATURES (8 TO 21)
+      // SECTION 2: OTHER COMPLETE ITA-CADASTRAL-STUDIO FEATURES (8 TO 24)
       // ==========================================
       {
         id: 'workspaces',
@@ -741,11 +741,11 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         categoryLabel: 'Workspaces',
         title: '8. Dual Workspace Modes (GIS vs Cadastral Studio)',
         icon: <Compass className="w-5 h-5 text-amber-400" />,
-        summary: 'Toggle seamlessly between real-world satellite mapping and statutory CAD drafting.',
+        summary: 'Toggle seamlessly between real-world satellite mapping and precision CAD drafting.',
         content: (
           <div className="space-y-3 text-xs leading-relaxed text-slate-300">
             <p>
-              MapForge provides an optimized dual-engine spatial drafting suite with an instant <strong className="text-amber-300">Workspace Switcher</strong> right in the top navigation header:
+              ITA-Cadastral-Studio provides a dual-engine spatial drafting suite with an instant <strong className="text-amber-300">Workspace Switcher</strong> right in the top navigation header:
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[11px]">
               <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
@@ -761,7 +761,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
                   <span>📐 Cadastral Studio (CAD)</span>
                 </div>
                 <p className="text-slate-400 font-sans text-[11px]">
-                  Statutory engineering CAD canvas with infinite coordinate grid, object snaps (OSNAP), command line terminal, and boundary schedules.
+                  Precision engineering CAD canvas with infinite coordinate grid, object snaps (OSNAP), command line terminal, and boundary schedules.
                 </p>
               </div>
             </div>
@@ -782,13 +782,13 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         id: 'cadastral-generator',
         category: 'cadastral',
         categoryLabel: 'Cadastral Plan',
-        title: '9. Official Lands Commission Cadastral Plan (A4–A0 Standard)',
+        title: '9. Cadastral Plan Generator (A4–A0 Standard)',
         icon: <FileText className="w-5 h-5 text-pink-400" />,
-        summary: 'Produce statutory site plans complying with Ghana Lands Commission regulations.',
+        summary: 'Produce cadastral site plans formatted with reference to the Ghana Technical Guidelines (2008).',
         content: (
           <div className="space-y-3 text-xs leading-relaxed text-slate-300">
             <p>
-              Generate print-ready, statutory cadastral site plans compliant with Survey Act regulations:
+              Generate print-ready cadastral site plans formatted with reference to the Ghana Technical Guidelines (2008):
             </p>
             <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1 font-mono text-[11px]">
               <div className="text-amber-300 font-bold">Proportional Multi-Grid Canvas:</div>
@@ -827,7 +827,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
             </p>
             <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
               <li><strong className="text-cyan-300">Interactive Dragging:</strong> Hover over any Easting or Northing coordinate on the neatline, click and drag.</li>
-              <li><strong className="text-amber-300">Dynamic Cyan Leader Lines:</strong> Moving a label generates a high-contrast cyan dashed leader line anchoring it back to its statutory neatline tick.</li>
+              <li><strong className="text-amber-300">Dynamic Cyan Leader Lines:</strong> Moving a label generates a high-contrast cyan dashed leader line anchoring it back to its neatline tick.</li>
               <li><strong className="text-emerald-300">Neatline Tick Line Extension:</strong> In the Grid Setup tab, extend tick lines outward or inward.</li>
             </ul>
           </div>
@@ -836,20 +836,20 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       {
         id: 'custom-grid-bounds',
         category: 'cadastral',
-        categoryLabel: 'Cadastral Plan (v3.3.6)',
-        title: '11. 500 ft Centralization, Truncated Index Lines & Border-Trimmed Grid Styles (v3.3.6)',
+        categoryLabel: 'Cadastral Plan (v3.3.7)',
+        title: '11. 500 ft Centralization, Truncated Index Lines & Border-Trimmed Grid Styles',
         icon: <Grid className="w-5 h-5 text-amber-400" />,
         summary: '500 ft centralization rounding, truncated index lines never crossing the plot, border-trimmed vs edge-ticks styles, and A4–A0 scaling.',
         content: (
           <div className="space-y-3 text-xs leading-relaxed text-slate-300">
             <p>
-              Lands Commission compliant Ghana National Grid framing and presentation inside the <strong className="text-amber-300">Grid Setup</strong> tab:
+              Ghana Technical Guidelines (2008) grid framing and presentation inside the <strong className="text-amber-300">Grid Setup</strong> tab:
             </p>
             <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5 font-mono text-[11px]">
               <ul className="list-disc pl-4 space-y-1.5 text-slate-300 font-sans text-[11px]">
-                <li><strong className="text-amber-300">500 ft Centralization Rounding (v3.3.6):</strong> When a parcel is not centered within four <span className="text-white">1,000 ft</span> grid lines, auto-centering snaps grid bounds to fixed <span className="text-amber-300 font-semibold">500 ft multiples</span> (e.g. <code className="bg-slate-900 px-1 py-0.5 rounded text-amber-200">901500–902500 E</code>, <code className="bg-slate-900 px-1 py-0.5 rounded text-amber-200">218500–219500 N</code>).</li>
+                <li><strong className="text-amber-300">500 ft Centralization Rounding:</strong> When a parcel is not centered within four <span className="text-white">1,000 ft</span> grid lines, auto-centering snaps grid bounds to fixed <span className="text-amber-300 font-semibold">500 ft multiples</span> (e.g. <code className="bg-slate-900 px-1 py-0.5 rounded text-amber-200">901500–902500 E</code>, <code className="bg-slate-900 px-1 py-0.5 rounded text-amber-200">218500–219500 N</code>).</li>
                 <li><strong className="text-emerald-400">Truncated 500 ft / Index Grid Lines (Never Cross Plot):</strong> Captures intermediate <span className="text-white">1,000 ft</span> index grid lines &amp; values (e.g. <code className="bg-slate-900 px-1 py-0.5 rounded text-emerald-300">902000 E</code>, <code className="bg-slate-900 px-1 py-0.5 rounded text-emerald-300">219000 N</code>) as perimeter stubs clamped outside plot extents with <span className="text-white">Auto</span>, <span className="text-white">Always Show</span>, or <span className="text-white">Off</span> modes.</li>
-                <li><strong className="text-cyan-300">Switchable Grid Line Styles (v3.3.6):</strong> Toggle between <span className="text-emerald-300 font-semibold">Full-to-Border Trimmed</span> (Lands Commission recommended: lines run to sheet borders and trim cleanly around <code className="bg-slate-900 px-1 py-0.5 rounded">E / N</code> text) and classic <span className="text-white font-semibold">Edge Ticks (Stop at Text)</span>.</li>
+                <li><strong className="text-cyan-300">Switchable Grid Line Styles:</strong> Toggle between <span className="text-emerald-300 font-semibold">Full-to-Border Trimmed</span> (lines run to sheet borders and trim cleanly around <code className="bg-slate-900 px-1 py-0.5 rounded">E / N</code> text) and classic <span className="text-white font-semibold">Edge Ticks (Stop at Text)</span>.</li>
                 <li><strong className="text-purple-300">Auto A4–A0 Layout Scaling:</strong> A4 (<span className="text-white">2,253 × 1,534 ft</span>) scales automatically across A3 (<span className="text-white">2×</span>), A2 (<span className="text-white">3×</span>), A1 (<span className="text-white">5×</span>), and A0 (<span className="text-white">7×</span>) based on grid intervals and orientation, while customizable in Settings.</li>
               </ul>
             </div>
@@ -859,18 +859,18 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       {
         id: 'movable-table-wcb',
         category: 'cadastral',
-        categoryLabel: 'Cadastral Plan (v3.3.6)',
-        title: '12. Plan Data Table Formatting, 8-Way Resizing & Control Row 1 (v3.3.6)',
+        categoryLabel: 'Cadastral Plan (v3.3.7)',
+        title: '12. Plan Data Table Formatting, 8-Way Resizing & Control Row 1',
         icon: <Table className="w-5 h-5 text-blue-400" />,
         summary: '8-way interactive resizing, 960 ft auto-wrapping columns (20 ft grid inset), Control Point on Row 1, clean PNGs, and text height 10.',
         content: (
           <div className="space-y-3 text-xs leading-relaxed text-slate-300">
             <p>
-              Flexible schedule of boundary coordinates, bearings, and parcel distances adhering to statutory precision standards (v3.3.6):
+              Flexible schedule of boundary coordinates, bearings, and parcel distances formatted to standard precision:
             </p>
             <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li><strong className="text-emerald-300">Control Point Always on Row 1 (v3.3.6):</strong> Selecting a CSV point as Control Point automatically places <span className="text-white font-semibold">Control Point → First Corner</span> on Row 1 of the Plan Data Table.</li>
-              <li><strong className="text-cyan-300">8-Way Resizing, Auto-Wrap &amp; Clean PNGs (v3.3.6):</strong> Drag to move up/down/left/right or pull any of 8 corner/edge handles; table text auto-wraps within fixed column widths. Selection chrome hides automatically (<code className="bg-slate-900 px-1 py-0.5 rounded">.no-print</code>) so PNG exports contain zero blue edge marks.</li>
+              <li><strong className="text-emerald-300">Control Point Always on Row 1:</strong> Selecting a CSV point as Control Point automatically places <span className="text-white font-semibold">Control Point → First Corner</span> on Row 1 of the Plan Data Table.</li>
+              <li><strong className="text-cyan-300">8-Way Resizing, Auto-Wrap &amp; Clean PNGs:</strong> Drag to move up/down/left/right or pull any of 8 corner/edge handles; table text auto-wraps within fixed column widths. Selection chrome hides automatically (<code className="bg-slate-900 px-1 py-0.5 rounded">.no-print</code>) so PNG exports contain zero blue edge marks.</li>
               <li><strong className="text-amber-300">960 ft DXF Width &amp; Text Height Selector:</strong> DXF exports constrain the table to <span className="text-white font-semibold">960 ft</span> (<span className="text-white">20 ft</span> inset from grid lines inside a <span className="text-white">1,000 ft</span> grid) with auto text wrapping and configurable DXF text height defaulting to <span className="text-emerald-400 font-bold">10</span>.</li>
               <li><strong className="text-blue-300">Default Bearing &amp; Distance Formats:</strong> Whole Circle Bearing defaults to <code className="text-cyan-300 font-bold bg-slate-900 px-1 py-0.5 rounded">056°01&apos;</code> (with DM-decimals &amp; DMS options) and distances default to <span className="text-white">1</span> decimal place (0–4 dp configurable).</li>
             </ul>
@@ -880,19 +880,19 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       {
         id: 'movable-north-inline-text',
         category: 'cadastral',
-        categoryLabel: 'Cadastral Plan (v3.3.6)',
-        title: '13. True North Arrow, Meridian Text & CORS Footnote (v3.3.6)',
+        categoryLabel: 'Cadastral Plan (v3.3.7)',
+        title: '13. True North Arrow, Meridian Text & CORS Footnote',
         icon: <Move className="w-5 h-5 text-purple-400" />,
         summary: 'Standard 3-line "Bearings referred to / Meridian 1° West / National Grid" caption, non-overlapping placement, and CORS footnote.',
         content: (
           <div className="space-y-3 text-xs leading-relaxed text-slate-300">
             <p>
-              Standard cadastral orientation and statutory drafting notices (v3.3.6):
+              Standard cadastral orientation and drafting notices:
             </p>
             <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li><strong className="text-emerald-300">Standard Meridian Caption (v3.3.6):</strong> Defaults to <code className="text-emerald-300 font-bold bg-slate-900 px-1 py-0.5 rounded">Bearings referred to / Meridian 1° West / National Grid</code> with a multi-line editor in Titles &amp; Info.</li>
+              <li><strong className="text-emerald-300">Standard Meridian Caption:</strong> Defaults to <code className="text-emerald-300 font-bold bg-slate-900 px-1 py-0.5 rounded">Bearings referred to / Meridian 1° West / National Grid</code> with a multi-line editor in Titles &amp; Info.</li>
               <li><strong className="text-purple-300">North Arrow Placement:</strong> Centered horizontally in the left margin gap (<span className="text-purple-300 font-bold">118 ft</span> on A4) and positioned clear of intermediate <code className="bg-slate-900 px-1 py-0.5 rounded">N</code> grid labels in Border-Trimmed mode across canvas and CAD exports.</li>
-              <li><strong className="text-amber-300">Statutory CORS Footnote:</strong> Displays <code className="text-amber-300 font-bold bg-slate-900 px-1 py-0.5 rounded">NB: COORDINATES ARE BASED ON NEW CORS</code> directly above the surveyor certification footer on sheet and CAD exports.</li>
+              <li><strong className="text-amber-300">CORS Footnote:</strong> Displays <code className="text-amber-300 font-bold bg-slate-900 px-1 py-0.5 rounded">NB: COORDINATES ARE BASED ON NEW CORS</code> directly above the surveyor certification footer on sheet and CAD exports.</li>
               <li><strong className="text-cyan-300">Diagram of Survey Notice &amp; Inline Edit:</strong> Always includes <code className="text-cyan-300 font-bold bg-slate-900 px-1 py-0.5 rounded">NOT DRAWN TO SCALE</code> on the Diagram border; double-click any text on the sheet to edit inline.</li>
             </ul>
           </div>
@@ -904,16 +904,16 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         categoryLabel: 'Cadastral Plan',
         title: '14. Adjustable Footer Columns & Approved Seal Box',
         icon: <Award className="w-5 h-5 text-emerald-400" />,
-        summary: 'Drag column dividers to balance footer widths, and dedicated clean box reserved for physical institutional stamping.',
+        summary: 'Drag column dividers to balance footer widths, and dedicated clean box reserved for physical stamping.',
         content: (
           <div className="space-y-3 text-xs leading-relaxed text-slate-300">
             <p>
-              The statutory footer follows the official Survey Department 3-column layout:
+              The 3-column footer follows standard cadastral drafting proportions:
             </p>
             <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li><strong className="text-slate-100">Column 1 (Surveyor Certification):</strong> Statutory declaration by the Licensed Surveyor.</li>
-              <li><strong className="text-slate-100">Column 2 (Lands Commission Endorsement):</strong> Regional Director of Survey approval block.</li>
-              <li><strong className="text-emerald-300">Column 3 (Approved Seal Stamping Box):</strong> Clean, dedicated box reserved strictly for physical institutional stamping.</li>
+              <li><strong className="text-slate-100">Column 1 (Surveyor Certification):</strong> Certification statement by the Licensed Surveyor.</li>
+              <li><strong className="text-slate-100">Column 2 (Approved Seal Box):</strong> Clean, dedicated box reserved for physical seal stamping.</li>
+              <li><strong className="text-emerald-300">Column 3 (Regional Approval):</strong> Regional Surveyor / Director of Surveys signature block.</li>
               <li><strong className="text-amber-300">Draggable Column Dividers:</strong> Hover over footer dividers and drag to resize column proportions.</li>
             </ul>
           </div>
@@ -943,27 +943,27 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         id: 'road-reservation-tool',
         category: 'cadastral',
         categoryLabel: 'Cadastral Plan (v3.2.2)',
-        title: '16. Road Reservation & Right-of-Way Tool (v3.2.2)',
+        title: '16. Road Reservation & Right-of-Way Tool',
         icon: <Waypoints className="w-5 h-5 text-amber-400" />,
-        summary: 'Lands Commission compliant road corridors: transparent fill, line & space drafting, proposed vs. urban road labels, continuous corner extensions, and DXF export.',
+        summary: 'Compliant road corridors: transparent fill, line & space drafting, proposed vs. urban road labels, continuous corner extensions, and DXF export.',
         content: (
           <div className="space-y-3 text-xs leading-relaxed text-slate-300">
             <div className="p-3 rounded-xl bg-amber-950/40 border border-amber-500/40 space-y-1.5">
               <div className="text-amber-300 font-bold flex items-center gap-1.5 text-xs">
                 <Waypoints className="w-4 h-4 text-amber-400 shrink-0" />
-                <span>Road Reservation System — Lands Commission Statutory Standard (v3.2.2)</span>
+                <span>Road Reservation System — Ghana Technical Guidelines (2008)</span>
               </div>
               <p className="text-slate-300 text-[11px]">
-                In <strong className="text-amber-300">v3.2.2</strong>, road reservations strictly adhere to the Survey & Mapping Division (SMD) and Lands Commission cartographic guidelines:
+                Road reservations strictly follow standard Ghanaian cadastral cartographic drafting guidelines:
               </p>
             </div>
 
             <ul className="list-disc pl-4 space-y-1.5 text-slate-300 text-[11px]">
               <li>
-                <strong className="text-amber-400">Transparent Corridor (No Color Fill):</strong> Roads are rendered with no color fill. The Lands Commission requires a clean statutory line and open space between the plot boundary and the parallel road line.
+                <strong className="text-amber-400">Transparent Corridor (No Color Fill):</strong> Roads are rendered with no color fill, maintaining a clean parallel line and open corridor space between the plot boundary and road line.
               </li>
               <li>
-                <strong className="text-cyan-400">Strict Lands Commission Labeling:</strong>
+                <strong className="text-cyan-400">Strict Road Labeling:</strong>
                 <ul className="list-circle pl-4 mt-1 space-y-1 text-[10.5px]">
                   <li>
                     <strong className="text-emerald-300">Proposed Road:</strong> Displays <em>no text label</em> at all on the plan. Eliminates unsolicited generic labels like &ldquo;ACCESS ROAD - 50 feet road&rdquo;.
@@ -1020,7 +1020,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         content: (
           <div className="space-y-3 text-xs leading-relaxed text-slate-300">
             <p>
-              Statutory vector drafting canvas engineered specifically for cadastral surveyors:
+              Precision vector drafting canvas engineered specifically for cadastral surveyors:
             </p>
             <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
               <li><strong className="text-pink-300">Engineering Vector Canvas:</strong> Infinite pan and zoom with precise millimeter/foot grid coordinates.</li>
@@ -1055,7 +1055,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
             <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
               <li><strong className="text-amber-300">COGO Radiations:</strong> Compute new station coordinates by entering starting station, Whole Circle Bearing, and distance.</li>
               <li><strong className="text-emerald-300">Bowditch Adjustment:</strong> Balances closed traverses using the Compass Rule, with fractional misclosure ratios (e.g. 1:25,000).</li>
-              <li><strong className="text-purple-300">Road Setbacks:</strong> Standard statutory 50 ft / 100 ft buffer offsets for trunk and feeder roads.</li>
+              <li><strong className="text-purple-300">Road Setbacks:</strong> Standard 50 ft / 100 ft buffer offsets for trunk and feeder roads.</li>
               <li><strong className="text-cyan-300">Parcel Subdivisions:</strong> Divide land into equal acreage or percentage plots.</li>
             </ul>
           </div>
@@ -1067,19 +1067,19 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         categoryLabel: 'CAD Studio',
         title: '19. AutoCAD DXF Interoperability & Elevation Profiles',
         icon: <Mountain className="w-5 h-5 text-emerald-400" />,
-        summary: 'AutoCAD R12 ASCII DXF import/export with survey layers, plus topographic transect profiling.',
+        summary: 'AutoCAD AC1015 ASCII DXF import/export with survey layers, plus topographic transect profiling.',
         content: (
           <div className="space-y-3 text-xs leading-relaxed text-slate-300">
             <p>
               Direct interoperability with AutoCAD, Civil 3D, QGIS, and ArcGIS:
             </p>
             <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li><strong className="text-emerald-300">AutoCAD AC1015 DXF &amp; DWG Export (v3.3.6):</strong> Full <code className="bg-slate-900 px-1 py-0.5 rounded">MTEXT</code> support for headers, tables, footers, corner IDs, and grid coordinates, plus normalized <code className="bg-slate-900 px-1 py-0.5 rounded">_Layout</code> class handling and group <span className="text-white">330</span> table handles for clean AutoCAD import.</li>
-              <li><strong className="text-cyan-300">Default Grid Export &amp; Style Switcher (v3.3.6):</strong> Ghana Grid Net Lines &amp; Crosshairs and Neatline Grid Coordinate Numbers are selected by default, with a toggle between <span className="text-emerald-300 font-semibold">Border-to-Border Trimmed</span> and <span className="text-white font-semibold">Edge Ticks</span>, plus 960 ft wrapped table export and selectable text height (default 10).</li>
+              <li><strong className="text-emerald-300">AutoCAD AC1015 DXF &amp; DWG Export:</strong> Full <code className="bg-slate-900 px-1 py-0.5 rounded">MTEXT</code> support for headers, tables, footers, corner IDs, and grid coordinates, plus normalized <code className="bg-slate-900 px-1 py-0.5 rounded">_Layout</code> class handling and group <span className="text-white">330</span> table handles for clean AutoCAD import.</li>
+              <li><strong className="text-cyan-300">Default Grid Export &amp; Style Switcher:</strong> Ghana Grid Net Lines &amp; Crosshairs and Neatline Grid Coordinate Numbers are selected by default, with a toggle between <span className="text-emerald-300 font-semibold">Border-to-Border Trimmed</span> and <span className="text-white font-semibold">Edge Ticks</span>, plus 960 ft wrapped table export and selectable text height (default 10).</li>
               <li><strong className="text-amber-400">Diagram of Survey &amp; Movable Stations:</strong> Parcel polygon, corner labels, closure point, and control station are independently movable; radiation rays follow the control station base without moving the plot. Distant control stations are excluded from site plan DXF by default for clean Zoom-to-Fit.</li>
               <li><strong className="text-pink-400">Boundary Line, Inset Edging &amp; Regional Numbers:</strong> Connect corners with Normal solid, Peg &amp; Dot, or Dashed lines with inward red offset ribbon edging and 1-click regional prefix batch replacement.</li>
-              <li><strong className="text-amber-300">Custom Placement &amp; Statutory 3-Column Official Footer:</strong> Configure Table and North Arrow placement alongside bounded Column 1 Certification, Column 2 APPROVED SEAL, and Column 3 Regional Surveyor / For Director of Surveys blocks.</li>
-              <li><strong className="text-blue-300">DXF Import &amp; Elevation Profiles:</strong> Import existing survey CAD drawings directly into MapForge and generate cross-section elevation transects.</li>
+              <li><strong className="text-amber-300">Custom Placement &amp; 3-Column Official Footer:</strong> Configure Table and North Arrow placement alongside bounded Column 1 Certification, Column 2 APPROVED SEAL, and Column 3 Regional Surveyor / For Director of Surveys blocks.</li>
+              <li><strong className="text-blue-300">DXF Import &amp; Elevation Profiles:</strong> Import existing survey CAD drawings directly into ITA-Cadastral-Studio and generate cross-section elevation transects.</li>
             </ul>
           </div>
         ),
@@ -1127,10 +1127,10 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         content: (
           <div className="space-y-3 text-xs leading-relaxed text-slate-300">
             <p>
-              MapForge delivers full mobile touch gesture parity across all smartphones and tablets:
+              ITA-Cadastral-Studio delivers full mobile touch gesture parity across all smartphones and tablets, including Current Location GNSS field capture:
             </p>
             <ul className="list-disc pl-4 space-y-1 text-slate-300 text-[11px]">
-              <li><strong className="text-emerald-300">Plan Sheet Pinch-to-Zoom:</strong> Pinch-in and pinch-out on the official site plan sheet on any smartphone.</li>
+              <li><strong className="text-emerald-300">Plan Sheet Pinch-to-Zoom:</strong> Pinch-in and pinch-out on the site plan sheet on any smartphone.</li>
               <li><strong className="text-cyan-300">CAD Studio Touch Panning:</strong> Smooth two-finger zoom and drag navigation across vector survey canvases.</li>
               <li><strong className="text-amber-300">Directional Nudge Controls:</strong> Single-pixel arrow pads appear automatically on mobile when adjusting sheet elements.</li>
             </ul>
@@ -1147,7 +1147,7 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         content: (
           <div className="space-y-3 text-xs leading-relaxed text-slate-300">
             <p>
-              MapForge embeds authoritative research by <strong className="text-amber-300">Isaac Tetteh-Apotey</strong> (DOI: 10.5281/zenodo.18133088) for Ghana National Grid transformations:
+              ITA-Cadastral-Studio embeds authoritative research by <strong className="text-amber-300">Isaac Tetteh-Apotey</strong> (DOI: 10.5281/zenodo.18133088) for Ghana National Grid transformations:
             </p>
             <div className="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1 font-mono text-[10px]">
               <div className="flex justify-between">
@@ -1182,20 +1182,20 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
         id: 'movable-ui-v319',
         category: 'gis',
         categoryLabel: 'Spatial UI & Layout',
-        title: '23. Movable HUDs, Interactive Guide & Movable Menu Bar (v3.1.9)',
+        title: '23. Movable HUDs, Interactive Guide & Movable Menu Bar',
         icon: <Move className="w-5 h-5 text-amber-400" />,
         summary: 'Freely lift and position the Interactive User Guide, Coordinate Extractor pop-up, Area Tool HUD, and reorder or float menu bar items.',
         content: (
           <div className="space-y-3 text-xs leading-relaxed text-slate-300">
             <p>
-              In <strong className="text-amber-400">MapForge v3.1.9</strong>, all floating HUDs and menu controls can be lifted and moved anywhere across your screen without blocking map features:
+              In <strong className="text-amber-400">ITA-Cadastral-Studio</strong>, all floating HUDs and menu controls can be lifted and moved anywhere across your screen without blocking map features:
             </p>
             <ul className="list-disc pl-4 space-y-1.5 text-slate-300 text-[11px]">
               <li>
                 <strong className="text-amber-300">Movable Interactive User Guide:</strong> Click and drag the guide&apos;s header banner or corner icon to position it anywhere. Includes a <span className="text-amber-300 font-semibold">Reset Pos</span> button to return to the default corner.
               </li>
               <li>
-                <strong className="text-cyan-300">Movable Coordinate Extractor Pop-up:</strong> The 4-corner extraction HUD now has a drag handle and persistent position memory so it never obscures parcel corners or roads during field probing.
+                <strong className="text-cyan-300">Movable Coordinate Extractor Pop-up:</strong> The 4-corner extraction HUD has a drag handle and persistent position memory so it never obscures parcel corners or roads during field probing.
               </li>
               <li>
                 <strong className="text-pink-300">Movable Area Calculation HUD:</strong> Freely relocate the live perimeter and acreage measurement box across the canvas during vertex plotting.
@@ -1213,30 +1213,30 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
       {
         id: 'cadastral-v329-features',
         category: 'cadastral',
-        categoryLabel: 'Cadastral Plan (v3.2.9)',
-        title: '24. Regional Numbers, Movable Stations & Boundary Inset Edging (v3.2.9)',
+        categoryLabel: 'Cadastral Plan',
+        title: '24. Regional Numbers, Movable Stations & Boundary Inset Edging',
         icon: <Layers className="w-5 h-5 text-amber-400" />,
-        summary: 'Batch replace regional numbers, edit CSV/polygon corner labels, move diagram control stations with adaptive rays, outward label alignment, and statutory boundary line & pink/red inset edging.',
+        summary: 'Batch replace regional numbers, edit CSV/polygon corner labels, move diagram control stations with adaptive rays, outward label alignment, and boundary line & pink/red inset edging.',
         content: (
           <div className="space-y-3 text-xs leading-relaxed text-slate-300">
             <p>
-              In <strong className="text-amber-400">MapForge v3.2.9</strong>, the Cadastral Plan Studio introduces powerful precision tools for Ghanaian cadastral survey plans:
+              In <strong className="text-amber-400">ITA-Cadastral-Studio</strong>, the Cadastral Plan Studio introduces precision tools for Ghanaian cadastral survey plans:
             </p>
             <ul className="list-disc pl-4 space-y-2 text-slate-300 text-[11px]">
               <li>
-                <strong className="text-amber-300">Regional Number Batch Standardization (Details Tab):</strong> In standard Ghanaian practice (e.g. for corner beacon <span className="text-white font-semibold">SGGA B1258/26/1</span>), <span className="text-amber-300 font-semibold">SGGA B1258/26</span> represents the statutory Regional Number (Pillar Prefix). Open the <em>Details</em> tab to replace this prefix across all corners with 1 click using <span className="text-amber-300 font-semibold">Apply to All</span> or standard presets (<code className="bg-slate-800 px-1 py-0.5 rounded text-amber-200">SGGA B1258/26</code>, <code className="bg-slate-800 px-1 py-0.5 rounded text-amber-200">SGGA.C3335/26</code>, etc.).
+                <strong className="text-amber-300">Regional Number Batch Standardization (Details Tab):</strong> In standard Ghanaian practice (e.g. for corner beacon <span className="text-white font-semibold">SGGA B1258/26/1</span>), <span className="text-amber-300 font-semibold">SGGA B1258/26</span> represents the Regional Number (Pillar Prefix). Open the <em>Details</em> tab to replace this prefix across all corners with 1 click using <span className="text-amber-300 font-semibold">Apply to All</span> or standard presets (<code className="bg-slate-800 px-1 py-0.5 rounded text-amber-200">SGGA B1258/26</code>, <code className="bg-slate-800 px-1 py-0.5 rounded text-amber-200">SGGA.C3335/26</code>, etc.).
               </li>
               <li>
                 <strong className="text-cyan-300">Corner Beacon Labels Editor (CSV & Polygon Area Tool):</strong> Directly inspect and edit individual beacon labels in the Details tab. Edits synchronize instantly across the Site Plan, Plan Data Schedule, Diagram of Survey, and AutoCAD DXF/DWG exports.
               </li>
               <li>
-                <strong className="text-emerald-300">Movable Diagram of Survey Control Stations & Adaptive Rays:</strong> You can click on the Control Point base marker in the Diagram of Survey and drag it in any direction. All radiation rays dynamically follow the base of the control station while the parcel remains stationary. This prevents radiation rays from obstructing the closure check line when oriented along similar azimuth angles. Includes a <span className="text-emerald-300 font-semibold">Reset</span> button.
+                <strong className="text-emerald-300">Movable Diagram of Survey Control Stations & Adaptive Rays:</strong> Click on the Control Point base marker in the Diagram of Survey and drag it in any direction. All radiation rays dynamically follow the base of the control station while the parcel remains stationary. This prevents radiation rays from obstructing the closure check line when oriented along similar azimuth angles. Includes a <span className="text-emerald-300 font-semibold">Reset</span> button.
               </li>
               <li>
-                <strong className="text-blue-300">Statutory Outward Site Plan Corner Label Alignment:</strong> Site plan beacon labels are automatically positioned with a default radial offset distance equal to the text height (<span className="text-amber-300 font-semibold">10px</span>), pointing strictly away from the parcel centroid so labels never cross inside the plot boundary.
+                <strong className="text-blue-300">Outward Site Plan Corner Label Alignment:</strong> Site plan beacon labels are automatically positioned with a default radial offset distance equal to the text height (<span className="text-amber-300 font-semibold">10px</span>), pointing away from the parcel centroid so labels never cross inside the plot boundary.
               </li>
               <li>
-                <strong className="text-pink-300">Boundary Line Styles & Inset Statutory Edging (Pink/Red Ribbon):</strong> Connect plot corners with <span className="text-white font-semibold">Normal (Solid)</span>, statutory <span className="text-white font-semibold">Peg & Dot</span>, or <span className="text-white font-semibold">Dashed</span> line types in Black (<code className="bg-slate-800 px-1 py-0.5 rounded text-slate-300">#000000</code>). Statutory edge is rendered via a parallel inward offset polygon in Red (<code className="bg-slate-800 px-1 py-0.5 rounded text-red-300">#ef4444</code>), giving the traditional pink/red edged boundary ribbon appearance with configurable offset distance.
+                <strong className="text-pink-300">Boundary Line Styles & Inset Edging (Pink/Red Ribbon):</strong> Connect plot corners with <span className="text-white font-semibold">Normal (Solid)</span>, <span className="text-white font-semibold">Peg & Dot</span>, or <span className="text-white font-semibold">Dashed</span> line types in Black (<code className="bg-slate-800 px-1 py-0.5 rounded text-slate-300">#000000</code>). Inner edging is rendered via a parallel inward offset polygon in Red (<code className="bg-slate-800 px-1 py-0.5 rounded text-red-300">#ef4444</code>), giving the traditional pink/red edged boundary ribbon appearance with configurable offset distance.
               </li>
             </ul>
           </div>
@@ -1667,10 +1667,10 @@ export const UserGuideModal: React.FC<UserGuideModalProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <h2 className="font-extrabold text-xs sm:text-sm text-white tracking-tight truncate">
-                  Interactive User Guide
+                  ITA-Cadastral-Studio User Guide
                 </h2>
                 <span className="px-1.5 py-0.5 rounded text-[9px] sm:text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 shrink-0">
-                  v3.3.6
+                  v3.3.7
                 </span>
                 <span className="px-1.5 py-0.2 rounded text-[10px] font-mono text-cyan-300 bg-cyan-500/20 border border-cyan-500/30 hidden sm:inline-block">
                   25 Guides

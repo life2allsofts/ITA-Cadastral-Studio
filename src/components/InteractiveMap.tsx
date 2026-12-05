@@ -223,13 +223,13 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   const [extractedCorners, setExtractedCorners] = useState<ExtractedPlotCorner[]>([]);
   const extractedCornersGroupRef = useRef<L.LayerGroup | null>(null);
 
-  // Movable Popup Hooks (v3.1.9) - Plot Corner Extraction & Area Measurement Popups
+  // Movable Popup Hooks - Plot Corner Extraction & Area Measurement Popups
   const coordExtractDrag = useDraggable({
-    storageKey: 'mapforge_coord_extract_pos_v319',
+    storageKey: 'ita_cadastral_studio_coord_extract_pos',
   });
 
   const measureAreaDrag = useDraggable({
-    storageKey: 'mapforge_measure_area_pos_v319',
+    storageKey: 'ita_cadastral_studio_measure_area_pos',
   });
 
   // History stacks for Undo / Redo
@@ -704,7 +704,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       setUndoneLineStack([]);
     }
 
-    // 3. Compute statutory grid bounds and scale interval according to corner coordinates
+    // 3. Compute Ghana Grid bounds and scale interval according to corner coordinates
     const minE = Math.min(...cornerBeacons.map((b) => b.eastingFt));
     const maxE = Math.max(...cornerBeacons.map((b) => b.eastingFt));
     const minN = Math.min(...cornerBeacons.map((b) => b.northingFt));
@@ -4178,7 +4178,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
                     <span>Generate Cadastral Plan</span>
                   </div>
                   <p className="text-[11px] text-slate-300 leading-relaxed">
-                    Generate the official Cadastral Plan with parcel, statutory grid lines, values, and plan data table matching these corner coordinates.
+                    Generate the Cadastral Plan with parcel, Ghana Grid lines, values, and plan data table matching these corner coordinates.
                   </p>
                 </div>
                 <div className="mt-3 pt-2 border-t border-purple-800/40 flex items-center justify-between text-[11px] font-extrabold text-purple-200">
@@ -4191,7 +4191,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
             {/* Footer / Cancel */}
             <div className="flex items-center justify-between pt-2 border-t border-slate-800">
               <span className="text-[11px] text-slate-500">
-                Ghana Survey & Mapping Division Cadastral Standard
+                Ghana Technical Guidelines (2008) Cadastral Format
               </span>
               <button
                 type="button"

@@ -100,7 +100,7 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
     ? Math.round(900 * layoutMetrics.pxPerFoot)
     : (isCompactWidth ? 280 : 330) * sf;
 
-  // Table Text Height (Default: 10 in statutory CAD survey units, v3.3.5)
+  // Table Text Height (Default: 10 in cadastral survey units, v3.3.7)
   const tableTextHeight = config.tableTextHeight !== undefined && config.tableTextHeight > 0
     ? config.tableTextHeight
     : 10;
@@ -629,7 +629,7 @@ export const CadastralPlanDataTable: React.FC<CadastralPlanDataTableProps> = ({
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="text-[8px] font-bold uppercase text-cyan-400 border-b border-slate-800 pb-1 flex items-center justify-between">
-                  <span>Table Formatting Options (v3.3.6)</span>
+                  <span>Table Formatting Options (v3.3.7)</span>
                   <span className="text-[7.5px] font-mono text-emerald-400">H: {tableTextHeight}</span>
                 </div>
 

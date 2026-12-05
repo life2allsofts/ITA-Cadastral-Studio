@@ -14,7 +14,7 @@ import { CadastralPlanForms } from '../src/components/cadastral/CadastralPlanFor
 import { CadExportModal } from '../src/components/cadastral/CadExportModal';
 import { buildCadastralPlanDxfBuilder } from '../src/utils/cadastralDxf';
 
-describe('Lands Commission Grid Centralization, Border-Trimmed Style & North Arrow Meridian', () => {
+describe('Grid Centralization, Border-Trimmed Style & North Arrow Meridian', () => {
   afterEach(() => {
     cleanup();
   });
@@ -197,7 +197,7 @@ describe('Lands Commission Grid Centralization, Border-Trimmed Style & North Arr
     expect(truncE).toBeTruthy();
     expect(truncN).toBeTruthy();
 
-    // True North Arrow meridian text must match exact 3-line Lands Commission phrasing
+    // True North Arrow meridian text must match exact 3-line Ghana Technical Guidelines phrasing
     const meridianBlock = screen.getByTestId('north-arrow-meridian-text');
     expect(meridianBlock.textContent).toContain('Bearings referred to');
     expect(meridianBlock.textContent).toContain('Meridian 1° West');

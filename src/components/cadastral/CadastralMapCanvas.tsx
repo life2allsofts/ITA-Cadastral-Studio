@@ -227,7 +227,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
     return rawBeaconSvgPoints.map((p) => `${p.x},${p.y}`).join(' ');
   }, [rawBeaconSvgPoints]);
 
-  // Statutory Inset Edge Line (small offset into plot, making it look edged pink/red)
+  // Cadastral Inset Edge Line (small offset into plot, making it look edged pink/red)
   const inwardEdgePointsSvg = useMemo(() => {
     if (config.beacons.length < 3 || config.showBoundaryEdge === false) return '';
     const offsetDist = (config.boundaryEdgeOffset ?? 3.5) * scaleFactor;
@@ -1119,7 +1119,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
               />
             )}
 
-            {/* Statutory Inset Edge Line (Offset into Plot: Red by default, giving authentic pink/red edged ribbon look) */}
+            {/* Cadastral Inset Edge Line (Offset into Plot: Red by default, giving authentic pink/red edged ribbon look) */}
             {inwardEdgePointsSvg && config.showBoundaryEdge !== false && (
               <polygon
                 points={inwardEdgePointsSvg}
@@ -1138,7 +1138,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
               const lineColor = config.boundaryLineColor || '#000000';
               let strokeDasharray = 'none';
               if (lineType === 'peg_and_dot') {
-                // Statutory Cadastral Peg-and-Dot pattern (peg = 8, gap = 2.5, dot = 1.8, gap = 2.5)
+                // Cadastral Peg-and-Dot pattern (peg = 8, gap = 2.5, dot = 1.8, gap = 2.5)
                 strokeDasharray = `${(7.5 * scaleFactor).toFixed(1)}, ${(2.5 * scaleFactor).toFixed(1)}, ${(1.8 * scaleFactor).toFixed(1)}, ${(2.5 * scaleFactor).toFixed(1)}`;
               } else if (lineType === 'dashed') {
                 strokeDasharray = `${(5 * scaleFactor).toFixed(1)}, ${(3 * scaleFactor).toFixed(1)}`;
@@ -1159,7 +1159,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           </>
         )}
 
-        {/* Render Road Reservations (Lands Commission Standard: Line and Space, No color fill, Extended or flush line, Clean urban label only) */}
+        {/* Render Road Reservations (Ghana Technical Guidelines: Line and Space, No color fill, Extended or flush line, Clean urban label only) */}
         {computedRoads.map((geom, rIdx) => {
           // Use extended offset line coordinates (ends at plot if extension is 0, or extends beyond plot)
           const ox1 = toSvgX(geom.offsetLine.extendedStart.eastingFt);
@@ -1195,7 +1195,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
           if (angleDeg > 90) angleDeg -= 180;
           if (angleDeg < -90) angleDeg += 180;
 
-          // Line stroke color (default to crisp statutory black/slate ink)
+          // Line stroke color (default to crisp dark slate ink)
           const strokeColor = geom.road.color && geom.road.color !== '#f59e0b' ? geom.road.color : '#0f172a';
 
           return (
@@ -1225,7 +1225,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
                 />
               )}
 
-              {/* Clean Urban Road Name Label (Lands Commission: Only show label if urban road; No label if proposed road) */}
+              {/* Clean Urban Road Name Label (Show label if urban road; No label if proposed road) */}
               {geom.effectiveLabel ? (
                 <g transform={`translate(${labelX}, ${labelY}) rotate(${angleDeg})`}>
                   <text
@@ -1591,7 +1591,7 @@ export const CadastralMapCanvas: React.FC<CadastralMapCanvasProps> = ({
             viewBox="0 0 28 50"
             className="overflow-visible pointer-events-none drop-shadow-sm"
           >
-            {/* Traditional Lands Commission Star/Fletched North Arrow */}
+            {/* Traditional Ghana Survey Star/Fletched North Arrow */}
             <path d="M 14 2 L 20 38 L 14 30 L 8 38 Z" fill="#000000" stroke="#000000" strokeWidth="1" />
             <path d="M 14 2 L 14 30 L 8 38 Z" fill="#ffffff" stroke="#000000" strokeWidth="0.8" />
             <line x1="14" y1="30" x2="14" y2="46" stroke="#000000" strokeWidth="1.5" />

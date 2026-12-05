@@ -131,7 +131,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   // Movable Menu Items State (v3.1.9)
   const [itemOrder, setItemOrder] = useState<MenuBarItemId[]>(() => {
     try {
-      const saved = localStorage.getItem('mapforge_menubar_order_v319');
+      const saved = localStorage.getItem('ita_cadastral_studio_menubar_order');
       if (saved) {
         const parsed = JSON.parse(saved) as MenuBarItemId[];
         const valid = parsed.filter((id) => DEFAULT_MENU_BAR_ORDER.includes(id));
@@ -152,20 +152,20 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   // Floating & Movable Menu Bar (v3.1.9)
   const [isFloatingBar, setIsFloatingBar] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('mapforge_menubar_floating_v319') === 'true';
+      return localStorage.getItem('ita_cadastral_studio_menubar_floating') === 'true';
     } catch {
       return false;
     }
   });
 
   const menuBarDrag = useDraggable({
-    storageKey: 'mapforge_menubar_pos_v319',
+    storageKey: 'ita_cadastral_studio_menubar_pos',
   });
 
   const saveOrder = (newOrder: MenuBarItemId[]) => {
     setItemOrder(newOrder);
     try {
-      localStorage.setItem('mapforge_menubar_order_v319', JSON.stringify(newOrder));
+      localStorage.setItem('ita_cadastral_studio_menubar_order', JSON.stringify(newOrder));
     } catch {
       // Ignore
     }
@@ -226,7 +226,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
     const next = !isFloatingBar;
     setIsFloatingBar(next);
     try {
-      localStorage.setItem('mapforge_menubar_floating_v319', String(next));
+      localStorage.setItem('ita_cadastral_studio_menubar_floating', String(next));
     } catch {}
     if (!next) {
       menuBarDrag.resetPosition();
@@ -431,7 +431,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
               <FileCheck className="w-4 h-4 text-pink-400" />
               <div>
                 <div className="text-xs font-bold">Generate Cadastral Plan Sheet</div>
-                <div className="text-[10px] text-slate-400">Standard 4-Grid A4 Lands Commission format</div>
+                <div className="text-[10px] text-slate-400">Standard 4-Grid A4 Ghana Technical Guidelines format</div>
               </div>
             </button>
           )}
@@ -479,7 +479,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
         >
           <div className="px-2.5 py-1 text-[10px] font-bold text-slate-400 uppercase tracking-wider flex items-center justify-between">
             <span>Data Import & COGO Tools</span>
-            <span className="text-[9px] text-amber-400 font-mono">v3.3.6</span>
+            <span className="text-[9px] text-amber-400 font-mono">v3.3.7</span>
           </div>
 
           {/* CSV to Map */}
@@ -958,7 +958,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
         >
           <div className="flex items-center gap-1.5 text-amber-400 text-xs font-bold font-mono">
             <GripHorizontal className="w-3.5 h-3.5" />
-            <span>MapForge Menu Bar (v3.3.6)</span>
+            <span>ITA-Cadastral-Studio Menu Bar (v3.3.7)</span>
           </div>
           <div className="flex items-center gap-1.5" data-no-drag>
             {menuBarDrag.position && (
@@ -997,7 +997,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
               type="button"
               onClick={onOpenSitePlanEntry}
               className="px-2.5 py-1.5 rounded-lg border font-bold flex items-center gap-1.5 transition-all cursor-pointer whitespace-nowrap bg-gradient-to-r from-amber-500/20 via-amber-950/40 to-slate-900 border-amber-500/60 text-amber-300 hover:text-white hover:border-amber-400 shadow-sm shrink-0"
-              title="Statutory Lands Commission Site Plan Generator (Primary Application): Import CSV or enter Northings, Eastings, Label"
+              title="Cadastral Site Plan Generator (Primary Application): Import CSV or enter Northings, Eastings, Label"
             >
               <FileSpreadsheet className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
               <span className="font-extrabold text-xs">Site Plan Generator</span>
@@ -1075,7 +1075,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                     <span className="text-xs font-bold text-white">Movable Menu Items</span>
                   </div>
                   <span className="text-[10px] font-mono text-amber-300 bg-amber-500/20 px-1.5 py-0.5 rounded border border-amber-500/30">
-                    v3.3.6
+                    v3.3.7
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-400">

@@ -1,6 +1,6 @@
 {
-  "name": "MapForge",
-  "description": "Forge interactive, professional maps from Python code, CSV, KML, and GeoJSON with full Ghana Grid (EPSG:2136) transformation support and publication-ready exports.",
+  "name": "ITA-Cadastral-Studio",
+  "description": "From coordinate data or field capture to a cadastral plan. Bring Ghana Grid (EPSG:2136), WGS84, or CSV coordinates, inspect on interactive maps, and generate site plans formatted with reference to the Ghana Technical Guidelines (2008).",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

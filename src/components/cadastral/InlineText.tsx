@@ -9,7 +9,7 @@ export interface FontTypeOption {
 }
 
 export const SITE_PLAN_FONT_TYPES: FontTypeOption[] = [
-  { label: 'Times New Roman', value: "'Times New Roman', Times, serif", category: 'Serif (Statutory)' },
+  { label: 'Times New Roman', value: "'Times New Roman', Times, serif", category: 'Serif (Classic)' },
   { label: 'Arial', value: 'Arial, Helvetica, sans-serif', category: 'Sans-Serif (CAD)' },
   { label: 'Courier New', value: "'Courier New', Courier, monospace", category: 'Monospace' },
   { label: 'Georgia', value: 'Georgia, serif', category: 'Serif' },

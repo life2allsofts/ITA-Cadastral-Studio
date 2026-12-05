@@ -25,6 +25,7 @@ import {
 import { BeaconEntry, calculateParcelArea } from '../../utils/cadastralPlan';
 import { ghanaGridToWGS84 } from '../../utils/ghanaGrid';
 import { inspectRawCsvRows, RawParsedCsvRow } from '../../utils/parsers';
+import { BrandLogo } from '../BrandLogo';
 
 export interface CsvPointEntry {
   id: string;
@@ -185,10 +186,10 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
   const [isQuickPasteOpen, setIsQuickPasteOpen] = useState(false);
   const [quickPasteText, setQuickPasteText] = useState('');
 
-  // Startup Greeting & "Do not show again" preference (v3.3.0)
+  // Startup Greeting & "Do not show again" preference
   const [doNotShowAgain, setDoNotShowAgain] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('mapforge_hide_siteplan_on_startup') === 'true';
+      return localStorage.getItem('ita_cadastral_studio_hide_siteplan_on_startup') === 'true';
     } catch {
       return false;
     }
@@ -198,9 +199,9 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
     setDoNotShowAgain(checked);
     try {
       if (checked) {
-        localStorage.setItem('mapforge_hide_siteplan_on_startup', 'true');
+        localStorage.setItem('ita_cadastral_studio_hide_siteplan_on_startup', 'true');
       } else {
-        localStorage.removeItem('mapforge_hide_siteplan_on_startup');
+        localStorage.removeItem('ita_cadastral_studio_hide_siteplan_on_startup');
       }
     } catch {
       // ignore
@@ -340,7 +341,7 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
     }
   };
 
-  // Convert points to statutory generation package
+  // Convert points to cadastral plan generation package
   const handleGeneratePlan = (targetList: CsvPointEntry[]) => {
     const cornerRows = targetList.filter(
       (r) =>
@@ -448,20 +449,18 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
         {/* Header */}
         <div className="px-5 py-3.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between select-none">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 via-amber-500 to-amber-700 text-slate-950 flex items-center justify-center font-bold shadow-md shadow-amber-500/20">
-              <FileSpreadsheet className="w-5 h-5 stroke-[2.5]" />
-            </div>
+            <BrandLogo size={36} />
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-extrabold text-white tracking-tight">
-                  Statutory Lands Commission Site Plan Generator
+                  Cadastral Site Plan Generator
                 </h2>
-                <span className="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                  v3.3.6
+                <span className="text-[11px] font-mono font-bold text-amber-300">
+                  v3.3.7
                 </span>
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
-                Standard Ghana Grid (EPSG:2136) format: <span className="text-amber-300 font-mono font-bold">Northings, Eastings, Label</span> &bull; Configure Control Point, Closure &amp; Plot Corners
+                ITA-Cadastral-Studio • Ghana Grid (EPSG:2136): <span className="text-amber-300 font-mono font-bold">Northings, Eastings, Label</span> &bull; Configure Control Point, Closure &amp; Plot Corners
               </p>
             </div>
           </div>
@@ -594,7 +593,7 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
                     type="button"
                     onClick={() => handleLoadSample('6pt')}
                     className="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[11px] font-bold transition-colors cursor-pointer"
-                    title="Load statutory 6-point survey with Control Station, 4 Plot Corners, and Closure Station"
+                    title="Load 6-point survey with Control Station, 4 Plot Corners, and Closure Station"
                   >
                     6-Pt Survey (Control + Corners + Closure)
                   </button>
@@ -1213,7 +1212,7 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
                 className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>Generate Statutory Site Plan</span>
+                <span>Generate Cadastral Site Plan</span>
               </button>
             )}
 
@@ -1224,7 +1223,7 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
                 className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>Generate Statutory Site Plan</span>
+                <span>Generate Cadastral Site Plan</span>
               </button>
             )}
           </div>

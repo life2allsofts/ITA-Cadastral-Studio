@@ -58,7 +58,7 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
   const [includeHeader, setIncludeHeader] = useState(true);
   const [includeParcelBoundary, setIncludeParcelBoundary] = useState(true);
   const [includeBeacons, setIncludeBeacons] = useState(true);
-  const [includeBearingsDistances, setIncludeBearingsDistances] = useState(false); // False by default per standard cadastral format!
+  const [includeBearingsDistances, setIncludeBearingsDistances] = useState(false); // False by default per cadastral plan format!
   const [includeDataTable, setIncludeDataTable] = useState(true);
   const [includeNorthArrow, setIncludeNorthArrow] = useState(true);
   const [includeFooter, setIncludeFooter] = useState(true);
@@ -136,7 +136,7 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
       setIncludeHeader(true);
       setIncludeParcelBoundary(true);
       setIncludeBeacons(true);
-      setIncludeBearingsDistances(false); // False by default per statutory plan format
+      setIncludeBearingsDistances(false); // False by default per cadastral plan format
       setIncludeDataTable(true);
       setIncludeNorthArrow(true);
       setIncludeFooter(true);
@@ -255,14 +255,14 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base font-bold text-slate-100">
-                  AutoCAD Export Studio (DWG / DXF)
+                  CAD Export Studio (DWG / DXF)
                 </h3>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                  v3.3.6
+                <span className="text-[11px] font-mono font-bold text-cyan-300">
+                  v3.3.7
                 </span>
               </div>
               <p className="text-xs text-slate-400">
-                Select layers to export. Control points excluded by default for tight Zoom-to-Fit.
+                ITA-Cadastral-Studio • Select layers to export. Control points excluded by default for tight Zoom-to-Fit.
               </p>
             </div>
           </div>
@@ -441,11 +441,11 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
               </div>
             </div>
 
-            {/* Section 2: Sheet Layout & Statutory Blocks */}
+            {/* Section 2: Sheet Layout & Documentation Blocks */}
             <div className="p-3.5 rounded-2xl bg-slate-950/60 border border-slate-800 space-y-2.5">
               <div className="text-xs font-bold text-slate-300 flex items-center gap-2 border-b border-slate-800/80 pb-1.5">
                 <Compass className="w-3.5 h-3.5 text-amber-400" />
-                Cadastral Sheet Layout & Documentation
+                Cadastral Sheet Layout &amp; Documentation
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <label className="flex items-center gap-2.5 text-xs text-slate-200 cursor-pointer select-none hover:text-slate-100">
@@ -704,7 +704,7 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
                   <div className="text-[11px] font-bold text-slate-300 flex items-center justify-between">
                     <span>Grid Line Style in CAD Export</span>
                     <span className="text-[10px] font-mono text-cyan-300">
-                      {gridLineStyle === 'border_trimmed' ? 'Lands Commission Recommended' : 'Classic Edge-Stop'}
+                      {gridLineStyle === 'border_trimmed' ? 'Technical Guidelines (2008)' : 'Classic Edge-Stop'}
                     </span>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2" role="group" aria-label="CAD Grid Line Style">
@@ -719,7 +719,7 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
                           : 'bg-slate-900/70 border-slate-800 text-slate-300 hover:bg-slate-800'
                       }`}
                     >
-                      Border-to-Border Trimmed (Lands Commission)
+                      Border-to-Border Trimmed (Technical Guidelines)
                     </button>
                     <button
                       type="button"
@@ -739,6 +739,10 @@ export const CadExportModal: React.FC<CadExportModalProps> = ({
               </div>
             </div>
           </div>
+
+          <p className="text-[11px] text-amber-200/90 bg-amber-500/10 border border-amber-500/25 rounded-xl px-3 py-2">
+            The resulting plans and data can be reviewed by licensed surveyors, who determine whether the source data and generated output are suitable for their intended purpose.
+          </p>
 
           {/* Filename Customization */}
           <div>

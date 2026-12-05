@@ -193,7 +193,7 @@ export const CadRightSchedule: React.FC<CadRightScheduleProps> = ({
           )}
         </div>
 
-        {/* Marginalia & Lands Commission Cadastral Sheet Details */}
+        {/* Marginalia & Cadastral Sheet Details */}
         {activeSheet && (
           <div className="bg-slate-950/60 border border-slate-800 p-3 rounded-2xl space-y-2.5">
             <span className="font-extrabold text-cyan-400 uppercase tracking-wider text-[10px]">
@@ -267,7 +267,7 @@ export const CadRightSchedule: React.FC<CadRightScheduleProps> = ({
               className="w-full mt-2 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-lg shadow-amber-500/20"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>Preview Statutory A4 Site Plan</span>
+              <span>Preview Cadastral A4 Site Plan</span>
             </button>
           </div>
         )}
