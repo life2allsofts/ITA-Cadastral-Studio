@@ -7,12 +7,10 @@ import {
   CheckCircle2,
   Sparkles,
   Layers,
-  MapPin,
+  Map as MapIcon,
   Compass,
-  ArrowRight,
   Sliders,
   Check,
-  Building,
   Scale,
   FileText,
   BookOpen,
@@ -693,15 +691,25 @@ export const CSVUploader: React.FC<CSVUploaderProps> = ({
 
       {/* Action Buttons */}
       <div className="space-y-2 pt-1">
-        {/* Main: Show Cadastral Site Plan & Table */}
-        <button
-          onClick={() => handleParseAndOpenPlan('preview', 'side-by-side')}
-          className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold text-xs shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-2 cursor-pointer group"
-        >
-          <Building className="w-4 h-4 text-slate-950" />
-          <span>Show Cadastral Site Plan & Table</span>
-          <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-        </button>
+        <div className="grid grid-cols-2 gap-2">
+          {/* Show on GIS Map */}
+          <button
+            onClick={handleParse}
+            className="py-2.5 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-emerald-300 text-xs font-bold border border-emerald-500/40 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <MapIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span>Show on GIS Map</span>
+          </button>
+
+          {/* Main: Generate Site Plan */}
+          <button
+            onClick={() => handleParseAndOpenPlan('preview', 'side-by-side')}
+            className="py-2.5 px-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold text-xs shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer group"
+          >
+            <Sparkles className="w-3.5 h-3.5 text-slate-950 shrink-0" />
+            <span>Generate Site Plan</span>
+          </button>
+        </div>
 
         {/* Generate Diagram of Survey (Not to Scale) */}
         <button
@@ -710,15 +718,6 @@ export const CSVUploader: React.FC<CSVUploaderProps> = ({
         >
           <Compass className="w-4 h-4 text-amber-400 group-hover:rotate-45 transition-transform" />
           <span>Generate Diagram of Survey (Not to Scale)</span>
-        </button>
-
-        {/* Secondary: Forge Map */}
-        <button
-          onClick={handleParse}
-          className="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-emerald-400 text-xs font-bold border border-slate-800 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-        >
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>Plot Points to Interactive GIS Map</span>
         </button>
       </div>
     </div>

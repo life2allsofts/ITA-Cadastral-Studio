@@ -132,6 +132,54 @@ const BASEMAP_TILES: Record<BasemapStyle, { url: string; attribution: string; su
   },
 };
 
+/**
+ * Computes coordinates used to auto-zoom/fit a plot on the interactive GIS map.
+ * Prioritizes the parcel polygon and Plot Corner beacons so distant Control/Closure
+ * tie stations do not force the map to zoom miles out and lose sight of the plot.
+ */
+export function computePlotFocusBoundsCoords(ds: MapDataset): [number, number][] {
+  const isValidCoord = (lat: any, lon: any) =>
+    typeof lat === 'number' && typeof lon === 'number' && isFinite(lat) && isFinite(lon);
+
+  const polygonCoords: [number, number][] = [];
+  (ds.lines || []).forEach((line) => {
+    if (line.isPolygon && Array.isArray(line.coordinates)) {
+      line.coordinates.forEach(([lat, lon]) => {
+        if (isValidCoord(lat, lon)) polygonCoords.push([lat, lon]);
+      });
+    }
+  });
+  if (polygonCoords.length > 0) {
+    return polygonCoords;
+  }
+
+  const cornerCoords: [number, number][] = [];
+  (ds.points || []).forEach((pt) => {
+    if (
+      (pt.group === 'Plot Corner' || pt.details?.Role === 'Boundary Corner') &&
+      isValidCoord(pt.lat, pt.lon)
+    ) {
+      cornerCoords.push([pt.lat, pt.lon]);
+    }
+  });
+  if (cornerCoords.length > 0) {
+    return cornerCoords;
+  }
+
+  const allCoords: [number, number][] = [];
+  (ds.points || []).forEach((pt) => {
+    if (isValidCoord(pt.lat, pt.lon)) allCoords.push([pt.lat, pt.lon]);
+  });
+  (ds.lines || []).forEach((line) => {
+    if (Array.isArray(line.coordinates)) {
+      line.coordinates.forEach(([lat, lon]) => {
+        if (isValidCoord(lat, lon)) allCoords.push([lat, lon]);
+      });
+    }
+  });
+  return allCoords;
+}
+
 export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   dataset,
   settings,
@@ -159,6 +207,10 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   const mapWrapperRef = useRef<HTMLDivElement>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
+  const [isMapReady, setIsMapReady] = useState(false);
+  const datasetRef = useRef(dataset);
+  datasetRef.current = dataset;
+  const lastFittedStateRef = useRef<{ id: string; pointCount: number; lineCount: number } | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
   const markersGroupRef = useRef<L.LayerGroup | null>(null);
   const linesGroupRef = useRef<L.LayerGroup | null>(null);
@@ -1140,7 +1192,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
   // ResizeObserver on map container to avoid blank canvas on drawer/layout shifts
   useEffect(() => {
-    if (!mapContainerRef.current) return;
+    if (!mapContainerRef.current || typeof ResizeObserver === 'undefined') return;
 
     const observer = new ResizeObserver(() => {
       triggerInvalidateSize();
@@ -1216,6 +1268,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         });
 
         mapInstanceRef.current = map;
+        setIsMapReady(true);
         scheduleInvalidateSize();
 
         if (onRegisterMapActionsRef.current) {
@@ -1228,10 +1281,12 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
             },
             recenter: () => {
               if (!mapInstanceRef.current) return;
-              if (dataset.points && dataset.points.length > 0) {
-                const bounds = L.latLngBounds(dataset.points.map((p) => [p.lat, p.lon]));
+              const focusCoords = computePlotFocusBoundsCoords(datasetRef.current);
+              if (focusCoords.length > 0) {
+                const bounds = L.latLngBounds(focusCoords);
                 if (bounds.isValid()) {
-                  mapInstanceRef.current.fitBounds(bounds, { padding: [50, 50] });
+                  triggerInvalidateSize();
+                  mapInstanceRef.current.fitBounds(bounds, { padding: [64, 64], maxZoom: 19 });
                   return;
                 }
               }
@@ -1258,6 +1313,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     return () => {
       isMounted = false;
       cancelAnimationFrame(animId);
+      setIsMapReady(false);
       if (mapInstanceRef.current) {
         try {
           mapInstanceRef.current.remove();
@@ -1604,9 +1660,11 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     }
   }, [currentBasemap]);
 
-  // Update Markers & Lines when Dataset or Settings change
+  // Update Markers & Lines when Dataset, Settings, or Map Readiness change
   useEffect(() => {
-    if (!mapInstanceRef.current || !markersGroupRef.current || !linesGroupRef.current) return;
+    if (!isMapReady || !mapInstanceRef.current || !markersGroupRef.current || !linesGroupRef.current) return;
+
+    let delayedFitTimer: ReturnType<typeof setTimeout> | null = null;
 
     try {
       triggerInvalidateSize();
@@ -1617,7 +1675,10 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       const hasPoints = dataset.points && dataset.points.length > 0;
       const hasLines = dataset.lines && dataset.lines.length > 0;
 
-      if (!hasPoints && !hasLines) return;
+      if (!hasPoints && !hasLines) {
+        lastFittedStateRef.current = null;
+        return;
+      }
 
       const bounds = L.latLngBounds([]);
       // Store the marker in an object so TypeScript preserves the assignment
@@ -1770,6 +1831,11 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       // 2. Render Lines & Polygons
       if (dataset.lines && dataset.lines.length > 0) {
         dataset.lines.forEach((line) => {
+          line.coordinates.forEach(([lat, lon]) => {
+            if (typeof lat === 'number' && typeof lon === 'number' && isFinite(lat) && isFinite(lon)) {
+              bounds.extend([lat, lon]);
+            }
+          });
           if (line.isPolygon) {
             const polygon = L.polygon(line.coordinates, {
               color: line.strokeColor || '#8b5cf6',
@@ -1801,9 +1867,32 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         linesGroupRef.current?.addLayer(polyline);
       }
 
-      // Always fit bounds when dataset points change so all points are visible
-      if (bounds.isValid()) {
-        mapInstanceRef.current.fitBounds(bounds, { padding: [60, 60], maxZoom: 15 });
+      // Zoom to fit the plotted parcel when a new dataset is loaded or map initializes
+      const nextLineCount = dataset.lines?.length || 0;
+      const prevFitted = lastFittedStateRef.current;
+      const isNewDataset = !prevFitted || prevFitted.id !== dataset.id;
+      const isBulkChange = !!prevFitted && Math.abs(dataset.points.length - prevFitted.pointCount) > 1;
+      const isNewLines = !!prevFitted && nextLineCount > prevFitted.lineCount;
+
+      if (isNewDataset || isBulkChange || isNewLines) {
+        const focusCoords = computePlotFocusBoundsCoords(dataset);
+        const focusBounds = focusCoords.length > 0 ? L.latLngBounds(focusCoords) : bounds;
+        if (focusBounds.isValid()) {
+          lastFittedStateRef.current = {
+            id: dataset.id,
+            pointCount: dataset.points.length,
+            lineCount: nextLineCount,
+          };
+          const fitOptions = { padding: [64, 64] as [number, number], maxZoom: 19, animate: false };
+          mapInstanceRef.current.fitBounds(focusBounds, fitOptions);
+          // Re-apply after flex layout settles on initial transition into GIS Map mode
+          delayedFitTimer = setTimeout(() => {
+            if (mapInstanceRef.current && focusBounds.isValid()) {
+              triggerInvalidateSize();
+              mapInstanceRef.current.fitBounds(focusBounds, fitOptions);
+            }
+          }, 90);
+        }
       }
 
       // Open popup for selected point if applicable
@@ -1811,7 +1900,11 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     } catch (err: any) {
       console.error('Dataset render error on map:', err);
     }
-  }, [dataset, settings, selectedPointId]);
+
+    return () => {
+      if (delayedFitTimer) clearTimeout(delayedFitTimer);
+    };
+  }, [dataset, settings, selectedPointId, isMapReady]);
 
   // Smoothly zoom/fly to coordinate
   const handleZoomTo = useCallback((lat: number, lon: number) => {
@@ -2673,14 +2766,16 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     );
   }, []);
 
-  // Recenter / Fit All Points
+  // Recenter / Fit Plot Parcel
   const handleRecenter = () => {
-    if (!mapInstanceRef.current || !dataset.points || dataset.points.length === 0) return;
+    if (!mapInstanceRef.current) return;
+    const focusCoords = computePlotFocusBoundsCoords(datasetRef.current);
+    if (focusCoords.length === 0) return;
     try {
       triggerInvalidateSize();
-      const bounds = L.latLngBounds(dataset.points.map((p) => [p.lat, p.lon]));
+      const bounds = L.latLngBounds(focusCoords);
       if (bounds.isValid()) {
-        mapInstanceRef.current.fitBounds(bounds, { padding: [60, 60], maxZoom: 15 });
+        mapInstanceRef.current.fitBounds(bounds, { padding: [64, 64], maxZoom: 19 });
       }
     } catch (e) {
       console.warn('Recenter error:', e);
@@ -2708,6 +2803,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
   const handleRetryRender = () => {
     setRenderError(null);
+    setIsMapReady(false);
     if (mapInstanceRef.current) {
       try {
         mapInstanceRef.current.remove();

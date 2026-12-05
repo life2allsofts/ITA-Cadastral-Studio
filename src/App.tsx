@@ -221,6 +221,15 @@ export default function App() {
     setIsSitePlanEntryOpen(false);
   };
 
+  const handleShowOnGisMapFromEntry = (newDataset: MapDataset) => {
+    updateDatasetWithHistory(() => newDataset);
+    if (newDataset.points.length > 0) {
+      setSelectedPoint(newDataset.points[0]);
+    }
+    setIsSitePlanEntryOpen(false);
+    setAppMode('gis');
+  };
+
   const handleBackToCsvImportFromCadastral = (
     points?: CsvPointEntry[],
     paperSize?: any,
@@ -1031,6 +1040,7 @@ export default function App() {
         onClose={() => setIsSitePlanEntryOpen(false)}
         onGeneratePlan={handleGeneratePlanFromEntry}
         onOpenGisAreaTool={handleOpenGisAreaPolygonTool}
+        onShowOnGisMap={handleShowOnGisMapFromEntry}
         onContinueCurrentPlan={() => {
           handleOpenCadastralPlan({
             diagramViewMode: 'site-plan',

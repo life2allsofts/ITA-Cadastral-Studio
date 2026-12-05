@@ -4,6 +4,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { SitePlanEntryModal } from '../src/components/cadastral/SitePlanEntryModal';
 import { Header } from '../src/components/Header';
+import { computePlotFocusBoundsCoords } from '../src/components/InteractiveMap';
 import App from '../src/App';
 import { inspectRawCsvRows } from '../src/utils/parsers';
 
@@ -295,6 +296,134 @@ describe('Site Plan Generator, Branding & Startup Navigation Suite', () => {
     fireEvent.click(screen.getByRole('button', { name: /Platform Settings & Preferences/i }));
     fireEvent.click(screen.getByRole('button', { name: /Interactive User Guide/i }));
     expect(screen.getByText(/ITA-Cadastral-Studio User Guide/i)).toBeDefined();
+  });
+
+  it('displays Show on GIS Map beside shortened Generate Site Plan across CSV paste/upload, roles, and Manual entry', () => {
+    const onShowOnGisMap = vi.fn();
+    const onGeneratePlan = vi.fn();
+    const onClose = vi.fn();
+
+    render(
+      <SitePlanEntryModal
+        isOpen={true}
+        onClose={onClose}
+        onGeneratePlan={onGeneratePlan}
+        onOpenGisAreaTool={vi.fn()}
+        onShowOnGisMap={onShowOnGisMap}
+      />
+    );
+
+    // Raw CSV paste/upload view: both buttons present & shortened label used
+    expect(screen.getByRole('button', { name: /Show on GIS Map/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /^Generate Site Plan$/i })).toBeDefined();
+    expect(screen.queryByText(/Generate Cadastral Site Plan/i)).toBeNull();
+
+    // Paste fresh 4-corner CSV coordinates directly and click Show on GIS Map
+    const textarea = screen.getByPlaceholderText(/Paste Northings, Eastings, Label/i);
+    fireEvent.change(textarea, {
+      target: {
+        value: `Northings, Eastings, Label
+390532.20, 1311436.47, P1
+390529.81, 1311622.44, P2
+390291.10, 1311579.07, P3
+390305.96, 1311474.76, P4`,
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Show on GIS Map/i }));
+
+    expect(onShowOnGisMap).toHaveBeenCalledTimes(1);
+    const csvDataset = onShowOnGisMap.mock.calls[0][0];
+    expect(csvDataset.points.length).toBe(4);
+    expect(csvDataset.lines.length).toBe(1);
+    expect(csvDataset.lines[0].isPolygon).toBe(true);
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    // Switch to Manual Coordinates tab: Show on GIS Map is still beside Generate Site Plan
+    fireEvent.click(screen.getByText(/2\. Enter Coordinates Manually/i));
+    expect(screen.getByRole('button', { name: /Show on GIS Map/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /^Generate Site Plan$/i })).toBeDefined();
+
+    fireEvent.click(screen.getByRole('button', { name: /Show on GIS Map/i }));
+    expect(onShowOnGisMap).toHaveBeenCalledTimes(2);
+    const manualDataset = onShowOnGisMap.mock.calls[1][0];
+    expect(manualDataset.points.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('switches App to GIS Map mode when clicking Show on GIS Map from SitePlanEntryModal', () => {
+    localStorage.clear();
+    if (typeof globalThis.ResizeObserver === 'undefined') {
+      globalThis.ResizeObserver = class ResizeObserver {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      } as any;
+    }
+    const { container } = render(<App />);
+
+    // Open Site Plan Entry from the greeting screen's Import CSV button
+    fireEvent.click(screen.getByRole('button', { name: /1\. Import CSV File/i }));
+
+    // Click Show on GIS Map beside Generate Site Plan
+    fireEvent.click(screen.getByRole('button', { name: /Show on GIS Map/i }));
+
+    // App switches directly to GIS Map mode with interactive map container rendered
+    expect(container.querySelector('#interactive-map-container')).not.toBeNull();
+  });
+
+  it('computePlotFocusBoundsCoords zooms onto parcel corners/polygon rather than distant control/closure stations', () => {
+    const coords = computePlotFocusBoundsCoords({
+      id: 'ds_6pt',
+      title: '6-Pt Survey',
+      sourceFormat: 'csv',
+      points: [
+        { id: 'ctrl', name: 'CTRL', lat: 5.75, lon: -0.25, group: 'Control Point (Base)' },
+        { id: 'c1', name: 'P1', lat: 5.6001, lon: -0.1801, group: 'Plot Corner' },
+        { id: 'c2', name: 'P2', lat: 5.6001, lon: -0.1799, group: 'Plot Corner' },
+        { id: 'c3', name: 'P3', lat: 5.5999, lon: -0.1799, group: 'Plot Corner' },
+        { id: 'c4', name: 'P4', lat: 5.5999, lon: -0.1801, group: 'Plot Corner' },
+        { id: 'cls', name: 'CLS', lat: 5.74, lon: -0.24, group: 'Closure Control Point' },
+      ],
+      lines: [
+        {
+          id: 'poly1',
+          name: 'Boundary',
+          coordinates: [
+            [5.6001, -0.1801],
+            [5.6001, -0.1799],
+            [5.5999, -0.1799],
+            [5.5999, -0.1801],
+            [5.6001, -0.1801],
+          ],
+          isPolygon: true,
+        },
+      ],
+      metadata: {},
+      createdAt: new Date().toISOString(),
+    });
+
+    // Focuses strictly on the parcel boundary polygon (does not stretch to distant 5.75 control/closure)
+    expect(coords.length).toBe(5);
+    coords.forEach(([lat]) => {
+      expect(lat).toBeLessThan(5.61);
+    });
+
+    // Falls back to all points when dataset has no polygon/corner grouping
+    const fallback = computePlotFocusBoundsCoords({
+      id: 'ds_pts',
+      title: 'Points Only',
+      sourceFormat: 'code',
+      points: [
+        { id: 'a', name: 'A', lat: 5.61, lon: -0.19 },
+        { id: 'b', name: 'B', lat: 5.62, lon: -0.18 },
+      ],
+      lines: [],
+      metadata: {},
+      createdAt: new Date().toISOString(),
+    });
+    expect(fallback).toEqual([
+      [5.61, -0.19],
+      [5.62, -0.18],
+    ]);
   });
 });
 

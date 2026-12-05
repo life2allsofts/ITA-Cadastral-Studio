@@ -21,7 +21,9 @@ import {
   FileCode,
   Maximize2,
   Minimize2,
+  Map as MapIcon,
 } from 'lucide-react';
+import { MapDataset, MapPoint, MapLine } from '../../types';
 import { BeaconEntry, calculateParcelArea } from '../../utils/cadastralPlan';
 import { ghanaGridToWGS84 } from '../../utils/ghanaGrid';
 import { inspectRawCsvRows, RawParsedCsvRow } from '../../utils/parsers';
@@ -47,6 +49,7 @@ interface SitePlanEntryModalProps {
     closurePoint?: any
   ) => void;
   onOpenGisAreaTool: () => void;
+  onShowOnGisMap?: (dataset: MapDataset) => void;
   onContinueCurrentPlan?: () => void;
   currentBeaconCount?: number;
   initialCsvText?: string;
@@ -74,6 +77,7 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
   onClose,
   onGeneratePlan,
   onOpenGisAreaTool,
+  onShowOnGisMap,
   onContinueCurrentPlan,
   currentBeaconCount = 4,
   initialCsvText,
@@ -341,6 +345,24 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
     }
   };
 
+  // Resolve fresh CSV entries when user clicks actions directly from raw CSV paste/upload view
+  const getResolvedCsvEntries = (): CsvPointEntry[] => {
+    if (csvSubView === 'roles') {
+      return csvPoints;
+    }
+    try {
+      const rows = inspectRawCsvRows(csvText);
+      if (rows.length > 0) {
+        const entries = parseRowsToEntries(rows);
+        setCsvPoints(entries);
+        return entries;
+      }
+    } catch {
+      // fall through to existing csvPoints
+    }
+    return csvPoints;
+  };
+
   // Convert points to cadastral plan generation package
   const handleGeneratePlan = (targetList: CsvPointEntry[]) => {
     const cornerRows = targetList.filter(
@@ -412,6 +434,119 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
       : null;
 
     onGeneratePlan(beacons, pillarPrefix, paperSize, scaleRatio, controlPoint, closurePoint);
+    onClose();
+  };
+
+  // Plot CSV / pasted / manual coordinates onto the interactive GIS Map
+  const handleShowOnGisMap = (targetList: CsvPointEntry[]) => {
+    const validRows = targetList.filter(
+      (r) =>
+        r.role !== 'excluded' &&
+        r.northing.trim() !== '' &&
+        r.easting.trim() !== '' &&
+        !isNaN(Number(r.northing)) &&
+        !isNaN(Number(r.easting))
+    );
+
+    if (validRows.length === 0) {
+      setParseError('At least 1 valid coordinate row is required to display on GIS Map.');
+      return;
+    }
+
+    const now = Date.now();
+    const points: MapPoint[] = [];
+    const cornerCoords: [number, number][] = [];
+    let controlPoint: MapPoint | null = null;
+    let firstCornerCoord: [number, number] | null = null;
+
+    validRows.forEach((r, idx) => {
+      const n = parseFloat(r.northing);
+      const e = parseFloat(r.easting);
+      const wgs = ghanaGridToWGS84(e, n);
+      const isControl = r.role === 'control';
+      const isClosure = r.role === 'closure';
+      const isCorner = r.role === 'corner';
+
+      const pt: MapPoint = {
+        id: `gis_entry_pt_${idx + 1}_${now}`,
+        name: r.label.trim() || `${pillarPrefix}/${idx + 1}`,
+        lat: wgs.lat,
+        lon: wgs.lon,
+        eastingFt: e,
+        northingFt: n,
+        group: isControl ? 'Control Point (Base)' : isClosure ? 'Closure Control Point' : 'Plot Corner',
+        color: isControl ? '#ef4444' : isClosure ? '#8b5cf6' : '#ec4899',
+        markerStyle: isControl ? 'triangle' : isClosure ? 'square' : 'circle',
+        details: {
+          'Northing (X)': `${n.toFixed(2)} ft`,
+          'Easting (Y)': `${e.toFixed(2)} ft`,
+          Role: isControl ? 'Control Station' : isClosure ? 'Closure Check Station' : 'Boundary Corner',
+        },
+      };
+
+      points.push(pt);
+      if (isControl && !controlPoint) controlPoint = pt;
+      if (isCorner) {
+        cornerCoords.push([wgs.lat, wgs.lon]);
+        if (!firstCornerCoord) firstCornerCoord = [wgs.lat, wgs.lon];
+      }
+    });
+
+    const lines: MapLine[] = [];
+    const planLabel = pillarPrefix.trim() || 'Cadastral Parcel';
+    if (cornerCoords.length >= 3) {
+      lines.push({
+        id: `parcel_boundary_gis_${now}`,
+        name: `${planLabel} - Parcel Boundary`,
+        coordinates: [...cornerCoords, cornerCoords[0]],
+        strokeColor: '#ec4899',
+        strokeWidth: 3,
+        fillColor: '#ec489922',
+        isPolygon: true,
+        dashed: false,
+      });
+    } else if (cornerCoords.length === 2) {
+      lines.push({
+        id: `parcel_line_gis_${now}`,
+        name: `${planLabel} - Boundary Line`,
+        coordinates: cornerCoords,
+        strokeColor: '#3b82f6',
+        strokeWidth: 2.5,
+        dashed: true,
+      });
+    }
+
+    if (controlPoint && firstCornerCoord) {
+      const ctrl = controlPoint as MapPoint;
+      lines.push({
+        id: `tie_line_gis_${now}`,
+        name: `Tie Line: ${ctrl.name}`,
+        coordinates: [[ctrl.lat, ctrl.lon], firstCornerCoord],
+        strokeColor: '#ef4444',
+        strokeWidth: 2,
+        dashed: true,
+      });
+    }
+
+    const cornerCount = validRows.filter((r) => r.role === 'corner').length;
+    const dataset: MapDataset = {
+      id: `gis_entry_ds_${now}`,
+      title: planLabel,
+      description: `Plotted ${points.length} stations (${cornerCount} plot corners) from ${activeTab === 'manual' ? 'Manual Entry' : 'CSV Import'}`,
+      sourceFormat: 'csv',
+      points,
+      lines,
+      metadata: {
+        figureTitle: planLabel,
+        crsUsed: 'Ghana National Grid (EPSG:2136)',
+      },
+      createdAt: new Date().toISOString(),
+    };
+
+    setParseError(null);
+    if (onShowOnGisMap) {
+      onShowOnGisMap(dataset);
+    }
     onClose();
   };
 
@@ -1158,7 +1293,7 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="px-5 py-3.5 bg-slate-950 border-t border-slate-800 flex items-center justify-between select-none">
+        <div className="px-3 sm:px-5 py-3 sm:py-3.5 bg-slate-950 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 select-none">
           <div className="flex items-center gap-3">
             {onContinueCurrentPlan && currentBeaconCount > 0 && (
               <button
@@ -1185,7 +1320,7 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
             </label>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             {activeTab === 'csv' && csvSubView === 'roles' && (
               <button
                 type="button"
@@ -1206,25 +1341,47 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
             </button>
 
             {activeTab === 'csv' && (
-              <button
-                type="button"
-                onClick={() => handleGeneratePlan(csvPoints)}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>Generate Cadastral Site Plan</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleShowOnGisMap(getResolvedCsvEntries())}
+                  className="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+                  title="Plot imported or pasted coordinates on the interactive GIS Map"
+                >
+                  <MapIcon className="w-4 h-4 text-emerald-400" />
+                  <span>Show on GIS Map</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleGeneratePlan(getResolvedCsvEntries())}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>Generate Site Plan</span>
+                </button>
+              </>
             )}
 
             {activeTab === 'manual' && (
-              <button
-                type="button"
-                onClick={() => handleGeneratePlan(manualRows)}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>Generate Cadastral Site Plan</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => handleShowOnGisMap(manualRows)}
+                  className="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+                  title="Plot manually entered coordinates on the interactive GIS Map"
+                >
+                  <MapIcon className="w-4 h-4 text-emerald-400" />
+                  <span>Show on GIS Map</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleGeneratePlan(manualRows)}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4" />
+                  <span>Generate Site Plan</span>
+                </button>
+              </>
             )}
           </div>
         </div>
