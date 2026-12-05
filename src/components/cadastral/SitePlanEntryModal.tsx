@@ -579,28 +579,28 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
   const areaPreview = activeCornersPreview.length >= 3 ? calculateParcelArea(activeCornersPreview) : null;
 
   return (
-    <div className="fixed inset-0 z-[1000000] w-full h-full min-h-screen bg-slate-950 flex flex-col overflow-hidden text-slate-100 select-none animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-[1000000] w-full h-[100dvh] bg-slate-950 flex flex-col overflow-hidden text-slate-100 select-none animate-in fade-in duration-150">
       <div className="w-full h-full flex-1 min-h-0 bg-slate-900 border-0 rounded-none shadow-none overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="px-5 py-3.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between select-none">
-          <div className="flex items-center gap-3">
-            <BrandLogo size={36} />
-            <div>
+        <div className="shrink-0 px-3 sm:px-5 py-2.5 sm:py-3.5 bg-slate-950 border-b border-slate-800 flex items-center justify-between select-none">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <BrandLogo size={32} className="shrink-0 sm:w-9 sm:h-9" />
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-extrabold text-white tracking-tight">
+                <h2 className="text-sm sm:text-base font-extrabold text-white tracking-tight truncate">
                   Cadastral Site Plan Generator
                 </h2>
-                <span className="text-[11px] font-mono font-bold text-amber-300">
+                <span className="text-[11px] font-mono font-bold text-amber-300 shrink-0">
                   v3.3.7
                 </span>
               </div>
-              <p className="text-xs text-slate-400 mt-0.5">
+              <p className="hidden sm:block text-xs text-slate-400 mt-0.5 truncate">
                 ITA-Cadastral-Studio • Ghana Grid (EPSG:2136): <span className="text-amber-300 font-mono font-bold">Northings, Eastings, Label</span> &bull; Configure Control Point, Closure &amp; Plot Corners
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={handleToggleFullscreen}
@@ -623,41 +623,41 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
         </div>
 
         {/* Tab navigation: CSV Import | Manual Coordinates | Area Polygon Tool */}
-        <div className="px-5 pt-3 bg-slate-950/60 border-b border-slate-800 flex items-center justify-between gap-2 overflow-x-auto">
-          <div className="flex items-center gap-2">
+        <div className="shrink-0 px-3 sm:px-5 pt-2 sm:pt-3 bg-slate-950/60 border-b border-slate-800 flex items-center justify-between gap-2 overflow-x-auto scrollbar-none">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               onClick={() => setActiveTab('csv')}
-              className={`px-3.5 py-2 rounded-t-xl text-xs font-bold transition-all cursor-pointer border-b-2 flex items-center gap-2 ${
+              className={`px-2.5 sm:px-3.5 py-2 rounded-t-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer border-b-2 flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 ${
                 activeTab === 'csv'
                   ? 'border-amber-400 text-amber-300 bg-slate-900/80'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
-              <Upload className="w-4 h-4 text-emerald-400" />
+              <Upload className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 shrink-0" />
               <span>1. Import CSV &amp; Assign Roles</span>
             </button>
 
             <button
               onClick={() => setActiveTab('manual')}
-              className={`px-3.5 py-2 rounded-t-xl text-xs font-bold transition-all cursor-pointer border-b-2 flex items-center gap-2 ${
+              className={`px-2.5 sm:px-3.5 py-2 rounded-t-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer border-b-2 flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 ${
                 activeTab === 'manual'
                   ? 'border-amber-400 text-amber-300 bg-slate-900/80'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
-              <Keyboard className="w-4 h-4 text-cyan-400" />
+              <Keyboard className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyan-400 shrink-0" />
               <span>2. Enter Coordinates Manually</span>
             </button>
 
             <button
               onClick={() => setActiveTab('map')}
-              className={`px-3.5 py-2 rounded-t-xl text-xs font-bold transition-all cursor-pointer border-b-2 flex items-center gap-2 ${
+              className={`px-2.5 sm:px-3.5 py-2 rounded-t-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer border-b-2 flex items-center gap-1.5 sm:gap-2 whitespace-nowrap shrink-0 ${
                 activeTab === 'map'
                   ? 'border-amber-400 text-amber-300 bg-slate-900/80'
                   : 'border-transparent text-slate-400 hover:text-slate-200'
               }`}
             >
-              <MapPin className="w-4 h-4 text-pink-400" />
+              <MapPin className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-pink-400 shrink-0" />
               <span>3. Area Polygon Tool (GIS Map)</span>
             </button>
           </div>
@@ -669,7 +669,7 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
                 onContinueCurrentPlan();
                 onClose();
               }}
-              className="text-[11px] font-bold text-amber-400 hover:text-amber-300 flex items-center gap-1 cursor-pointer transition-colors"
+              className="text-[11px] font-bold text-amber-400 hover:text-amber-300 flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0"
             >
               <span>View Current Plan ({currentBeaconCount} pts)</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -678,12 +678,12 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-4 text-slate-200">
+        <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 space-y-3 sm:space-y-4 text-slate-200">
           {/* TAB 1: CSV IMPORT WITH POINT ROLES ASSIGNMENT */}
           {activeTab === 'csv' && (
             <div className="space-y-4">
               {/* Sub-view switcher: Raw CSV Text vs Interactive Point Roles Table */}
-              <div className="flex items-center justify-between pb-1 border-b border-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-800">
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-slate-400 font-bold uppercase tracking-wider">CSV Workflow:</span>
                   <div className="flex bg-slate-950 p-0.5 rounded-lg border border-slate-800 text-xs">
@@ -1293,8 +1293,66 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="px-3 sm:px-5 py-3 sm:py-3.5 bg-slate-950 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 select-none">
-          <div className="flex items-center gap-3">
+        <div className="shrink-0 px-3 sm:px-5 py-2.5 sm:py-3.5 bg-slate-950 border-t border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 select-none">
+          {/* Primary Action Buttons: Side-by-side 2-column grid on mobile so both Show on GIS Map & Generate Site Plan are always visible */}
+          <div className="order-1 sm:order-2 flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+            {(activeTab === 'csv' || activeTab === 'manual') && (
+              <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto sm:order-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleShowOnGisMap(
+                      activeTab === 'csv' ? getResolvedCsvEntries() : manualRows
+                    )
+                  }
+                  className="w-full sm:w-auto px-2.5 sm:px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition-all cursor-pointer"
+                  title={
+                    activeTab === 'csv'
+                      ? 'Plot imported or pasted coordinates on the interactive GIS Map'
+                      : 'Plot manually entered coordinates on the interactive GIS Map'
+                  }
+                >
+                  <MapIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 shrink-0" />
+                  <span>Show on GIS Map</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleGeneratePlan(
+                      activeTab === 'csv' ? getResolvedCsvEntries() : manualRows
+                    )
+                  }
+                  className="w-full sm:w-auto px-2.5 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1.5 whitespace-nowrap shadow-md shadow-amber-500/20 transition-all cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+                  <span>Generate Site Plan</span>
+                </button>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between sm:justify-end gap-2 sm:order-1">
+              {activeTab === 'csv' && csvSubView === 'roles' && (
+                <button
+                  type="button"
+                  onClick={() => setCsvSubView('input')}
+                  className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>Edit CSV Text</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer ml-auto sm:ml-0"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+
+          <div className="order-2 sm:order-1 flex flex-wrap items-center justify-between sm:justify-start gap-2.5">
             {onContinueCurrentPlan && currentBeaconCount > 0 && (
               <button
                 type="button"
@@ -1302,7 +1360,7 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
                   onContinueCurrentPlan();
                   onClose();
                 }}
-                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition-colors cursor-pointer"
+                className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] sm:text-xs font-bold transition-colors cursor-pointer"
               >
                 <span>Continue Active Plan</span>
               </button>
@@ -1318,71 +1376,6 @@ export const SitePlanEntryModal: React.FC<SitePlanEntryModalProps> = ({
               <span className="hidden sm:inline">Do not show window on startup</span>
               <span className="sm:hidden text-[10px]">Don&apos;t show on startup</span>
             </label>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {activeTab === 'csv' && csvSubView === 'roles' && (
-              <button
-                type="button"
-                onClick={() => setCsvSubView('input')}
-                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>Edit CSV Text</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition-colors cursor-pointer"
-            >
-              Cancel
-            </button>
-
-            {activeTab === 'csv' && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => handleShowOnGisMap(getResolvedCsvEntries())}
-                  className="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
-                  title="Plot imported or pasted coordinates on the interactive GIS Map"
-                >
-                  <MapIcon className="w-4 h-4 text-emerald-400" />
-                  <span>Show on GIS Map</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleGeneratePlan(getResolvedCsvEntries())}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  <span>Generate Site Plan</span>
-                </button>
-              </>
-            )}
-
-            {activeTab === 'manual' && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => handleShowOnGisMap(manualRows)}
-                  className="px-3.5 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
-                  title="Plot manually entered coordinates on the interactive GIS Map"
-                >
-                  <MapIcon className="w-4 h-4 text-emerald-400" />
-                  <span>Show on GIS Map</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleGeneratePlan(manualRows)}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 text-xs font-extrabold flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition-all cursor-pointer"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  <span>Generate Site Plan</span>
-                </button>
-              </>
-            )}
           </div>
         </div>
       </div>

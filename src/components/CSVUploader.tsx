@@ -695,7 +695,7 @@ export const CSVUploader: React.FC<CSVUploaderProps> = ({
           {/* Show on GIS Map */}
           <button
             onClick={handleParse}
-            className="py-2.5 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-emerald-300 text-xs font-bold border border-emerald-500/40 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+            className="py-2.5 px-2 sm:px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-emerald-300 text-[11px] sm:text-xs font-bold border border-emerald-500/40 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
             <MapIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span>Show on GIS Map</span>
@@ -704,7 +704,7 @@ export const CSVUploader: React.FC<CSVUploaderProps> = ({
           {/* Main: Generate Site Plan */}
           <button
             onClick={() => handleParseAndOpenPlan('preview', 'side-by-side')}
-            className="py-2.5 px-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold text-xs shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer group"
+            className="py-2.5 px-2 sm:px-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-extrabold text-[11px] sm:text-xs shadow-lg shadow-amber-500/20 transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer group"
           >
             <Sparkles className="w-3.5 h-3.5 text-slate-950 shrink-0" />
             <span>Generate Site Plan</span>
