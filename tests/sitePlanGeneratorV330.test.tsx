@@ -3,10 +3,12 @@ import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { SitePlanEntryModal } from '../src/components/cadastral/SitePlanEntryModal';
+import { CadastralModalHeader } from '../src/components/cadastral/CadastralModalHeader';
 import { Header } from '../src/components/Header';
 import { computePlotFocusBoundsCoords } from '../src/components/InteractiveMap';
 import App from '../src/App';
 import { inspectRawCsvRows } from '../src/utils/parsers';
+import { DEFAULT_SNAP_SETTINGS } from '../src/utils/cadastralPlan';
 
 describe('Site Plan Generator, Branding & Startup Navigation Suite', () => {
   afterEach(() => {
@@ -425,5 +427,97 @@ describe('Site Plan Generator, Branding & Startup Navigation Suite', () => {
       [5.62, -0.18],
     ]);
   });
+
+  it('CadastralModalHeader places Site Plan Only, Diagram Only, Side-by-Side first on Row 2 and wraps remaining controls cleanly onto Row 3 without desktop clipping', () => {
+    const onUpdateConfig = vi.fn();
+    const { container } = render(
+      <CadastralModalHeader
+        config={{
+          title: 'Test Plan',
+          locality: 'Accra',
+          district: 'Accra Metro',
+          region: 'Greater Accra',
+          planNumber: 'TEST/01',
+          clientName: 'Client',
+          surveyorName: 'Surveyor',
+          surveyorLicenseNo: 'LS-1',
+          scaleRatio: 1000,
+          gridInterval: 1000,
+          paperSize: 'A4',
+          date: '2026-01-01',
+          unit: 'Feet',
+          beacons: [],
+          showGridLines: true,
+          showGridValues: true,
+          fillParcel: false,
+          isGridLocked: false,
+          diagramViewMode: 'site-plan',
+        } as any}
+        onUpdateConfig={onUpdateConfig}
+        activeTab="preview"
+        setActiveTab={vi.fn()}
+        historyLength={0}
+        futureLength={0}
+        onUndo={vi.fn()}
+        onRedo={vi.fn()}
+        onAutoCenterGrid={vi.fn()}
+        toolMode="select"
+        setToolMode={vi.fn()}
+        snapSettings={DEFAULT_SNAP_SETTINGS}
+        setSnapSettings={vi.fn()}
+        draggingElement={null}
+        onLayoutMouseDown={vi.fn()}
+        previewZoom={1}
+        setPreviewZoom={vi.fn()}
+        previewFitScale={0.8}
+        onResetLabelOffsets={vi.fn()}
+        onTriggerBackToCsv={vi.fn()}
+        onPrint={vi.fn()}
+        onExportDXF={vi.fn()}
+        onExportDWG={vi.fn()}
+        onDownloadPng={vi.fn()}
+        isExporting={false}
+        onClose={vi.fn()}
+      />
+    );
+
+    const headerEl = container.querySelector('header');
+    expect(headerEl).not.toBeNull();
+    // Should have Row 1 (branding/actions), Row 2 (view modes + studio/canvas/select), Row 3 (snap/frame/display/zoom)
+    const row2 = headerEl!.children[1] as HTMLElement;
+    const row3 = headerEl!.children[2] as HTMLElement;
+    expect(row2.className).toContain('flex-wrap');
+    expect(row2.className).not.toContain('flex-nowrap');
+    expect(row2.className).not.toContain('no-scrollbar');
+    expect(row3.className).toContain('flex-wrap');
+
+    // View mode buttons come first in Row 2 ahead of Lock, Canvas, Studio, Select
+    const sitePlanBtn = screen.getByRole('button', { name: /^Site Plan Only$/i });
+    const diagramBtn = screen.getByRole('button', { name: /^Diagram Only$/i });
+    const sideBySideBtn = screen.getByRole('button', { name: /^Side-by-Side$/i });
+    const lockBtn = screen.getByRole('button', { name: /^Lock$/i });
+    const snapBtn = screen.getByRole('button', { name: /^Snap: ON$/i });
+    const fitBtn = screen.getByRole('button', { name: /^Fit$/i });
+
+    expect(row2.contains(sitePlanBtn)).toBe(true);
+    expect(row2.contains(diagramBtn)).toBe(true);
+    expect(row2.contains(sideBySideBtn)).toBe(true);
+    expect(row2.contains(lockBtn)).toBe(true);
+    expect(row3.contains(snapBtn)).toBe(true);
+    expect(row3.contains(fitBtn)).toBe(true);
+
+    // Order check: Site Plan Only -> Diagram Only -> Side-by-Side -> Lock -> Snap -> Fit
+    expect(sitePlanBtn.compareDocumentPosition(diagramBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(diagramBtn.compareDocumentPosition(sideBySideBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(sideBySideBtn.compareDocumentPosition(lockBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(lockBtn.compareDocumentPosition(snapBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(snapBtn.compareDocumentPosition(fitBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    fireEvent.click(diagramBtn);
+    expect(onUpdateConfig).toHaveBeenCalledWith({ diagramViewMode: 'diagram', showDiagramOfSurvey: true });
+    fireEvent.click(sideBySideBtn);
+    expect(onUpdateConfig).toHaveBeenCalledWith({ diagramViewMode: 'side-by-side', showDiagramOfSurvey: true });
+  });
 });
+
 

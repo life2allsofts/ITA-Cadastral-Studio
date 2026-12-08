@@ -388,47 +388,90 @@ export const CadastralModalHeader: React.FC<CadastralModalHeaderProps> = ({
         </div>
       </div>
 
-      {/* Header Row 2: Menu Bar with Navigation Tabs, Canvas Setup & Live View Controls */}
-      <div className="px-3 sm:px-4 py-1.5 bg-slate-900/95 flex items-center justify-between gap-2.5 overflow-x-auto no-scrollbar scroll-smooth relative z-30 select-none flex-nowrap">
-        {/* Left Menu Items: Undo/Redo, Paper Size, Studio Dropdown */}
-        <div className="flex items-center gap-1.5 shrink-0 flex-nowrap">
-          {/* Undo / Redo & Grid Lock */}
-          <div className="flex items-center bg-slate-950/80 rounded-xl p-0.5 border border-slate-800 gap-0.5 shrink-0">
+      {/* Header Row 2: View Modes (Site Plan Only / Diagram Only / Side-by-Side) first, followed by History, Paper Size, Studio & Tool Mode */}
+      <div className={`px-3 sm:px-4 py-1.5 bg-slate-900/95 ${activeTab === 'preview' ? 'border-b border-slate-800/70' : ''} flex flex-wrap items-center gap-2 relative z-30 select-none`}>
+        {/* First on list: View Mode Switcher (Site Plan Only vs Diagram Only vs Side-by-Side) */}
+        {activeTab === 'preview' && (
+          <div className="flex bg-slate-950 p-0.5 rounded-lg border border-slate-700 text-xs shrink-0">
             <button
               type="button"
-              onClick={onUndo}
-              disabled={historyLength === 0}
-              className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-              title={`Undo last change (${historyLength} available) [Ctrl+Z]`}
-            >
-              <Undo2 className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={onRedo}
-              disabled={futureLength === 0}
-              className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
-              title={`Redo change (${futureLength} available) [Ctrl+Y]`}
-            >
-              <Redo2 className="w-3.5 h-3.5" />
-            </button>
-
-            <div className="w-[1px] h-3.5 bg-slate-800 mx-0.5" />
-
-            <button
-              type="button"
-              onClick={() => onUpdateConfig({ isGridLocked: !config.isGridLocked })}
-              className={`px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold flex items-center gap-1 transition-all cursor-pointer ${
-                config.isGridLocked
-                  ? 'bg-amber-500 text-slate-950 shadow-sm'
-                  : 'text-slate-400 hover:text-slate-200'
+              onClick={() => onUpdateConfig({ diagramViewMode: 'site-plan' })}
+              className={`px-2.5 py-1 rounded text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap ${
+                (config.diagramViewMode || 'site-plan') === 'site-plan'
+                  ? 'bg-amber-500 text-slate-950 shadow-sm font-extrabold'
+                  : 'text-slate-300 hover:text-white'
               }`}
-              title={config.isGridLocked ? 'Grid values & frame are LOCKED' : 'Grid values & frame unlocked'}
+              title="Display Standard Site Plan Only"
             >
-              {config.isGridLocked ? <Lock className="w-3 h-3 text-slate-950" /> : <Unlock className="w-3 h-3 text-slate-400" />}
-              <span>{config.isGridLocked ? 'Locked' : 'Lock'}</span>
+              <FileText className="w-3 h-3 shrink-0" />
+              <span>Site Plan Only</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onUpdateConfig({ diagramViewMode: 'diagram', showDiagramOfSurvey: true })}
+              className={`px-2.5 py-1 rounded text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap ${
+                config.diagramViewMode === 'diagram'
+                  ? 'bg-amber-500 text-slate-950 shadow-sm font-extrabold'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+              title="Display Diagram of Survey Only (Not Drawn to Scale)"
+            >
+              <Compass className="w-3 h-3 shrink-0" />
+              <span>Diagram Only</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onUpdateConfig({ diagramViewMode: 'side-by-side', showDiagramOfSurvey: true })}
+              className={`px-2.5 py-1 rounded text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap ${
+                config.diagramViewMode === 'side-by-side'
+                  ? 'bg-amber-500 text-slate-950 shadow-sm font-extrabold'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+              title="Display Plan Sheet & Diagram of Survey Side-by-Side"
+            >
+              <Layers className="w-3 h-3 shrink-0" />
+              <span>Side-by-Side</span>
             </button>
           </div>
+        )}
+
+        {/* Undo / Redo & Grid Lock */}
+        <div className="flex items-center bg-slate-950/80 rounded-xl p-0.5 border border-slate-800 gap-0.5 shrink-0">
+          <button
+            type="button"
+            onClick={onUndo}
+            disabled={historyLength === 0}
+            className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            title={`Undo last change (${historyLength} available) [Ctrl+Z]`}
+          >
+            <Undo2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={onRedo}
+            disabled={futureLength === 0}
+            className="p-1 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            title={`Redo change (${futureLength} available) [Ctrl+Y]`}
+          >
+            <Redo2 className="w-3.5 h-3.5" />
+          </button>
+
+          <div className="w-[1px] h-3.5 bg-slate-800 mx-0.5" />
+
+          <button
+            type="button"
+            onClick={() => onUpdateConfig({ isGridLocked: !config.isGridLocked })}
+            className={`px-2 py-0.5 rounded-lg text-[10px] font-mono font-bold flex items-center gap-1 transition-all cursor-pointer ${
+              config.isGridLocked
+                ? 'bg-amber-500 text-slate-950 shadow-sm'
+                : 'text-slate-400 hover:text-slate-200'
+            }`}
+            title={config.isGridLocked ? 'Grid values & frame are LOCKED' : 'Grid values & frame unlocked'}
+          >
+            {config.isGridLocked ? <Lock className="w-3 h-3 text-slate-950" /> : <Unlock className="w-3 h-3 text-slate-400" />}
+            <span>{config.isGridLocked ? 'Locked' : 'Lock'}</span>
+          </button>
+        </div>
 
           {/* Canvas Paper Size Selection Menu (A4 to A0) */}
           <div className="relative shrink-0">
@@ -571,40 +614,44 @@ export const CadastralModalHeader: React.FC<CadastralModalHeaderProps> = ({
                 document.body
               )}
           </div>
-        </div>
 
-        {/* Right Menu Items: Live Plan Canvas & View Controls (Integrated when activeTab === 'preview') */}
+        {/* Select / Pan Tool Modes (stays on Row 2 with Studio & Canvas controls) */}
         {activeTab === 'preview' && (
-          <div className="flex items-center gap-1.5 shrink-0 flex-nowrap">
-            {/* Select / Pan Tool Modes */}
-            <div className="flex items-center bg-slate-950/90 p-0.5 rounded-lg border border-slate-800 gap-0.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setToolMode('select')}
-                className={`px-2 py-0.5 rounded text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all ${
-                  toolMode === 'select'
-                    ? 'bg-amber-500 text-slate-950 font-extrabold shadow-sm'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-                title="Select Mode: Select elements, move table, beacon labels"
-              >
-                <MousePointer className="w-3 h-3" />
-                <span>Select</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setToolMode('pan')}
-                className={`px-2 py-0.5 rounded text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all ${
-                  toolMode === 'pan'
-                    ? 'bg-cyan-500 text-slate-950 font-extrabold shadow-sm'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-                title="Pan Mode: Click and drag anywhere on plan canvas"
-              >
-                <Hand className="w-3 h-3" />
-                <span>Pan</span>
-              </button>
-            </div>
+          <div className="flex items-center bg-slate-950/90 p-0.5 rounded-lg border border-slate-800 gap-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setToolMode('select')}
+              className={`px-2 py-0.5 rounded text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all ${
+                toolMode === 'select'
+                  ? 'bg-amber-500 text-slate-950 font-extrabold shadow-sm'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+              title="Select Mode: Select elements, move table, beacon labels"
+            >
+              <MousePointer className="w-3 h-3" />
+              <span>Select</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setToolMode('pan')}
+              className={`px-2 py-0.5 rounded text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-all ${
+                toolMode === 'pan'
+                  ? 'bg-cyan-500 text-slate-950 font-extrabold shadow-sm'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+              title="Pan Mode: Click and drag anywhere on plan canvas"
+            >
+              <Hand className="w-3 h-3" />
+              <span>Pan</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Header Row 3: Remaining Canvas & Display Controls (Snap, Drag Frame, Grid Display Toggles, Zoom) */}
+      {activeTab === 'preview' && (
+        <div className="px-3 sm:px-4 py-1.5 bg-slate-900/80 flex flex-wrap items-center justify-between gap-2 relative z-20 select-none">
+          <div className="flex flex-wrap items-center gap-1.5">
 
             {/* Snapping Toggle & Config Popover */}
             <div className="relative shrink-0">
@@ -740,99 +787,56 @@ export const CadastralModalHeader: React.FC<CadastralModalHeaderProps> = ({
                 Fill: {config.fillParcel ? 'Pink' : 'None'}
               </button>
             </div>
-
-            {/* View Mode Switcher: Plan Sheet vs Diagram vs Side-by-Side */}
-            <div className="flex bg-slate-950 p-0.5 rounded-lg border border-slate-700 text-xs shrink-0">
-              <button
-                type="button"
-                onClick={() => onUpdateConfig({ diagramViewMode: 'site-plan' })}
-                className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
-                  (config.diagramViewMode || 'site-plan') === 'site-plan'
-                    ? 'bg-amber-500 text-slate-950 shadow-sm'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-                title="Display Standard Plan of Land"
-              >
-                <FileText className="w-3 h-3" />
-                <span>Plan Only</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onUpdateConfig({ diagramViewMode: 'diagram', showDiagramOfSurvey: true })}
-                className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
-                  config.diagramViewMode === 'diagram'
-                    ? 'bg-amber-500 text-slate-950 shadow-sm'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-                title="Display Diagram of Survey (Not Drawn to Scale)"
-              >
-                <Compass className="w-3 h-3" />
-                <span>Diagram Only</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onUpdateConfig({ diagramViewMode: 'side-by-side', showDiagramOfSurvey: true })}
-                className={`px-2 py-0.5 rounded text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1 ${
-                  config.diagramViewMode === 'side-by-side'
-                    ? 'bg-amber-500 text-slate-950 shadow-sm'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-                title="Display Plan Sheet & Diagram of Survey Side-by-Side"
-              >
-                <Layers className="w-3 h-3" />
-                <span>Side-by-Side</span>
-              </button>
-            </div>
-
-            {/* Zoom Controls & Reset */}
-            <div className="flex items-center bg-slate-950 border border-slate-800 rounded-lg p-0.5 gap-0.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setPreviewZoom((prev) => Math.max(0.15, prev - 0.1))}
-                className="p-1 hover:bg-slate-800 text-slate-300 hover:text-white rounded cursor-pointer"
-                title="Zoom Out"
-              >
-                <ZoomOut className="w-3 h-3" />
-              </button>
-              <span className="text-[10px] font-mono font-bold text-amber-300 px-1 select-none min-w-[34px] text-center">
-                {Math.round(previewZoom * 100)}%
-              </span>
-              <button
-                type="button"
-                onClick={() => setPreviewZoom((prev) => Math.min(3.0, prev + 0.1))}
-                className="p-1 hover:bg-slate-800 text-slate-300 hover:text-white rounded cursor-pointer"
-                title="Zoom In"
-              >
-                <ZoomIn className="w-3 h-3" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setPreviewZoom(previewFitScale)}
-                className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-cyan-300 rounded font-semibold transition-colors cursor-pointer"
-                title="Fit Complete Plan to Screen"
-              >
-                Fit
-              </button>
-              <button
-                type="button"
-                onClick={() => setPreviewZoom(1)}
-                className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 rounded font-semibold transition-colors cursor-pointer"
-                title="100% Scale"
-              >
-                100%
-              </button>
-              <button
-                type="button"
-                onClick={onResetLabelOffsets}
-                className="p-1 hover:bg-slate-800 text-amber-300 hover:text-amber-200 rounded cursor-pointer"
-                title="Reset layout shift & zoom"
-              >
-                <RotateCcw className="w-3 h-3" />
-              </button>
-            </div>
           </div>
-        )}
-      </div>
+
+          {/* Zoom Controls & Reset */}
+          <div className="flex items-center bg-slate-950 border border-slate-800 rounded-lg p-0.5 gap-0.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setPreviewZoom((prev) => Math.max(0.15, prev - 0.1))}
+              className="p-1 hover:bg-slate-800 text-slate-300 hover:text-white rounded cursor-pointer"
+              title="Zoom Out"
+            >
+              <ZoomOut className="w-3 h-3" />
+            </button>
+            <span className="text-[10px] font-mono font-bold text-amber-300 px-1 select-none min-w-[34px] text-center">
+              {Math.round(previewZoom * 100)}%
+            </span>
+            <button
+              type="button"
+              onClick={() => setPreviewZoom((prev) => Math.min(3.0, prev + 0.1))}
+              className="p-1 hover:bg-slate-800 text-slate-300 hover:text-white rounded cursor-pointer"
+              title="Zoom In"
+            >
+              <ZoomIn className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setPreviewZoom(previewFitScale)}
+              className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-cyan-300 rounded font-semibold transition-colors cursor-pointer"
+              title="Fit Complete Plan to Screen"
+            >
+              Fit
+            </button>
+            <button
+              type="button"
+              onClick={() => setPreviewZoom(1)}
+              className="px-1.5 py-0.5 text-[10px] bg-slate-800 hover:bg-slate-700 text-slate-300 rounded font-semibold transition-colors cursor-pointer"
+              title="100% Scale"
+            >
+              100%
+            </button>
+            <button
+              type="button"
+              onClick={onResetLabelOffsets}
+              className="p-1 hover:bg-slate-800 text-amber-300 hover:text-amber-200 rounded cursor-pointer"
+              title="Reset layout shift & zoom"
+            >
+              <RotateCcw className="w-3 h-3" />
+            </button>
+          </div>
+        </div>
+      )}
     </header>
   );
 };
