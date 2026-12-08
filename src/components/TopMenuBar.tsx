@@ -1061,6 +1061,18 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
             </button>
           )}
 
+          {onOpenCadastralPlan && (
+            <button
+              type="button"
+              onClick={onOpenCadastralPlan}
+              className="px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-yellow-300 text-slate-950 border border-amber-300/70 text-xs font-extrabold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm shrink-0 whitespace-nowrap"
+              title="Generate Cadastral Site Plan sheet from the plotted GIS coordinates"
+            >
+              <FileCheck className="w-3.5 h-3.5 text-slate-950" />
+              <span>Generate Site Plan</span>
+            </button>
+          )}
+
           {onOpenSitePlanEntry && (
             <button
               type="button"

@@ -31,6 +31,7 @@ import {
   Sliders,
   Route,
   Settings,
+  Map as MapIcon,
 } from 'lucide-react';
 import {
   CadastralPlanConfig,
@@ -77,6 +78,7 @@ export interface CadastralModalHeaderProps {
   previewFitScale: number;
   onResetLabelOffsets: () => void;
   onTriggerBackToCsv: () => void;
+  onShowOnGisMap?: () => void;
   onOpenCsvImportModal?: () => void;
   onOpenUserGuide?: () => void;
   onPrint: () => void;
@@ -108,6 +110,7 @@ export const CadastralModalHeader: React.FC<CadastralModalHeaderProps> = ({
   previewFitScale,
   onResetLabelOffsets,
   onTriggerBackToCsv,
+  onShowOnGisMap,
   onOpenCsvImportModal,
   onOpenUserGuide,
   onPrint,
@@ -299,6 +302,19 @@ export const CadastralModalHeader: React.FC<CadastralModalHeaderProps> = ({
             <FileSpreadsheet className="w-3.5 h-3.5 text-cyan-400 hidden xs:inline" />
             <span>Back to CSV Import</span>
           </button>
+
+          {/* Show on GIS Map */}
+          {onShowOnGisMap && (
+            <button
+              type="button"
+              onClick={onShowOnGisMap}
+              className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 hover:text-emerald-100 border border-emerald-500/40 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm active:scale-95"
+              title="Plot this parcel on the Interactive GIS Map (OpenStreetMap / Satellite)"
+            >
+              <MapIcon className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Show on GIS Map</span>
+            </button>
+          )}
 
           {/* CSV Import */}
           {onOpenCsvImportModal ? (

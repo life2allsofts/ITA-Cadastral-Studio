@@ -263,6 +263,23 @@ export default function App() {
     setAppMode('siteplan');
   };
 
+  const handleShowOnGisMapFromCadastral = (newDataset: MapDataset) => {
+    updateDatasetWithHistory(() => newDataset);
+    if (newDataset.points.length > 0) {
+      setSelectedPoint(newDataset.points[0]);
+    }
+    setIsCadastralPlanOpen(false);
+    setDrawnCadastralBox(null);
+    setCadastralInitialBeacons(null);
+    setCadastralInitialGridInterval(null);
+    setCadastralInitialControlPoint(null);
+    setCadastralInitialClosurePoint(null);
+    setCadastralInitialDiagramViewMode(null);
+    setIsTopMenuBarVisible(true);
+    setActiveDrawTool('none');
+    setAppMode('gis');
+  };
+
   const handleBackToCsvImportFromCadastral = (
     points?: CsvPointEntry[],
     paperSize?: any,
@@ -1157,6 +1174,7 @@ export default function App() {
         onDatasetParsed={(newDs) => updateDatasetWithHistory(() => newDs)}
         onOpenUserGuide={() => setIsUserGuideOpen(true)}
         onBackToCsvImport={handleBackToCsvImportFromCadastral}
+        onShowOnGisMap={handleShowOnGisMapFromCadastral}
         isFullscreen={isFullscreen}
         onToggleFullscreen={toggleFullscreen}
       />

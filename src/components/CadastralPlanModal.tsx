@@ -67,6 +67,7 @@ interface CadastralPlanModalProps {
   onDatasetParsed?: (dataset: MapDataset) => void;
   onOpenUserGuide?: () => void;
   onBackToCsvImport?: (points?: any[], paperSize?: any, scaleRatio?: number) => void;
+  onShowOnGisMap?: (dataset: MapDataset) => void;
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
 }
@@ -88,6 +89,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
   onDatasetParsed,
   onOpenUserGuide,
   onBackToCsvImport,
+  onShowOnGisMap,
 }) => {
   const printRef = useRef<HTMLDivElement>(null);
   const mapAreaContainerRef = useRef<HTMLDivElement>(null);
@@ -329,6 +331,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
         }
 
         const hasNewPropBeacons = !!(propInitialBeacons && propInitialBeacons.length >= 3);
+        const hasDatasetPoints = !!(datasetPoints && datasetPoints.length >= 3);
 
         const nextControl =
           initialControlPoint
@@ -337,6 +340,8 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
             ? null
             : detectedControl !== null
             ? detectedControl
+            : hasDatasetPoints && !hasNewPropBeacons
+            ? null
             : prev.controlPoint ?? null;
 
         const nextClosure =
@@ -346,6 +351,8 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
             ? null
             : detectedClosure !== null
             ? detectedClosure
+            : hasDatasetPoints && !hasNewPropBeacons
+            ? null
             : prev.closurePoint ?? null;
 
         const nextTieLines =
@@ -1236,6 +1243,125 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
     }
   };
 
+  const handleShowOnGisMap = () => {
+    if (!onShowOnGisMap) return;
+    const now = Date.now();
+    const points: MapPoint[] = [];
+    const cornerCoords: [number, number][] = [];
+    let controlCoord: [number, number] | null = null;
+
+    if (config.controlPoint) {
+      const ctrlWgs = ghanaGridToWGS84(config.controlPoint.eastingFt, config.controlPoint.northingFt);
+      controlCoord = [ctrlWgs.lat, ctrlWgs.lon];
+      points.push({
+        id: config.controlPoint.id || `gis_ctrl_${now}`,
+        name: config.controlPoint.name,
+        lat: ctrlWgs.lat,
+        lon: ctrlWgs.lon,
+        eastingFt: config.controlPoint.eastingFt,
+        northingFt: config.controlPoint.northingFt,
+        group: 'Control Point (Base)',
+        color: '#ef4444',
+        markerStyle: 'triangle',
+        details: {
+          'Northing (X)': `${config.controlPoint.northingFt.toFixed(2)} ft`,
+          'Easting (Y)': `${config.controlPoint.eastingFt.toFixed(2)} ft`,
+          Role: 'Control Station',
+        },
+      });
+    }
+
+    (config.beacons || []).forEach((b, idx) => {
+      const wgs = ghanaGridToWGS84(b.eastingFt, b.northingFt);
+      cornerCoords.push([wgs.lat, wgs.lon]);
+      points.push({
+        id: b.id || `gis_beacon_${now}_${idx + 1}`,
+        name: b.name || `Pt #${idx + 1}`,
+        lat: wgs.lat,
+        lon: wgs.lon,
+        eastingFt: b.eastingFt,
+        northingFt: b.northingFt,
+        group: 'Plot Corner',
+        color: '#ec4899',
+        markerStyle: 'circle',
+        details: {
+          'Northing (X)': `${b.northingFt.toFixed(2)} ft`,
+          'Easting (Y)': `${b.eastingFt.toFixed(2)} ft`,
+          Role: 'Boundary Corner',
+        },
+      });
+    });
+
+    if (config.closurePoint) {
+      const clsWgs = ghanaGridToWGS84(config.closurePoint.eastingFt, config.closurePoint.northingFt);
+      points.push({
+        id: config.closurePoint.id || `gis_closure_${now}`,
+        name: config.closurePoint.name,
+        lat: clsWgs.lat,
+        lon: clsWgs.lon,
+        eastingFt: config.closurePoint.eastingFt,
+        northingFt: config.closurePoint.northingFt,
+        group: 'Closure Control Point',
+        color: '#8b5cf6',
+        markerStyle: 'square',
+        details: {
+          'Northing (X)': `${config.closurePoint.northingFt.toFixed(2)} ft`,
+          'Easting (Y)': `${config.closurePoint.eastingFt.toFixed(2)} ft`,
+          Role: 'Closure Check Station',
+        },
+      });
+    }
+
+    const lines: MapLine[] = [];
+    const planLabel = config.locality || config.title || 'Cadastral Parcel';
+    if (cornerCoords.length >= 3) {
+      lines.push({
+        id: `parcel_boundary_gis_${now}`,
+        name: `${planLabel} - Parcel Boundary`,
+        coordinates: [...cornerCoords, cornerCoords[0]],
+        strokeColor: config.colorEdge || '#ec4899',
+        strokeWidth: 3,
+        fillColor: `${config.colorEdge || '#ec4899'}22`,
+        isPolygon: true,
+        dashed: false,
+      });
+    } else if (cornerCoords.length === 2) {
+      lines.push({
+        id: `parcel_line_gis_${now}`,
+        name: `${planLabel} - Boundary Line`,
+        coordinates: cornerCoords,
+        strokeColor: '#3b82f6',
+        strokeWidth: 2.5,
+        dashed: true,
+      });
+    }
+
+    if (config.controlPoint && controlCoord && cornerCoords.length > 0) {
+      lines.push({
+        id: `tie_line_gis_${now}`,
+        name: `Tie Line: ${config.controlPoint.name}`,
+        coordinates: [controlCoord, cornerCoords[0]],
+        strokeColor: '#ef4444',
+        strokeWidth: 2,
+        dashed: true,
+      });
+    }
+
+    onShowOnGisMap({
+      id: `cadastral_to_gis_${now}`,
+      title: config.title || planLabel,
+      description: `Plotted ${points.length} stations (${cornerCoords.length} plot corners) from Site Plan Sheet`,
+      sourceFormat: 'csv',
+      points,
+      lines,
+      metadata: {
+        figureTitle: config.title || planLabel,
+        crsUsed: 'Ghana National Grid (EPSG:2136)',
+      },
+      createdAt: new Date().toISOString(),
+    });
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -1267,6 +1393,7 @@ export const CadastralPlanModal: React.FC<CadastralPlanModalProps> = ({
           previewFitScale={previewFitScale}
           onResetLabelOffsets={handleResetLabelOffsets}
           onTriggerBackToCsv={handleTriggerBackToCsv}
+          onShowOnGisMap={onShowOnGisMap ? handleShowOnGisMap : undefined}
           onOpenCsvImportModal={() => setShowCsvImportModal(true)}
           onOpenUserGuide={onOpenUserGuide}
           onPrint={handlePrint}

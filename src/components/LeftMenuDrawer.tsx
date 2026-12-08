@@ -409,7 +409,7 @@ export const LeftMenuDrawer: React.FC<LeftMenuDrawerProps> = ({
               >
                 <div className="flex items-center gap-2">
                   <FileText className="w-4 h-4 text-pink-400" />
-                  <span className="font-bold text-xs">Cadastral Site Plan Sheet</span>
+                  <span className="font-bold text-xs">Generate Site Plan</span>
                 </div>
                 <span className="text-[9px] font-bold bg-pink-500/20 px-1.5 py-0.2 rounded">4-Grid A4</span>
               </button>

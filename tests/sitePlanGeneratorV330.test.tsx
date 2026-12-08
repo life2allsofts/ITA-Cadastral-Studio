@@ -646,6 +646,51 @@ describe('Site Plan Generator, Branding & Startup Navigation Suite', () => {
     expect(screen.getByText(/185\.99 ft/i)).toBeDefined();
     expect(screen.getByText(/P1 → P2/i)).toBeDefined();
   });
+
+  it('provides Show on GIS Map button inside Cadastral Site Plan screen and Generate Site Plan button on GIS Map toolbar', () => {
+    localStorage.clear();
+    if (typeof globalThis.ResizeObserver === 'undefined') {
+      globalThis.ResizeObserver = class ResizeObserver {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      } as any;
+    }
+
+    const { container } = render(<App />);
+
+    // Open Import CSV & paste a 4-corner plot, then generate the site plan
+    fireEvent.click(screen.getByRole('button', { name: /1\. Import CSV File/i }));
+    const textarea = screen.getByPlaceholderText(/Paste Northings, Eastings, Label/i);
+    fireEvent.change(textarea, {
+      target: {
+        value: `Northings, Eastings, Label
+390532.20, 1311436.47, SGGA G4250/24/1
+390529.81, 1311622.44, SGGA G4250/24/2
+390291.10, 1311579.07, SGGA G4250/24/3
+390305.96, 1311474.76, SGGA G4250/24/4`,
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Generate Site Plan$/i }));
+
+    // Cadastral Site Plan screen is open and exposes Show on GIS Map
+    expect(container.querySelector('#cadastral-print-sheet')).not.toBeNull();
+    const showOnGisBtn = screen.getByRole('button', { name: /Show on GIS Map/i });
+    expect(showOnGisBtn).toBeDefined();
+
+    // Clicking Show on GIS Map closes Site Plan sheet and opens GIS Map
+    fireEvent.click(showOnGisBtn);
+    expect(container.querySelector('#cadastral-print-sheet')).toBeNull();
+    expect(container.querySelector('#interactive-map-container')).not.toBeNull();
+
+    // GIS Map toolbar exposes Generate Site Plan button
+    const generateBtnOnGis = screen.getByRole('button', { name: /^Generate Site Plan$/i });
+    expect(generateBtnOnGis).toBeDefined();
+
+    // Clicking Generate Site Plan on GIS Map re-opens the Cadastral Site Plan screen
+    fireEvent.click(generateBtnOnGis);
+    expect(container.querySelector('#cadastral-print-sheet')).not.toBeNull();
+  });
 });
 
 
