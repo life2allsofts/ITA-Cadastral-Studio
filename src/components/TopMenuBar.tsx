@@ -37,6 +37,8 @@ import {
   Pin,
   ChevronLeft,
   ChevronRight,
+  ArrowLeft,
+  Edit3,
 } from 'lucide-react';
 import { AppSettings, BasemapStyle, DrawToolType, SourceFormat } from '../types';
 import { useDraggable } from '../utils/useDraggable';
@@ -76,6 +78,7 @@ interface TopMenuBarProps {
   onOpenExportModal?: () => void;
   onOpenCadastralPlan?: () => void;
   onOpenSitePlanEntry?: () => void;
+  onBackToCsvImport?: () => void;
   onNewProject: () => void;
   activeDrawTool?: DrawToolType;
   onSelectDrawTool?: (tool: DrawToolType) => void;
@@ -106,6 +109,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   onOpenUserGuide,
   onOpenCadastralPlan,
   onOpenSitePlanEntry,
+  onBackToCsvImport,
   onNewProject,
   activeDrawTool = 'none',
   onSelectDrawTool,
@@ -324,6 +328,38 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
 
           <button
             onClick={() => {
+              onSelectDrawTool?.(activeDrawTool === 'edit_points' ? 'none' : 'edit_points');
+              setOpenDropdown(null);
+            }}
+            className={`w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 transition-colors cursor-pointer ${
+              activeDrawTool === 'edit_points' ? 'bg-amber-500/20 text-amber-300 font-bold' : 'hover:bg-slate-800 text-slate-200'
+            }`}
+          >
+            <Edit3 className="w-4 h-4 text-amber-400" />
+            <div>
+              <div className="text-xs font-bold">Edit / Move Corners</div>
+              <div className="text-[10px] text-slate-400">Drag corner pillars or click to edit coordinates</div>
+            </div>
+          </button>
+
+          <button
+            onClick={() => {
+              onSelectDrawTool?.(activeDrawTool === 'measure_distance' ? 'none' : 'measure_distance');
+              setOpenDropdown(null);
+            }}
+            className={`w-full text-left px-3 py-2 rounded-lg flex items-center gap-2.5 transition-colors cursor-pointer ${
+              activeDrawTool === 'measure_distance' ? 'bg-cyan-500/20 text-cyan-300 font-bold' : 'hover:bg-slate-800 text-slate-200'
+            }`}
+          >
+            <Ruler className="w-4 h-4 text-cyan-400" />
+            <div>
+              <div className="text-xs font-bold">Distance Measurement Tool</div>
+              <div className="text-[10px] text-slate-400">Check distance &amp; bearing between pillars or points</div>
+            </div>
+          </button>
+
+          <button
+            onClick={() => {
               onSelectDrawTool?.(activeDrawTool === 'point' ? 'none' : 'point');
               setOpenDropdown(null);
             }}
@@ -462,7 +498,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
         type="button"
         onClick={(e) => toggleDropdown(e, 'inquiry')}
         className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
-          openDropdown === 'inquiry' || activeDrawTool === 'coord_extract' || activeDrawTool === 'measure_area'
+          openDropdown === 'inquiry' || activeDrawTool === 'coord_extract' || activeDrawTool === 'measure_area' || activeDrawTool === 'measure_distance'
             ? 'bg-slate-800 text-amber-300 border-amber-500/50 shadow-sm font-bold'
             : 'bg-slate-950/80 hover:bg-slate-800 text-slate-200 border-slate-800'
         }`}
@@ -539,6 +575,26 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                 <span className="text-[8px] px-1 py-0.2 rounded bg-pink-900/60 text-pink-300 font-mono">Arrow Precision</span>
               </div>
               <div className="text-[10px] text-slate-400">Point building corners, live area, Undo & Redo</div>
+            </div>
+          </button>
+
+          {/* Interactive Map Distance Measurement Tool */}
+          <button
+            onClick={() => {
+              onSelectDrawTool?.(activeDrawTool === 'measure_distance' ? 'none' : 'measure_distance');
+              setOpenDropdown(null);
+            }}
+            className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center gap-2.5 transition-colors cursor-pointer ${
+              activeDrawTool === 'measure_distance' ? 'bg-cyan-500/20 text-cyan-300 font-bold border border-cyan-500/40' : 'text-slate-200 hover:bg-slate-800'
+            }`}
+          >
+            <Ruler className="w-4 h-4 text-cyan-400 shrink-0" />
+            <div>
+              <div className="font-semibold text-cyan-300 flex items-center gap-1.5">
+                Measure Distance on Map
+                <span className="text-[8px] px-1 py-0.2 rounded bg-cyan-900/60 text-cyan-300 font-mono">Snap Pillars</span>
+              </div>
+              <div className="text-[10px] text-slate-400">Click corner pillars or any two points on map</div>
             </div>
           </button>
 
@@ -992,6 +1048,19 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
       <div className="flex items-center justify-between px-2 sm:px-3 py-1 gap-2 w-full flex-wrap sm:flex-nowrap overflow-visible">
         {/* Dynamic Movable Menu Items */}
         <div className="flex items-center gap-1.5 flex-wrap py-0.5 overflow-visible">
+          {onBackToCsvImport && (
+            <button
+              type="button"
+              onClick={onBackToCsvImport}
+              className="px-2.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 hover:text-cyan-100 border border-cyan-500/40 text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm shrink-0 whitespace-nowrap"
+              title="Return to CSV Import & Point Roles to edit coordinates, roles, or re-upload"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 text-cyan-400" />
+              <FileSpreadsheet className="w-3.5 h-3.5 text-cyan-400 hidden sm:inline" />
+              <span>Back to CSV Import</span>
+            </button>
+          )}
+
           {onOpenSitePlanEntry && (
             <button
               type="button"
@@ -1005,6 +1074,38 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
                 PRIMARY
               </span>
             </button>
+          )}
+
+          {onSelectDrawTool && (
+            <>
+              <button
+                type="button"
+                onClick={() => onSelectDrawTool(activeDrawTool === 'edit_points' ? 'none' : 'edit_points')}
+                className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  activeDrawTool === 'edit_points'
+                    ? 'bg-amber-500 text-slate-950 border-amber-400 font-extrabold shadow-sm'
+                    : 'bg-slate-950/80 hover:bg-slate-800 text-amber-300 border-slate-800'
+                }`}
+                title="Edit or drag corner pillars and points directly on the GIS Map"
+              >
+                <Edit3 className={`w-3.5 h-3.5 ${activeDrawTool === 'edit_points' ? 'text-slate-950' : 'text-amber-400'}`} />
+                <span>Edit Corners</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSelectDrawTool(activeDrawTool === 'measure_distance' ? 'none' : 'measure_distance')}
+                className={`px-2.5 py-1.5 rounded-lg border font-semibold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  activeDrawTool === 'measure_distance'
+                    ? 'bg-cyan-500 text-slate-950 border-cyan-400 font-extrabold shadow-sm'
+                    : 'bg-slate-950/80 hover:bg-slate-800 text-cyan-300 border-slate-800'
+                }`}
+                title="Measure distance and bearing between corner pillars or any two points on the map"
+              >
+                <Ruler className={`w-3.5 h-3.5 ${activeDrawTool === 'measure_distance' ? 'text-slate-950' : 'text-cyan-400'}`} />
+                <span>Measure Distance</span>
+              </button>
+            </>
           )}
 
           {itemOrder.map((itemId) => {

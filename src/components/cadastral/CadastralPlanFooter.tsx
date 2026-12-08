@@ -249,7 +249,7 @@ export const CadastralPlanFooter: React.FC<CadastralPlanFooterProps> = ({
                 className="uppercase font-bold text-neutral-900 flex items-center justify-center gap-1 whitespace-nowrap"
               >
                 <InlineText
-                  value={config.surveyorLicenseLabel || 'LICENSED SURVEYOR NO;'}
+                  value={config.surveyorLicenseLabel || 'LICENSED SURVEYOR'}
                   onChange={(val) => onUpdateConfig({ surveyorLicenseLabel: val })}
                   className="font-bold"
                   isEditingGlobal={showEditHints}

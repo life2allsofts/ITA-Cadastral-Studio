@@ -6,6 +6,7 @@ import {
   calculateParcelArea,
   computeGridBoundsForPaperAndScale,
   getGridIntervalForScale,
+  calculateBearingAndDistance,
   BeaconEntry,
 } from '../utils/cadastralPlan';
 import {
@@ -46,10 +47,22 @@ import {
   ArrowRight,
   GripHorizontal,
   Ruler,
+  Edit3,
+  ArrowLeft,
 } from 'lucide-react';
 import { useDraggable } from '../utils/useDraggable';
 import { CoordinateEntryTool, EntryMode } from './CoordinateEntryTool';
 import MapSearchBar from './map/MapSearchBar';
+
+export interface DistanceMeasureNode {
+  id: string;
+  lat: number;
+  lon: number;
+  eastingFt: number;
+  northingFt: number;
+  label: string;
+  isPillar: boolean;
+}
 
 export interface ExtractedPlotCorner {
   id: string;
@@ -91,6 +104,7 @@ interface InteractiveMapProps {
   onSelectDrawTool?: (tool: DrawToolType) => void;
   isCoordToolOpen?: boolean;
   onToggleCoordTool?: () => void;
+  onBackToCsvImport?: () => void;
   onCursorMove?: (coords: { lat: number; lon: number; eastingFt: number; northingFt: number } | null) => void;
   onRegisterMapActions?: (actions: MapActions) => void;
 }
@@ -201,6 +215,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   onSelectDrawTool,
   isCoordToolOpen: propIsCoordToolOpen,
   onToggleCoordTool,
+  onBackToCsvImport,
   onCursorMove,
   onRegisterMapActions,
 }) => {
@@ -216,6 +231,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   const linesGroupRef = useRef<L.LayerGroup | null>(null);
   const gridGroupRef = useRef<L.LayerGroup | null>(null);
   const draftGroupRef = useRef<L.LayerGroup | null>(null);
+  const distanceLayerRef = useRef<L.LayerGroup | null>(null);
 
   const onCursorMoveRef = useRef(onCursorMove);
   useEffect(() => {
@@ -284,6 +300,23 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     storageKey: 'ita_cadastral_studio_measure_area_pos',
   });
 
+  const measureDistanceDrag = useDraggable({
+    storageKey: 'ita_cadastral_studio_measure_dist_pos',
+  });
+
+  const editCornersDrag = useDraggable({
+    storageKey: 'ita_cadastral_studio_edit_corners_pos',
+  });
+
+  // Distance Measurement Tool state (snap to corner pillars or arbitrary map points)
+  const [measureDistanceNodes, setMeasureDistanceNodes] = useState<DistanceMeasureNode[]>([]);
+  const [measureDistanceRedoStack, setMeasureDistanceRedoStack] = useState<DistanceMeasureNode[][]>([]);
+  const [pillarFromId, setPillarFromId] = useState<string>('');
+  const [pillarToId, setPillarToId] = useState<string>('');
+
+  const activeDrawToolRef = useRef(activeDrawTool);
+  activeDrawToolRef.current = activeDrawTool;
+
   // History stacks for Undo / Redo
   const [vertexRedoStack, setVertexRedoStack] = useState<[number, number][][]>([]);
 
@@ -314,6 +347,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
   const [editLat, setEditLat] = useState('');
   const [editLon, setEditLon] = useState('');
   const [editColor, setEditColor] = useState('#10b981');
+  const [editRole, setEditRole] = useState<'corner' | 'control' | 'closure'>('corner');
 
   // Freehand Drawing Tool state
   const isFreehandMode = activeDrawTool === 'freehand';
@@ -444,8 +478,82 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     }
   }, [lastDrawnNotice]);
 
+  // Resolve distance node (snap to corner pillar / existing point within 26px if available)
+  const resolveDistanceNode = useCallback(
+    (lat: number, lng: number, snappedPoint?: MapPoint, currentCount = 0): DistanceMeasureNode => {
+      let targetPoint = snappedPoint;
+      if (!targetPoint && mapInstanceRef.current && datasetRef.current.points.length > 0) {
+        const map = mapInstanceRef.current;
+        const clickPt = map.latLngToContainerPoint(L.latLng(lat, lng));
+        let closestDist = 26;
+        for (const pt of datasetRef.current.points) {
+          if (typeof pt.lat !== 'number' || typeof pt.lon !== 'number' || !isFinite(pt.lat) || !isFinite(pt.lon)) continue;
+          const ptPx = map.latLngToContainerPoint(L.latLng(pt.lat, pt.lon));
+          const pxDist = clickPt.distanceTo(ptPx);
+          if (pxDist <= closestDist) {
+            closestDist = pxDist;
+            targetPoint = pt;
+          }
+        }
+      }
+
+      if (targetPoint) {
+        const ghana =
+          targetPoint.eastingFt !== undefined && targetPoint.northingFt !== undefined
+            ? { eastingFt: targetPoint.eastingFt, northingFt: targetPoint.northingFt }
+            : wgs84ToGhanaGrid(targetPoint.lat, targetPoint.lon);
+        return {
+          id: `dist_pillar_${targetPoint.id}_${Date.now()}`,
+          lat: targetPoint.lat,
+          lon: targetPoint.lon,
+          eastingFt: ghana.eastingFt,
+          northingFt: ghana.northingFt,
+          label: targetPoint.name,
+          isPillar: true,
+        };
+      }
+
+      const ghana = wgs84ToGhanaGrid(lat, lng);
+      return {
+        id: `dist_free_${Date.now()}_${currentCount + 1}`,
+        lat,
+        lon: lng,
+        eastingFt: ghana.eastingFt,
+        northingFt: ghana.northingFt,
+        label: `Pt ${currentCount + 1}`,
+        isPillar: false,
+      };
+    },
+    []
+  );
+
+  const appendDistanceNode = useCallback(
+    (lat: number, lng: number, snappedPoint?: MapPoint) => {
+      setMeasureDistanceNodes((prev) => {
+        const node = resolveDistanceNode(lat, lng, snappedPoint, prev.length);
+        setMeasureDistanceRedoStack([]);
+        setLastDrawnNotice(
+          node.isPillar
+            ? `Snapped to pillar "${node.label}"`
+            : `Added measurement point ${node.label}`
+        );
+        return [...prev, node];
+      });
+    },
+    [resolveDistanceNode]
+  );
+
   // Undo & Redo Handlers
   const handleUndo = useCallback(() => {
+    if (activeDrawTool === 'measure_distance') {
+      if (measureDistanceNodes.length > 0) {
+        const nextNodes = measureDistanceNodes.slice(0, -1);
+        setMeasureDistanceRedoStack((prev) => [...prev, measureDistanceNodes]);
+        setMeasureDistanceNodes(nextNodes);
+        setLastDrawnNotice(`Undid measurement point #${measureDistanceNodes.length}`);
+      }
+      return;
+    }
     if (activeDrawTool === 'line' || activeDrawTool === 'polygon' || activeDrawTool === 'measure_area' || activeDrawTool === 'cadastral_box') {
       if (activeVertices.length > 0) {
         const nextVertices = activeVertices.slice(0, -1);
@@ -483,9 +591,18 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         setLastDrawnNotice('Cleared extracted coordinates');
       }
     }
-  }, [activeDrawTool, activeVertices, addedLineHistory, addedPointHistory, onDeleteLine, onDeletePoint, extractedCoordinate]);
+  }, [activeDrawTool, activeVertices, measureDistanceNodes, addedLineHistory, addedPointHistory, onDeleteLine, onDeletePoint, extractedCoordinate]);
 
   const handleRedo = useCallback(() => {
+    if (activeDrawTool === 'measure_distance') {
+      if (measureDistanceRedoStack.length > 0) {
+        const restored = measureDistanceRedoStack[measureDistanceRedoStack.length - 1];
+        setMeasureDistanceRedoStack((prev) => prev.slice(0, -1));
+        setMeasureDistanceNodes(restored);
+        setLastDrawnNotice(`Redid measurement point (#${restored.length})`);
+      }
+      return;
+    }
     if (activeDrawTool === 'line' || activeDrawTool === 'polygon' || activeDrawTool === 'measure_area' || activeDrawTool === 'cadastral_box') {
       if (vertexRedoStack.length > 0) {
         const restored = vertexRedoStack[vertexRedoStack.length - 1];
@@ -518,10 +635,12 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         setLastDrawnNotice(`Redid freehand feature "${restoredLine.name}"`);
       }
     }
-  }, [activeDrawTool, vertexRedoStack, undoneLineStack, undonePointStack, onAddLine, onAddPoint]);
+  }, [activeDrawTool, vertexRedoStack, measureDistanceRedoStack, undoneLineStack, undonePointStack, onAddLine, onAddPoint]);
 
   const canUndo =
-    (activeDrawTool === 'line' || activeDrawTool === 'polygon' || activeDrawTool === 'measure_area' || activeDrawTool === 'cadastral_box')
+    activeDrawTool === 'measure_distance'
+      ? measureDistanceNodes.length > 0
+      : (activeDrawTool === 'line' || activeDrawTool === 'polygon' || activeDrawTool === 'measure_area' || activeDrawTool === 'cadastral_box')
       ? activeVertices.length > 0 || addedLineHistory.length > 0
       : activeDrawTool === 'point'
       ? addedPointHistory.length > 0
@@ -532,7 +651,9 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       : false;
 
   const canRedo =
-    (activeDrawTool === 'line' || activeDrawTool === 'polygon' || activeDrawTool === 'measure_area' || activeDrawTool === 'cadastral_box')
+    activeDrawTool === 'measure_distance'
+      ? measureDistanceRedoStack.length > 0
+      : (activeDrawTool === 'line' || activeDrawTool === 'polygon' || activeDrawTool === 'measure_area' || activeDrawTool === 'cadastral_box')
       ? vertexRedoStack.length > 0 || undoneLineStack.length > 0
       : activeDrawTool === 'point'
       ? undonePointStack.length > 0
@@ -551,6 +672,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       // Handle Escape & Enter for measurement and coordinate generator tools
       const isMeasurementOrCoordActive =
         activeDrawTool === 'measure_area' ||
+        activeDrawTool === 'measure_distance' ||
         activeDrawTool === 'coord_extract' ||
         extractedCoordinate !== null;
 
@@ -562,6 +684,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
           } else {
             setActiveDrawTool('none');
             setActiveVertices([]);
+            setMeasureDistanceNodes([]);
             setExtractedCoordinate(null);
             setShowMeasureExitModal(false);
             setLastDrawnNotice('Exited measurement tool');
@@ -575,6 +698,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
             // Already showing exit option: confirm exit
             setActiveDrawTool('none');
             setActiveVertices([]);
+            setMeasureDistanceNodes([]);
             setExtractedCoordinate(null);
             setShowMeasureExitModal(false);
             setLastDrawnNotice('Exited measurement tool');
@@ -836,6 +960,41 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     };
   }, [activeDrawTool, activeVertices]);
 
+  // Distance Measurement summary computation
+  const distanceMeasurementSummary = useMemo(() => {
+    if (measureDistanceNodes.length < 2) {
+      return { segments: [], totalFt: 0, totalM: 0, totalChains: 0 };
+    }
+    const segments: Array<{
+      fromLabel: string;
+      toLabel: string;
+      distanceFt: number;
+      distanceM: number;
+      bearingFormatted: string;
+    }> = [];
+    let totalFt = 0;
+    for (let i = 0; i < measureDistanceNodes.length - 1; i++) {
+      const a = measureDistanceNodes[i];
+      const b = measureDistanceNodes[i + 1];
+      const res = calculateBearingAndDistance(a.eastingFt, a.northingFt, b.eastingFt, b.northingFt);
+      const exactFt = Math.hypot(b.eastingFt - a.eastingFt, b.northingFt - a.northingFt);
+      totalFt += exactFt;
+      segments.push({
+        fromLabel: a.label,
+        toLabel: b.label,
+        distanceFt: Math.round(exactFt * 100) / 100,
+        distanceM: Math.round(exactFt * 0.3048 * 100) / 100,
+        bearingFormatted: res.bearingFormatted,
+      });
+    }
+    return {
+      segments,
+      totalFt: Math.round(totalFt * 100) / 100,
+      totalM: Math.round(totalFt * 0.3048 * 100) / 100,
+      totalChains: Math.round((totalFt / 66) * 1000) / 1000,
+    };
+  }, [measureDistanceNodes]);
+
   useEffect(() => {
     if (editingPoint) {
       setEditName(editingPoint.name);
@@ -846,6 +1005,15 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       setEditEasting(ghanaFtEasting.toFixed(2));
       setEditNorthing(ghanaFtNorthing.toFixed(2));
       setEditColor(editingPoint.color || '#10b981');
+      const grp = (editingPoint.group || '').toLowerCase();
+      const roleStr = String(editingPoint.details?.Role || '').toLowerCase();
+      if (grp.includes('closure') || roleStr.includes('closure')) {
+        setEditRole('closure');
+      } else if (grp.includes('control') || roleStr.includes('control')) {
+        setEditRole('control');
+      } else {
+        setEditRole('corner');
+      }
     }
   }, [editingPoint]);
 
@@ -889,6 +1057,19 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       return;
     }
 
+    const updatedGroup =
+      editRole === 'control'
+        ? 'Control Point (Base)'
+        : editRole === 'closure'
+        ? 'Closure Control Point'
+        : 'Plot Corner';
+    const updatedRoleText =
+      editRole === 'control'
+        ? 'Control Station'
+        : editRole === 'closure'
+        ? 'Closure Check Station'
+        : 'Boundary Corner';
+
     const updatedPoint: MapPoint = {
       ...editingPoint,
       name: editName.trim() || editingPoint.name,
@@ -897,6 +1078,14 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       eastingFt: !isNaN(eastNum) ? eastNum : undefined,
       northingFt: !isNaN(northNum) ? northNum : undefined,
       color: editColor,
+      group: updatedGroup,
+      markerStyle: editRole === 'control' ? 'triangle' : editRole === 'closure' ? 'square' : 'circle',
+      details: {
+        ...(editingPoint.details || {}),
+        ...(!isNaN(northNum) ? { 'Northing (X)': `${northNum.toFixed(2)} ft` } : {}),
+        ...(!isNaN(eastNum) ? { 'Easting (Y)': `${eastNum.toFixed(2)} ft` } : {}),
+        Role: updatedRoleText,
+      },
     };
 
     if (onUpdatePoint) {
@@ -1237,6 +1426,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         linesGroupRef.current = L.layerGroup().addTo(map);
         gridGroupRef.current = L.layerGroup().addTo(map);
         draftGroupRef.current = L.layerGroup().addTo(map);
+        distanceLayerRef.current = L.layerGroup().addTo(map);
         extractedCornersGroupRef.current = L.layerGroup().addTo(map);
 
         // Map movement listener for coordinate grid recalculation
@@ -1685,6 +1875,8 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       // made inside the forEach callback.
       const selectedMarkerToOpen = { current: null as L.Marker | null };
 
+      const isEditPointsMode = activeDrawTool === 'edit_points';
+
       // 1. Render Points
       if (hasPoints) {
         dataset.points.forEach((pt, index) => {
@@ -1699,8 +1891,16 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
           // Create Custom DivIcon marker
           const markerHtml = `
-            <div class="relative flex items-center justify-center cursor-pointer select-none group" title="Double-click or double-tap for full point details">
+            <div class="relative flex items-center justify-center ${isEditPointsMode ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} select-none group" title="${
+              isEditPointsMode
+                ? 'Drag to move corner or click to edit coordinates'
+                : 'Click for point details, edit, or measure'
+            }">
               <div class="w-6 h-6 rounded-full flex items-center justify-center font-mono font-bold text-[10px] shadow-xl transition-all ${
+                isEditPointsMode
+                  ? 'ring-2 ring-amber-400 ring-offset-2 ring-offset-slate-950 animate-pulse scale-110'
+                  : ''
+              } ${
                 isSelected
                   ? 'bg-amber-400 text-slate-950 ring-4 ring-amber-400/80 scale-125 z-50 font-black'
                   : 'text-white border-2 border-white/90 shadow-md hover:scale-110'
@@ -1709,7 +1909,9 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
               </div>
               ${
                 settings.showPointLabels
-                  ? `<div class="absolute left-7 whitespace-nowrap bg-slate-950/95 text-white text-[9px] font-mono font-bold px-1.5 py-0.5 rounded border border-slate-700 shadow-xl pointer-events-none">
+                  ? `<div class="absolute left-7 whitespace-nowrap bg-slate-950/95 text-white text-[9px] font-mono font-bold px-1.5 py-0.5 rounded border ${
+                      isEditPointsMode ? 'border-amber-400 text-amber-200' : 'border-slate-700'
+                    } shadow-xl pointer-events-none">
                       ${pt.name}
                     </div>`
                   : ''
@@ -1724,7 +1926,30 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
             iconAnchor: [12, 12],
           });
 
-          const marker = L.marker([pt.lat, pt.lon], { icon: customIcon });
+          const marker = L.marker([pt.lat, pt.lon], {
+            icon: customIcon,
+            draggable: isEditPointsMode,
+          });
+
+          if (isEditPointsMode) {
+            marker.on('dragend', () => {
+              const pos = marker.getLatLng();
+              const ghana = wgs84ToGhanaGrid(pos.lat, pos.lng);
+              const updatedPoint: MapPoint = {
+                ...pt,
+                lat: Math.round(pos.lat * 1000000) / 1000000,
+                lon: Math.round(pos.lng * 1000000) / 1000000,
+                eastingFt: Math.round(ghana.eastingFt * 100) / 100,
+                northingFt: Math.round(ghana.northingFt * 100) / 100,
+                eastingM: Math.round(ghana.eastingM * 100) / 100,
+                northingM: Math.round(ghana.northingM * 100) / 100,
+              };
+              onUpdatePoint?.(updatedPoint);
+              setLastDrawnNotice(
+                `Moved "${pt.name}" → E: ${updatedPoint.eastingFt?.toLocaleString()} ft, N: ${updatedPoint.northingFt?.toLocaleString()} ft`
+              );
+            });
+          }
 
           // Popup Content
           const ghanaFtEasting = pt.eastingFt || wgs84ToGhanaGrid(pt.lat, pt.lon).eastingFt;
@@ -1757,11 +1982,14 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
               </div>
 
               <div class="flex items-center gap-1.5 pt-2 border-t border-slate-800">
-                <button type="button" class="btn-edit-pt flex-1 px-2.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-extrabold text-[10px] flex items-center justify-center gap-1 border border-amber-500/30 cursor-pointer">
+                <button type="button" class="btn-edit-pt flex-1 px-2 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-extrabold text-[10px] flex items-center justify-center gap-1 border border-amber-500/30 cursor-pointer">
                   <span>✏️ Edit</span>
                 </button>
-                <button type="button" class="btn-delete-pt px-2.5 py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-400 font-extrabold text-[10px] flex items-center justify-center gap-1 border border-red-500/30 cursor-pointer">
-                  <span>🗑️ Delete</span>
+                <button type="button" class="btn-measure-pt px-2 py-1.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 font-extrabold text-[10px] flex items-center justify-center gap-1 border border-cyan-500/30 cursor-pointer">
+                  <span>📏 Measure</span>
+                </button>
+                <button type="button" class="btn-delete-pt px-2 py-1.5 rounded-xl bg-red-500/20 hover:bg-red-500/30 text-red-400 font-extrabold text-[10px] flex items-center justify-center gap-1 border border-red-500/30 cursor-pointer">
+                  <span>🗑️</span>
                 </button>
               </div>
             </div>
@@ -1773,27 +2001,33 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
             autoPan: true,
           }).setContent(popupContent);
 
-          let lastTap = 0;
-
-          // Double-click to open point details (keeps single click clean for extraction tool)
-          marker.on('dblclick', (e) => {
-            L.DomEvent.stopPropagation(e);
-            marker.bindPopup(popup).openPopup();
+          // Single-click selection, distance snapping, or quick edit depending on active tool
+          marker.on('click', (e) => {
+            const currentTool = activeDrawToolRef.current;
+            if (currentTool === 'measure_distance') {
+              L.DomEvent.stopPropagation(e);
+              appendDistanceNode(pt.lat, pt.lon, pt);
+              return;
+            }
+            if (currentTool === 'edit_points') {
+              L.DomEvent.stopPropagation(e);
+              setEditingPoint(pt);
+              return;
+            }
+            if (currentTool === 'none') {
+              L.DomEvent.stopPropagation(e);
+              if (onSelectPoint) onSelectPoint(pt);
+              marker.bindPopup(popup).openPopup();
+              return;
+            }
+            // Keep single click clean for other drawing/extraction tools
+            if (onSelectPoint) onSelectPoint(pt);
           });
 
-          // Single-click selection & touch double-tap handler
-          marker.on('click', (e) => {
-            const currentTime = new Date().getTime();
-            const tapLength = currentTime - lastTap;
-            if (tapLength < 350 && tapLength > 0) {
-              // Double-tap on touch screen opens details
-              L.DomEvent.stopPropagation(e);
-              marker.bindPopup(popup).openPopup();
-            } else {
-              // Single click purely selects point and updates coordinate extraction
-              if (onSelectPoint) onSelectPoint(pt);
-            }
-            lastTap = currentTime;
+          marker.on('dblclick', (e) => {
+            if (activeDrawToolRef.current === 'measure_distance') return;
+            L.DomEvent.stopPropagation(e);
+            marker.bindPopup(popup).openPopup();
           });
 
           marker.on('popupopen', () => {
@@ -1801,12 +2035,25 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
             if (!popupElement) return;
 
             const editBtn = popupElement.querySelector('.btn-edit-pt');
+            const measureBtn = popupElement.querySelector('.btn-measure-pt');
             const deleteBtn = popupElement.querySelector('.btn-delete-pt');
 
             if (editBtn) {
               editBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
+                marker.closePopup();
                 setEditingPoint(pt);
+              });
+            }
+
+            if (measureBtn) {
+              measureBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                marker.closePopup();
+                setActiveDrawTool('measure_distance');
+                setMeasureDistanceNodes([resolveDistanceNode(pt.lat, pt.lon, pt, 0)]);
+                setMeasureDistanceRedoStack([]);
+                setLastDrawnNotice(`Measurement started at "${pt.name}". Click next corner pillar or map point.`);
               });
             }
 
@@ -1904,7 +2151,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     return () => {
       if (delayedFitTimer) clearTimeout(delayedFitTimer);
     };
-  }, [dataset, settings, selectedPointId, isMapReady]);
+  }, [dataset, settings, selectedPointId, isMapReady, activeDrawTool === 'edit_points']);
 
   // Smoothly zoom/fly to coordinate
   const handleZoomTo = useCallback((lat: number, lon: number) => {
@@ -2212,20 +2459,14 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
     };
   }, [isFreehandMode, freehandType, drawColor, drawWidth, drawLabel, onAddLine, dataset.lines]);
 
-  // Map Click Listener for Point, Line, and Polygon drawing tools
+  // Map Click Listener for Point, Line, Polygon, Distance Measurement & Extraction tools
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map) return;
 
-    if (activeDrawTool === 'none' || activeDrawTool === 'freehand') return;
+    if (activeDrawTool === 'none' || activeDrawTool === 'freehand' || activeDrawTool === 'edit_points') return;
 
-    if (activeDrawTool === 'coord_extract') {
-      map.getContainer().style.cursor = 'crosshair';
-    } else if (activeDrawTool === 'measure_area') {
-      map.getContainer().style.cursor = 'crosshair';
-    } else {
-      map.getContainer().style.cursor = 'crosshair';
-    }
+    map.getContainer().style.cursor = 'crosshair';
 
     const handleMapClick = (e: L.LeafletMouseEvent) => {
       const origEvent = e.originalEvent as MouseEvent;
@@ -2238,7 +2479,9 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
 
       const { lat, lng } = e.latlng;
 
-      if (activeDrawTool === 'coord_extract') {
+      if (activeDrawTool === 'measure_distance') {
+        appendDistanceNode(lat, lng);
+      } else if (activeDrawTool === 'coord_extract') {
         const ghana = wgs84ToGhanaGrid(lat, lng);
         setExtractedCorners((prev) => {
           const nextIdx = prev.length + 1;
@@ -2378,7 +2621,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       map.off('click', handleMapClick);
       map.getContainer().style.cursor = '';
     };
-  }, [activeDrawTool, activeVertices, drawLabel, drawColor, onAddPoint, dataset.points]);
+  }, [activeDrawTool, activeVertices, drawLabel, drawColor, onAddPoint, dataset.points, appendDistanceNode]);
 
   // Render Active Vertices for Point-to-Point Drawing & Area Measurement
   useEffect(() => {
@@ -2520,6 +2763,80 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
       }
     }
   }, [activeVertices, activeDrawTool, drawColor, drawWidth, draftPoints]);
+
+  // Render Distance Measurement Lines, Pillar Pins & Bearing/Distance Labels
+  useEffect(() => {
+    if (!distanceLayerRef.current || !mapInstanceRef.current) return;
+    const group = distanceLayerRef.current;
+    group.clearLayers();
+
+    if (activeDrawTool !== 'measure_distance' || measureDistanceNodes.length === 0) return;
+
+    measureDistanceNodes.forEach((node, idx) => {
+      const markerHtml = `
+        <div class="relative flex items-center justify-center pointer-events-none select-none">
+          <div class="w-7 h-7 rounded-full flex items-center justify-center font-mono font-black text-[11px] shadow-2xl border-2 border-white ${
+            node.isPillar ? 'bg-amber-400 text-slate-950 ring-2 ring-cyan-400' : 'bg-cyan-500 text-slate-950'
+          }">
+            ${idx + 1}
+          </div>
+          <div class="absolute left-8 whitespace-nowrap bg-slate-950/95 text-cyan-200 text-[10px] font-mono font-bold px-2 py-0.5 rounded-md border border-cyan-500/60 shadow-2xl">
+            ${node.label}
+          </div>
+        </div>
+      `;
+
+      const marker = L.marker([node.lat, node.lon], {
+        icon: L.divIcon({
+          html: markerHtml,
+          className: 'distance-measure-pin',
+          iconSize: [28, 28],
+          iconAnchor: [14, 14],
+        }),
+        interactive: false,
+        zIndexOffset: 1500,
+      });
+      group.addLayer(marker);
+    });
+
+    if (measureDistanceNodes.length >= 2) {
+      const coords = measureDistanceNodes.map((n) => [n.lat, n.lon] as [number, number]);
+      const line = L.polyline(coords, {
+        color: '#06b6d4',
+        weight: 3.5,
+        dashArray: '6, 5',
+        opacity: 0.95,
+      });
+      group.addLayer(line);
+
+      for (let i = 0; i < measureDistanceNodes.length - 1; i++) {
+        const a = measureDistanceNodes[i];
+        const b = measureDistanceNodes[i + 1];
+        const res = calculateBearingAndDistance(a.eastingFt, a.northingFt, b.eastingFt, b.northingFt);
+        const exactFt = Math.hypot(b.eastingFt - a.eastingFt, b.northingFt - a.northingFt);
+        const distM = exactFt * 0.3048;
+        const midLat = (a.lat + b.lat) / 2;
+        const midLon = (a.lon + b.lon) / 2;
+
+        const badgeHtml = `
+          <div style="transform: translate(-50%, -50%); white-space: nowrap;" class="px-2 py-0.5 rounded-md bg-slate-950/95 border border-cyan-400/70 text-cyan-200 text-[10px] font-mono font-bold shadow-xl select-none backdrop-blur">
+            ${exactFt.toFixed(1)} ft (${distM.toFixed(1)} m) · ${res.bearingFormatted}
+          </div>
+        `;
+        const badgeMarker = L.marker([midLat, midLon], {
+          icon: L.divIcon({
+            html: badgeHtml,
+            className: 'distance-segment-badge',
+            iconSize: [0, 0],
+            iconAnchor: [0, 0],
+          }),
+          interactive: false,
+          zIndexOffset: 1600,
+        });
+        group.addLayer(badgeMarker);
+      }
+    }
+  }, [measureDistanceNodes, activeDrawTool]);
 
   // Render Extracted Plot Corners on Map (v3.1.8)
   useEffect(() => {
@@ -2945,7 +3262,41 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
           </div>
 
           {/* Mode Selector Buttons */}
-          <div className="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800 gap-1">
+          <div className="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800 gap-1 flex-wrap">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveDrawTool('edit_points');
+                setActiveVertices([]);
+              }}
+              className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer flex items-center gap-1.5 ${
+                activeDrawTool === 'edit_points'
+                  ? 'bg-amber-500 text-slate-950 shadow-md font-black'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+              title="Drag corner pillars on the map or click to edit coordinates and labels"
+            >
+              <Edit3 className="w-3.5 h-3.5 text-amber-400" />
+              <span>Edit Corners</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveDrawTool('measure_distance');
+                setActiveVertices([]);
+              }}
+              className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-all cursor-pointer flex items-center gap-1.5 ${
+                activeDrawTool === 'measure_distance'
+                  ? 'bg-cyan-500 text-slate-950 shadow-md font-black ring-2 ring-cyan-400/50'
+                  : 'text-slate-400 hover:text-slate-200'
+              }`}
+              title="Click corner pillars or any points on the map to measure distance and bearing"
+            >
+              <Ruler className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Distance</span>
+            </button>
+
             <button
               type="button"
               onClick={() => {
@@ -3377,6 +3728,324 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
                 Clear
               </button>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Floating HUD: Interactive Distance Measurement Tool (Snaps to Corner Pillars or Map Points) */}
+      {activeDrawTool === 'measure_distance' && (
+        <div
+          ref={measureDistanceDrag.elementRef}
+          data-export-hide="true"
+          style={measureDistanceDrag.draggableStyle}
+          className={`absolute bottom-16 left-4 z-30 w-84 sm:w-[410px] max-w-[calc(100vw-2rem)] bg-slate-950/95 backdrop-blur-xl border border-cyan-500/50 rounded-2xl p-4 shadow-2xl text-slate-100 animate-in fade-in slide-in-from-bottom-4 duration-200 ${
+            measureDistanceDrag.isDragging ? 'ring-2 ring-cyan-400 shadow-cyan-500/30' : ''
+          }`}
+        >
+          <div
+            {...measureDistanceDrag.dragHandleProps}
+            className="flex items-center justify-between pb-2 border-b border-cyan-500/30 cursor-grab active:cursor-grabbing select-none"
+            title="Drag to move Distance Measurement panel"
+          >
+            <div className="flex items-center gap-2 font-black text-xs text-cyan-300 uppercase tracking-wider">
+              <div className="p-1 rounded bg-cyan-950/80 border border-cyan-500/40 text-cyan-400 flex items-center gap-1">
+                <GripHorizontal className="w-3.5 h-3.5" />
+                <Ruler className="w-3.5 h-3.5" />
+              </div>
+              <div className="flex flex-col">
+                <span>Distance Measurement</span>
+                <span className="text-[9px] font-mono text-cyan-400/80 font-normal">
+                  Snaps to Corner Pillars or Any Point
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-1" data-no-drag>
+              {measureDistanceDrag.position && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    measureDistanceDrag.resetPosition();
+                  }}
+                  className="px-1.5 py-0.5 rounded bg-slate-900 hover:bg-slate-800 text-cyan-300 text-[10px] font-mono border border-slate-700 cursor-pointer"
+                >
+                  Reset
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveDrawTool('none');
+                  setMeasureDistanceNodes([]);
+                }}
+                className="text-slate-400 hover:text-white text-xs cursor-pointer p-1"
+                title="Close Distance Measurement Tool"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <p className="text-[11px] text-slate-400 mt-2 mb-2.5">
+            Click any plotted <strong className="text-amber-300">corner pillar</strong> or any location on the map to measure distance and bearing.
+          </p>
+
+          {/* Quick Pillar-to-Pillar Picker when >= 2 points exist */}
+          {dataset.points.length >= 2 && (
+            <div className="grid grid-cols-[1fr_1fr_auto] gap-1.5 items-center mb-2.5 bg-slate-900/80 border border-slate-800 p-2 rounded-xl">
+              <select
+                value={pillarFromId}
+                onChange={(e) => setPillarFromId(e.target.value)}
+                className="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-200 font-mono focus:outline-none focus:border-cyan-400"
+                aria-label="From Corner Pillar"
+              >
+                <option value="">From pillar...</option>
+                {dataset.points.map((pt) => (
+                  <option key={pt.id} value={pt.id}>
+                    {pt.name}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={pillarToId}
+                onChange={(e) => setPillarToId(e.target.value)}
+                className="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-200 font-mono focus:outline-none focus:border-cyan-400"
+                aria-label="To Corner Pillar"
+              >
+                <option value="">To pillar...</option>
+                {dataset.points.map((pt) => (
+                  <option key={pt.id} value={pt.id}>
+                    {pt.name}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                disabled={!pillarFromId || !pillarToId || pillarFromId === pillarToId}
+                onClick={() => {
+                  const ptA = dataset.points.find((p) => p.id === pillarFromId);
+                  const ptB = dataset.points.find((p) => p.id === pillarToId);
+                  if (!ptA || !ptB) return;
+                  setMeasureDistanceNodes([
+                    resolveDistanceNode(ptA.lat, ptA.lon, ptA, 0),
+                    resolveDistanceNode(ptB.lat, ptB.lon, ptB, 1),
+                  ]);
+                  setMeasureDistanceRedoStack([]);
+                }}
+                className="px-2.5 py-1 rounded-lg bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 text-slate-950 font-extrabold text-[11px] cursor-pointer"
+              >
+                Check
+              </button>
+            </div>
+          )}
+
+          {measureDistanceNodes.length >= 2 ? (
+            <div className="space-y-2 mb-3">
+              <div className="grid grid-cols-3 gap-2 bg-slate-900/90 border border-cyan-500/30 p-2.5 rounded-xl">
+                <div>
+                  <div className="text-[9px] uppercase tracking-wider font-bold text-slate-400">Distance (ft)</div>
+                  <div className="text-sm font-black text-cyan-300 font-mono">
+                    {distanceMeasurementSummary.totalFt.toLocaleString()} ft
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[9px] uppercase tracking-wider font-bold text-slate-400">Meters</div>
+                  <div className="text-xs font-bold text-emerald-300 font-mono">
+                    {distanceMeasurementSummary.totalM.toLocaleString()} m
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[9px] uppercase tracking-wider font-bold text-slate-400">Chains</div>
+                  <div className="text-xs font-bold text-amber-300 font-mono">
+                    {distanceMeasurementSummary.totalChains.toFixed(2)} ch
+                  </div>
+                </div>
+              </div>
+
+              <div className="max-h-32 overflow-y-auto space-y-1 pr-1">
+                {distanceMeasurementSummary.segments.map((seg, i) => (
+                  <div
+                    key={i}
+                    className="flex items-center justify-between px-2 py-1.5 rounded-lg bg-slate-900/80 border border-slate-800 text-[10px] font-mono"
+                  >
+                    <span className="text-slate-200 font-bold truncate max-w-[160px]" title={`${seg.fromLabel} -> ${seg.toLabel}`}>
+                      {seg.fromLabel} → {seg.toLabel}
+                    </span>
+                    <span className="text-cyan-300 font-bold shrink-0">
+                      {seg.distanceFt.toFixed(1)}ft · {seg.bearingFormatted}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="bg-slate-900/60 border border-dashed border-slate-800 p-3 rounded-xl text-center mb-3">
+              <span className="text-xs text-slate-300 font-semibold">
+                {measureDistanceNodes.length === 0
+                  ? 'Click Point 1 (corner pillar or map location)'
+                  : `Start: ${measureDistanceNodes[0].label} — Click Point 2 to measure`}
+              </span>
+            </div>
+          )}
+
+          <div className="flex items-center gap-1.5 pt-1 flex-wrap">
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={!canUndo}
+              className={`px-2.5 py-1.5 rounded-lg border font-bold text-xs flex items-center gap-1 transition-all ${
+                canUndo
+                  ? 'bg-slate-900 hover:bg-slate-800 text-amber-300 border-slate-700 cursor-pointer'
+                  : 'bg-slate-950 text-slate-600 border-slate-900 cursor-not-allowed opacity-50'
+              }`}
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+              <span>Undo</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleRedo}
+              disabled={!canRedo}
+              className={`px-2.5 py-1.5 rounded-lg border font-bold text-xs flex items-center gap-1 transition-all ${
+                canRedo
+                  ? 'bg-slate-900 hover:bg-slate-800 text-cyan-300 border-slate-700 cursor-pointer'
+                  : 'bg-slate-950 text-slate-600 border-slate-900 cursor-not-allowed opacity-50'
+              }`}
+            >
+              <Redo2 className="w-3.5 h-3.5" />
+              <span>Redo</span>
+            </button>
+            {measureDistanceNodes.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMeasureDistanceNodes([]);
+                  setMeasureDistanceRedoStack([]);
+                }}
+                className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-red-500/20 text-slate-300 hover:text-red-300 text-xs font-bold border border-slate-800 cursor-pointer"
+              >
+                New Check
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setActiveDrawTool('none');
+                setMeasureDistanceNodes([]);
+              }}
+              className="ml-auto px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-extrabold cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Floating HUD: Edit Corners & Survey Points Mode */}
+      {activeDrawTool === 'edit_points' && (
+        <div
+          ref={editCornersDrag.elementRef}
+          data-export-hide="true"
+          style={editCornersDrag.draggableStyle}
+          className={`absolute bottom-16 left-4 z-30 w-84 sm:w-[400px] max-w-[calc(100vw-2rem)] bg-slate-950/95 backdrop-blur-xl border border-amber-500/50 rounded-2xl p-4 shadow-2xl text-slate-100 animate-in fade-in slide-in-from-bottom-4 duration-200 ${
+            editCornersDrag.isDragging ? 'ring-2 ring-amber-400 shadow-amber-500/30' : ''
+          }`}
+        >
+          <div
+            {...editCornersDrag.dragHandleProps}
+            className="flex items-center justify-between pb-2 border-b border-amber-500/30 cursor-grab active:cursor-grabbing select-none"
+            title="Drag to move Edit Corners window"
+          >
+            <div className="flex items-center gap-2 font-black text-xs text-amber-300 uppercase tracking-wider">
+              <div className="p-1 rounded bg-amber-950/80 border border-amber-500/40 text-amber-400 flex items-center gap-1">
+                <GripHorizontal className="w-3.5 h-3.5" />
+                <Edit3 className="w-3.5 h-3.5" />
+              </div>
+              <div className="flex flex-col">
+                <span>Edit Corners on GIS Map</span>
+                <span className="text-[9px] font-mono text-amber-400/80 font-normal">
+                  Drag markers or click to edit coordinates
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveDrawTool('none')}
+              className="text-slate-400 hover:text-white text-xs cursor-pointer p-1"
+              title="Exit Edit Corners Mode"
+            >
+              ✕
+            </button>
+          </div>
+
+          <p className="text-[11px] text-slate-300 mt-2 mb-2.5">
+            Drag any highlighted pillar directly on the map to reposition it and update boundary lines, or click any pillar to edit coordinates &amp; labels.
+          </p>
+
+          {dataset.points.length === 0 ? (
+            <div className="p-3 rounded-xl bg-slate-900/70 border border-dashed border-slate-800 text-center text-xs text-slate-400 mb-3">
+              No corner points plotted yet. Import CSV or place new points.
+            </div>
+          ) : (
+            <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1 mb-3">
+              {dataset.points.map((pt, idx) => (
+                <div
+                  key={pt.id}
+                  className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 hover:border-amber-500/40 text-[11px]"
+                >
+                  <div className="min-w-0">
+                    <div className="font-bold text-amber-300 truncate">{pt.name || `Pt #${idx + 1}`}</div>
+                    <div className="text-[10px] font-mono text-slate-400">
+                      N: {(pt.northingFt ?? wgs84ToGhanaGrid(pt.lat, pt.lon).northingFt).toFixed(2)} · E:{' '}
+                      {(pt.eastingFt ?? wgs84ToGhanaGrid(pt.lat, pt.lon).eastingFt).toFixed(2)}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingPoint(pt)}
+                    className="px-2 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-[10px] font-bold border border-amber-500/30 cursor-pointer shrink-0 ml-2"
+                  >
+                    Edit
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="flex items-center gap-1.5 flex-wrap pt-1">
+            <button
+              type="button"
+              onClick={() => setActiveDrawTool('point')}
+              className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-emerald-300 border border-emerald-500/40 text-xs font-bold cursor-pointer"
+            >
+              + Add Point
+            </button>
+            {onBackToCsvImport && (
+              <button
+                type="button"
+                onClick={onBackToCsvImport}
+                className="px-2.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 text-xs font-bold flex items-center gap-1 cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to CSV Import</span>
+              </button>
+            )}
+            {onOpenCadastralPlan && dataset.points.length >= 3 && (
+              <button
+                type="button"
+                onClick={() => onOpenCadastralPlan('A4', 2500, 'preview')}
+                className="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold cursor-pointer"
+              >
+                Generate Site Plan
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setActiveDrawTool('none')}
+              className="ml-auto px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer"
+            >
+              Done
+            </button>
           </div>
         </div>
       )}
@@ -4031,6 +4700,33 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
               </div>
 
               <div>
+                <label className="block text-slate-400 font-medium mb-1">Point Role</label>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[
+                    { id: 'corner' as const, label: 'Plot Corner', color: '#ec4899' },
+                    { id: 'control' as const, label: 'Control Base', color: '#ef4444' },
+                    { id: 'closure' as const, label: 'Closure', color: '#8b5cf6' },
+                  ].map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => {
+                        setEditRole(r.id);
+                        setEditColor(r.color);
+                      }}
+                      className={`px-2 py-1.5 rounded-xl text-[11px] font-bold border transition-colors cursor-pointer ${
+                        editRole === r.id
+                          ? 'bg-amber-500/20 border-amber-400 text-amber-300'
+                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      {r.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
                 <label className="block text-slate-400 font-medium mb-1.5">Marker Color</label>
                 <div className="flex items-center gap-2">
                   {['#10b981', '#3b82f6', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4'].map((c) => (
@@ -4332,6 +5028,7 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
                 onClick={() => {
                   setActiveDrawTool('none');
                   setActiveVertices([]);
+                  setMeasureDistanceNodes([]);
                   setExtractedCoordinate(null);
                   setShowMeasureExitModal(false);
                   setLastDrawnNotice('Exited measurement tool');

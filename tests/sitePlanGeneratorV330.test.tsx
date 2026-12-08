@@ -5,10 +5,11 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import { SitePlanEntryModal } from '../src/components/cadastral/SitePlanEntryModal';
 import { CadastralModalHeader } from '../src/components/cadastral/CadastralModalHeader';
 import { Header } from '../src/components/Header';
-import { computePlotFocusBoundsCoords } from '../src/components/InteractiveMap';
+import { InteractiveMap, computePlotFocusBoundsCoords } from '../src/components/InteractiveMap';
 import App from '../src/App';
 import { inspectRawCsvRows } from '../src/utils/parsers';
 import { DEFAULT_SNAP_SETTINGS } from '../src/utils/cadastralPlan';
+import { ghanaGridToWGS84 } from '../src/utils/ghanaGrid';
 
 describe('Site Plan Generator, Branding & Startup Navigation Suite', () => {
   afterEach(() => {
@@ -517,6 +518,133 @@ describe('Site Plan Generator, Branding & Startup Navigation Suite', () => {
     expect(onUpdateConfig).toHaveBeenCalledWith({ diagramViewMode: 'diagram', showDiagramOfSurvey: true });
     fireEvent.click(sideBySideBtn);
     expect(onUpdateConfig).toHaveBeenCalledWith({ diagramViewMode: 'side-by-side', showDiagramOfSurvey: true });
+  });
+
+  it('shows Back to CSV Import, Edit Corners, and Measure Distance on GIS Map and returns to CSV Import with points preserved', () => {
+    localStorage.clear();
+    if (typeof globalThis.ResizeObserver === 'undefined') {
+      globalThis.ResizeObserver = class ResizeObserver {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      } as any;
+    }
+
+    render(<App />);
+
+    // Open Import CSV & paste a 4-corner plot, then click Show on GIS Map
+    fireEvent.click(screen.getByRole('button', { name: /1\. Import CSV File/i }));
+    const textarea = screen.getByPlaceholderText(/Paste Northings, Eastings, Label/i);
+    fireEvent.change(textarea, {
+      target: {
+        value: `Northings, Eastings, Label
+390532.20, 1311436.47, SGGA B1258/26/1
+390529.81, 1311622.44, SGGA B1258/26/2
+390291.10, 1311579.07, SGGA B1258/26/3
+390305.96, 1311474.76, SGGA B1258/26/4`,
+      },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Show on GIS Map/i }));
+
+    // TopMenuBar on GIS Map should expose Back to CSV Import, Edit Corners, and Measure Distance
+    const backBtn = screen.getByRole('button', { name: /Back to CSV Import/i });
+    expect(backBtn).toBeDefined();
+    expect(screen.getByRole('button', { name: /Edit Corners/i })).toBeDefined();
+    expect(screen.getByRole('button', { name: /Measure Distance/i })).toBeDefined();
+
+    // Open Edit Corners HUD, edit a point label, and verify updated label persists on Back to CSV Import
+    fireEvent.click(screen.getByRole('button', { name: /Edit Corners/i }));
+    expect(screen.getByText(/Edit Corners on GIS Map/i)).toBeDefined();
+
+    const editBtns = screen.getAllByRole('button', { name: /^Edit$/i });
+    fireEvent.click(editBtns[0]);
+    const labelInput = screen.getByDisplayValue('SGGA B1258/26/1');
+    fireEvent.change(labelInput, { target: { value: 'CORNER-A1' } });
+    fireEvent.click(screen.getByRole('button', { name: /Update Point/i }));
+
+    // Click Back to CSV Import (present in both TopMenuBar and Edit Corners HUD) -> opens SitePlanEntryModal Point Roles & Table with updated label
+    const backBtns = screen.getAllByRole('button', { name: /Back to CSV Import/i });
+    expect(backBtns.length).toBeGreaterThanOrEqual(2);
+    fireEvent.click(backBtns[0]);
+    expect(screen.getByText(/Point Roles & Table \(4 pts\)/i)).toBeDefined();
+    expect(screen.getByDisplayValue('CORNER-A1')).toBeDefined();
+  });
+
+  it('Measure Distance tool calculates Ghana Grid distance and bearing between two corner pillars', () => {
+    if (typeof globalThis.ResizeObserver === 'undefined') {
+      globalThis.ResizeObserver = class ResizeObserver {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      } as any;
+    }
+
+    const p1Wgs = ghanaGridToWGS84(1311436.47, 390532.20);
+    const p2Wgs = ghanaGridToWGS84(1311622.44, 390529.81);
+
+    render(
+      <InteractiveMap
+        dataset={{
+          id: 'dist_test',
+          title: 'Distance Check Plot',
+          sourceFormat: 'csv',
+          points: [
+            {
+              id: 'pt_1',
+              name: 'P1',
+              lat: p1Wgs.lat,
+              lon: p1Wgs.lon,
+              eastingFt: 1311436.47,
+              northingFt: 390532.20,
+              group: 'Plot Corner',
+            },
+            {
+              id: 'pt_2',
+              name: 'P2',
+              lat: p2Wgs.lat,
+              lon: p2Wgs.lon,
+              eastingFt: 1311622.44,
+              northingFt: 390529.81,
+              group: 'Plot Corner',
+            },
+          ],
+          lines: [],
+          metadata: {},
+          createdAt: new Date().toISOString(),
+        }}
+        settings={{
+          theme: 'slate',
+          darkMode: true,
+          defaultBasemap: 'osm',
+          coordDisplayMode: 'both',
+          autoConnectTransect: false,
+          showGridOverlay: false,
+          gridOverlayMode: 'none',
+          showGeoGrid: false,
+          showGhanaGrid: false,
+          showPointLabels: true,
+          showCanvasInspector: false,
+          showCanvasLegend: true,
+          showCanvasControls: false,
+          showNavInspector: true,
+          exportDpi: 300,
+        }}
+        activeDrawTool="measure_distance"
+        onSelectDrawTool={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText(/Distance Measurement/i)).toBeDefined();
+    const fromSelect = screen.getByLabelText(/From Corner Pillar/i);
+    const toSelect = screen.getByLabelText(/To Corner Pillar/i);
+
+    fireEvent.change(fromSelect, { target: { value: 'pt_1' } });
+    fireEvent.change(toSelect, { target: { value: 'pt_2' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Check$/i }));
+
+    // Horizontal distance between (390532.20, 1311436.47) and (390529.81, 1311622.44) is ~185.99 ft
+    expect(screen.getByText(/185\.99 ft/i)).toBeDefined();
+    expect(screen.getByText(/P1 → P2/i)).toBeDefined();
   });
 });
 

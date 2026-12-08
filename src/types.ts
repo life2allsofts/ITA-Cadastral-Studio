@@ -8,7 +8,9 @@ export type DrawToolType =
   | 'freehand'
   | 'cadastral_box'
   | 'coord_extract'
-  | 'measure_area';
+  | 'measure_area'
+  | 'measure_distance'
+  | 'edit_points';
 
 export interface MapPoint {
   id: string;

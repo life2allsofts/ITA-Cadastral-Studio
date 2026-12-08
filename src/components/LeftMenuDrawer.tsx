@@ -23,6 +23,8 @@ import {
   Eye,
   EyeOff,
   Calculator,
+  ArrowLeft,
+  Edit3,
 } from 'lucide-react';
 import { SourceFormat, AppSettings, DrawToolType } from '../types';
 import { BrandLogo } from './BrandLogo';
@@ -36,6 +38,7 @@ interface LeftMenuDrawerProps {
   onOpenExportModal?: () => void;
   onOpenCadastralPlan?: () => void;
   onOpenSitePlanEntry?: () => void;
+  onBackToCsvImport?: () => void;
   onNewProject?: () => void;
   settings: AppSettings;
   onUpdateSettings: (newSettings: Partial<AppSettings>) => void;
@@ -54,6 +57,7 @@ export const LeftMenuDrawer: React.FC<LeftMenuDrawerProps> = ({
   onOpenExportModal,
   onOpenCadastralPlan,
   onOpenSitePlanEntry,
+  onBackToCsvImport,
   onNewProject,
   settings,
   onUpdateSettings,
@@ -160,6 +164,30 @@ export const LeftMenuDrawer: React.FC<LeftMenuDrawerProps> = ({
               <Calculator className="w-3.5 h-3.5" /> Spatial Tools & COGO Suite
             </p>
 
+            {/* Return to CSV Import & Edit Coordinates */}
+            {onBackToCsvImport && (
+              <button
+                onClick={() => {
+                  onBackToCsvImport();
+                  onClose();
+                }}
+                className="w-full text-left p-2.5 rounded-xl border border-cyan-500/40 bg-cyan-500/15 hover:bg-cyan-500/25 transition-all flex items-start gap-2.5 group cursor-pointer"
+              >
+                <div className="p-1.5 rounded-lg bg-slate-900 border border-cyan-500/40 shrink-0">
+                  <ArrowLeft className="w-4 h-4 text-cyan-400" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between">
+                    <span className="font-extrabold text-xs text-cyan-300">Back to CSV Import</span>
+                    <span className="px-1.5 py-0.2 text-[9px] font-bold rounded bg-cyan-900/60 text-cyan-200">Edit</span>
+                  </div>
+                  <p className="text-[11px] text-slate-300 mt-0.5 leading-tight">
+                    Return to CSV Import &amp; Point Roles table with your map points
+                  </p>
+                </div>
+              </button>
+            )}
+
             {/* Primary Cadastral Tool: Site Plan Generator */}
             {onOpenSitePlanEntry && (
               <button
@@ -185,6 +213,49 @@ export const LeftMenuDrawer: React.FC<LeftMenuDrawerProps> = ({
                 </div>
               </button>
             )}
+
+            {/* Interactive Edit Corners & Measure Distance on GIS Map */}
+            <button
+              onClick={() => {
+                onSelectDrawTool?.('edit_points');
+                onClose();
+              }}
+              className="w-full text-left p-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 transition-all flex items-start gap-2.5 group cursor-pointer"
+            >
+              <div className="p-1.5 rounded-lg bg-slate-900 border border-amber-500/40 shrink-0">
+                <Edit3 className="w-4 h-4 text-amber-400" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-xs text-amber-300">Edit / Move Corners</span>
+                  <span className="px-1.5 py-0.2 text-[9px] font-bold rounded bg-amber-900/60 text-amber-200">Map Edit</span>
+                </div>
+                <p className="text-[11px] text-slate-300 mt-0.5 leading-tight">
+                  Drag corner pillars on the GIS map or click to edit labels &amp; coordinates
+                </p>
+              </div>
+            </button>
+
+            <button
+              onClick={() => {
+                onSelectDrawTool?.('measure_distance');
+                onClose();
+              }}
+              className="w-full text-left p-2.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 transition-all flex items-start gap-2.5 group cursor-pointer"
+            >
+              <div className="p-1.5 rounded-lg bg-slate-900 border border-cyan-500/40 shrink-0">
+                <Ruler className="w-4 h-4 text-cyan-400" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-xs text-cyan-300">Measure Distance Tool</span>
+                  <span className="px-1.5 py-0.2 text-[9px] font-bold rounded bg-cyan-900/60 text-cyan-200">Pillar Snap</span>
+                </div>
+                <p className="text-[11px] text-slate-300 mt-0.5 leading-tight">
+                  Measure distances &amp; bearings between corner pillars or any two map points
+                </p>
+              </div>
+            </button>
 
             {/* 0. CSV to Map (First on the menu list before coordinates extraction tool) */}
             <button

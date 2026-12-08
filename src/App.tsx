@@ -23,6 +23,7 @@ import { SAMPLE_PYTHON_CODE } from './data/sampleDatasets';
 import { X, ChevronLeft, ChevronRight, Layers, Table, Compass, Code, FileSpreadsheet, MapPin, Globe, ShieldCheck, DraftingCompass, ArrowRight } from 'lucide-react';
 import { GisInquirySuite, InquiryToolMode } from './components/GisInquirySuite';
 import { autoSaveWork, loadSavedWork, clearAutoSavedWork } from './utils/autoSaveManager';
+import { wgs84ToGhanaGrid } from './utils/ghanaGrid';
 
 const EMPTY_DATASET: MapDataset = {
   id: 'empty_project',
@@ -227,7 +228,39 @@ export default function App() {
       setSelectedPoint(newDataset.points[0]);
     }
     setIsSitePlanEntryOpen(false);
+    setIsTopMenuBarVisible(true);
+    setActiveDrawTool('none');
     setAppMode('gis');
+  };
+
+  const handleBackToCsvImportFromGisMap = () => {
+    const convertedPoints: CsvPointEntry[] = (dataset.points || []).map((pt, idx) => {
+      const ghana =
+        pt.eastingFt !== undefined && pt.northingFt !== undefined
+          ? { eastingFt: pt.eastingFt, northingFt: pt.northingFt }
+          : wgs84ToGhanaGrid(pt.lat, pt.lon);
+
+      const groupLower = (pt.group || '').toLowerCase();
+      let role: CsvPointEntry['role'] = 'corner';
+      if (groupLower.includes('closure')) {
+        role = 'closure';
+      } else if (groupLower.includes('control')) {
+        role = 'control';
+      }
+
+      return {
+        id: pt.id || `gis_pt_${Date.now()}_${idx}`,
+        northing: ghana.northingFt.toFixed(2),
+        easting: ghana.eastingFt.toFixed(2),
+        label: pt.name || `Pt #${idx + 1}`,
+        role,
+      };
+    });
+
+    setSitePlanInitialPoints(convertedPoints.length > 0 ? convertedPoints : null);
+    setIsSitePlanEntryOpen(true);
+    setActiveDrawTool('none');
+    setAppMode('siteplan');
   };
 
   const handleBackToCsvImportFromCadastral = (
@@ -397,18 +430,62 @@ export default function App() {
   };
 
   const handleUpdatePoint = (updatedPoint: MapPoint) => {
-    updateDatasetWithHistory((prev) => ({
-      ...prev,
-      points: prev.points.map((p) => (p.id === updatedPoint.id ? updatedPoint : p)),
-    }));
+    updateDatasetWithHistory((prev) => {
+      const oldPt = prev.points.find((p) => p.id === updatedPoint.id);
+      const moved =
+        oldPt &&
+        (Math.abs(oldPt.lat - updatedPoint.lat) > 1e-9 || Math.abs(oldPt.lon - updatedPoint.lon) > 1e-9);
+
+      const nextLines =
+        moved && oldPt && prev.lines
+          ? prev.lines.map((line) => ({
+              ...line,
+              coordinates: line.coordinates.map((coord) =>
+                Math.abs(coord[0] - oldPt.lat) < 1e-5 && Math.abs(coord[1] - oldPt.lon) < 1e-5
+                  ? ([updatedPoint.lat, updatedPoint.lon] as [number, number])
+                  : coord
+              ),
+            }))
+          : prev.lines;
+
+      return {
+        ...prev,
+        points: prev.points.map((p) => (p.id === updatedPoint.id ? updatedPoint : p)),
+        lines: nextLines,
+      };
+    });
     setSelectedPoint(updatedPoint);
   };
 
   const handleDeletePoint = (pointId: string) => {
-    updateDatasetWithHistory((prev) => ({
-      ...prev,
-      points: prev.points.filter((p) => p.id !== pointId),
-    }));
+    updateDatasetWithHistory((prev) => {
+      const oldPt = prev.points.find((p) => p.id === pointId);
+      const nextLines =
+        oldPt && prev.lines
+          ? prev.lines
+              .map((line) => {
+                const filtered = line.coordinates.filter(
+                  (coord) =>
+                    !(Math.abs(coord[0] - oldPt.lat) < 1e-5 && Math.abs(coord[1] - oldPt.lon) < 1e-5)
+                );
+                if (line.isPolygon && filtered.length >= 3) {
+                  const first = filtered[0];
+                  const last = filtered[filtered.length - 1];
+                  if (Math.abs(first[0] - last[0]) > 1e-6 || Math.abs(first[1] - last[1]) > 1e-6) {
+                    filtered.push([first[0], first[1]]);
+                  }
+                }
+                return { ...line, coordinates: filtered };
+              })
+              .filter((line) => line.coordinates.length >= 2)
+          : prev.lines;
+
+      return {
+        ...prev,
+        points: prev.points.filter((p) => p.id !== pointId),
+        lines: nextLines,
+      };
+    });
     if (selectedPoint?.id === pointId) {
       setSelectedPoint(null);
     }
@@ -827,6 +904,7 @@ export default function App() {
             onOpenExportModal={() => setIsExportModalOpen(true)}
             onOpenCadastralPlan={() => handleOpenCadastralPlan()}
             onOpenSitePlanEntry={handleOpenSitePlanEntry}
+            onBackToCsvImport={handleBackToCsvImportFromGisMap}
             onNewProject={() => setIsConfirmClearOpen(true)}
             activeDrawTool={activeDrawTool}
             onSelectDrawTool={(tool) => setActiveDrawTool(tool)}
@@ -858,6 +936,7 @@ export default function App() {
             onOpenExportModal={() => setIsExportModalOpen(true)}
             onOpenCadastralPlan={() => handleOpenCadastralPlan()}
             onOpenSitePlanEntry={handleOpenSitePlanEntry}
+            onBackToCsvImport={handleBackToCsvImportFromGisMap}
             onNewProject={() => setIsConfirmClearOpen(true)}
             settings={settings}
             onUpdateSettings={handleUpdateSettings}
@@ -974,6 +1053,7 @@ export default function App() {
                 onSelectDrawTool={(tool) => setActiveDrawTool(tool)}
                 isCoordToolOpen={isCoordToolOpen}
                 onToggleCoordTool={() => setIsCoordToolOpen((prev) => !prev)}
+                onBackToCsvImport={handleBackToCsvImportFromGisMap}
                 onCursorMove={setCursorPos}
                 onRegisterMapActions={(actions) => {
                   mapActionsRef.current = actions;

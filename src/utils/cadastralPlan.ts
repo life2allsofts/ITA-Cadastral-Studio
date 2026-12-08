@@ -2085,7 +2085,10 @@ export function detectControlAndPlotPoints(
   });
 
   // 1. Check explicit group assignments from parser
-  const explicitControl = points.find((p) => p.group?.toLowerCase().includes('control (base)') || p.group?.toLowerCase() === 'control point');
+  const explicitControl = points.find((p) => {
+    const g = p.group?.toLowerCase() || '';
+    return g.includes('control (base)') || g === 'control point' || (g.includes('control') && !g.includes('closure'));
+  });
   const explicitClosure = points.find((p) => p.group?.toLowerCase().includes('closure'));
 
   if (explicitControl || explicitClosure) {
